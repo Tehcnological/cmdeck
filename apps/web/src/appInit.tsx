@@ -23,6 +23,7 @@ import { startForkImportOfferToast } from "./components/ForkImportOfferToast";
 import { startForkSharedDataToasts } from "./components/ForkSharedDataToast";
 import { startForkAlertNotifications } from "./fork/forkAlertNotifications";
 import { startAccessGatePrompt } from "./fork/accessGate";
+import { startWebPushCleanup } from "./fork/webPush";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
@@ -331,6 +332,7 @@ export function startAppServices(): AppRouter {
   startGuideRunNotifications(appAtomRegistry, router);
   startForkAlertNotifications();
   startAccessGatePrompt();
+  startWebPushCleanup();
   if (isElectron) startDesktopUpdateLaunchNotice();
 
   return router;

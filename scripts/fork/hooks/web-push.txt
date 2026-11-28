@@ -1,0 +1,5 @@
+# WI-3.11: a device subscribed before Web Push was turned off loses its service worker at startup.
+apps/web/src/appInit.tsx:import \{ startWebPushCleanup \} from "\./fork/webPush";
+apps/web/src/appInit.tsx:startWebPushCleanup\(\);
+# Fork: knip treats the Web Push worker, which browsers load by URL, as an entry.
+knip.jsonc:"public/cmdeck-push-sw.js"

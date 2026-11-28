@@ -14,7 +14,7 @@ browser, sign in to Access, and pair. Then:
 - **Android (Chrome):** menu → **Install app** or **Add to Home screen**.
 
 The installed app opens full screen and keeps its own pairing. It has no
-offline mode and no notifications yet.
+offline mode. For notifications, see [Web Push notifications](./web-push.md).
 
 ## When the Access sign-in expires
 

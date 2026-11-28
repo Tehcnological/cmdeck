@@ -58,6 +58,9 @@ Besides the traffic you or your tools create, these are the outbound calls CMDec
   Access** checking on, the host downloads your team's public signing keys from
   `<team>.cloudflareaccess.com` when a request arrives on your tunnel address, at most every 10
   minutes and again when Cloudflare rotates its keys.
+- **Web Push**: off by default. With **Settings → General → Web Push** on, each notification
+  goes, encrypted, to the push service of each subscribed device (Apple, Google, Mozilla or
+  Microsoft), which sees only when it was sent. See [Web Push notifications](./web-push.md).
 - **Server update checks**: `t3 update` and the mobile app's server update check look up the newest
   release on CMDeck's GitHub releases (`github.com/Tehcnological/cmdeck`, then `api.github.com` if
   needed). CMDeck installs updates only from a build mirror you configure.

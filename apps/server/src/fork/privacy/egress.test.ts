@@ -6,6 +6,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
+  AuthSessionId,
   EnvironmentId,
   InferenceServerId,
   ProviderDriverKind,
@@ -25,6 +26,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Sink from "effect/Sink";
@@ -55,6 +57,9 @@ import * as ServerSettings from "../../serverSettings.ts";
 import * as Notifications from "../notifications/Notifications.ts";
 import * as SlackChannel from "../messaging/slack.ts";
 import * as TelegramChannel from "../messaging/telegram.ts";
+import * as AuthSessions from "../../persistence/AuthSessions.ts";
+import * as WebPush from "../webPush/WebPush.ts";
+import { generateVapidKeys } from "../webPush/encryption.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { ServerSecretStore as ForkSecretStore } from "../secrets/EncryptedSecretStore.ts";
 import * as CheckScripts from "../checkScripts/CheckScripts.ts";
@@ -529,6 +534,93 @@ it.effect("Slack calls slack.com only while its channel is on, and stops at once
       ),
     );
   }),
+);
+it.effect(
+  "Web Push, off, makes no keys and sends nothing; on, it reaches only a device's push service",
+  () =>
+    Effect.gen(function* () {
+      const hosts: Array<string> = [];
+      const stored = new Map<string, Uint8Array>();
+      const pushed = yield* Deferred.make<void>();
+      const recording = HttpClient.make((request) =>
+        Effect.sync(() => hosts.push(new URL(request.url).host)).pipe(
+          Effect.andThen(Deferred.succeed(pushed, undefined)),
+          Effect.as(HttpClientResponse.fromWeb(request, new Response(null, { status: 201 }))),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const webPush = yield* WebPush.WebPush;
+        const notifications = yield* Notifications.Notifications;
+        const sessions = yield* AuthSessions.AuthSessionRepository;
+        yield* sessions.create({
+          sessionId: AuthSessionId.make("phone"),
+          subject: "browser",
+          scopes: [],
+          method: "browser-session-cookie",
+          client: {
+            label: null,
+            ipAddress: null,
+            userAgent: null,
+            deviceType: "mobile",
+            os: null,
+            browser: null,
+          },
+          issuedAt: TEST_EPOCH,
+          expiresAt: DateTime.makeUnsafe("2100-01-01T00:00:00.000Z"),
+        });
+        const device = {
+          endpoint: "https://fcm.googleapis.com/fcm/send/phone",
+          keys: { p256dh: generateVapidKeys().publicKey, auth: "BTBZMqHH6r4Tts7J_aSIgg" },
+        };
+        const alert = (id: string) =>
+          notifications.alert({ id, title: "Needs input", body: "x", threadId: "thread-1" });
+
+        expect(yield* webPush.subscribe("phone", device)).toBe(false);
+        yield* alert("off");
+        yield* TestClock.adjust("1 day");
+        expect(hosts).toEqual([]);
+        expect(stored.size).toBe(0);
+
+        yield* webPush.setEnabled(true);
+        yield* alert("no-device");
+        yield* TestClock.adjust("1 day");
+        expect(hosts).toEqual([]);
+
+        expect(yield* webPush.subscribe("phone", device)).toBe(true);
+        yield* alert("on");
+        yield* Deferred.await(pushed);
+        expect(hosts).toEqual(["fcm.googleapis.com"]);
+
+        yield* webPush.setEnabled(false);
+        yield* alert("off-again");
+        yield* TestClock.adjust("1 day");
+        expect(hosts).toEqual(["fcm.googleapis.com"]);
+      }).pipe(
+        Effect.provide(
+          WebPush.layer.pipe(
+            Layer.provideMerge(
+              Layer.unwrap(
+                WebPush.driver.pipe(
+                  Effect.map((driver) => Notifications.layerWithDrivers([driver])),
+                ),
+              ),
+            ),
+            Layer.provideMerge(AuthSessions.layer),
+            Layer.provideMerge(Layer.succeed(HttpClient.HttpClient, recording)),
+            Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
+            Layer.provideMerge(
+              Layer.mock(ForkSecretStore)({
+                get: (name) => Effect.sync(() => Option.fromUndefinedOr(stored.get(name))),
+                set: (name, value) => Effect.sync(() => void stored.set(name, value)),
+              }),
+            ),
+            Layer.provideMerge(MilestoneHub.layer),
+            Layer.provideMerge(SqlitePersistence.layerMemory),
+            Layer.provideMerge(NodeCrypto.layer),
+          ),
+        ),
+      );
+    }),
 );
 it.effect("usage alerts raise nothing and keep no state without an enabled channel", () =>
   Effect.gen(function* () {

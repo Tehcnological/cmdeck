@@ -9,3 +9,4 @@ export * as messaging from "./messaging/TelegramSection";
 export * as messagingSlack from "./messaging/SlackSection";
 export * as monitoring from "./monitoring/HeartbeatSection";
 export * as notificationChannels from "./NotificationChannelsSection";
+export * as webPush from "./WebPushSection";

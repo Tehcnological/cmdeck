@@ -116,6 +116,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 - [Remote access](./remote-access.md) — LAN/Tailscale pairing, your own Cloudflare Tunnel, desktop SSH, multi-route failover, load balancing, and linked environments.
 - [CMDeck on your phone through Cloudflare Access](./pwa-cloudflare-access.md) — install the web app, recover from an expired Access sign-in, and optionally check Access sign-ins on the host.
+- [Web Push notifications](./web-push.md) — notifications on your phone or browser when a thread needs you, sent through the device's push service and encrypted end to end.
 - [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) — Removed in CMDeck; only for saved T3 Connect routes from an older install.
 - [Mobile notifications](./mobile-notifications.md) — Push alerts and Live Activities need T3 Connect, removed in CMDeck.
 - [Guest links](./guest-links.md) — Need T3 Connect, removed in CMDeck.

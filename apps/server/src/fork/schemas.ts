@@ -15,5 +15,6 @@ export { ensureSandboxSchema } from "./sandbox/schema.ts";
 export { ensureSessionStateSchema } from "./sessionState/schema.ts";
 export { ensureSkillProposalsSchema } from "./skillProposals/schema.ts";
 export { ensureUsageAlertsSchema } from "./usageAlerts/schema.ts";
+export { ensureWebPushSchema } from "./webPush/schema.ts";
 export { ensureWorkflowTrustSchema } from "./workflowTrust/schema.ts";
 export { ensureWorkLedgerSchema } from "./workLedger/schema.ts";
