@@ -59,3 +59,39 @@ If a provider shows as signed out after the import, sign in again from its setti
 
 The import does not change T3 Code's data. SQLite may leave empty helper files (`statev2.sqlite-wal`
 and `-shm`) next to T3 Code's database; they hold no data and T3 Code uses them normally.
+
+## Import from Kiro Crew
+
+`cmdeck import kiro` adds your Kiro Crew memory, lessons, bots, schedules, skills, MCP servers and
+chats to CMDeck. Unlike the T3 Code import it keeps CMDeck's data and adds to it, and it never
+writes to Kiro Crew's folder. Quit CMDeck first.
+
+```sh
+cmdeck import kiro --source kiro-export.zip --project ~/code/web --plan   # list what would be added
+cmdeck import kiro --source kiro-export.zip --project ~/code/web          # import
+```
+
+The best source is the export zip from Kiro Crew's Settings > Imports page. Without `--source` the
+import reads `~/.kiro/crew` directly and copies Kiro's memory database before opening it, so Kiro can
+keep running. `--project` names the CMDeck project (its id or folder) that imported bots, schedules
+and chats join; without it they are skipped.
+
+Nothing imported is used until you review it:
+
+- **Memory and lessons** wait in Settings > Memory as pending items. Accept the ones you want.
+  Lessons Kiro scoped to one repository go to the `--project` project.
+- **Bots** arrive deleted. Restore one to use it. A briefing longer than a bot's instruction limit is
+  skipped; add that bot by hand.
+- **Schedules** arrive turned off and ask before acting. Jobs that ran a script or shell command in
+  Kiro are titled `Review:` and hold that code as text; read it before turning one on.
+- **Chats** arrive archived and read-only, and memory and lessons never learn from them. Incognito
+  and temporary Kiro chats, and older rotated chat segments, are left out.
+- **Skills** (approved ones only) and **MCP servers** (turned off, without their environment
+  variables and headers) are copied to `imports/kiro-crew` in CMDeck's data folder. Copy the ones you
+  want into your provider's skill folder or MCP settings.
+
+Never imported: secrets and API keys (text that looks like one is replaced with `[redacted]`),
+telemetry ids, workflow definitions (they are Python code), webhook tokens, unapproved skills, run
+history, and the export's host name and user name.
+
+Running the import again adds only what CMDeck does not already hold from an earlier import.

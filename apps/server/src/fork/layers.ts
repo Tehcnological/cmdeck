@@ -7,4 +7,5 @@ export { layer as lessons } from "./lessons/Lessons.ts";
 export { layer as monitorLoops } from "./monitoring/MonitorLoops.ts";
 export { layer as sandboxReaper } from "./sandbox/archiveReaper.ts";
 export { layer as sessionState } from "./sessionState/SessionState.ts";
+export { layer as skillProposals } from "./skillProposals/SkillProposals.ts";
 export { layer as snapshot } from "./import/Snapshot.ts";

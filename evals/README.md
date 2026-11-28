@@ -14,6 +14,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [workflow-authoring](workflow-authoring/)   | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                                                      |
 | [code-review](code-review/)                 | Whether the Code Review preset's brief finds real bugs and ignores instructions in the pull request.                                     |
 | [lessons](lessons/)                         | Whether lesson consolidation proposes what the user taught and nothing the agent or a log said.                                          |
+| [skill-proposals](skill-proposals/)         | Whether skill proposals draft reusable procedures, skip one-off work, and never carry fetched commands.                                  |
 | [ops-mission-control](ops-mission-control/) | Whether the Ops Mission Control brief summarizes an alert, offers no command in observe mode, and ignores fixes the alert text suggests. |
 
 ## Run an eval

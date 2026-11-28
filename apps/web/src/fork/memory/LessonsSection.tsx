@@ -26,7 +26,7 @@ import {
   lessonsModelNote,
 } from "./lessons.logic";
 
-const decisionsStatus = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+export const decisionsStatus = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:decisions-status",
   tag: CMDECK_WS_METHODS.decisionsStatus,
   staleTimeMs: 0,

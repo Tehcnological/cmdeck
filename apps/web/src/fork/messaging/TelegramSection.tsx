@@ -7,6 +7,7 @@ import {
   CMDECK_WS_METHODS,
   type EnvironmentId,
   type MessagingErrorReason,
+  type MessagingKind,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -22,13 +23,13 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { channelList } from "../NotificationChannelsSection";
 import { messagingErrorReason, splitAllowlist } from "./messaging.logic";
 
-const chatList = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+export const chatList = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:messaging-chats",
   tag: CMDECK_WS_METHODS.messagingChatsList,
   staleTimeMs: 0,
 });
 
-const connectBot = createEnvironmentRpcCommand(connectionAtomRuntime, {
+export const connectBot = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:messaging-connect",
   tag: CMDECK_WS_METHODS.messagingConnect,
 });
@@ -51,19 +52,16 @@ export function TelegramSection() {
 
 function Telegram({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
-  const chatsQuery = chatList({ environmentId, input: {} });
-  const chats = AsyncResult.getOrElse(useAtomValue(chatsQuery), () => []);
-  const refreshChats = useAtomRefresh(chatsQuery);
+  const refreshChats = useAtomRefresh(chatList({ environmentId, input: {} }));
   const refreshChannels = useAtomRefresh(channelList({ environmentId, input: {} }));
   const canChange = useAtomValue(connectBot.permissionAtom(environmentId));
   const connect = useAtomCommand(connectBot, { reportFailure: false });
-  const unbind = useAtomCommand(unbindChat);
   const [token, setToken] = useState("");
   const [allowed, setAllowed] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const problems: Record<MessagingErrorReason, string> = {
+  const problems: Partial<Record<MessagingErrorReason, string>> = {
     empty_allowlist: gt(
       "Add at least one Telegram user id. Without one the bot would answer no one.",
     ),
@@ -88,7 +86,7 @@ function Telegram({ environmentId }: { readonly environmentId: EnvironmentId }) 
     setBusy(false);
     if (result._tag === "Failure") {
       const reason = messagingErrorReason(Cause.squash(result.cause));
-      setMessage(reason === null ? gt("Could not connect the bot.") : problems[reason]);
+      setMessage((reason === null ? null : problems[reason]) ?? gt("Could not connect the bot."));
       return;
     }
     setToken("");
@@ -136,36 +134,59 @@ function Telegram({ environmentId }: { readonly environmentId: EnvironmentId }) 
           </div>
         </div>
       </SettingsRow>
-      {chats.map((chat) => (
-        <SettingsRow
-          key={`${chat.channelId}:${chat.chatId}`}
-          title={chat.label}
-          description={
-            chat.threadTitle === null
-              ? gt("Not bound. Send /bind to the bot to choose a thread.")
-              : gt("Drives {thread}", { thread: chat.threadTitle })
-          }
-          control={
-            chat.threadId === null ? null : (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!canChange}
-                onClick={() =>
-                  void unbind({
-                    environmentId,
-                    input: { channelId: chat.channelId, chatId: chat.chatId },
-                  }).then(refreshChats)
-                }
-              >
-                <T>Unbind</T>
-              </Button>
-            )
-          }
-        />
-      ))}
+      <ChatRows
+        environmentId={environmentId}
+        kind="telegram"
+        unbound={gt("Not bound. Send /bind to the bot to choose a thread.")}
+      />
     </SettingsSection>
   );
+}
+
+/** The chats one kind of bot has heard from, and the thread each drives. */
+export function ChatRows({
+  environmentId,
+  kind,
+  unbound,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly kind: MessagingKind;
+  readonly unbound: string;
+}) {
+  const gt = useGT();
+  const chatsQuery = chatList({ environmentId, input: {} });
+  const chats = AsyncResult.getOrElse(useAtomValue(chatsQuery), () => []);
+  const refreshChats = useAtomRefresh(chatsQuery);
+  const canChange = useAtomValue(unbindChat.permissionAtom(environmentId));
+  const unbind = useAtomCommand(unbindChat);
+  return chats
+    .filter((chat) => chat.kind === kind)
+    .map((chat) => (
+      <SettingsRow
+        key={`${chat.channelId}:${chat.chatId}`}
+        title={chat.label}
+        description={
+          chat.threadTitle === null ? unbound : gt("Drives {thread}", { thread: chat.threadTitle })
+        }
+        control={
+          chat.threadId === null ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!canChange}
+              onClick={() =>
+                void unbind({
+                  environmentId,
+                  input: { channelId: chat.channelId, chatId: chat.chatId },
+                }).then(refreshChats)
+              }
+            >
+              <T>Unbind</T>
+            </Button>
+          )
+        }
+      />
+    ));
 }
 
 export const settingsSection = { page: "general", order: 11, Component: TelegramSection } as const;
