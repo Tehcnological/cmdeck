@@ -36,6 +36,18 @@ A thread is read after it has been quiet for three hours, or sooner once 30 new 
 
 Each lesson arrives as a proposed fact for the project. Accept it to start using it, or edit it into a rule first if it should apply to every turn. Turning a project off stops any further reading; lessons you accepted stay until you retire them.
 
+## Skill proposals
+
+When an agent works out a procedure you will want again, such as a way to track down flaky tests, CMDeck can draft it as a skill your agents load on their own. Skill proposals are off for every project and use the same [decision model](./decisions.md#using-a-model) as lessons.
+
+1. In **Settings → Memory → Skill proposals**, choose a project's setting, the same way as for lessons.
+2. After a thread in that project has been quiet for three hours, the decision model reads what you and the agent wrote and the list of commands and edits the agent made (never their output), and drafts a skill only if the procedure would work again on something else.
+3. Review the draft under **Skill proposals**: open **Show SKILL.md**, pick Claude, Codex or Cursor, and choose **Approve** to write it into that tool's skill folder in your home folder, or **Reject**.
+
+A thread is skipped when it made fewer than five tool calls, touched a credential file such as `~/.ssh`, `~/.aws` or an `.env` file, is incognito, temporary, archived or imported. Drafts have secrets redacted, and a draft with a command that downloads and runs code, deletes recursively or writes outside the project is dropped.
+
+Nothing is written to a skill folder until you approve it. If a skill with the same name is already there, CMDeck asks before replacing it, and the old one moves to CMDeck's archive. A skill CMDeck wrote that no run uses for 30 days also moves to the archive; **Restore** puts it back. CMDeck never deletes a skill, and only ever moves the ones it wrote. Agents can list, reject, archive and restore skills with CMDeck's tools, but only you can approve one.
+
 ## Memory modes
 
 The memory chip in the composer shows the thread's mode:

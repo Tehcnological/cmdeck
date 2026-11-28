@@ -13,9 +13,10 @@ export const handlers = Effect.gen(function* () {
     [CMDECK_WS_METHODS.decisionsStatus]: () =>
       Option.isSome(decisions) ? decisions.value.status : noDecisions,
     [CMDECK_WS_METHODS.decisionsSetConsent]: (input) =>
-      // Lessons opt a project in through `cmdeck.lessons.setProject`, which also starts its worker.
-      input.point === "lessons"
-        ? Effect.fail(new DecisionsError({ detail: "Turn lessons on per project instead." }))
+      // Lessons and skill proposals opt a project in through their own setProject, which also
+      // starts their worker.
+      input.point === "lessons" || input.point === "skillProposals"
+        ? Effect.fail(new DecisionsError({ detail: `Turn ${input.point} on per project instead.` }))
         : Option.isSome(decisions)
           ? decisions.value.setConsent(input)
           : noDecisions,
