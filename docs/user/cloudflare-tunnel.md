@@ -179,6 +179,10 @@ browser.
 Revoke a browser in **Settings → Sharing & access** on the host, as for any
 other device.
 
+To install CMDeck as an app on your phone, what happens when the Access sign-in
+expires, and an optional check of Access sign-ins on the host, see
+[CMDeck on your phone through Cloudflare Access](./pwa-cloudflare-access.md).
+
 ## Phones and other apps
 
 The T3 Code iPhone and Android apps cannot sign in to Access, so requests from

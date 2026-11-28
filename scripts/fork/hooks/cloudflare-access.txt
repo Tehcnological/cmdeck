@@ -1,0 +1,15 @@
+# WI-3.09: optional Cloudflare Access assertion checks run as global HTTP middleware.
+apps/server/src/server.ts:Layer\.provide\(ForkLayer\.layerHttpMiddleware\)
+# Clients stop reconnecting and ask for a sign-in when Cloudflare Access answers instead of CMDeck.
+packages/client-runtime/src/connection/model.ts:"access_login",
+packages/client-runtime/src/connection/resolver.ts:import \{ orAccessLoginRequired \} from "\./accessGate\.ts";
+packages/client-runtime/src/connection/resolver.ts:Effect\.catch\(orAccessLoginRequired\(prepared\.httpBaseUrl\)\),
+packages/client-runtime/src/connection/diagnosis.ts:import \{ accessLoginHeadline, accessLoginSteps \} from "\./accessGate\.ts";
+packages/client-runtime/src/connection/diagnosis.ts:return accessLoginHeadline\(host, resolve\);
+packages/client-runtime/src/connection/diagnosis.ts:return accessLoginSteps\(resolve\);
+apps/web/src/appInit.tsx:import \{ startAccessGatePrompt \} from "\./fork/accessGate";
+apps/web/src/appInit.tsx:startAccessGatePrompt\(\);
+# The manifest request carries the Access cookie, so the PWA installs behind Access.
+apps/web/index.html:crossorigin="use-credentials"
+# Changing the host's Access check needs access:write, like the other remote-access settings.
+packages/contracts/src/settings.ts:if \(patch\.cmdeck\?\.cloudflareAccess !== undefined\) changesAccess = true;

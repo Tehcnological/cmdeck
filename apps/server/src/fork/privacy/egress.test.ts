@@ -92,6 +92,7 @@ import { layerLatexTest } from "../latex/latex.testkit.ts";
 import { compilerArgs } from "../latex/latexCommand.ts";
 import { LatexCompiler } from "../latex/LatexCompiler.ts";
 import { layerLanFallbackTest } from "../lanFallback/lanFallback.testkit.ts";
+import * as CloudflareAccess from "../cloudflareAccess/CloudflareAccess.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 
@@ -1109,6 +1110,43 @@ it.effect("LAN fallback, off, opens no listener, makes no certificate and advert
             primaryServer: () => undefined,
           },
         }),
+      ),
+    );
+  }),
+);
+
+it.effect("Cloudflare Access checking, off, fetches no signing keys for tunnel requests", () =>
+  Effect.gen(function* () {
+    const requests: Array<string> = [];
+    const recording = HttpClient.make((request) =>
+      Effect.sync(() => {
+        requests.push(request.url);
+        return HttpClientResponse.fromWeb(request, Response.json({ keys: [] }));
+      }),
+    );
+    yield* Effect.gen(function* () {
+      const access = yield* CloudflareAccess.CloudflareAccess;
+      expect(
+        yield* access.admits({ host: "t3.example.com", path: "/ws", assertion: "x.y.z" }),
+      ).toBe(true);
+      expect(requests).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        CloudflareAccess.layer.pipe(
+          Layer.provide(
+            ServerSettings.layerTest({
+              publicBaseUrl: "https://t3.example.com",
+              cmdeck: {
+                cloudflareAccess: {
+                  teamDomain: "myteam.cloudflareaccess.com",
+                  audience: "a".repeat(64),
+                },
+              },
+            }),
+          ),
+          Layer.provide(Layer.succeed(HttpClient.HttpClient, recording)),
+          Layer.provide(NodeCrypto.layerSignature),
+        ),
       ),
     );
   }),

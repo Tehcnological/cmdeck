@@ -13,6 +13,7 @@ import type {
 } from "./model.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
+import { accessLoginHeadline, accessLoginSteps } from "./accessGate.ts";
 
 export type ConnectionHopResult = "ok" | "failed" | "unchecked";
 
@@ -108,6 +109,8 @@ function headline(
       return resolve(msg("This device is offline"));
     case "session_pending":
       return resolve(msg("This device is still loading its T3 Connect sign-in"));
+    case "access_login":
+      return accessLoginHeadline(host, resolve);
     case "approval_pending":
       return resolve(msg("{host} is waiting for someone to approve this device", { host }));
     case "outdated":
@@ -179,6 +182,8 @@ function steps(
         resolve(msg("Wait a moment. CMDeck retries on its own.")),
         resolve(msg("If it keeps waiting, reload or restart CMDeck on this device.")),
       ];
+    case "access_login":
+      return accessLoginSteps(resolve);
     case "approval_pending": {
       const code =
         failure?._tag === "ConnectionTransientError" ? failure.verificationCode : undefined;
@@ -313,6 +318,7 @@ function helpSection(
       return "the-host-runs-an-older-t3-code";
     case "clock_skew":
       return "the-clock-is-off";
+    case "access_login":
     case "session_pending":
     case "approval_pending":
     case "not_linked":

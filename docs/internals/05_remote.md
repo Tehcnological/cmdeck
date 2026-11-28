@@ -8,8 +8,14 @@ server; they do not introduce a different execution model. T3 Connect is removed
 - **A user-run tunnel needs no server support.** `cloudflared` forwards to loopback and keeps the
   `Host` header, so the same-origin cookie check and `X-Forwarded-For` handling already treat it
   like Tailscale Serve. Cloudflare Access is the outer gate; T3 pairing still admits each client.
-  The server does not verify `Cf-Access-Jwt-Assertion`, so the tunnel hostname must have an Access
-  application.
+  The opt-in `cloudflareAccess` check verifies `Cf-Access-Jwt-Assertion` only for requests whose
+  `Host` is the saved tunnel address, as global HTTP middleware ahead of every route and upgrade;
+  it fails closed and never touches LAN, Tailscale or loopback hosts.
+- **An expired Access sign-in blocks instead of retrying.** A browser cannot follow Access's
+  redirect from `fetch` or a WebSocket upgrade, so it looks like a network failure. After a
+  retryable failure on an `https` public-name route, the resolver probes the public descriptor
+  with `redirect: "manual"`; a redirect, 401, Access URL or HTML there blocks the connection with
+  `access_login` until the user signs in through a top-level navigation.
 
 ## Identity is independent of the route
 

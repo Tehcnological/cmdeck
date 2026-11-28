@@ -43,6 +43,7 @@ import {
 } from "./compatibility.ts";
 import { credentialConnectionId } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
+import { orAccessLoginRequired } from "./accessGate.ts";
 
 export class ConnectionResolver extends Context.Service<
   ConnectionResolver,
@@ -300,6 +301,7 @@ export const make = Effect.gen(function* () {
         httpBaseUrl: prepared.httpBaseUrl,
       }).pipe(
         Effect.mapError(mapRemoteEnvironmentError),
+        Effect.catch(orAccessLoginRequired(prepared.httpBaseUrl)),
         Effect.provideService(HttpClient.HttpClient, httpClient),
       ));
     if (descriptor.environmentId !== target.environmentId) {
