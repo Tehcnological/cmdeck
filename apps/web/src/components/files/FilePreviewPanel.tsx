@@ -62,6 +62,7 @@ import {
 } from "react";
 
 import { isBrowserPreviewFile, openFileInPreview } from "~/browser/openFileInPreview";
+import { LatexCompileAction } from "~/fork/latex/LatexCompileAction";
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
 import { OpenInPicker } from "~/components/chat/OpenInPicker";
 import { fileManagerActionForPath } from "~/components/chat/OpenInPicker.logic";
@@ -1695,6 +1696,9 @@ export default function FilePreviewPanel({
               copyContents={copyLargeText}
             />
           ) : null}
+          <LatexCompileAction
+            {...{ environmentId, cwd, threadRef, onOpenFile, isHostFile, relativePath }}
+          />
           {canOpenInBrowser ? (
             <FileSurfaceAction
               label={gt("Open file in preview browser")}

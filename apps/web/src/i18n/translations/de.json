@@ -13793,5 +13793,11 @@
   "33e94b6be7184012": "Steuert {thread}",
   "ad3b2a504654f34b": "Verknüpfung lösen",
   "81c14e43db86c65e": "Auto-Improvement-Workflow hinzufügen",
-  "3240d8b6576101e5": "Auto-Improvement-Workflow konnte nicht hinzugefügt werden"
+  "3240d8b6576101e5": "Auto-Improvement-Workflow konnte nicht hinzugefügt werden",
+  "f3b84591efca3c67": "PDF konnte nicht kompiliert werden",
+  "518b8bf9f23e506e": "PDF wird kompiliert",
+  "e448abed30e756e4": "PDF kompilieren",
+  "253af20c4c3b24c7": "Kompilierfehler",
+  "9b48aaa6b8a0d523": "Der Compiler hat das Zeitlimit überschritten und wurde gestoppt.",
+  "b3022d572936fdaf": "Das PDF wurde nicht erstellt."
 }
