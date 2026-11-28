@@ -21,6 +21,7 @@ Add these from the command palette:
 - The [Task Runner](./task-runner.md) plans a change, runs it task by task with a check after each, and has another model review it.
 - The [Research Lab](./research-lab.md) researches a question in cycles of parallel agents and writes a report.
 - The [Code Review](./code-review.md) reviews pull requests with another provider's model, flags risky files, and drafts the review for you to post.
+- The [Auto-Improvement](./auto-improvement.md) improves a number your project prints, one checked change at a time, and drafts a pull request you approve.
 
 ## Create a workflow
 

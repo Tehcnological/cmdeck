@@ -13783,5 +13783,32 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "fa6b9042556cef5b": "Désactivé",
+  "babcca0971ae9c70": "Propositions de skills",
+  "be4a915c153bd15b": "Proposer des skills à partir des sessions chargées",
+  "d1bf7a09ad2f6420": "Quand une session d'un projet que vous activez ici a beaucoup utilisé d'outils sans toucher aux fichiers d'identifiants, le modèle de décision peut rédiger un skill réutilisable. Les brouillons sont caviardés, et ceux qui contiennent des commandes risquées sont écartés. Rien n'est écrit tant que vous n'avez pas approuvé. Les skills écrits par CMDeck et inutilisés pendant 30 jours sont déplacés dans une archive d'où vous pouvez les restaurer.",
+  "2795f5bcee658f82": "Propositions de skills pour {project}",
+  "a4c854d14dd22bf6": "Dossier de skills",
+  "1a70d685b50af7b7": "Approuver",
+  "5cedbd52e8ebc53d": "Refuser",
+  "af19dc240f6c6b7d": "Approuver écrit {file} dans {folder}.",
+  "92faf2aa2ad606a5": "Le remplacer (l'ancien skill va dans l'archive)",
+  "81ea758903beacaa": "Archivé. Restaurer le remet dans {folder}.",
+  "62317297367b161c": "Installé dans {folder}.",
+  "15522bbf0a890f8f": "Restaurer",
+  "4d5056c19db42458": "Archiver",
+  "43b5c2287f70d820": "Afficher SKILL.md",
+  "0af2e78d7b4f2c52": [
+    "Dernière utilisation",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "81c14e43db86c65e": "Ajouter le workflow Auto-Improvement",
+  "3240d8b6576101e5": "Impossible d’ajouter le workflow Auto-Improvement"
 }

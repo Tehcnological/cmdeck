@@ -4,7 +4,7 @@ import { CMDECK_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import { useGT } from "gt-react";
-import { FlaskConicalIcon, ListChecksIcon } from "lucide-react";
+import { FlaskConicalIcon, ListChecksIcon, TrendingUpIcon } from "lucide-react";
 import { createElement } from "react";
 
 import { type CommandPaletteActionItem, ITEM_ICON_CLASS } from "../components/CommandPalette.logic";
@@ -89,6 +89,20 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       failure: gt("Could not add the Code Review workflow"),
       icon: PullRequestGlyph.pullRequest,
       searchTerms: ["code review", "review", "pull request", "sage", "risk"],
+    }),
+    presetRow(environmentId, {
+      id: "auto-improvement",
+      title: gt("Add the Auto-Improvement workflow"),
+      failure: gt("Could not add the Auto-Improvement workflow"),
+      icon: TrendingUpIcon,
+      searchTerms: [
+        "auto improvement",
+        "improve",
+        "metric",
+        "benchmark",
+        "optimize",
+        "autoresearch",
+      ],
     }),
   ];
 }

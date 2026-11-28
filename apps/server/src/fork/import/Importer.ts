@@ -3,6 +3,7 @@ import { APP_HOME_ENV, UPSTREAM_HOME_ENV } from "@t3tools/shared/appIdentity";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -10,6 +11,7 @@ import * as Schema from "effect/Schema";
 
 import { expandHomePath, resolveBaseDir } from "../../os-jank.ts";
 import * as T3Import from "../T3Import.ts";
+import * as KiroCrewSource from "./KiroCrewSource.ts";
 import * as Snapshot from "./Snapshot.ts";
 
 export interface ImportLocations {
@@ -17,6 +19,8 @@ export interface ImportLocations {
   readonly source: string;
   /** This build's data folder. */
   readonly target: string;
+  /** The CMDeck project (id or folder) that imported threads and tasks join, for sources that need one. */
+  readonly project?: string | undefined;
 }
 
 export interface ImportSource {
@@ -72,6 +76,7 @@ const make = Effect.gen(function* () {
       run: t3.run,
     },
     snapshot: Snapshot.importSource(t3),
+    kiro: KiroCrewSource.importSource(yield* Effect.context<FileSystem.FileSystem | Path.Path>()),
   });
 });
 

@@ -1,5 +1,6 @@
 import type {
   DecisionConsentSource,
+  DecisionPoint,
   DecisionsStatus,
   EnvironmentId,
   OrchestrationProjectShell,
@@ -11,8 +12,13 @@ export type LessonChoice = "off" | DecisionConsentSource;
 
 export const LESSON_CHOICES: ReadonlyArray<LessonChoice> = ["off", "local", "remote"];
 
-export const lessonChoice = (status: DecisionsStatus | null, projectId: ProjectId): LessonChoice =>
-  status?.consents.find((consent) => consent.point === "lessons" && consent.projectId === projectId)
+/** `point` is `lessons` or `skillProposals`, which opt projects in the same way. */
+export const lessonChoice = (
+  status: DecisionsStatus | null,
+  projectId: ProjectId,
+  point: Extract<DecisionPoint, "lessons" | "skillProposals"> = "lessons",
+): LessonChoice =>
+  status?.consents.find((consent) => consent.point === point && consent.projectId === projectId)
     ?.source ?? "off";
 
 /** Why an opted-in project may still not be read: no decision model, or one off this network. */

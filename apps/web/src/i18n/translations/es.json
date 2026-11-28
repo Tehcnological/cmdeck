@@ -13778,5 +13778,32 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "fa6b9042556cef5b": "Desactivado",
+  "babcca0971ae9c70": "Propuestas de skills",
+  "be4a915c153bd15b": "Proponer skills a partir de sesiones intensas",
+  "d1bf7a09ad2f6420": "Cuando una sesión de un proyecto que actives aquí usó muchas herramientas y no tocó archivos de credenciales, el modelo de decisiones puede redactar un skill reutilizable. Los borradores se censuran y se descartan los que tienen comandos arriesgados. No se escribe nada hasta que lo apruebes. Los skills que escribió CMDeck y que no se usan durante 30 días pasan a un archivo desde el que puedes restaurarlos.",
+  "2795f5bcee658f82": "Propuestas de skills para {project}",
+  "a4c854d14dd22bf6": "Carpeta de skills",
+  "1a70d685b50af7b7": "Aprobar",
+  "5cedbd52e8ebc53d": "Rechazar",
+  "af19dc240f6c6b7d": "Al aprobar se escribe {file} en {folder}.",
+  "92faf2aa2ad606a5": "Reemplazarlo (el skill anterior pasa al archivo)",
+  "81ea758903beacaa": "Archivado. Restaurar lo devuelve a {folder}.",
+  "62317297367b161c": "Instalado en {folder}.",
+  "15522bbf0a890f8f": "Restaurar",
+  "4d5056c19db42458": "Archivar",
+  "43b5c2287f70d820": "Mostrar SKILL.md",
+  "0af2e78d7b4f2c52": [
+    "Último uso",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "81c14e43db86c65e": "Añadir el flujo de trabajo Auto-Improvement",
+  "3240d8b6576101e5": "No se pudo añadir el flujo de trabajo Auto-Improvement"
 }

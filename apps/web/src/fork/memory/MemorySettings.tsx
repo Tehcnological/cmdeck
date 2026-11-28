@@ -59,6 +59,7 @@ import {
   toggleSelected,
 } from "./memorySettings.logic";
 import { LessonsSection } from "./LessonsSection";
+import { SkillProposalsSection } from "./SkillProposalsSection";
 import {
   applyMemoryEdit,
   editMemory,
@@ -131,6 +132,7 @@ function MemoryEnvironment({ environmentId }: { readonly environmentId: Environm
         <>
           <MemoryItems environmentId={environmentId} />
           <LessonsSection environmentId={environmentId} />
+          <SkillProposalsSection environmentId={environmentId} />
         </>
       ) : null}
     </>

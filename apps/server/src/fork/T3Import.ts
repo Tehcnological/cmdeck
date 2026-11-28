@@ -62,6 +62,8 @@ export interface ImportPlan {
   /** Why the import cannot run at all. */
   readonly blockers: ReadonlyArray<string>;
   readonly notes: ReadonlyArray<string>;
+  /** The import adds records to CMDeck's data instead of replacing the data folder. */
+  readonly merges?: boolean;
 }
 
 export interface ImportResult {
@@ -70,6 +72,8 @@ export interface ImportResult {
   readonly backups: ReadonlyArray<string>;
   /** Rows removed from the copied database, by table. */
   readonly removedRows: Readonly<Record<string, number>>;
+  /** What to tell the user afterwards, in place of the data folder replacement's notes. */
+  readonly notes?: ReadonlyArray<string>;
 }
 
 // Rows tied to the source install's identity: they would let its clients and peers in as CMDeck.

@@ -11,6 +11,8 @@ export const DecisionPoint = Schema.Literals([
   "riskAnnotation",
   /** Lessons from a project's chats (WI-2.07); consented one project at a time, which opts it in. */
   "lessons",
+  /** Skill proposals from a project's busy sessions (WI-3.05); consented per project like lessons. */
+  "skillProposals",
 ]);
 export type DecisionPoint = typeof DecisionPoint.Type;
 

@@ -13792,5 +13792,32 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "fa6b9042556cef5b": "Off",
+  "babcca0971ae9c70": "Skill proposals",
+  "be4a915c153bd15b": "Propose skills from busy sessions",
+  "d1bf7a09ad2f6420": "When a session in a project you turn on here used tools a lot and touched no credential files, the decision model may draft a reusable skill. Drafts are redacted, and ones with risky commands are dropped. Nothing is written until you approve it. Skills CMDeck wrote that go unused for 30 days move to an archive you can restore from.",
+  "2795f5bcee658f82": "Skill proposals for {project}",
+  "a4c854d14dd22bf6": "Skill folder",
+  "1a70d685b50af7b7": "Approve",
+  "5cedbd52e8ebc53d": "Reject",
+  "af19dc240f6c6b7d": "Approving writes {file} into {folder}.",
+  "92faf2aa2ad606a5": "Replace it (the old skill moves to the archive)",
+  "81ea758903beacaa": "Archived. Restore puts it back in {folder}.",
+  "62317297367b161c": "Installed in {folder}.",
+  "15522bbf0a890f8f": "Restore",
+  "4d5056c19db42458": "Archive",
+  "43b5c2287f70d820": "Show SKILL.md",
+  "0af2e78d7b4f2c52": [
+    "Last used",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "81c14e43db86c65e": "Add the Auto-Improvement workflow",
+  "3240d8b6576101e5": "Could not add the Auto-Improvement workflow"
 }
