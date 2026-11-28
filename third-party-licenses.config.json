@@ -3,6 +3,21 @@
     {
       "bundles": ["desktop", "web"],
       "license": "Apache-2.0",
+      "name": "Kiro Crew skill detection prompt, eligibility rules and script validator (skill proposals)",
+      "sourceUrl": "https://github.com/kirodotdev/KiroCrew/blob/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/history_consolidation_skills.py",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved."],
+          "preamble": [
+            "Ported to TypeScript for CMDeck's skill proposals (apps/server/src/fork/skillProposals/prompt.ts and eligibility.ts) from the skill detection prompt and recurrence test, _SENSITIVE_TOOL_PATTERNS and the auto_min_tool_calls default in history_consolidation_skills.py and config/memory_sections.py, and the destructive, network and credential patterns of skills_script_validator.py. Changes: no separate script files or skill refinement; the session is fenced as data and the reply is a JSON object; a candidate whose text fails a check is dropped whole; the patterns cover POSIX shells and PowerShell instead of Python's syntax tree; path checks reuse CMDeck's knowledge library secret list."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
       "name": "Kiro Crew messaging approval and polling rules (Telegram)",
       "sourceUrl": "https://github.com/kirodotdev/KiroCrew/tree/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew",
       "generatedNotices": [

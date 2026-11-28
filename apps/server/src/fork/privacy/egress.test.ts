@@ -77,6 +77,8 @@ import { annotateApproval } from "../decisions/points/riskAnnotation.ts";
 import { decideWake } from "../decisions/points/wakeSuppression.ts";
 import * as Lessons from "../lessons/Lessons.ts";
 import * as LessonsTestkit from "../lessons/lessons.testkit.ts";
+import * as SkillProposals from "../skillProposals/SkillProposals.ts";
+import * as SkillProposalsTestkit from "../skillProposals/skillProposals.testkit.ts";
 import * as UsageAlerts from "../usageAlerts/UsageAlerts.ts";
 import { claudeAtPercent, layerUsageAlertsTest } from "../usageAlerts/usageAlerts.testkit.ts";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -862,6 +864,35 @@ it.effect("lessons subscribe to nothing and call no model until a project opts i
     yield* TestClock.adjust("1 millis");
     expect(subscriptions).toBe(2);
   }).pipe(Effect.provide(world.layer));
+});
+
+it.effect("skill proposals subscribe to nothing and call no model until a project opts in", () => {
+  let subscriptions = 0;
+  const hub = Layer.mock(MilestoneHub.MilestoneHub)({
+    subscribe: () =>
+      Effect.sync(() => {
+        subscriptions += 1;
+        return Stream.never;
+      }),
+  });
+  const world = SkillProposalsTestkit.makeWorld();
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped({ prefix: "egress-skills-home-" });
+    yield* Effect.gen(function* () {
+      const skills = yield* SkillProposals.SkillProposals;
+      yield* TestClock.adjust("40 days");
+      expect(yield* skills.propose(SkillProposalsTestkit.thread.id)).toBe(0);
+      expect(subscriptions).toBe(0);
+      expect(world.state.prompts).toEqual([]);
+      // Nothing is written to a harness folder without an approval.
+      expect(yield* fs.readDirectory(home)).toEqual([]);
+
+      yield* skills.setProject({ projectId: SkillProposalsTestkit.project, source: "local" });
+      yield* TestClock.adjust("1 millis");
+      expect(subscriptions).toBe(1);
+    }).pipe(Effect.provide(world.layer(home, hub)));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 });
 
 it.effect("the container sandbox, unused, runs no container CLI and waits on nothing", () =>
