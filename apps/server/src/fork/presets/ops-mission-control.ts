@@ -131,7 +131,8 @@ const VOLATILE = [
 const shapeOf = (value) => {
   let shape = String(value ?? "").trim().toLowerCase();
   for (const pattern of VOLATILE) shape = shape.replace(pattern, "#");
-  return shape.replace(/[^a-z0-9#]+/g, " ").trim();
+  // Letters of every script, so titles not in Latin letters keep their identity.
+  return shape.replace(/[^\p{L}\p{N}#]+/gu, " ").trim();
 };
 
 /** The sender's fingerprint when it gives one, otherwise the shape of the title and resource. */
@@ -422,14 +423,35 @@ const incidentEntry = (key) => store.entry(INCIDENTS + key, Incident);
  */
 const markAsking = (incident, runId, asking) =>
   Effect.gen(function* () {
-    let state = { source: incident.signal.source, resolvedBySource: false, count: 1, signals: [] };
+    let state = stateOf(incident, undefined);
     yield* incidentEntry(incident.key).update((current) => {
       if (Option.isNone(current) || current.value.generation !== incident.generation) return Option.getOrUndefined(current);
       const record = current.value;
-      state = { source: incident.signal.source, resolvedBySource: record.resolvedBySource, count: record.count, signals: record.signals };
+      state = stateOf(incident, record);
       return { ...record, runId, asking };
     });
     return state;
+  });
+
+/** What the run knows of its incident record; another generation's record tells it nothing. */
+const stateOf = (incident, record) =>
+  record === undefined || record.generation !== incident.generation
+    ? { source: incident.signal.source, resolvedBySource: false, count: 1, signals: [] }
+    : { source: incident.signal.source, resolvedBySource: record.resolvedBySource, count: record.count, signals: record.signals };
+
+/** The record as it is now, for inside a step: signals keep coming while a question waits. */
+const readState = (incident) =>
+  Effect.map(incidentEntry(incident.key).get, (found) => stateOf(incident, Option.getOrUndefined(found)));
+
+/** Marks this generation resolved, once, however its run ends; a later generation is left alone. */
+const closeIncident = (incident) =>
+  Effect.gen(function* () {
+    const at = yield* nowIso;
+    return yield* incidentEntry(incident.key).update((current) =>
+      Option.isSome(current) && current.value.generation === incident.generation && current.value.status === "open"
+        ? { ...current.value, status: "resolved", asking: null, resolvedAt: at }
+        : Option.getOrUndefined(current),
+    );
   });
 
 /** One incident: its own run and its own agent thread, from the first signal until it is resolved. */
@@ -445,6 +467,8 @@ const incident = workflow(
       previous: Schema.NullOr(Previous),
     }),
     asks: { incident: "Open incident", remediation: "Approve a remediation" },
+    // A cancelled run never reaches its last step: left open, its record would swallow every later signal.
+    onEnd: (payload) => closeIncident(payload),
   },
   Effect.fn(function* (payload, run) {
     const { settings } = payload;
@@ -519,27 +543,20 @@ const incident = workflow(
       } else if (choice === "deny") {
         event = { type: "declined", command: proposal.command, reason: answer.value.reason ?? "" };
       }
+      const latest = yield* step("latest-" + n, { returns: State }, readState(payload));
       const next = yield* agent("look-" + n, {
         thread,
-        brief: followUpBrief(payload, state, seen, event),
+        brief: followUpBrief(payload, latest, seen, event),
         returns: Finding,
       });
       finding = next.value;
-      seen = state.count;
+      seen = latest.count;
     }
 
     const closed = yield* step(
       "resolved",
       { returns: Schema.Number },
-      Effect.gen(function* () {
-        const at = yield* nowIso;
-        const after = yield* incidentEntry(payload.key).update((current) =>
-          Option.isSome(current) && current.value.generation === payload.generation
-            ? { ...current.value, status: "resolved", asking: null, resolvedAt: at }
-            : Option.getOrUndefined(current),
-        );
-        return Option.isSome(after) ? after.value.count : seen;
-      }),
+      Effect.map(closeIncident(payload), (after) => (Option.isSome(after) ? after.value.count : seen)),
     );
     yield* title("Resolved: " + name);
     return { key: payload.key, generation: payload.generation, thread: thread.threadId, signals: closed, resolvedBy, remediations: ran };
