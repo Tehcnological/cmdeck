@@ -13816,5 +13816,7 @@
   "d2a990b83fc6b19d": "Identifiants de membre Slack autorisés",
   "33714465052a955b": "Identifiants d’organisation Enterprise Grid (uniquement pour les espaces Grid)",
   "4130211718af0542": "Identifiants d’organisation Enterprise Grid autorisés",
-  "6b28e563bc15a332": "Non associé. Envoyez bind au bot pour choisir un fil."
+  "6b28e563bc15a332": "Non associé. Envoyez bind au bot pour choisir un fil.",
+  "1eb69704c5a61796": "Ajouter le workflow Ops Mission Control",
+  "8e23b0e4a215e82c": "Impossible d’ajouter le workflow Ops Mission Control"
 }

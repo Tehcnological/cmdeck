@@ -13830,5 +13830,7 @@
   "d2a990b83fc6b19d": "允许的 Slack 成员 ID",
   "33714465052a955b": "Enterprise Grid 组织 ID（仅适用于 Grid 工作区）",
   "4130211718af0542": "允许的 Enterprise Grid 组织 ID",
-  "6b28e563bc15a332": "未绑定。向机器人发送 bind 来选择线程。"
+  "6b28e563bc15a332": "未绑定。向机器人发送 bind 来选择线程。",
+  "1eb69704c5a61796": "添加 Ops Mission Control 工作流",
+  "8e23b0e4a215e82c": "无法添加 Ops Mission Control 工作流"
 }

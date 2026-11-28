@@ -13811,5 +13811,7 @@
   "d2a990b83fc6b19d": "ID de miembro de Slack permitidos",
   "33714465052a955b": "ID de organización de Enterprise Grid (solo para espacios de trabajo Grid)",
   "4130211718af0542": "ID de organización de Enterprise Grid permitidos",
-  "6b28e563bc15a332": "Sin vincular. Envía bind al bot para elegir un hilo."
+  "6b28e563bc15a332": "Sin vincular. Envía bind al bot para elegir un hilo.",
+  "1eb69704c5a61796": "Añadir el flujo de trabajo Ops Mission Control",
+  "8e23b0e4a215e82c": "No se pudo añadir el flujo de trabajo Ops Mission Control"
 }

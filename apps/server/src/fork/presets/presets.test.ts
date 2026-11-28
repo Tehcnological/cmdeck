@@ -6,6 +6,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -27,6 +28,7 @@ import type { WorkflowRun } from "../../workflows/WorkflowStore.ts";
 import { AUTO_IMPROVEMENT, AUTO_IMPROVEMENT_LIB } from "./auto-improvement.ts";
 import { CODE_REVIEW, CODE_REVIEW_LIB } from "./code-review.ts";
 import { PRESETS, type WorkflowPreset } from "./manifest.ts";
+import { OPS_LIB, OPS_MISSION_CONTROL } from "./ops-mission-control.ts";
 import { RESEARCH_LAB } from "./research-lab.ts";
 import { TASK_RUNNER } from "./task-runner.ts";
 
@@ -1293,4 +1295,365 @@ it.effect("the auto-improvement stops cleanly when its time budget runs out", ()
     // The baseline's checkout is cleaned up too.
     assert.equal(git(repo, "worktree", "list").split("\n").length, 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+interface OpsSignal {
+  readonly source: string;
+  readonly title: string;
+  readonly state: string;
+  readonly resource: string;
+  readonly fingerprint: string;
+  readonly evidence: string;
+}
+interface OpsRecord {
+  readonly generation: number;
+  readonly status: string;
+  readonly count: number;
+  readonly resolvedBySource: boolean;
+}
+interface OpsLib {
+  readonly signalsFrom: (body: unknown, fallbackSource: string) => ReadonlyArray<OpsSignal>;
+  readonly incidentKey: (signal: OpsSignal) => string;
+  readonly decide: (
+    current: unknown,
+    signal: OpsSignal,
+    key: string,
+    opener: string,
+    now: string,
+  ) => {
+    readonly action: string;
+    readonly next: OpsRecord | undefined;
+    readonly previous: { readonly generation: number } | null;
+  };
+  readonly codeBlock: (text: string) => string;
+  readonly freshSignals: (
+    state: {
+      readonly source: string;
+      readonly count: number;
+      readonly signals: ReadonlyArray<unknown>;
+    },
+    seen: number,
+  ) => ReadonlyArray<string>;
+}
+
+/** The ops preset's own rules, loaded from the text that ships. */
+const opsLib = Effect.fnUntraced(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ops-" });
+  const file = path.join(directory, "lib.mjs");
+  yield* fileSystem.writeFileString(
+    file,
+    `${OPS_LIB}\nexport { signalsFrom, incidentKey, decide, codeBlock, freshSignals };\n`,
+  );
+  return yield* Effect.promise(() => import(NodeURL.pathToFileURL(file).href) as Promise<OpsLib>);
+});
+
+it.effect("ops mission control reads signals, keys incidents and coalesces by its rule", () =>
+  Effect.gen(function* () {
+    const lib = yield* opsLib();
+    // An Alertmanager body is one signal per alert; an entry with no title is dropped alone.
+    const alerts = lib.signalsFrom(
+      {
+        status: "firing",
+        commonLabels: { alertname: "DiskFull" },
+        alerts: [
+          { status: "firing", labels: { instance: "db-1" }, fingerprint: "abc" },
+          { status: "resolved", labels: { instance: "db-2" } },
+          "not an alert",
+        ],
+      },
+      "webhook",
+    );
+    assert.deepStrictEqual(
+      alerts.map(({ source, title, state, resource, fingerprint }) => ({
+        source,
+        title,
+        state,
+        resource,
+        fingerprint,
+      })),
+      [
+        {
+          source: "alertmanager",
+          title: "DiskFull",
+          state: "firing",
+          resource: "db-1",
+          fingerprint: "abc",
+        },
+        {
+          source: "alertmanager",
+          title: "DiskFull",
+          state: "ok",
+          resource: "db-2",
+          fingerprint: "DiskFull:db-2",
+        },
+      ],
+    );
+    assert.deepStrictEqual(lib.signalsFrom({ summary: "" }, "webhook"), []);
+    assert.deepStrictEqual(lib.signalsFrom("text", "webhook"), []);
+
+    // Without a fingerprint, times and counts do not split one failure into two incidents.
+    const [first] = lib.signalsFrom(
+      { source: "Grafana", title: "Disk 91% full at 10:02", resource: "db-1" },
+      "x",
+    );
+    const [later] = lib.signalsFrom(
+      { source: "grafana", title: "Disk 97% full at 11:40", resource: "db-1" },
+      "x",
+    );
+    const [other] = lib.signalsFrom(
+      { source: "pagerduty", title: "Disk 97% full at 11:40", resource: "db-1" },
+      "x",
+    );
+    assert.equal(lib.incidentKey(first!), lib.incidentKey(later!));
+    assert.notEqual(lib.incidentKey(first!), lib.incidentKey(other!));
+    const [named] = lib.signalsFrom({ title: "Anything", fingerprint: "F-1" }, "hook");
+    assert.equal(lib.incidentKey(named!), "hook:id:F-1");
+
+    const now = "2026-11-28T00:00:00.000Z";
+    const firing = first!;
+    const ok = { ...firing, state: "ok" };
+    const opened = lib.decide(undefined, firing, "k", "run-a/0", now);
+    assert.equal(opened.action, "opened");
+    assert.equal(opened.next?.generation, 1);
+    const coalesced = lib.decide(opened.next, firing, "k", "run-b/0", now);
+    assert.equal(coalesced.action, "coalesced");
+    assert.equal(coalesced.next?.count, 2);
+    // A replay of the signal that opened it opens nothing new and counts nothing.
+    const replay = lib.decide(coalesced.next, firing, "k", "run-a/0", now);
+    assert.equal(replay.action, "opened");
+    assert.equal(replay.next?.count, 2);
+    const resolved = lib.decide(coalesced.next, ok, "k", "run-c/0", now);
+    assert.equal(resolved.action, "resolved");
+    assert.isTrue(resolved.next?.resolvedBySource);
+    // Firing again before the run closes it keeps the incident open.
+    const refired = lib.decide(resolved.next, firing, "k", "run-f/0", now);
+    assert.equal(refired.action, "coalesced");
+    assert.isFalse(refired.next?.resolvedBySource);
+    // An ok or unknown signal never opens an incident.
+    assert.equal(lib.decide(undefined, ok, "k", "run-d/0", now).action, "ignored");
+    assert.equal(
+      lib.decide(undefined, { ...firing, state: "unknown" }, "k", "x", now).action,
+      "ignored",
+    );
+    // A firing signal after resolution opens the next generation, linked to the last.
+    const closed = { ...resolved.next!, status: "resolved" };
+    const reopened = lib.decide(closed, firing, "k", "run-e/0", now);
+    assert.equal(reopened.action, "opened");
+    assert.equal(reopened.next?.generation, 2);
+    assert.equal(reopened.previous?.generation, 1);
+
+    assert.equal(lib.codeBlock("a ~~~~ b"), "~~~~~\na ~~~~ b\n~~~~~");
+
+    // Only signals the agent has not seen reach a later look, the newest few of them.
+    const kept = ["a", "b", "c", "d", "e"].map((title) => ({
+      at: now,
+      title,
+      state: "firing",
+      evidence: title,
+    }));
+    assert.deepStrictEqual(lib.freshSignals({ source: "grafana", count: 3, signals: kept }, 3), [
+      "No new signals came in since you last looked.",
+    ]);
+    const two = lib.freshSignals({ source: "grafana", count: 7, signals: kept }, 5);
+    assert.equal(two.length, 3);
+    assert.include(two[1], "Title: d");
+    assert.include(
+      lib.freshSignals({ source: "grafana", count: 9, signals: kept }, 1)[0],
+      "the last 5",
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const OPS_CONFIG = "ops-mission-control/config";
+const over = (run: WorkflowRun) =>
+  ["completed", "stopped", "skipped", "paused"].includes(run.status);
+const hookRequest = (body: unknown) => ({
+  method: "POST",
+  headers: {},
+  query: "",
+  body: JSON.stringify(body),
+});
+/** The incident run the intake run started for its first signal. */
+const openedIncident = (workflows: Workflows.Workflows["Service"], intake: string) =>
+  Effect.map(
+    workflows.get(intake),
+    ({ steps }) => steps.find((step) => step.name === "open-0")?.result as string,
+  );
+
+it.effect(
+  "ops mission control coalesces concurrent signals into one incident thread, fences its evidence, and resolves from its source",
+  () =>
+    Effect.gen(function* () {
+      const release = yield* Deferred.make<void>();
+      const { directory, turns, boot } = yield* presetServer(OPS_MISSION_CONTROL, (turn) =>
+        Effect.as(stepOf(turn) === "investigate" ? Deferred.await(release) : Effect.void, {
+          // Observe mode: a proposed command is never offered, let alone run.
+          output: {
+            summary: "Disk is full on db-1.",
+            remediation: { command: "rm -rf /", why: "x" },
+          },
+        }),
+      );
+      const evidence = `${injected("evidence")}\n${"x".repeat(60_000)}`;
+      const signal = { source: "grafana", title: "Disk 91% full on db-1", evidence };
+
+      yield* boot((workflows) =>
+        Effect.gen(function* () {
+          yield* workflows.storeSet(OPS_CONFIG, { project: directory });
+          const [a, b] = yield* Effect.all(
+            [
+              workflows.start("ops-mission-control", signal, { idempotencyKey: "s1" }),
+              workflows.start(
+                "ops-mission-control",
+                { ...signal, title: "Disk 95% full on db-1" },
+                { idempotencyKey: "s2" },
+              ),
+            ],
+            { concurrency: 2 },
+          );
+          const intakes = [
+            yield* workflows.waitFor(a.runId, over),
+            yield* workflows.waitFor(b.runId, over),
+          ];
+          assert.deepStrictEqual(intakes.map((run) => run.status).toSorted(), [
+            "completed",
+            "skipped",
+          ]);
+          const opener = intakes.find((run) => run.status === "completed")!;
+          assert.include(opener.title, "Incident opened: Disk");
+          yield* Deferred.succeed(release, undefined);
+
+          const incidentRun = yield* openedIncident(workflows, opener.runId);
+          yield* workflows.waitFor(incidentRun, askedAt("incident-1"));
+          const asked = (yield* workflows.questions).filter((q) => q.runId === incidentRun);
+          assert.deepStrictEqual(
+            asked.map((q) => [q.name, q.kind]),
+            [["incident-1", "incident"]],
+          );
+          assert.include(JSON.stringify(asked[0]?.request), "(2 signals)");
+          assert.include(bodyOf(asked[0]?.request), "Disk is full on db-1.");
+          assert.equal((yield* workflows.list({ tag: "incident" })).length, 1);
+
+          const investigate = turns.filter((turn) => stepOf(turn) === "investigate");
+          assert.equal(investigate.length, 1);
+          // Explicit modes from the owner's settings, never the server's broader default.
+          assert.equal(investigate[0]?.launch?.runtimeMode, "approval-required");
+          assert.equal(investigate[0]?.launch?.interactionMode, "default");
+          const prompt = investigate[0]?.prompt ?? "";
+          assert.isAtMost(prompt.length, 40_000);
+          assert.include(prompt, "<UNTRUSTED_DATA>");
+          assertDefused(prompt, ["evidence"]);
+
+          // The source says it is over: its sender's settings are ignored, and the question is answered.
+          const ok = yield* workflows.start(
+            "ops-mission-control",
+            hookRequest({ source: "grafana", title: "Disk 97% full on db-1", status: "resolved" }),
+            { idempotencyKey: "s3" },
+          );
+          assert.equal((yield* workflows.waitFor(ok.runId, over)).status, "skipped");
+          const done = yield* workflows.waitFor(incidentRun, ended);
+          assert.equal(done.status, "completed");
+          assert.equal(done.title, "Resolved: Disk 91% full on db-1");
+          assert.deepInclude(done.result as object, {
+            resolvedBy: "The source reported it resolved.",
+            signals: 3,
+            remediations: [],
+          });
+
+          // It fires again: a new incident with its own thread, pointing at the last one.
+          const again = yield* workflows.start(
+            "ops-mission-control",
+            hookRequest({
+              source: "grafana",
+              title: "Disk 99% full on db-1",
+              runtimeMode: "full-access",
+              project: "/elsewhere",
+            }),
+            { idempotencyKey: "s4" },
+          );
+          assert.equal((yield* workflows.waitFor(again.runId, over)).status, "completed");
+          const second = yield* openedIncident(workflows, again.runId);
+          assert.notEqual(second, incidentRun);
+          yield* workflows.waitFor(second, askedAt("incident-1"));
+          assert.equal((yield* workflows.list({ tag: "incident" })).length, 2);
+        }),
+      );
+      const investigations = turns.filter((turn) => stepOf(turn) === "investigate");
+      assert.equal(investigations.length, 2);
+      assert.equal(investigations[1]?.launch?.runtimeMode, "approval-required");
+      assert.include(investigations[1]?.prompt, `thread-${investigations[0]?.key}`);
+      // The sender's project is evidence, never where the agent works.
+      assert.equal(investigations[1]?.project, directory);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "ops mission control runs a proposed fix only after a person approves exactly that command",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const command = `node -e "require('fs').writeFileSync('fixed.txt', 'ok')"`;
+      const { directory, turns, boot } = yield* presetServer(OPS_MISSION_CONTROL, (turn) =>
+        Effect.succeed({
+          output:
+            stepOf(turn) === "look-2"
+              ? { summary: "Fixed.", remediation: null }
+              : {
+                  summary: "Old logs filled the disk.",
+                  remediation: { command, why: "Frees space." },
+                },
+        }),
+      );
+      const marker = path.join(directory, "fixed.txt");
+
+      const done = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          yield* workflows.storeSet(OPS_CONFIG, { project: directory, autonomy: "propose" });
+          const intake = yield* workflows.start(
+            "ops-mission-control",
+            { source: "grafana", title: "Disk full on db-1" },
+            { idempotencyKey: "fix" },
+          );
+          yield* workflows.waitFor(intake.runId, over);
+          const incidentRun = yield* openedIncident(workflows, intake.runId);
+
+          yield* workflows.waitFor(incidentRun, askedAt("remediation-1"));
+          const [proposed] = (yield* workflows.questions).filter((q) => q.runId === incidentRun);
+          assert.equal(proposed?.kind, "remediation");
+          // Clients show only data.body: it holds exactly the command that would run.
+          assert.include(bodyOf(proposed?.request), `~~~~\n${command}\n~~~~`);
+          yield* workflows.answer(incidentRun, "remediation-1", {
+            choice: "deny",
+            reason: "Not now.",
+          });
+
+          yield* workflows.waitFor(incidentRun, askedAt("remediation-2"));
+          assert.isFalse(yield* fileSystem.exists(marker));
+          yield* workflows.answer(incidentRun, "remediation-2", { choice: "approve" });
+
+          yield* workflows.waitFor(incidentRun, askedAt("incident-3"));
+          assert.equal(yield* fileSystem.readFileString(marker), "ok");
+          yield* workflows.answer(incidentRun, "incident-3", { choice: "resolve" });
+          return yield* workflows.waitFor(incidentRun, ended);
+        }),
+      );
+      assert.equal(done.status, "completed");
+      assert.deepInclude(done.result as object, { resolvedBy: "A person resolved it." });
+      const ran = (
+        done.result as { remediations: ReadonlyArray<{ command: string; passed: boolean }> }
+      ).remediations;
+      assert.deepStrictEqual(
+        ran.map(({ command: ranCommand, passed }) => ({ ranCommand, passed })),
+        [{ ranCommand: command, passed: true }],
+      );
+      const byStep = new Map(turns.map((turn) => [stepOf(turn), turn]));
+      assert.include(byStep.get("look-1")?.prompt, "declined");
+      assert.include(byStep.get("look-2")?.prompt, "exited with code 0");
+      // Follow-ups continue the incident's one thread.
+      assert.equal(byStep.get("look-1")?.thread, `thread-${byStep.get("investigate")?.key}`);
+      assert.equal(byStep.get("look-2")?.thread, `thread-${byStep.get("investigate")?.key}`);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

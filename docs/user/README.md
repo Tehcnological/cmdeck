@@ -83,6 +83,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Research Lab](./research-lab.md) — A ready-made workflow that researches a question in parallel cycles and writes a report.
 - [Code Review](./code-review.md) — A ready-made workflow that reviews pull requests with another model and drafts the review for you to post.
 - [Auto-Improvement](./auto-improvement.md) - A ready-made workflow that improves a number your project prints, keeps only changes that beat the noise, and drafts a pull request you approve.
+- [Ops Mission Control](./ops-mission-control.md) - A ready-made workflow that turns alerts into incidents, one investigating agent thread each, with fixes that run only after you approve them.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [Bots](./bots.md) — Persistent agents with a pinned thread, standing instructions, private memory, and schedules.
 - [Slack](./slack.md) — Drive a thread and answer its approvals from a Slack direct message, over Socket Mode with an allowlist.

@@ -265,6 +265,8 @@ const describe = (event: MilestoneEvent, threadTitle: string | null) => {
     case "workflow.run_paused":
       return { title: "Workflow paused", body: `${event.runTitle}: ${event.reason}` };
     case "workflow.run_ended":
+      // A skipped run was not its workflow's to do, such as a signal counted into an open incident.
+      if (event.outcome === "skipped") return undefined;
       return {
         title: `Workflow ${event.outcome}`,
         body: event.detail === null ? event.runTitle : `${event.runTitle}: ${event.detail}`,

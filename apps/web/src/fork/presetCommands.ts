@@ -4,7 +4,7 @@ import { CMDECK_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import { useGT } from "gt-react";
-import { FlaskConicalIcon, ListChecksIcon, TrendingUpIcon } from "lucide-react";
+import { FlaskConicalIcon, ListChecksIcon, SirenIcon, TrendingUpIcon } from "lucide-react";
 import { createElement } from "react";
 
 import { type CommandPaletteActionItem, ITEM_ICON_CLASS } from "../components/CommandPalette.logic";
@@ -103,6 +103,13 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
         "optimize",
         "autoresearch",
       ],
+    }),
+    presetRow(environmentId, {
+      id: "ops-mission-control",
+      title: gt("Add the Ops Mission Control workflow"),
+      failure: gt("Could not add the Ops Mission Control workflow"),
+      icon: SirenIcon,
+      searchTerms: ["ops mission control", "incident", "alert", "on call", "webhook", "monitoring"],
     }),
   ];
 }

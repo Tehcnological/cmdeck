@@ -13823,5 +13823,7 @@
   "d2a990b83fc6b19d": "Tillåtna Slack-medlems-id",
   "33714465052a955b": "Enterprise Grid-organisations-id (bara för Grid-arbetsytor)",
   "4130211718af0542": "Tillåtna Enterprise Grid-organisations-id",
-  "6b28e563bc15a332": "Inte kopplad. Skicka bind till boten för att välja en tråd."
+  "6b28e563bc15a332": "Inte kopplad. Skicka bind till boten för att välja en tråd.",
+  "1eb69704c5a61796": "Lägg till arbetsflödet Ops Mission Control",
+  "8e23b0e4a215e82c": "Det gick inte att lägga till arbetsflödet Ops Mission Control"
 }

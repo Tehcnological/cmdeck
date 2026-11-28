@@ -150,6 +150,21 @@
     {
       "bundles": ["desktop"],
       "license": "Apache-2.0",
+      "name": "KiroCrew Ops Mission Control signal reading and incident fingerprint (Ops Mission Control preset)",
+      "sourceUrl": "https://github.com/kirodotdev/KiroCrew/tree/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/apps/builtins/ops_mission_control/backend",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved."],
+          "preamble": [
+            "Ported to a CMDeck workflow preset (apps/server/src/fork/presets/ops-mission-control.ts). Changes: the webhook provider's flat and Alertmanager body readers, label caps and normalize_state, and the fingerprint's volatile-pattern shape translated from Python to workflow JavaScript; the readable shape is kept as the incident key instead of its hash, there are no vendor pollers, rotation or ledger, and each incident is one workflow run with one agent thread whose remediation runs only after a person approves the exact command."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop"],
+      "license": "Apache-2.0",
       "name": "KiroCrew Code Review Sage risk rules and review rules (Code Review preset)",
       "sourceUrl": "https://github.com/kirodotdev/KiroCrew/tree/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/apps/builtins/code_review_sage",
       "generatedNotices": [

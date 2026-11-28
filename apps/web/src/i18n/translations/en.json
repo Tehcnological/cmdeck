@@ -13825,5 +13825,7 @@
   "d2a990b83fc6b19d": "Allowed Slack member ids",
   "33714465052a955b": "Enterprise Grid organization ids (only for Grid workspaces)",
   "4130211718af0542": "Allowed Enterprise Grid organization ids",
-  "6b28e563bc15a332": "Not bound. Send bind to the bot to choose a thread."
+  "6b28e563bc15a332": "Not bound. Send bind to the bot to choose a thread.",
+  "1eb69704c5a61796": "Add the Ops Mission Control workflow",
+  "8e23b0e4a215e82c": "Could not add the Ops Mission Control workflow"
 }

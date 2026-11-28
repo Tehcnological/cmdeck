@@ -13816,5 +13816,7 @@
   "d2a990b83fc6b19d": "Zugelassene Slack-Mitglieds-IDs",
   "33714465052a955b": "Enterprise-Grid-Organisations-IDs (nur für Grid-Workspaces)",
   "4130211718af0542": "Zugelassene Enterprise-Grid-Organisations-IDs",
-  "6b28e563bc15a332": "Nicht verknüpft. Sende dem Bot bind, um einen Thread zu wählen."
+  "6b28e563bc15a332": "Nicht verknüpft. Sende dem Bot bind, um einen Thread zu wählen.",
+  "1eb69704c5a61796": "Ops-Mission-Control-Workflow hinzufügen",
+  "8e23b0e4a215e82c": "Ops-Mission-Control-Workflow konnte nicht hinzugefügt werden"
 }

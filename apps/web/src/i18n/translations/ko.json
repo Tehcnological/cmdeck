@@ -13752,5 +13752,7 @@
   "d2a990b83fc6b19d": "허용된 Slack 멤버 ID",
   "33714465052a955b": "Enterprise Grid 조직 ID(Grid 워크스페이스에만 해당)",
   "4130211718af0542": "허용된 Enterprise Grid 조직 ID",
-  "6b28e563bc15a332": "연결되지 않았습니다. 봇에게 bind를 보내 스레드를 선택하세요."
+  "6b28e563bc15a332": "연결되지 않았습니다. 봇에게 bind를 보내 스레드를 선택하세요.",
+  "1eb69704c5a61796": "Ops Mission Control 워크플로 추가",
+  "8e23b0e4a215e82c": "Ops Mission Control 워크플로를 추가할 수 없습니다"
 }

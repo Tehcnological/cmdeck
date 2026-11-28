@@ -13752,5 +13752,7 @@
   "d2a990b83fc6b19d": "許可する Slack メンバー ID",
   "33714465052a955b": "Enterprise Grid の組織 ID (Grid ワークスペースの場合のみ)",
   "4130211718af0542": "許可する Enterprise Grid の組織 ID",
-  "6b28e563bc15a332": "未連携です。ボットに bind を送ってスレッドを選んでください。"
+  "6b28e563bc15a332": "未連携です。ボットに bind を送ってスレッドを選んでください。",
+  "1eb69704c5a61796": "Ops Mission Control ワークフローを追加",
+  "8e23b0e4a215e82c": "Ops Mission Control ワークフローを追加できませんでした"
 }
