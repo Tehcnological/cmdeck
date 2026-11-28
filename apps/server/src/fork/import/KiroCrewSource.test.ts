@@ -7,10 +7,12 @@ import * as NodeZlib from "node:zlib";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { ScheduledTaskSchedule } from "@t3tools/contracts";
 import * as NetService from "@t3tools/shared/Net";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
@@ -90,6 +92,8 @@ const memoryDb = (dir: string) => {
   db.close();
   return NodeFS.readFileSync(file);
 };
+
+const decodeSchedule = Schema.decodeUnknownSync(Schema.fromJsonString(ScheduledTaskSchedule));
 
 const jsonl = (rows: ReadonlyArray<unknown>) => rows.map((row) => JSON.stringify(row)).join("\n");
 
@@ -188,6 +192,18 @@ const exportZip = (dir: string) =>
       ["webhooks/tokens.json", "{}"],
     ].map(([name, data]) => ({ name: `${PREFIX}/${name}`, data: data as Buffer | string })),
   );
+
+/** A Kiro data folder read in place, as on a machine where Kiro Crew is installed. */
+const liveHome = (root: string, files: Readonly<Record<string, string>>) => {
+  const home = NodePath.join(root, "kiro-home");
+  NodeFS.mkdirSync(home, { recursive: true });
+  for (const [name, data] of Object.entries(files)) {
+    const file = NodePath.join(home, name);
+    NodeFS.mkdirSync(NodePath.dirname(file), { recursive: true });
+    NodeFS.writeFileSync(file, data);
+  }
+  return home;
+};
 
 const tempRoot = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -453,6 +469,114 @@ it.layer(
       assert.deepEqual(counts(), before);
       const replan = yield* runCli([...args, "--plan"]);
       assert.include(replan, "To add: 0;");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("skips an interval CMDeck cannot store, so the scheduled-task list still decodes", () =>
+    Effect.gen(function* () {
+      const { root, target, workspace, dbPath } = yield* setup;
+      const job = (name: string, everySecs: string) =>
+        `{"id":"${name}","name":"${name}","message":"m","schedule":{"kind":"every","every_secs":${everySecs}}}`;
+      const source = liveHome(root, {
+        "crons.json": `{"jobs":[${job("Fractional", "60.0001")},${job("Huge", "1e309")},${job("Hourly", "3600")}]}`,
+      });
+      const kiro = yield* (yield* Importer.Importer).source("kiro");
+      const result = yield* kiro.run({ source, target, project: workspace, force: false });
+      const byName = new Map(result.plan.items.map((item) => [item.name, item]));
+      for (const name of ["schedule Fractional", "schedule Huge"]) {
+        assert.equal(byName.get(name)?.action, "skip", name);
+        assert.include(byName.get(name)?.reason ?? "", "interval", name);
+      }
+      const rows = query(dbPath, "SELECT title, schedule_json FROM scheduled_tasks");
+      assert.deepEqual(
+        rows.map((row) => row.title),
+        ["Hourly"],
+      );
+      for (const row of rows) decodeSchedule(String(row.schedule_json));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("leaves hidden files in a skill folder behind", () =>
+    Effect.gen(function* () {
+      const { root, target, workspace } = yield* setup;
+      const source = liveHome(root, {
+        "skills/review/SKILL.md": "---\nname: review\n---\nReview carefully.",
+        "skills/review/notes.md": "notes",
+        "skills/review/.env": "LOCAL_TOKEN=raw-env-value-7f3a",
+        "skills/review/scripts/.local_secret": "raw-local-secret-9c1d",
+      });
+      const kiro = yield* (yield* Importer.Importer).source("kiro");
+      yield* kiro.run({ source, target, project: workspace, force: false });
+      const skill = NodePath.join(target, "imports", "kiro-crew", "skills", "review");
+      assert.isTrue(NodeFS.existsSync(NodePath.join(skill, "notes.md")));
+      assert.isFalse(NodeFS.existsSync(NodePath.join(skill, ".env")));
+      const copied = allText(skill);
+      assert.notInclude(copied, "raw-env-value-7f3a");
+      assert.notInclude(copied, "raw-local-secret-9c1d");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("writes a chat and its memory exclusion together", () =>
+    Effect.gen(function* () {
+      const { root, target, workspace, dbPath } = yield* setup;
+      const source = liveHome(root, {
+        "sessions/chat-1.jsonl": jsonl([
+          { _type: "metadata", title: "Plan the release" },
+          { role: "user", content: "ship it", ts: "2026-11-01T10:00:00Z" },
+        ]),
+      });
+      const failModeWrite = (sql: string) => {
+        const db = new NodeSqlite.DatabaseSync(dbPath);
+        db.exec(sql);
+        db.close();
+      };
+      failModeWrite(`CREATE TRIGGER fail_mode BEFORE INSERT ON thread_memory_mode
+        BEGIN SELECT RAISE(ABORT, 'mode write failed'); END`);
+      const kiro = yield* (yield* Importer.Importer).source("kiro");
+      const input = { source, target, project: workspace, force: false };
+      yield* Effect.flip(kiro.run(input));
+      assert.deepEqual(
+        query(
+          dbPath,
+          "SELECT thread_id FROM orchestration_v2_projection_threads WHERE title = 'Plan the release'",
+        ),
+        [],
+      );
+
+      failModeWrite("DROP TRIGGER fail_mode");
+      yield* kiro.run(input);
+      assert.deepEqual(
+        query(
+          dbPath,
+          `SELECT mode FROM thread_memory_mode JOIN orchestration_v2_projection_threads USING (thread_id)
+           WHERE title = 'Plan the release'`,
+        ),
+        [{ mode: "temporary" }],
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("reads a consistent snapshot of a live memory.db while Kiro holds it open", () =>
+    Effect.gen(function* () {
+      const { root, target } = yield* setup;
+      const source = liveHome(root, {});
+      // Kiro keeps memory.db open in WAL mode; the fact below is still only in the -wal file.
+      const kiroDb = new NodeSqlite.DatabaseSync(NodePath.join(source, "memory.db"));
+      yield* Effect.addFinalizer(() => Effect.sync(() => kiroDb.close()));
+      kiroDb.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0");
+      kiroDb.exec(`CREATE TABLE semantic_memory (key TEXT PRIMARY KEY, value_json TEXT NOT NULL,
+        is_deleted INTEGER DEFAULT 0)`);
+      kiroDb.prepare("INSERT INTO semantic_memory VALUES ('editor', ?, 0)").run('"Helix"');
+      kiroDb.exec("BEGIN IMMEDIATE");
+      kiroDb.prepare("INSERT INTO semantic_memory VALUES ('uncommitted', ?, 0)").run('"no"');
+
+      const kiro = yield* (yield* Importer.Importer).source("kiro");
+      const plan = yield* kiro.plan({ source, target });
+      const names = plan.items.map((item) => item.name);
+      assert.include(names, "fact editor");
+      assert.notInclude(names, "fact uncommitted");
+      assert.notInclude(names, "memory.db");
+      kiroDb.exec("ROLLBACK");
     }).pipe(Effect.scoped),
   );
 

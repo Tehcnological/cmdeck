@@ -260,18 +260,20 @@ const readMemory = (root: string, scratch: string): Array<KiroRecord | Skip> => 
     out.push({ name: "workspace/memory/history/", reason: "daily summaries; not imported" });
   }
 
-  // Kiro writes memory.db with WAL, so a copy (with its -wal and -shm) is opened, never the original.
+  // Kiro writes memory.db with WAL while it runs. VACUUM INTO from a read-only connection copies
+  // one consistent snapshot; copying the db, -wal and -shm one by one can pair mismatched files.
   const source = NodePath.join(root, "memory.db");
   if (!NodeFS.existsSync(source) || !NodeFS.lstatSync(source).isFile()) return out;
   const copy = NodePath.join(scratch, "memory.db");
-  for (const suffix of ["", "-wal", "-shm"]) {
-    if (NodeFS.existsSync(source + suffix) && NodeFS.lstatSync(source + suffix).isFile()) {
-      NodeFS.copyFileSync(source + suffix, copy + suffix);
-    }
-  }
   let db: NodeSqlite.DatabaseSync | undefined;
   try {
-    db = new NodeSqlite.DatabaseSync(copy);
+    const live = new NodeSqlite.DatabaseSync(source, { readOnly: true, timeout: 5_000 });
+    try {
+      live.prepare("VACUUM INTO ?").run(copy);
+    } finally {
+      live.close();
+    }
+    db = new NodeSqlite.DatabaseSync(copy, { readOnly: true });
     const hasTable = (name: string) =>
       db!.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !==
       undefined;
@@ -377,7 +379,10 @@ const scheduleOf = (job: Record<string, unknown>): ScheduledTaskSchedule | strin
   const schedule = isRecord(job.schedule) ? job.schedule : {};
   const kind = str(schedule.kind);
   if (kind === "every" && typeof schedule.every_secs === "number" && schedule.every_secs > 0) {
-    return { type: "interval", everyMs: Math.max(schedule.every_secs * 1000, MIN_INTERVAL_MS) };
+    const everyMs = Math.max(schedule.every_secs * 1000, MIN_INTERVAL_MS);
+    return Number.isSafeInteger(everyMs)
+      ? { type: "interval", everyMs }
+      : `interval of ${schedule.every_secs} seconds is not a whole number of milliseconds`;
   }
   if (kind === "at" && typeof schedule.at_ts === "number" && Number.isFinite(schedule.at_ts)) {
     return { type: "once", runAt: DateTime.formatIso(DateTime.makeUnsafe(schedule.at_ts * 1000)) };
@@ -966,7 +971,7 @@ const noticeEvent = (threadId: ThreadId, at: string): OrchestrationV2DomainEvent
   };
 };
 
-/** Copies a skill folder's text files, redacted; binary files and links stay behind. */
+/** Copies a skill folder's text files, redacted; hidden and binary files and links stay behind. */
 const copySkill = (from: string, to: string): number => {
   let copied = 0;
   const staging = `${to}.partial`;
@@ -974,10 +979,12 @@ const copySkill = (from: string, to: string): number => {
   const walk = (dir: string, out: string) => {
     NodeFS.mkdirSync(out, { recursive: true });
     for (const entry of listDir(dir)) {
+      // Same rule as an export: hidden names (.env, .local_secret) hold raw secrets redaction misses.
+      if (entry.name.startsWith(".")) continue;
       const source = NodePath.join(dir, entry.name);
       const dest = NodePath.join(out, entry.name);
       if (entry.isDirectory()) {
-        if (!entry.name.startsWith(".")) walk(source, dest);
+        walk(source, dest);
         continue;
       }
       const bytes = NodeFS.readFileSync(source);
@@ -1086,29 +1093,34 @@ const writeRecords = Effect.fn("KiroCrewSource.writeRecords")(function* (input: 
     if (record.type === "thread") {
       const threadId = ThreadId.make(record.id);
       if ((yield* projections.findThread(threadId)) !== null) continue;
-      yield* sink.write({
-        events: [
-          createdEvent(
-            thread({
-              id: threadId,
-              projectId: input.project!.id,
-              title: record.title,
-              model: input.project!.model,
-              createdAt: record.createdAt,
-              updatedAt: record.updatedAt,
-              archivedAt: at,
-              historyOrigin: "v1_import",
-            }),
-          ),
-          noticeEvent(threadId, record.createdAt),
-          ...record.messages.flatMap((message, index) =>
-            messageEvents({ threadId, index, message }),
-          ),
-        ],
-      });
-      // Temporary memory neither reads nor writes, so lessons and memory never learn from it.
-      yield* sql`INSERT INTO thread_memory_mode (thread_id, mode, updated_at)
-        VALUES (${threadId}, 'temporary', ${at}) ON CONFLICT (thread_id) DO NOTHING`;
+      // One transaction: a re-run skips an existing chat, so it must never exist without its mode.
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sink.write({
+            events: [
+              createdEvent(
+                thread({
+                  id: threadId,
+                  projectId: input.project!.id,
+                  title: record.title,
+                  model: input.project!.model,
+                  createdAt: record.createdAt,
+                  updatedAt: record.updatedAt,
+                  archivedAt: at,
+                  historyOrigin: "v1_import",
+                }),
+              ),
+              noticeEvent(threadId, record.createdAt),
+              ...record.messages.flatMap((message, index) =>
+                messageEvents({ threadId, index, message }),
+              ),
+            ],
+          });
+          // Temporary memory neither reads nor writes, so lessons and memory never learn from it.
+          yield* sql`INSERT INTO thread_memory_mode (thread_id, mode, updated_at)
+            VALUES (${threadId}, 'temporary', ${at}) ON CONFLICT (thread_id) DO NOTHING`;
+        }),
+      );
       added += 1;
       continue;
     }
