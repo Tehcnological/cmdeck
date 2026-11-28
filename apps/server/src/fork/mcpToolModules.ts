@@ -8,4 +8,5 @@ export * as monitoring from "./monitoring/mcpTools.ts";
 export * as sandbox from "./sandbox/mcpTools.ts";
 export * as sessionState from "./sessionState/mcpTools.ts";
 export * as skillProposals from "./skillProposals/mcpTools.ts";
+export * as snapshot from "./import/mcpTools.ts";
 export * as workLedger from "./workLedger/mcpTools.ts";
