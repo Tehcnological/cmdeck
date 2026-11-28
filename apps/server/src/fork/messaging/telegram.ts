@@ -105,6 +105,7 @@ const toEvent = (update: typeof Update.Type): InboundEvent | null => {
       actionId: query.id,
       chatId: String(query.message.chat.id),
       senderId: String(query.from.id),
+      isPrivate: query.message.chat.type === "private",
       messageId: String(query.message.message_id),
       data: query.data,
     };
@@ -173,7 +174,9 @@ export const makeTelegramAdapter = (call: TelegramCall): MessagingAdapter => ({
 /** Telegram's channel module, listed in `notifications/drivers.ts`. Inert until a channel is on. */
 export const driver = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
-  return yield* makeDriver("telegram", (token) => makeTelegramAdapter(httpCall(client, token)));
+  return yield* makeDriver({ kind: "telegram", name: "Telegram", commandPrefix: "/" }, (token) =>
+    makeTelegramAdapter(httpCall(client, token)),
+  );
 });
 
 /** Bot tokens look like `123456:ABC...`; checked before one is stored. */

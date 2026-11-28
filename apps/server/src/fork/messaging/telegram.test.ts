@@ -66,6 +66,7 @@ it.effect("receive turns updates into events, skips malformed ones and advances 
         actionId: "cb-1",
         chatId: "42",
         senderId: "42",
+        isPrivate: true,
         messageId: "5",
         data: "ok:abc",
       },
