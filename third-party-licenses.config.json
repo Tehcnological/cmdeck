@@ -105,6 +105,21 @@
     {
       "bundles": ["desktop"],
       "license": "Apache-2.0",
+      "name": "KiroCrew Auto-Improvement keep rule, noise band and edit allowlist (Auto-Improvement preset)",
+      "sourceUrl": "https://github.com/kirodotdev/KiroCrew/tree/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/apps/builtins/auto_improvement/spine",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved."],
+          "preamble": [
+            "Ported to a CMDeck workflow preset (apps/server/src/fork/presets/auto-improvement.ts). Changes: the keeper's accept predicate, the max(2 sigma, floor) noise band and the gate's allowlist check on the staged diff translated from Python to workflow JavaScript; one candidate per iteration chained on the best commit, medians over seeded runs instead of interleaved A/B, no canary or guardrails, and survivors drafted as one pull request after a person approves."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop"],
+      "license": "Apache-2.0",
       "name": "KiroCrew Code Review Sage risk rules and review rules (Code Review preset)",
       "sourceUrl": "https://github.com/kirodotdev/KiroCrew/tree/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/apps/builtins/code_review_sage",
       "generatedNotices": [

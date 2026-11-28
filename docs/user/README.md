@@ -81,6 +81,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Task Runner](./task-runner.md) — A ready-made workflow that plans, runs, checks and reviews a change task by task.
 - [Research Lab](./research-lab.md) — A ready-made workflow that researches a question in parallel cycles and writes a report.
 - [Code Review](./code-review.md) — A ready-made workflow that reviews pull requests with another model and drafts the review for you to post.
+- [Auto-Improvement](./auto-improvement.md) - A ready-made workflow that improves a number your project prints, keeps only changes that beat the noise, and drafts a pull request you approve.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [Bots](./bots.md) — Persistent agents with a pinned thread, standing instructions, private memory, and schedules.
 - [Telegram](./telegram.md) — Drive a thread and answer its approvals from a Telegram bot, over long polling with an allowlist.
