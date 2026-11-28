@@ -19,3 +19,4 @@ export * from "./lessons.ts";
 export * from "./monitoring.ts";
 export * from "./lanFallback.ts";
 export * from "./skillProposals.ts";
+export * from "./messaging.ts";
