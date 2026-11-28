@@ -149,6 +149,41 @@ it.effect("drops milestones the suppression seam marks quiet", () =>
   ),
 );
 
+const runEnded = (id: string, outcome: "completed" | "skipped"): MilestoneEvent => ({
+  id: MilestoneId.make(`workflow.run_ended:${id}`),
+  occurredAt: "2026-11-28T00:00:00.000Z",
+  projectId: null,
+  threadId: null,
+  parentThreadId: null,
+  actor: { type: "system" },
+  isSubagentChild: false,
+  type: "workflow.run_ended",
+  workflowRunId: id,
+  workflow: "ops-mission-control",
+  runTitle: "Incident opened: Disk full",
+  parentWorkflowRunId: null,
+  outcome,
+  detail: null,
+});
+
+it.effect("does not notify about a skipped workflow run", () =>
+  run(({ sent }) =>
+    Effect.gen(function* () {
+      const notifications = yield* Notifications.Notifications;
+      const hub = yield* MilestoneHub.MilestoneHub;
+      yield* notifications.addChannel({ kind: "fake", name: "Phone" });
+      yield* hub.publish(runEnded("coalesced", "skipped"));
+      yield* hub.publish(runEnded("opened", "completed"));
+      // Milestones are handled in order, so the skipped one was already dropped.
+      expect((yield* Queue.take(sent)).message).toMatchObject({
+        dedupeId: "workflow.run_ended:opened",
+        title: "Workflow completed",
+        body: "Incident opened: Disk full",
+      });
+    }),
+  ),
+);
+
 it.effect("a failing channel retries with backoff and records each failure", () =>
   run(({ sent, failing }) =>
     Effect.gen(function* () {
