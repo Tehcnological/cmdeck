@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationReadScope,
+  AuthTerminalOperateScope,
   clientRpcRequiredScopes,
   CMDECK_WS_METHODS,
   FORK_RPC_READ_SCOPES,
@@ -60,5 +61,16 @@ describe("fork read scopes", () => {
       expect(clientRpcRequiredScopes(method, {})).toEqual([]);
     }
     expect(clientRpcRequiredScopes(CMDECK_WS_METHODS.workLedgerList, {})).toEqual([]);
+  });
+
+  // Tectonic can read any file the server user can, so compiling is a shell-level action.
+  it("compiling LaTeX needs a client that could run a shell", () => {
+    expect(RpcAuthorization.RPC_REQUIRED_SCOPES).toHaveProperty(
+      [CMDECK_WS_METHODS.latexCompile],
+      AuthTerminalOperateScope,
+    );
+    expect(clientRpcRequiredScopes(CMDECK_WS_METHODS.latexCompile, {})).toContain(
+      AuthTerminalOperateScope,
+    );
   });
 });

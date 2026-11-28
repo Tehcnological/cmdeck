@@ -88,6 +88,9 @@ import { layerSandbox, makeHost, makeWorkspace, THREAD } from "../sandbox/sandbo
 import * as Heartbeat from "../monitoring/Heartbeat.ts";
 import { layerHeartbeatTest } from "../monitoring/monitoring.testkit.ts";
 import * as LanFallback from "../lanFallback/LanFallback.ts";
+import { layerLatexTest } from "../latex/latex.testkit.ts";
+import { compilerArgs } from "../latex/latexCommand.ts";
+import { LatexCompiler } from "../latex/LatexCompiler.ts";
 import { layerLanFallbackTest } from "../lanFallback/lanFallback.testkit.ts";
 import * as CloudflareAccess from "../cloudflareAccess/CloudflareAccess.ts";
 
@@ -950,6 +953,21 @@ it.effect("skill proposals subscribe to nothing and call no model until a projec
     }).pipe(Effect.provide(world.layer(home, hub)));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 });
+
+it.effect("LaTeX compile, with no compiler installed, starts no process and never downloads", () =>
+  Effect.gen(function* () {
+    const fake = yield* makeFakeRunner;
+    yield* Effect.gen(function* () {
+      const latex = yield* LatexCompiler;
+      expect(yield* latex.status).toEqual({ compiler: null });
+      const refused = yield* Effect.flip(latex.compile({ cwd: ".", relativePath: "main.tex" }));
+      expect(refused.detail).toContain("No LaTeX compiler");
+      expect(yield* Ref.get(fake.calls)).toEqual([]);
+    }).pipe(Effect.provide(layerLatexTest(fake.runner, "")));
+    // Tectonic fetches missing packages unless told not to; CMDeck always tells it.
+    expect(compilerArgs("tectonic", "main.tex", "out")).toContain("--only-cached");
+  }),
+);
 
 it.effect("the container sandbox, unused, runs no container CLI and waits on nothing", () =>
   Effect.gen(function* () {

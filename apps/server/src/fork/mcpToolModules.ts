@@ -2,6 +2,7 @@
 export * as bots from "./bots/mcpTools.ts";
 export * as checkScripts from "./checkScripts/mcpTools.ts";
 export * as knowledge from "./knowledge/mcpTools.ts";
+export * as latex from "./latex/mcpTools.ts";
 export * as memory from "./memory/mcpTools.ts";
 export * as messagePins from "./messagePins/mcpTools.ts";
 export * as messaging from "./messaging/mcpTools.ts";

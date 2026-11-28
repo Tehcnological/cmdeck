@@ -13834,5 +13834,11 @@
   "b7df38b7d8792d78": "Öppna guiden",
   "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
   "1eb69704c5a61796": "Lägg till arbetsflödet Ops Mission Control",
-  "8e23b0e4a215e82c": "Det gick inte att lägga till arbetsflödet Ops Mission Control"
+  "8e23b0e4a215e82c": "Det gick inte att lägga till arbetsflödet Ops Mission Control",
+  "f3b84591efca3c67": "Det gick inte att kompilera PDF:en",
+  "518b8bf9f23e506e": "Kompilerar PDF",
+  "e448abed30e756e4": "Kompilera PDF",
+  "253af20c4c3b24c7": "Kompileringsfel",
+  "9b48aaa6b8a0d523": "Kompilatorn överskred tidsgränsen och stoppades.",
+  "b3022d572936fdaf": "PDF:en skapades inte."
 }

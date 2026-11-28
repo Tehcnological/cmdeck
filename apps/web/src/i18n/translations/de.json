@@ -13827,5 +13827,11 @@
   "b7df38b7d8792d78": "Leitfaden öffnen",
   "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
   "1eb69704c5a61796": "Ops-Mission-Control-Workflow hinzufügen",
-  "8e23b0e4a215e82c": "Ops-Mission-Control-Workflow konnte nicht hinzugefügt werden"
+  "8e23b0e4a215e82c": "Ops-Mission-Control-Workflow konnte nicht hinzugefügt werden",
+  "f3b84591efca3c67": "PDF konnte nicht kompiliert werden",
+  "518b8bf9f23e506e": "PDF wird kompiliert",
+  "e448abed30e756e4": "PDF kompilieren",
+  "253af20c4c3b24c7": "Kompilierfehler",
+  "9b48aaa6b8a0d523": "Der Compiler hat das Zeitlimit überschritten und wurde gestoppt.",
+  "b3022d572936fdaf": "Das PDF wurde nicht erstellt."
 }

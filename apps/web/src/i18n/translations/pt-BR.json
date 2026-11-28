@@ -13827,5 +13827,11 @@
   "b7df38b7d8792d78": "Abrir guia",
   "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
   "1eb69704c5a61796": "Adicionar o fluxo de trabalho Ops Mission Control",
-  "8e23b0e4a215e82c": "Não foi possível adicionar o fluxo de trabalho Ops Mission Control"
+  "8e23b0e4a215e82c": "Não foi possível adicionar o fluxo de trabalho Ops Mission Control",
+  "f3b84591efca3c67": "Não foi possível compilar o PDF",
+  "518b8bf9f23e506e": "Compilando o PDF",
+  "e448abed30e756e4": "Compilar PDF",
+  "253af20c4c3b24c7": "Erros de compilação",
+  "9b48aaa6b8a0d523": "O compilador excedeu o tempo limite e foi interrompido.",
+  "b3022d572936fdaf": "O PDF não foi gerado."
 }
