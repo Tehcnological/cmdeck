@@ -11,4 +11,12 @@ export const items = [
     to: "/settings/general",
     searchTerms: [msg("telegram bot chat messaging phone approve remote botfather allowlist")],
   },
+  {
+    id: "slack",
+    title: msg("Slack"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("slack socket mode bot chat messaging direct message approve remote allowlist"),
+    ],
+  },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;

@@ -22,6 +22,7 @@ const shared = {
 const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200));
 
 const ChatEntry = Schema.Struct({
+  kind: Schema.String,
   channelId: Schema.String,
   channelName: Schema.String,
   chatId: Schema.String,
@@ -33,7 +34,7 @@ const ChatEntry = Schema.Struct({
 const MessagingChatsTool = Tool.make("messaging_chats", {
   ...shared,
   description:
-    "List the user's chat-app conversations (Telegram) and the thread each one drives. A chat appears once its allowed sender has messaged the bot.",
+    "List the user's chat-app conversations (Telegram, Slack) and the thread each one drives. A chat appears once its allowed sender has messaged the bot.",
   success: Schema.Struct({ chats: Schema.Array(ChatEntry) }),
 })
   .annotate(Tool.Title, "List messaging chats")

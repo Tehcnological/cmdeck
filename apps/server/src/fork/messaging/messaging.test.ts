@@ -19,8 +19,9 @@ import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as AuditLog from "../audit/AuditLog.ts";
 import * as Notifications from "../notifications/Notifications.ts";
 import { ServerSecretStore } from "../secrets/EncryptedSecretStore.ts";
-import { makeDriverWith, type MessagingThreads } from "./driver.ts";
+import { type MessagingApp, makeDriverWith, type MessagingThreads } from "./driver.ts";
 import type { InboundEvent, MessagingAdapter, OutboundMessage } from "./MessagingAdapter.ts";
+import { makeSlackAdapter, type SlackTransport } from "./slack.ts";
 import { MessagingService } from "./MessagingService.ts";
 import * as Messaging from "./MessagingService.ts";
 
@@ -47,6 +48,7 @@ const press = (data: string, senderId = OWNER): InboundEvent => ({
   actionId: `action-${++actions}`,
   chatId: senderId,
   senderId,
+  isPrivate: true,
   messageId: "1",
   data,
 });
@@ -83,6 +85,14 @@ const makeFake = Effect.gen(function* () {
 });
 type Fake = Effect.Success<typeof makeFake>;
 
+const TELEGRAM: MessagingApp = { kind: "telegram", name: "Telegram", commandPrefix: "/" };
+const SLACK: MessagingApp = { kind: "slack", name: "Slack", commandPrefix: "" };
+
+type Connect = (
+  token: string,
+  channel: Notifications.NotificationChannelTarget,
+) => MessagingAdapter;
+
 const run = <A, E>(
   body: (
     fake: Fake,
@@ -95,17 +105,20 @@ const run = <A, E>(
     | SqlClient.SqlClient
     | ServerSecretStore
   >,
+  app: MessagingApp = TELEGRAM,
+  connectWith?: Connect,
 ) =>
   Effect.gen(function* () {
     const fake = yield* makeFake;
     const secrets = new Map<string, Uint8Array>();
     const notifications = Layer.unwrap(
       makeDriverWith(
-        "telegram",
-        (token) => {
-          fake.state.tokens.push(token);
-          return fake.adapter;
-        },
+        app,
+        connectWith ??
+          ((token) => {
+            fake.state.tokens.push(token);
+            return fake.adapter;
+          }),
         fake.threads,
       ).pipe(Effect.map((driver) => Notifications.layerWithDrivers([driver]))),
     );
@@ -316,4 +329,295 @@ it.effect("refuses an empty allowlist, a malformed sender id and a malformed tok
       expect(yield* sql`SELECT channel_id FROM notification_channels`).toEqual([]);
     }),
   ),
+);
+
+// Built from parts so no literal token sits in the source.
+const SLACK_BOT = ["xoxb", "1", "2", "B".repeat(24)].join("-");
+const SLACK_APP = ["xapp", "1", "A1", "C".repeat(40)].join("-");
+const SLACK_OWNER = "U0OWNER";
+const SLACK_DM = "D0OWNER";
+
+/** A Slack workspace: frames queued in `frames` arrive on the socket; Web API posts land in `posts`. */
+const makeSlackFake = (auth: Readonly<Record<string, unknown>> = {}) =>
+  Effect.gen(function* () {
+    const frames = yield* Queue.unbounded<string>();
+    const posts = yield* Queue.unbounded<{
+      readonly method: string;
+      readonly params: Readonly<Record<string, unknown>>;
+    }>();
+    const state = { connects: 0, opens: 0, closes: 0, acks: [] as Array<string> };
+    let ts = 0;
+    const transport: SlackTransport = {
+      call: (method, _token, params) =>
+        Effect.gen(function* () {
+          if (method === "auth.test") return { ok: true, ...auth };
+          if (method === "apps.connections.open") {
+            state.connects += 1;
+            return { ok: true, url: "wss://socket.invalid/link" };
+          }
+          yield* Queue.offer(posts, { method, params });
+          return { ok: true, ts: `100.${++ts}` };
+        }),
+      open: () =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            state.opens += 1;
+            return {
+              pull: Queue.take(frames).pipe(Effect.map((frame) => [frame])),
+              send: (frame: string) => Effect.sync(() => void state.acks.push(frame)),
+            };
+          }),
+          () => Effect.sync(() => void (state.closes += 1)),
+        ),
+    };
+    const connectWith: Connect = (secret, channel) =>
+      makeSlackAdapter(transport, secret, channel.config);
+    return { frames, posts, state, connectWith };
+  });
+
+let envelopes = 0;
+const envelope = (type: string, payload: unknown) =>
+  JSON.stringify({ envelope_id: `env-${++envelopes}`, type, payload });
+const slackText = (
+  user: string,
+  body: string,
+  options: { readonly channel?: string; readonly enterpriseId?: string } = {},
+) =>
+  envelope("events_api", {
+    enterprise_id: options.enterpriseId ?? null,
+    event: {
+      type: "message",
+      user,
+      channel: options.channel ?? SLACK_DM,
+      channel_type: (options.channel ?? SLACK_DM).startsWith("D") ? "im" : "channel",
+      text: body,
+      ts: "1.1",
+    },
+  });
+const slackPress = (value: string, channel = SLACK_DM) =>
+  envelope("interactive", {
+    type: "block_actions",
+    user: { id: SLACK_OWNER },
+    channel: { id: channel },
+    message: { ts: "100.1" },
+    actions: [{ value }],
+  });
+const buttonValues = (params: Readonly<Record<string, unknown>>) =>
+  (
+    (params.blocks ?? []) as ReadonlyArray<{
+      readonly elements?: ReadonlyArray<{ readonly value: string }>;
+    }>
+  ).flatMap((block) => block.elements?.map((element) => element.value) ?? []);
+
+const connectSlack = (allowedEnterpriseIds?: ReadonlyArray<string>) =>
+  Effect.flatMap(MessagingService, (service) =>
+    service.connect({
+      kind: "slack",
+      name: "Slack",
+      token: SLACK_BOT,
+      appToken: SLACK_APP,
+      allowedUserIds: [SLACK_OWNER],
+      ...(allowedEnterpriseIds === undefined ? {} : { allowedEnterpriseIds }),
+    }),
+  );
+
+it.effect(
+  "Slack acks every envelope, refuses strangers and channel buttons, approves in a DM",
+  () =>
+    Effect.gen(function* () {
+      const slack = yield* makeSlackFake();
+      yield* run(
+        (fake) =>
+          Effect.gen(function* () {
+            yield* seedThread;
+            yield* connectSlack();
+            yield* Queue.offerAll(slack.frames, [
+              JSON.stringify({ type: "hello" }),
+              slackText("U0STRANGER", "hello", { channel: "D0STRANGER" }),
+              slackText(SLACK_OWNER, "bind"),
+            ]);
+            const picker = yield* Queue.take(slack.posts);
+            expect(picker).toMatchObject({
+              method: "chat.postMessage",
+              params: { channel: SLACK_DM },
+            });
+            const [bind] = buttonValues(picker.params);
+            expect(bind).toMatch(/^bind:[0-9a-f]{32}$/);
+
+            // The right button pressed where others can read the answer is refused like a stranger.
+            yield* Queue.offerAll(slack.frames, [slackPress(bind!, "C0PUBLIC"), slackPress(bind!)]);
+            expect(yield* Queue.take(slack.posts)).toMatchObject({
+              method: "chat.postEphemeral",
+              params: { channel: SLACK_DM, user: SLACK_OWNER, text: "Bound." },
+            });
+            expect((yield* Queue.take(slack.posts)).method).toBe("chat.update");
+
+            yield* seedApproval("request-s", "deploy prod");
+            const prompt = yield* Queue.take(slack.posts);
+            expect(prompt.params.channel).toBe(SLACK_DM);
+            const [approve] = buttonValues(prompt.params);
+            expect(approve).toMatch(/^ok:[0-9a-f]{32}$/);
+            yield* Queue.offer(slack.frames, slackPress(approve!));
+            expect(yield* Queue.take(fake.responses)).toEqual({
+              requestId: "request-s",
+              decision: "accept",
+            });
+            expect((yield* Queue.take(slack.posts)).params.text).toBe("Approved from Slack.");
+
+            expect(slack.state.acks.map((ack) => JSON.parse(ack).envelope_id)).toHaveLength(5);
+            expect(
+              (yield* auditKinds).filter((kind) => kind === "messaging.inbound_refused"),
+            ).toHaveLength(2);
+          }),
+        SLACK,
+        slack.connectWith,
+      );
+    }),
+);
+
+it.effect("Slack reopens its socket after a disconnect envelope and closes it once disabled", () =>
+  Effect.gen(function* () {
+    const slack = yield* makeSlackFake();
+    yield* run(
+      () =>
+        Effect.gen(function* () {
+          const notifications = yield* Notifications.Notifications;
+          const channelId = yield* connectSlack();
+          yield* Queue.offer(slack.frames, slackText(SLACK_OWNER, "help"));
+          expect((yield* Queue.take(slack.posts)).params.text).toContain("bind picks the thread");
+          expect(slack.state).toMatchObject({ connects: 1, opens: 1, closes: 0 });
+
+          yield* Queue.offerAll(slack.frames, [
+            JSON.stringify({ type: "disconnect", reason: "refresh_requested" }),
+            slackText(SLACK_OWNER, "help"),
+          ]);
+          yield* Queue.take(slack.posts);
+          expect(slack.state).toMatchObject({ connects: 2, opens: 2, closes: 1 });
+
+          yield* notifications.setChannelEnabled({ channelId, enabled: false });
+          expect(slack.state.closes).toBe(2);
+          yield* TestClock.adjust("1 hour");
+          expect(slack.state.connects).toBe(2);
+        }),
+      SLACK,
+      slack.connectWith,
+    );
+  }),
+);
+
+it.effect("Slack refuses an Enterprise Grid workspace before its socket opens", () =>
+  Effect.gen(function* () {
+    const slack = yield* makeSlackFake({ enterprise_id: "E0GRID" });
+    yield* run(
+      () =>
+        Effect.gen(function* () {
+          yield* connectSlack();
+          yield* TestClock.adjust("1 hour");
+          expect(slack.state).toMatchObject({ connects: 0, opens: 0 });
+          expect(yield* auditKinds).toContain("messaging.listen_refused");
+        }),
+      SLACK,
+      slack.connectWith,
+    );
+  }),
+);
+
+it.effect("an allow-listed Grid org connects, and an event from another org is refused", () =>
+  Effect.gen(function* () {
+    const slack = yield* makeSlackFake({ enterprise_id: "E0GRID" });
+    yield* run(
+      (fake) =>
+        Effect.gen(function* () {
+          yield* connectSlack(["E0GRID"]);
+          yield* Queue.offerAll(slack.frames, [
+            slackText(SLACK_OWNER, "help", { enterpriseId: "E0OTHER" }),
+            slackText(SLACK_OWNER, "help", { enterpriseId: "E0GRID" }),
+          ]);
+          expect((yield* Queue.take(slack.posts)).params.text).toContain("bind picks the thread");
+          expect(yield* Queue.size(slack.posts)).toBe(0);
+          expect(yield* Queue.size(fake.turns)).toBe(0);
+          const sql = yield* SqlClient.SqlClient;
+          const refused = yield* sql<{ readonly detail_json: string }>`SELECT detail_json
+              FROM audit_events WHERE kind = 'messaging.inbound_refused'`;
+          expect(refused.map((row) => JSON.parse(row.detail_json).reason)).toEqual([
+            "Enterprise Grid workspace not allowed",
+          ]);
+        }),
+      SLACK,
+      slack.connectWith,
+    );
+  }),
+);
+
+it.effect("a Slack thread is its own chat and hears only about the thread it is bound to", () =>
+  Effect.gen(function* () {
+    const slack = yield* makeSlackFake();
+    yield* run(
+      () =>
+        Effect.gen(function* () {
+          yield* seedThread;
+          yield* connectSlack();
+          // A top-level DM and a reply inside a Slack thread of that DM.
+          yield* Queue.offerAll(slack.frames, [
+            slackText(SLACK_OWNER, "help"),
+            envelope("events_api", {
+              event: {
+                type: "message",
+                user: SLACK_OWNER,
+                channel: SLACK_DM,
+                channel_type: "im",
+                text: "help",
+                ts: "2.2",
+                thread_ts: "2.1",
+              },
+            }),
+          ]);
+          yield* Queue.take(slack.posts);
+          expect((yield* Queue.take(slack.posts)).params).toMatchObject({
+            channel: SLACK_DM,
+            thread_ts: "2.1",
+          });
+          const chats = yield* (yield* MessagingService).listChats;
+          expect(chats.map((chat) => chat.chatId).toSorted()).toEqual([
+            SLACK_DM,
+            `${SLACK_DM}:2.1`,
+          ]);
+
+          // The unbound Slack thread stays quiet; the top-level DM hears everything.
+          yield* seedApproval("request-t", "ls");
+          expect((yield* Queue.take(slack.posts)).params).toMatchObject({ channel: SLACK_DM });
+          expect(yield* Queue.size(slack.posts)).toBe(0);
+        }),
+      SLACK,
+      slack.connectWith,
+    );
+  }),
+);
+
+it.effect("Slack denies on silence even while no frame arrives", () =>
+  Effect.gen(function* () {
+    const slack = yield* makeSlackFake();
+    yield* run(
+      (fake) =>
+        Effect.gen(function* () {
+          yield* seedThread;
+          yield* connectSlack();
+          yield* Queue.offer(slack.frames, slackText(SLACK_OWNER, "bind"));
+          const [bind] = buttonValues((yield* Queue.take(slack.posts)).params);
+          yield* Queue.offer(slack.frames, slackPress(bind!));
+          yield* Queue.take(slack.posts);
+          yield* Queue.take(slack.posts);
+          yield* seedApproval("request-q", "rm -rf build");
+          yield* Queue.take(slack.posts);
+
+          yield* TestClock.adjust("6 minutes");
+          expect(yield* Queue.take(fake.responses)).toEqual({
+            requestId: "request-q",
+            decision: "decline",
+          });
+        }),
+      SLACK,
+      slack.connectWith,
+    );
+  }),
 );

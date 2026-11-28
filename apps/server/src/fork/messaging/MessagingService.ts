@@ -1,9 +1,10 @@
 // Fork-only. Connects chat apps as notification channels and binds their chats to threads (WI-3.01).
 import {
-  MESSAGING_SENDER_ID_PATTERN,
+  MESSAGING_SENDER_ID_PATTERNS,
   type MessagingChat,
   type MessagingConnectInput,
   MessagingError,
+  SLACK_ENTERPRISE_ID_PATTERN,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -16,6 +17,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as AuditLog from "../audit/AuditLog.ts";
 import * as Notifications from "../notifications/Notifications.ts";
 import { ServerSecretStore } from "../secrets/EncryptedSecretStore.ts";
+import { isSlackAppToken, isSlackBotToken, slackSecret } from "./slack.ts";
 import { isTelegramToken } from "./telegram.ts";
 
 export interface BindInput {
@@ -39,8 +41,17 @@ export class MessagingService extends Context.Service<
   }
 >()("t3/fork/messaging/MessagingService") {}
 
-const TOKEN_CHECKS: Record<MessagingConnectInput["kind"], (token: string) => boolean> = {
-  telegram: isTelegramToken,
+/** The secret a channel stores, or null when its tokens are malformed. */
+const SECRETS: Record<
+  MessagingConnectInput["kind"],
+  (input: MessagingConnectInput) => string | null
+> = {
+  slack: (input) => {
+    const bot = input.token.trim();
+    const app = input.appToken?.trim() ?? "";
+    return isSlackBotToken(bot) && isSlackAppToken(app) ? slackSecret(app, bot) : null;
+  },
+  telegram: (input) => (isTelegramToken(input.token.trim()) ? input.token.trim() : null),
 };
 
 const isMessagingError = Schema.is(MessagingError);
@@ -52,11 +63,15 @@ const wrap = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     ),
   );
 
+const cleanIds = (ids: ReadonlyArray<string>) => [
+  ...new Set(ids.map((id) => id.trim()).filter((id) => id !== "")),
+];
+
 /** Trimmed, deduplicated sender ids; an invalid one refuses the whole list. */
-const parseAllowlist = (ids: ReadonlyArray<string>) => {
-  const cleaned = [...new Set(ids.map((id) => id.trim()).filter((id) => id !== ""))];
+const parseAllowlist = (kind: MessagingConnectInput["kind"], ids: ReadonlyArray<string>) => {
+  const cleaned = cleanIds(ids);
   if (cleaned.length === 0) return fail("empty_allowlist");
-  if (!cleaned.every((id) => MESSAGING_SENDER_ID_PATTERN.test(id))) {
+  if (!cleaned.every((id) => MESSAGING_SENDER_ID_PATTERNS[kind].test(id))) {
     return fail("invalid_sender_id");
   }
   return Effect.succeed(cleaned);
@@ -71,16 +86,23 @@ const make = Effect.gen(function* () {
   const connect: MessagingService["Service"]["connect"] = (input) =>
     wrap(
       Effect.gen(function* () {
-        const token = input.token.trim();
-        if (!TOKEN_CHECKS[input.kind](token)) return yield* fail("invalid_token");
-        const allowedUserIds = yield* parseAllowlist(input.allowedUserIds);
+        const secret = SECRETS[input.kind](input);
+        if (secret === null) return yield* fail("invalid_token");
+        const allowedUserIds = yield* parseAllowlist(input.kind, input.allowedUserIds);
+        const allowedEnterpriseIds = cleanIds(input.allowedEnterpriseIds ?? []);
+        if (!allowedEnterpriseIds.every((id) => SLACK_ENTERPRISE_ID_PATTERN.test(id))) {
+          return yield* fail("invalid_enterprise_id");
+        }
         const secretRef = `messaging-${input.kind}-${yield* random.uuidV4()}`;
-        yield* secrets.set(secretRef, new TextEncoder().encode(token));
+        yield* secrets.set(secretRef, new TextEncoder().encode(secret));
         const channelId = yield* notifications
           .addChannel({
             kind: input.kind,
             name: input.name.trim() || input.kind,
-            config: { allowedUserIds },
+            config:
+              input.kind === "slack"
+                ? { allowedUserIds, allowedEnterpriseIds }
+                : { allowedUserIds },
             secretRef,
           })
           .pipe(Effect.tapError(() => secrets.remove(secretRef).pipe(Effect.ignore)));
@@ -95,13 +117,14 @@ const make = Effect.gen(function* () {
 
   const listChats: MessagingService["Service"]["listChats"] = wrap(
     sql<{
+      readonly kind: string;
       readonly channel_id: string;
       readonly channel_name: string;
       readonly chat_id: string;
       readonly label: string;
       readonly thread_id: string | null;
       readonly thread_title: string | null;
-    }>`SELECT m.channel_id, c.name AS channel_name, m.chat_id, m.label, m.thread_id,
+    }>`SELECT c.kind, m.channel_id, c.name AS channel_name, m.chat_id, m.label, m.thread_id,
         t.title AS thread_title
       FROM messaging_chats m
       JOIN notification_channels c ON c.channel_id = m.channel_id
@@ -111,6 +134,7 @@ const make = Effect.gen(function* () {
   ).pipe(
     Effect.map((rows) =>
       rows.map((row): MessagingChat => ({
+        kind: row.kind,
         channelId: row.channel_id,
         channelName: row.channel_name,
         chatId: row.chat_id,

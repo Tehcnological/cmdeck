@@ -53,6 +53,7 @@ import * as ProviderOrchestrationAdapterInfrastructure from "../../provider/Prov
 import * as ResetCreditCoordinator from "../../provider/resetCreditCoordinator.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as Notifications from "../notifications/Notifications.ts";
+import * as SlackChannel from "../messaging/slack.ts";
 import * as TelegramChannel from "../messaging/telegram.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { ServerSecretStore as ForkSecretStore } from "../secrets/EncryptedSecretStore.ts";
@@ -459,6 +460,60 @@ it.effect("Telegram calls api.telegram.org only while its channel is on, and sto
           Layer.provideMerge(
             Layer.mock(ForkSecretStore)({
               get: () => Effect.succeedSome(new TextEncoder().encode("1:token")),
+            }),
+          ),
+          Layer.provideMerge(MilestoneHub.layer),
+          Layer.provideMerge(SqlitePersistence.layerMemory),
+          Layer.provideMerge(NodeCrypto.layer),
+        ),
+      ),
+    );
+  }),
+);
+it.effect("Slack calls slack.com only while its channel is on, and stops at once", () =>
+  Effect.gen(function* () {
+    const hosts: Array<string> = [];
+    let aborted = 0;
+    const polling = yield* Deferred.make<void>();
+    // A Web API call that never answers, so the socket is never reached.
+    const recording = HttpClient.make((request) =>
+      Effect.sync(() => hosts.push(new URL(request.url).host)).pipe(
+        Effect.andThen(Deferred.succeed(polling, undefined)),
+        Effect.andThen(Effect.never),
+        Effect.onInterrupt(() => Effect.sync(() => void (aborted += 1))),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const notifications = yield* Notifications.Notifications;
+      const channelId = yield* notifications.addChannel({
+        kind: "slack",
+        name: "Off",
+        enabled: false,
+        config: { allowedUserIds: ["U042"] },
+        secretRef: "slack-tokens",
+      });
+      yield* TestClock.adjust("1 day");
+      expect(hosts).toEqual([]);
+
+      yield* notifications.setChannelEnabled({ channelId, enabled: true });
+      yield* Deferred.await(polling);
+      expect(hosts).toEqual(["slack.com"]);
+      yield* notifications.setChannelEnabled({ channelId, enabled: false });
+      expect(aborted).toBe(1);
+      yield* TestClock.adjust("1 day");
+      expect(hosts).toEqual(["slack.com"]);
+    }).pipe(
+      Effect.provide(
+        Layer.unwrap(
+          SlackChannel.driver.pipe(
+            Effect.map((driver) => Notifications.layerWithDrivers([driver])),
+          ),
+        ).pipe(
+          Layer.provideMerge(Layer.succeed(HttpClient.HttpClient, recording)),
+          Layer.provideMerge(Layer.mock(ThreadManagementService.ThreadManagementService)({})),
+          Layer.provideMerge(
+            Layer.mock(ForkSecretStore)({
+              get: () => Effect.succeedSome(new TextEncoder().encode("xapp-1\nxoxb-1")),
             }),
           ),
           Layer.provideMerge(MilestoneHub.layer),

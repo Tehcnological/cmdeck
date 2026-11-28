@@ -49,11 +49,21 @@ const APPROVE = "ok:";
 const DENY = "no:";
 const BIND = "bind:";
 
-const HELP = [
-  "Messages here become turns on the bound CMDeck thread.",
-  "/bind picks the thread, /unbind stops forwarding.",
-  "Approval requests from that thread arrive with Approve and Deny buttons; no answer within 5 minutes denies.",
-].join("\n");
+/** What differs between chat apps in the driver's own words. */
+export interface MessagingApp {
+  readonly kind: string;
+  /** Shown in replies, such as "Approved from Slack." */
+  readonly name: string;
+  /** "/" where the app delivers slash commands as text (Telegram); "" where it eats them (Slack). */
+  readonly commandPrefix: "/" | "";
+}
+
+const helpText = (prefix: string) =>
+  [
+    "Messages here become turns on the bound CMDeck thread.",
+    `${prefix}bind picks the thread, ${prefix}unbind stops forwarding.`,
+    "Approval requests from that thread arrive with Approve and Deny buttons; no answer within 5 minutes denies.",
+  ].join("\n");
 
 /** What the service does to threads. Tests pass a fake; the server uses ThreadManagementService. */
 export interface MessagingThreads {
@@ -125,8 +135,11 @@ const clip = (text: string, max: number) =>
 /** Untrusted chat text entering a prompt: mentions broken, then the whole text capped. */
 const toTurnText = (text: string) => clip(text.trim().replace(MENTION, "$&⁠"), MAX_TURN_TEXT);
 
-const commandOf = (text: string) => {
-  const match = /^\/([a-z]+)(?:@\w+)?(?:\s|$)/i.exec(text.trim());
+/** Without a prefix only the bare words count, so ordinary text never reads as a command. */
+const commandOf = (text: string, prefix: MessagingApp["commandPrefix"]) => {
+  const match = (prefix === "/" ? /^\/([a-z]+)(?:@\w+)?(?:\s|$)/i : /^(bind|unbind|help)$/i).exec(
+    text.trim(),
+  );
   return match === null ? null : match[1]!.toLowerCase();
 };
 
@@ -142,10 +155,11 @@ interface ThreadRow {
  * channel; then one listener per channel long-polls until the channel is disabled or deleted.
  */
 export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
-  kind: string,
-  connect: (token: string) => MessagingAdapter,
+  app: MessagingApp,
+  connect: (token: string, channel: NotificationChannelTarget) => MessagingAdapter,
   threads: MessagingThreads,
 ) {
+  const { kind, commandPrefix } = app;
   const sql = yield* SqlClient.SqlClient;
   const secrets = yield* ServerSecretStore;
   const random = yield* SecureRandom.SecureRandom;
@@ -168,7 +182,7 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
       const stored =
         channel.secretRef === null ? Option.none() : yield* secrets.get(channel.secretRef);
       if (Option.isNone(stored)) return yield* Effect.fail("bot token missing");
-      return connect(new TextDecoder().decode(stored.value));
+      return connect(new TextDecoder().decode(stored.value), channel);
     },
     Effect.mapError(() => "bot token missing"),
   );
@@ -226,7 +240,7 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
   ) {
     const now = yield* Clock.currentTimeMillis;
     yield* rememberChat(channel.id, event.chatId, clip(event.senderName, 80), now);
-    const command = commandOf(event.text);
+    const command = commandOf(event.text, commandPrefix);
     yield* audit("inbound", channel, {
       chatId: event.chatId,
       senderId: event.senderId,
@@ -254,10 +268,12 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
           WHERE channel_id = ${channel.id} AND chat_id = ${event.chatId}`;
       return yield* reply("Unbound. Messages here no longer reach a thread.");
     }
-    if (command !== null) return yield* reply(HELP);
+    if (command !== null) return yield* reply(helpText(commandPrefix));
     const threadId = yield* boundThread(channel.id, event.chatId);
     const thread = threadId === null ? null : yield* threadTitle(threadId);
-    if (thread === null) return yield* reply("No thread is bound to this chat. Send /bind.");
+    if (thread === null) {
+      return yield* reply(`No thread is bound to this chat. Send ${commandPrefix}bind.`);
+    }
     const sent = yield* threads.send(thread.thread_id, toTurnText(event.text)).pipe(Effect.result);
     yield* reply(
       Result.isSuccess(sent)
@@ -307,8 +323,8 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
     const outcome = Result.isFailure(responded)
       ? "Could not answer it; it may be settled in CMDeck already."
       : decision === "accept"
-        ? "Approved from Telegram."
-        : "Denied from Telegram.";
+        ? `Approved from ${app.name}.`
+        : `Denied from ${app.name}.`;
     yield* adapter.acknowledge(event.actionId, outcome);
     for (const row of claimed) {
       if (row.channel_id !== channel.id || row.message_id === null) continue;
@@ -421,12 +437,22 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
         });
       }
       const adapter = yield* adapterFor(channel);
+      // Whatever the adapter holds open (Slack's socket) closes the moment the listener stops.
+      if (adapter.close !== undefined) yield* Effect.addFinalizer(() => adapter.close!);
       const [stored] = yield* sql<{ readonly cursor: string | null }>`SELECT cursor
           FROM messaging_cursors WHERE channel_id = ${channel.id}`;
       let cursor = stored?.cursor ?? null;
       let failures = 0;
       for (;;) {
         const batch = yield* adapter.receive(cursor).pipe(Effect.result);
+        if (Result.isFailure(batch) && batch.failure.fatal === true) {
+          const reason = redactSecrets(batch.failure.reason);
+          yield* audit("listen_refused", channel, { reason });
+          return yield* Effect.logWarning("Messaging channel refused; not listening", {
+            channelId: channel.id,
+            reason,
+          });
+        }
         if (Result.isFailure(batch)) {
           failures += 1;
           if (failures === FAILURES_BEFORE_WARNING) {
@@ -440,14 +466,12 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
         }
         failures = 0;
         for (const event of batch.success.events) {
-          const refused =
-            !allowed.has(event.senderId) ||
-            (event.type === "text" ? !event.isPrivate : event.chatId !== event.senderId);
-          if (refused) {
+          if (event.type === "refused" || !allowed.has(event.senderId) || !event.isPrivate) {
             // No reply: a stranger learns nothing, not even that the bot is listening.
             yield* audit("inbound_refused", channel, {
               chatId: event.chatId,
               senderId: event.senderId,
+              ...(event.type === "refused" ? { reason: event.reason } : {}),
             });
             continue;
           }
@@ -471,6 +495,7 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
     },
     (effect, channel) =>
       effect.pipe(
+        Effect.scoped,
         Effect.catchCause((cause) =>
           Effect.logWarning("Messaging listener stopped", { channelId: channel.id, cause }),
         ),
@@ -499,11 +524,12 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
         readonly thread_id: string | null;
       }>`SELECT chat_id, thread_id FROM messaging_chats WHERE channel_id = ${channel.id}
           ORDER BY chat_id`;
-      if (chats.length === 0) return yield* Effect.fail("no chat yet; send /start to the bot");
+      if (chats.length === 0) return yield* Effect.fail("no chat yet; message the bot first");
       const requestId = needsInputRequestId(message);
       for (const chat of chats) {
         let text = `${message.title}\n${message.body}`;
         const bound = chat.thread_id !== null && chat.thread_id === message.threadId;
+        if (!bound && adapter.isThreadChat?.(chat.chat_id) === true) continue;
         if (bound && message.kind === "thread.run_settled") {
           const reply = yield* lastReply(chat.thread_id!);
           if (reply !== null && reply.trim() !== "") {
@@ -585,5 +611,7 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
   } satisfies NotificationChannelDriver;
 });
 
-export const makeDriver = (kind: string, connect: (token: string) => MessagingAdapter) =>
-  Effect.flatMap(threadsPort, (threads) => makeDriverWith(kind, connect, threads));
+export const makeDriver = (
+  app: MessagingApp,
+  connect: (token: string, channel: NotificationChannelTarget) => MessagingAdapter,
+) => Effect.flatMap(threadsPort, (threads) => makeDriverWith(app, connect, threads));
