@@ -10,3 +10,4 @@ export * as memory from "./memory/search";
 export * as messaging from "./messaging/search";
 export * as monitoring from "./monitoring/heartbeat.search";
 export * as usageAlerts from "./usageAlerts.search";
+export * as webPush from "./webPush.search";

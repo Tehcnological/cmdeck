@@ -321,6 +321,17 @@
       ]
     },
     {
+      "license": "MIT",
+      "name": "Agent of Empires push notification suppression rules (Web Push)",
+      "sourceUrl": "https://github.com/agent-of-empires/agent-of-empires/blob/ed1b98da24851cc51271ad2e944bc07e503839e6/docs/push-notifications.md",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 Nathan Brake"]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",

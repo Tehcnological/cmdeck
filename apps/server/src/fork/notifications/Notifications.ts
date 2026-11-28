@@ -106,6 +106,8 @@ export interface NotificationChannelDriver {
   readonly reconcile?: (enabled: ReadonlyArray<NotificationChannelTarget>) => Effect.Effect<void>;
   /** Once a channel of this kind is deleted, to drop its stored secret and state. */
   readonly removed?: (channel: NotificationChannelTarget) => Effect.Effect<void>;
+  /** How long a message waits in the outbox before its first send; Web Push holds needs-input. */
+  readonly delayMs?: (message: NotificationMessage) => number;
 }
 
 const NEEDS_INPUT_PREFIX = "thread.needs_input:";
@@ -302,8 +304,9 @@ const make = Effect.fn("Notifications.make")(function* (
   const enqueue = Effect.fn("Notifications.enqueue")(function* (message: NotificationMessage) {
     const channels = yield* sql<{
       readonly channel_id: string;
+      readonly kind: string;
       readonly rules_json: string;
-    }>`SELECT channel_id, rules_json FROM notification_channels WHERE enabled = 1`;
+    }>`SELECT channel_id, kind, rules_json FROM notification_channels WHERE enabled = 1`;
     const now = yield* Clock.currentTimeMillis;
     const minute = minuteOfDay(now);
     for (const channel of channels) {
@@ -319,7 +322,7 @@ const make = Effect.fn("Notifications.make")(function* (
         thread_id: message.threadId,
         created_at: now,
         attempts: 0,
-        next_attempt_at: now,
+        next_attempt_at: now + (byKind.get(channel.kind)?.delayMs?.(message) ?? 0),
       })}`;
     }
     yield* wake.open;

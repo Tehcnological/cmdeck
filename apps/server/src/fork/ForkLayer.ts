@@ -24,9 +24,14 @@ import * as MonitorGate from "./monitoring/MonitorGate.ts";
 import * as MonitorLoops from "./monitoring/MonitorLoops.ts";
 import * as Layers from "./layers.ts";
 import * as CloudflareAccess from "./cloudflareAccess/CloudflareAccess.ts";
+import * as WebPush from "./webPush/WebPush.ts";
+import * as WebPushHttp from "./webPush/http.ts";
 
-/** Global HTTP middleware fork modules add, provided to the routes in one `server.ts` line. */
-export const layerHttpMiddleware = CloudflareAccess.layerHttpMiddleware;
+/** Global HTTP middleware and routes fork modules add, provided to the routes in one `server.ts` line. */
+export const layerHttpMiddleware = Layer.merge(
+  CloudflareAccess.layerHttpMiddleware,
+  WebPushHttp.routeLayer,
+);
 
 /**
  * Every fork service the server provides, in one place so `server.ts` carries a single fork line.
@@ -47,6 +52,8 @@ export const layer = Layer.mergeAll(
     Heartbeat.layer,
     // Connects chat apps as channels; their listeners run inside Notifications' channel modules.
     Messaging.layer,
+    // Turns the Web Push channel on and off and keeps device subscriptions (WI-3.11).
+    WebPush.layer,
   ).pipe(
     Layer.provideMerge(Notifications.layer),
     Layer.provideMerge(MonitorLoops.suppressionLayer),
