@@ -45,8 +45,8 @@ device. CMDeck sends to no other address.
 - Each notification is encrypted for your device (RFC 8291). The push service
   sees when a notification is sent and to which subscription, never what it
   says.
-- What your device decrypts is the notification title (such as "Needs input" or
-  "Run completed"), the thread's id and the kind of event. It never carries
+- What your device decrypts is the notification title (such as "Needs input",
+  "Run completed" or "CMDeck alert"), the thread's id and the kind of event. It never carries
   message text, the thread's title, commands or file names.
 - CMDeck identifies itself to the push service with its own public key and the
   CMDeck project address, never your name or email.

@@ -294,8 +294,9 @@ it.effect(
         const phone = makeBrowser(PHONE);
         yield* webPush.setEnabled(true);
         yield* webPush.subscribe(yield* session("phone"), phone.subscription);
-        const titleOf = (push: Pushed) =>
-          (phone.decrypt(push.body) as { readonly title: string }).title;
+        // Alerts all push as "CMDeck alert"; the thread id tells them apart.
+        const threadOf = (push: Pushed) =>
+          (phone.decrypt(push.body) as { readonly threadId: string }).threadId;
 
         leases.push(lease(true));
         yield* notifications.alert({ id: "seen", title: "Seen", body: "x", threadId: "thread-1" });
@@ -308,7 +309,7 @@ it.effect(
           threadId: "thread-1",
         });
         yield* Queue.take(weighed);
-        expect(titleOf(yield* Queue.take(pushed))).toBe("First");
+        expect(threadOf(yield* Queue.take(pushed))).toBe("thread-1");
         yield* notifications.alert({
           id: "again",
           title: "Again",
@@ -323,7 +324,7 @@ it.effect(
           threadId: "thread-2",
         });
         yield* Queue.take(weighed);
-        expect(titleOf(yield* Queue.take(pushed))).toBe("Other");
+        expect(threadOf(yield* Queue.take(pushed))).toBe("thread-2");
         // "Seen" while focused and "Again" inside thread-1's cooldown were dropped, not retried.
         yield* TestClock.adjust("1 hour");
         expect(yield* Queue.size(pushed)).toBe(0);
@@ -399,8 +400,8 @@ it.effect("a subscription the push service no longer knows is dropped", () =>
 
 it("the payload is the title, thread id and kind, and never the body", () => {
   const payload = WebPush.pushPayload({
-    dedupeId: "alert:1",
-    kind: "alert",
+    dedupeId: "milestone:1",
+    kind: "thread.needs_input",
     title: "Needs input",
     body: "The agent asked: deploy prod with key sk-live-123?",
     projectId: "project-1",
@@ -409,8 +410,25 @@ it("the payload is the title, thread id and kind, and never the body", () => {
   expect(JSON.parse(payload)).toEqual({
     title: "Needs input",
     threadId: "thread-1",
-    kind: "alert",
+    kind: "thread.needs_input",
   });
   expect(payload).not.toContain("deploy");
   expect(payload).not.toContain("project-1");
+});
+
+it("an alert's title, which can name a thread, is replaced with a generic one", () => {
+  const payload = WebPush.pushPayload({
+    dedupeId: "alert:1",
+    kind: "alert",
+    title: "Not responding: Turn in “Private project name”",
+    body: "",
+    projectId: null,
+    threadId: "thread-1",
+  });
+  expect(JSON.parse(payload)).toEqual({
+    title: "CMDeck alert",
+    threadId: "thread-1",
+    kind: "alert",
+  });
+  expect(payload).not.toContain("Private");
 });

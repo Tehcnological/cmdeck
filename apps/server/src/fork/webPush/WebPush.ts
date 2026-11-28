@@ -56,7 +56,12 @@ const isPushServiceEndpoint = (endpoint: string) => {
 
 /** Everything a push carries: the push service sees none of it, the device only this. */
 export const pushPayload = (message: NotificationMessage) =>
-  JSON.stringify({ title: message.title, threadId: message.threadId, kind: message.kind });
+  JSON.stringify({
+    // Milestone titles are fixed text; an alert's title can name a thread, so it gets a generic one.
+    title: message.kind === "alert" ? "CMDeck alert" : message.title,
+    threadId: message.threadId,
+    kind: message.kind,
+  });
 
 const VapidKeysJson = Schema.fromJsonString(
   Schema.Struct({
