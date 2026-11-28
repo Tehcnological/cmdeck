@@ -184,4 +184,4 @@ On Linux, CMDeck does not remove the app itself: delete the AppImage, or run
 - [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
 - [Updating CMDeck](./updating.md): keep apps, servers, and providers up to date.
-- [Import from T3 Code](./import-from-t3-code.md): bring threads and settings over from the official app.
+- [Import from T3 Code](./import-from-t3-code.md): bring threads and settings over from the official app, or memory, bots and chats from Kiro Crew.

@@ -13,7 +13,7 @@ import { baseDirFlag } from "./config.ts";
 
 const sourceArgument = Argument.String("source").pipe(
   Argument.withDescription(
-    "What to import from. Sources: t3 (the official T3 Code), snapshot (a folder `cmdeck export snapshot` wrote; name it with --source).",
+    "What to import from. Sources: t3 (the official T3 Code), snapshot (a folder `cmdeck export snapshot` wrote; name it with --source), kiro (a Kiro Crew export zip or data folder; default ~/.kiro/crew).",
   ),
   Argument.withDefault("t3"),
 );
@@ -21,6 +21,13 @@ const sourceArgument = Argument.String("source").pipe(
 const sourceDirFlag = Flag.String("source").pipe(
   Flag.withAlias("from"),
   Flag.withDescription("The data folder to import from. Default: the source's own, like ~/.t3."),
+  Flag.optional,
+);
+
+const projectFlag = Flag.String("project").pipe(
+  Flag.withDescription(
+    "kiro only: the CMDeck project (id or folder) that imported bots, schedules and chats join. Without it they are skipped.",
+  ),
   Flag.optional,
 );
 
@@ -51,27 +58,49 @@ const formatBytes = (bytes: number): string => {
 
 const ACTION_LABELS = { copy: "copy", transform: "copy*", skip: "skip" } as const;
 
-export const formatImportPlan = (plan: T3Import.ImportPlan): string =>
-  [
+const formatMergePlan = (plan: T3Import.ImportPlan): string => {
+  const adding = plan.items.filter((item) => item.action !== "skip").length;
+  return [
     `From: ${plan.source}`,
     `To:   ${plan.target}`,
-    `Database schema: ${plan.sourceSchema ?? "unknown"} (this build: ${plan.buildSchema})`,
     "",
     ...plan.items.map(
       (item) =>
-        `  ${ACTION_LABELS[item.action].padEnd(6)} ${item.name.padEnd(34)} ${
-          item.action === "skip" ? "" : `${formatBytes(item.bytes).padStart(9)}  `
-        }${item.reason}`,
+        `  ${(item.action === "skip" ? "skip" : "add").padEnd(5)} ${item.name.padEnd(48)} ${item.reason}`,
     ),
     "",
-    "  copy* = copied with changes; see the reason.",
-    `Total to copy: ${formatBytes(plan.bytes)}`,
-    ...(plan.targetHasData
-      ? ["", "CMDeck already has data here. --force moves it to a backup folder before importing."]
-      : []),
+    `To add: ${adding}; skipped: ${plan.items.length - adding}.`,
     ...plan.notes.map((note) => `Note: ${note}`),
     ...plan.blockers.map((blocker) => `Cannot import: ${blocker}`),
   ].join("\n");
+};
+
+export const formatImportPlan = (plan: T3Import.ImportPlan): string =>
+  plan.merges === true
+    ? formatMergePlan(plan)
+    : [
+        `From: ${plan.source}`,
+        `To:   ${plan.target}`,
+        `Database schema: ${plan.sourceSchema ?? "unknown"} (this build: ${plan.buildSchema})`,
+        "",
+        ...plan.items.map(
+          (item) =>
+            `  ${ACTION_LABELS[item.action].padEnd(6)} ${item.name.padEnd(34)} ${
+              item.action === "skip" ? "" : `${formatBytes(item.bytes).padStart(9)}  `
+            }${item.reason}`,
+        ),
+        "",
+        "  copy* = copied with changes; see the reason.",
+        `Total to copy: ${formatBytes(plan.bytes)}`,
+        ...(plan.targetHasData
+          ? [
+              "",
+              "CMDeck already has data here. --force moves it to a backup folder before importing.",
+            ]
+          : []),
+        ...plan.notes.map((note) => `Note: ${note}`),
+        ...plan.blockers.map((blocker) => `Cannot import: ${blocker}`),
+      ].join("\n");
 
 const AFTER_IMPORT = [
   "Start CMDeck to finish: it upgrades the imported database if needed.",
@@ -85,6 +114,7 @@ export const importCommand = Command.make("import", {
   source: sourceArgument,
   sourceDir: sourceDirFlag,
   baseDir: baseDirFlag,
+  project: projectFlag,
   plan: planFlag,
   force: forceFlag,
 }).pipe(
@@ -100,7 +130,8 @@ export const importCommand = Command.make("import", {
         from: Option.getOrUndefined(flags.sourceDir),
         baseDir: Option.getOrUndefined(flags.baseDir),
       });
-      const plan = yield* source.plan(locations);
+      const located = { ...locations, project: Option.getOrUndefined(flags.project) };
+      const plan = yield* source.plan(located);
       yield* Console.log(formatImportPlan(plan));
       if (plan.blockers.length > 0) {
         return yield* new T3ImportRefusedError({ reasons: [...plan.blockers] });
@@ -110,7 +141,7 @@ export const importCommand = Command.make("import", {
         return;
       }
       yield* Console.log("\nImporting…");
-      const result = yield* source.run({ ...locations, force: flags.force });
+      const result = yield* source.run({ ...located, force: flags.force });
       // The chain starts again in the imported database; the previous one moved with the backup.
       const { dbPath } = yield* ServerConfig.deriveServerPaths(locations.target, undefined);
       const fs = yield* FileSystem.FileSystem;
@@ -125,6 +156,10 @@ export const importCommand = Command.make("import", {
             backups: result.backups.length,
           },
         });
+      }
+      if (result.notes !== undefined) {
+        yield* Console.log(result.notes.join("\n"));
+        return;
       }
       const removed = Object.entries(result.removedRows)
         .filter(([, count]) => count > 0)
