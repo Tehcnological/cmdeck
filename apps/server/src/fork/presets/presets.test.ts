@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import WorkflowsMigration from "../../persistence/Migrations/110_Workflows.ts";
@@ -1466,6 +1467,18 @@ it.effect("ops mission control reads signals, keys incidents and coalesces by it
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("ops mission control keeps titles in any script apart when keying incidents", () =>
+  Effect.gen(function* () {
+    const lib = yield* opsLib();
+    const keyOf = (title: string) =>
+      lib.incidentKey(lib.signalsFrom({ source: "monitor", title }, "x")[0]!);
+    assert.notEqual(keyOf("磁盘空间不足"), keyOf("数据库连接失败"));
+    assert.notEqual(keyOf("Диск заполнен"), keyOf("База недоступна"));
+    // Counts still do not split one failure in two.
+    assert.equal(keyOf("磁盘空间不足 91%"), keyOf("磁盘空间不足 97%"));
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 const OPS_CONFIG = "ops-mission-control/config";
 const over = (run: WorkflowRun) =>
   ["completed", "stopped", "skipped", "paused"].includes(run.status);
@@ -1655,5 +1668,81 @@ it.effect(
       // Follow-ups continue the incident's one thread.
       assert.equal(byStep.get("look-1")?.thread, `thread-${byStep.get("investigate")?.key}`);
       assert.equal(byStep.get("look-2")?.thread, `thread-${byStep.get("investigate")?.key}`);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Waits until a run's `onEnd` has run, which a cancel may still be doing when it returns. */
+const cleanedUp = (workflows: Workflows.Workflows["Service"], runId: string) =>
+  workflows.watch.pipe(
+    Stream.mapEffect(() => workflows.get(runId)),
+    Stream.filter((run) =>
+      run.steps.some((step) => step.name === "onEnd" && step.status === "completed"),
+    ),
+    Stream.runHead,
+  );
+
+it.effect("ops mission control opens a new incident after a person cancels the last one", () =>
+  Effect.gen(function* () {
+    const { directory, turns, boot } = yield* presetServer(OPS_MISSION_CONTROL, () =>
+      Effect.succeed({ output: { summary: "Disk is full on db-1.", remediation: null } }),
+    );
+    const signal = { source: "grafana", title: "Disk 91% full on db-1" };
+    yield* boot((workflows) =>
+      Effect.gen(function* () {
+        yield* workflows.storeSet(OPS_CONFIG, { project: directory });
+        const first = yield* workflows.start("ops-mission-control", signal, {
+          idempotencyKey: "s1",
+        });
+        yield* workflows.waitFor(first.runId, over);
+        const cancelled = yield* openedIncident(workflows, first.runId);
+        yield* workflows.waitFor(cancelled, askedAt("incident-1"));
+        yield* workflows.cancel(cancelled, "Not worth a thread.");
+        yield* cleanedUp(workflows, cancelled);
+
+        const again = yield* workflows.start("ops-mission-control", signal, {
+          idempotencyKey: "s2",
+        });
+        assert.equal((yield* workflows.waitFor(again.runId, over)).status, "completed");
+        const second = yield* openedIncident(workflows, again.runId);
+        assert.notEqual(second, cancelled);
+        yield* workflows.waitFor(second, askedAt("incident-1"));
+      }),
+    );
+    assert.equal(turns.filter((turn) => stepOf(turn) === "investigate").length, 2);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "ops mission control looks again with the signals that came in while its question waited",
+  () =>
+    Effect.gen(function* () {
+      const { directory, turns, boot } = yield* presetServer(OPS_MISSION_CONTROL, () =>
+        Effect.succeed({ output: { summary: "Disk is full on db-1.", remediation: null } }),
+      );
+      yield* boot((workflows) =>
+        Effect.gen(function* () {
+          yield* workflows.storeSet(OPS_CONFIG, { project: directory });
+          const first = yield* workflows.start(
+            "ops-mission-control",
+            { source: "grafana", title: "Disk 91% full on db-1" },
+            { idempotencyKey: "s1" },
+          );
+          yield* workflows.waitFor(first.runId, over);
+          const incidentRun = yield* openedIncident(workflows, first.runId);
+          yield* workflows.waitFor(incidentRun, askedAt("incident-1"));
+
+          const later = yield* workflows.start(
+            "ops-mission-control",
+            { source: "grafana", title: "Disk 97% full on db-1" },
+            { idempotencyKey: "s2" },
+          );
+          assert.equal((yield* workflows.waitFor(later.runId, over)).status, "skipped");
+          yield* workflows.answer(incidentRun, "incident-1", { choice: "investigate" });
+          yield* workflows.waitFor(incidentRun, askedAt("incident-2"));
+        }),
+      );
+      const look = turns.find((turn) => stepOf(turn) === "look-1")?.prompt ?? "";
+      assert.include(look, "1 new signal(s) came in since you last looked");
+      assert.include(look, "Title: Disk 97% full on db-1");
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
