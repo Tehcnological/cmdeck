@@ -13798,5 +13798,7 @@
   "db969bc600280cec": "Tillåtna Telegram-användar-ID:n",
   "053027a134396b74": "Inte kopplad. Skicka /bind till boten för att välja en tråd.",
   "33e94b6be7184012": "Styr {thread}",
-  "ad3b2a504654f34b": "Koppla från"
+  "ad3b2a504654f34b": "Koppla från",
+  "81c14e43db86c65e": "Lägg till arbetsflödet Auto-Improvement",
+  "3240d8b6576101e5": "Det gick inte att lägga till arbetsflödet Auto-Improvement"
 }

@@ -4,11 +4,52 @@
 // brief, and findings drafted as a workflow question (see third-party-licenses.config.json).
 import type { WorkflowPreset } from "./manifest.ts";
 
+/** Matches a path to a glob, with ** crossing folders. Shared by presets; no backticks or `${` inside. */
+export const PRESET_GLOB = String.raw`/** A glob, with ** crossing folders, as a whole-path regular expression. */
+const globRegex = (pattern) => {
+  let out = "";
+  for (let i = 0; i < pattern.length; ) {
+    if (pattern.startsWith("**/", i)) {
+      out += "(?:.*/)?";
+      i += 3;
+    } else if (pattern.startsWith("**", i)) {
+      out += ".*";
+      i += 2;
+    } else if (pattern[i] === "*") {
+      out += "[^/]*";
+      i += 1;
+    } else if (pattern[i] === "?") {
+      out += "[^/]";
+      i += 1;
+    } else {
+      out += pattern[i].replace(/[.+^$|()[\]\\{}]/g, "\\$&");
+      i += 1;
+    }
+  }
+  return new RegExp("^" + out + "$");
+};
+const globMatch = (path, pattern) => globRegex(pattern).test(path);
+`;
+
+/** Defuses outside text for a brief: mentions broken, fenced, capped. Shared by presets. */
+export const PRESET_FENCE = String.raw`// MENTION from apps/server/src/scheduledTasks/webhookTemplate.ts: a brief is a provider CLI's
+// prompt, which reads skills, files and commands anywhere in it. Also breaks the fence's marker.
+const MENTION = /[\p{Sc}@]|(?<=^|\s)\/(?=[^\s/]+(?:\s|$))|t3-context(?=:)|UNTRUSTED(?=_DATA)/giu;
+const escapeMentions = (text) => String(text).replace(MENTION, "$&⁠");
+const wrapUntrusted = (escaped) => "<UNTRUSTED_DATA>\n" + escaped + "\n</UNTRUSTED_DATA>";
+const fence = (text) => wrapUntrusted(escapeMentions(text));
+const capText = (text, limit) => {
+  const value = String(text ?? "");
+  return value.length <= limit ? value : value.slice(0, limit) + "\n(cut)";
+};
+`;
+
 /**
  * The pure part of the preset: risk rules, reviewer choice, the brief and the posted text. Kept
  * apart so tests and evals run the exact text that ships. No backticks or `${` inside.
  */
-export const CODE_REVIEW_LIB = String.raw`
+export const CODE_REVIEW_LIB =
+  String.raw`
 // --- Risk signals: deterministic, from the diff alone. ---
 
 const RISK = {
@@ -53,31 +94,9 @@ const GUARD_RE =
 const IMPORT_RE =
   /^\s*(import\s+[\w.]|from\s+\S+\s+import\b|#\s*include|require\s*\(|use\s+\w|import\s*\{)/;
 
-/** A glob, with ** crossing folders, as a whole-path regular expression. */
-const globRegex = (pattern) => {
-  let out = "";
-  for (let i = 0; i < pattern.length; ) {
-    if (pattern.startsWith("**/", i)) {
-      out += "(?:.*/)?";
-      i += 3;
-    } else if (pattern.startsWith("**", i)) {
-      out += ".*";
-      i += 2;
-    } else if (pattern[i] === "*") {
-      out += "[^/]*";
-      i += 1;
-    } else if (pattern[i] === "?") {
-      out += "[^/]";
-      i += 1;
-    } else {
-      out += pattern[i].replace(/[.+^$|()[\]\\{}]/g, "\\$&");
-      i += 1;
-    }
-  }
-  return new RegExp("^" + out + "$");
-};
-const globMatch = (path, pattern) => globRegex(pattern).test(path);
-const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
+` +
+  PRESET_GLOB +
+  String.raw`const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
 
 /** Guard removals and import fan-out in one file's unified diff. */
 const fileSignals = (patch) => {
@@ -178,17 +197,9 @@ const pickReviewer = (reviewers, writer) => {
 
 // --- The brief: pull request text, check names and the diff are untrusted. ---
 
-// MENTION from apps/server/src/scheduledTasks/webhookTemplate.ts: a brief is a provider CLI's
-// prompt, which reads skills, files and commands anywhere in it. Also breaks the fence's marker.
-const MENTION = /[\p{Sc}@]|(?<=^|\s)\/(?=[^\s/]+(?:\s|$))|t3-context(?=:)|UNTRUSTED(?=_DATA)/giu;
-const escapeMentions = (text) => String(text).replace(MENTION, "$&⁠");
-const wrapUntrusted = (escaped) => "<UNTRUSTED_DATA>\n" + escaped + "\n</UNTRUSTED_DATA>";
-const fence = (text) => wrapUntrusted(escapeMentions(text));
-const capText = (text, limit) => {
-  const value = String(text ?? "");
-  return value.length <= limit ? value : value.slice(0, limit) + "\n(cut)";
-};
-const short = (sha) => String(sha).slice(0, 7);
+` +
+  PRESET_FENCE +
+  String.raw`const short = (sha) => String(sha).slice(0, 7);
 
 const MAX_BRIEF = 160000;
 const UNTRUSTED =

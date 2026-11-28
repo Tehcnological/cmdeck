@@ -13786,5 +13786,7 @@
   "db969bc600280cec": "ID de usuario de Telegram permitidos",
   "053027a134396b74": "Sin vincular. Envía /bind al bot para elegir un hilo.",
   "33e94b6be7184012": "Controla {thread}",
-  "ad3b2a504654f34b": "Desvincular"
+  "ad3b2a504654f34b": "Desvincular",
+  "81c14e43db86c65e": "Añadir el flujo de trabajo Auto-Improvement",
+  "3240d8b6576101e5": "No se pudo añadir el flujo de trabajo Auto-Improvement"
 }

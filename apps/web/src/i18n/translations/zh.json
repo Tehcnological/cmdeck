@@ -13805,5 +13805,7 @@
   "db969bc600280cec": "允许的 Telegram 用户 ID",
   "053027a134396b74": "未绑定。向机器人发送 /bind 来选择会话。",
   "33e94b6be7184012": "控制 {thread}",
-  "ad3b2a504654f34b": "解除绑定"
+  "ad3b2a504654f34b": "解除绑定",
+  "81c14e43db86c65e": "添加 Auto-Improvement 工作流",
+  "3240d8b6576101e5": "无法添加 Auto-Improvement 工作流"
 }
