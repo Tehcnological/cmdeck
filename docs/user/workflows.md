@@ -22,6 +22,7 @@ Add these from the command palette:
 - The [Research Lab](./research-lab.md) researches a question in cycles of parallel agents and writes a report.
 - The [Code Review](./code-review.md) reviews pull requests with another provider's model, flags risky files, and drafts the review for you to post.
 - The [Auto-Improvement](./auto-improvement.md) improves a number your project prints, one checked change at a time, and drafts a pull request you approve.
+- The [Ops Mission Control](./ops-mission-control.md) opens one incident thread per alert, counts repeats into it, and runs a fix only after you approve the exact command.
 
 ## Create a workflow
 
