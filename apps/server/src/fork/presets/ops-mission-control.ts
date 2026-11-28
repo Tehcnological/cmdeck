@@ -161,7 +161,8 @@ const decide = (current, signal, key, opener, now) => {
   if (open) {
     const next = { ...current, count: current.count + 1, lastAt: now, signals: kept(current.signals) };
     if (signal.state === "ok") return told("resolved", { ...next, resolvedBySource: true });
-    return told("coalesced", next);
+    // Firing after an ok that the run has not acted on yet: the alert is back, so it stays open.
+    return told("coalesced", signal.state === "firing" ? { ...next, resolvedBySource: false } : next);
   }
   if (signal.state !== "firing") return told("ignored", current);
   const next = {

@@ -1427,6 +1427,10 @@ it.effect("ops mission control reads signals, keys incidents and coalesces by it
     const resolved = lib.decide(coalesced.next, ok, "k", "run-c/0", now);
     assert.equal(resolved.action, "resolved");
     assert.isTrue(resolved.next?.resolvedBySource);
+    // Firing again before the run closes it keeps the incident open.
+    const refired = lib.decide(resolved.next, firing, "k", "run-f/0", now);
+    assert.equal(refired.action, "coalesced");
+    assert.isFalse(refired.next?.resolvedBySource);
     // An ok or unknown signal never opens an incident.
     assert.equal(lib.decide(undefined, ok, "k", "run-d/0", now).action, "ignored");
     assert.equal(
