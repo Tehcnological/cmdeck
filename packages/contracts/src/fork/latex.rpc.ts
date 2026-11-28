@@ -3,7 +3,7 @@ import * as Rpc from "effect/rpc/Rpc";
 
 import {
   AuthFilesystemReadScope,
-  AuthFilesystemWriteScope,
+  AuthTerminalOperateScope,
   EnvironmentAuthorizationError,
 } from "../auth.ts";
 import { LatexCompileInput, LatexCompileResult, LatexError, LatexStatus } from "./latex.ts";
@@ -32,6 +32,7 @@ export const readScopes = {
 } as const;
 
 export const scopes = {
-  // Compiling writes the PDF into the workspace, as saving a file does.
-  [methods.latexCompile]: AuthFilesystemWriteScope,
+  // Tectonic ignores openin_any, so a document can read any file the server user can: only a
+  // client that could already run a shell gets to compile.
+  [methods.latexCompile]: AuthTerminalOperateScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;

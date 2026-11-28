@@ -21,7 +21,8 @@ Tectonic normally downloads the LaTeX packages a document needs the first time i
 A `.tex` file can come from anywhere, so a compile is locked down:
 
 - Shell escape stays off (`-no-shell-escape` for pdflatex, `--untrusted` for Tectonic), so a document cannot run commands.
-- pdflatex may only read and write files in the document's folder (`openin_any` and `openout_any` set to `p`). Tectonic does not use these settings; the next points cover it too.
+- pdflatex may only read and write files in the document's folder (`openin_any` and `openout_any` set to `p`). Tectonic does not use these settings: a document compiled with Tectonic can read any file the server's user can.
+- So **Compile PDF** needs the terminal permission, not just file access. A device or link that can't open a terminal on the server can't compile either.
 - Build files (`.aux`, `.log`) go to a temporary folder that is deleted afterwards. Only the PDF is copied back.
 - A compile is refused when the document's folder holds a link that points outside the workspace, so TeX cannot read through it. Remove the link and try again.
 - Each compiler pass has a two-minute limit. When it runs out, the compiler and every process it started are stopped.
