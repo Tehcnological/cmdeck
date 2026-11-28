@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+import { AuthAccessWriteScope } from "../auth.ts";
+import { requiredScopesForServerSettingsPatch } from "../settings.ts";
 import {
   CloudflareAccessSettingsPatch,
   normalizeCloudflareAccessTeamDomain,
@@ -32,5 +34,14 @@ describe("Cloudflare Access settings", () => {
     }
     expect(() => decodePatch({ audience: "has space" })).toThrow();
     expect(decodePatch({ audience: "a".repeat(64) })).toEqual({ audience: "a".repeat(64) });
+  });
+
+  it("needs access management to change the host's sign-in check", () => {
+    expect(
+      requiredScopesForServerSettingsPatch({ cmdeck: { cloudflareAccess: { enabled: false } } }),
+    ).toContain(AuthAccessWriteScope);
+    expect(requiredScopesForServerSettingsPatch({ cmdeck: { memoryEnabled: true } })).not.toContain(
+      AuthAccessWriteScope,
+    );
   });
 });

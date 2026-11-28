@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  AuthAccessWriteScope,
   type CloudflareAccessSettings,
   type EnvironmentId,
   normalizeCloudflareAccessTeamDomain,
@@ -14,6 +15,7 @@ import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../hooks/useSettings";
 import { serverEnvironment } from "../state/server";
+import { useEnvironmentScope } from "../state/session";
 
 const AUDIENCE = /^[A-Za-z0-9_-]{8,256}$/;
 
@@ -33,7 +35,12 @@ function CloudflareAccessPanel({ environmentId }: { readonly environmentId: Envi
   const searchableSetting = useSearchableSetting();
   const access = useEnvironmentSettings(environmentId, (s) => s.cmdeck.cloudflareAccess);
   const publicBaseUrl = useEnvironmentSettings(environmentId, (s) => s.publicBaseUrl);
-  const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const canWriteSettings = useAtomValue(
+    serverEnvironment.updateSettings.permissionAtom(environmentId),
+  );
+  // The host's sign-in check is access management, as the server requires.
+  const canManageAccess = useEnvironmentScope(environmentId, AuthAccessWriteScope);
+  const canWrite = canWriteSettings && canManageAccess;
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const save = (patch: Partial<CloudflareAccessSettings>) =>
     updateSettings({ cmdeck: { cloudflareAccess: patch } });

@@ -2160,6 +2160,7 @@ export function requiredScopesForServerSettingsPatch(
   let changesProviders = false;
   let changesSettings = false;
   let changesAccess = false;
+  if (patch.cmdeck?.cloudflareAccess !== undefined) changesAccess = true;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     if (
