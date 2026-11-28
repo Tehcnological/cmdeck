@@ -1224,6 +1224,44 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect(
+  "the auto-improvement never accepts, or removes, a checkout older than the iteration",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, repo, git, write } = yield* metricRepository();
+      // The project is itself a linked worktree, with work nobody committed.
+      const project = path.join(root, "project");
+      git(repo, "worktree", "add", "-q", "-b", "work", project);
+      yield* write(project, "README.md", "uncommitted work\n");
+      // The agent hands back the project folder instead of a checkout of its own.
+      const { boot } = yield* presetServer(AUTO_IMPROVEMENT, () =>
+        Effect.succeed({ output: { summary: "done", folder: project } }),
+      );
+      const done = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          const { runId } = yield* workflows.start(
+            "auto-improvement",
+            { ...IMPROVE, project, maxIterations: 1 },
+            { idempotencyKey: "old" },
+          );
+          yield* workflows.waitFor(runId, askedAt("confirm"));
+          yield* workflows.answer(runId, "confirm", { choice: "approve" });
+          return yield* workflows.waitFor(runId, ended);
+        }),
+      );
+      assert.equal(done.status, "completed");
+      const rows = (done.result as { readonly rows: ReadonlyArray<{ readonly reason: string }> })
+        .rows;
+      assert.include(rows[1]?.reason, "existed before this iteration");
+      assert.equal(
+        yield* fileSystem.readFileString(path.join(project, "README.md")),
+        "uncommitted work\n",
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("the auto-improvement stops cleanly when its time budget runs out", () =>
   Effect.gen(function* () {
     const { repo, git } = yield* metricRepository();

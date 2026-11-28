@@ -123,7 +123,7 @@ const BODY = String.raw`
 import { execFile } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const { workflow, step, agent, ask, title, stop } = T3;
 
@@ -159,20 +159,30 @@ const git = (cwd, args) =>
   });
 const gitOk = (cwd, args) => git(cwd, args).then(() => true, () => false);
 const commonDir = async (cwd) => (await git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"])).trim();
+const samePath = (a, b) =>
+  process.platform === "win32" ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
+/** Every checkout of the project, so an iteration can only hand back one made after it started. */
+const worktrees = async (root) =>
+  (await git(root, ["worktree", "list", "--porcelain"]))
+    .split("\n")
+    .filter((line) => line.startsWith("worktree "))
+    .map((line) => line.slice("worktree ".length));
 
 /**
  * The agent's checkout, checked rather than taken on its word: a linked worktree of this
- * project, other than ones used before, holding the base commit. Stages everything and lists
- * what changed since base.
+ * project made during this iteration, holding the base commit. Stages everything and lists
+ * what changed since base. A discarded checkout is force-removed, so nothing older may pass.
  */
-const inspect = async (root, folder, base, used) => {
+const inspect = async (root, folder, base, existing) => {
   try {
     const top = (await git(folder, ["rev-parse", "--show-toplevel"])).trim();
     const gitDir = (await git(top, ["rev-parse", "--path-format=absolute", "--git-dir"])).trim();
     const common = await commonDir(top);
     if (gitDir === common) throw new Error(top + " is not a worktree of its own.");
     if (common !== (await commonDir(root))) throw new Error(top + " is not a checkout of this project.");
-    if (used.includes(top)) throw new Error(top + " was used by an earlier step.");
+    if (existing.some((other) => samePath(other, top))) {
+      throw new Error(top + " existed before this iteration; only the checkout made for it counts.");
+    }
     if (!(await gitOk(top, ["merge-base", "--is-ancestor", base, "HEAD"]))) {
       throw new Error(top + " does not build on " + base + ".");
     }
@@ -355,7 +365,6 @@ workflow(
       },
     ];
     let best = { commit: base, value: median(samples), folder: null };
-    const used = [];
     let history = "";
     let stoppedBecause = "iterations";
 
@@ -370,6 +379,7 @@ workflow(
       const row = { label: String(n), commit: null, values: [], median: null, outcome: "discarded", reason: "" };
       // The end of a failing test run, for the next agent only.
       let output = "";
+      const existing = yield* step(name + "-checkouts", { returns: Schema.Array(Schema.String) }, Effect.promise(() => worktrees(root)));
       const done = yield* agent.try(name, {
         project: root,
         title: "Improve " + n + ": " + input.objective,
@@ -382,8 +392,7 @@ workflow(
       if (done.outcome !== "done") {
         row.reason = "the agent failed: " + done.reason;
       } else {
-        const checkout = yield* step(name + "-diff", { returns: Checkout }, Effect.promise(() => inspect(root, done.value.folder, best.commit, used)));
-        if (checkout.ok) used.push(checkout.top);
+        const checkout = yield* step(name + "-diff", { returns: Checkout }, Effect.promise(() => inspect(root, done.value.folder, best.commit, existing)));
         const outside = outsideAllowlist(checkout.paths, input.allow);
         if (!checkout.ok) row.reason = checkout.error;
         else if (checkout.paths.length === 0) row.reason = "no change";
