@@ -13794,5 +13794,22 @@
   "e448abed30e756e4": "Compilar PDF",
   "253af20c4c3b24c7": "Errores de compilación",
   "9b48aaa6b8a0d523": "El compilador superó el tiempo límite y se detuvo.",
-  "b3022d572936fdaf": "No se generó el PDF."
+  "b3022d572936fdaf": "No se generó el PDF.",
+  "3a2f1cc0b79c6e6d": "Slack",
+  "a9734266d75a5025": "slack socket mode bot chat mensajería mensaje directo aprobar remoto lista de permitidos",
+  "9ad28bcc022e8b31": "Añade al menos un ID de miembro de Slack. Sin uno, el bot no respondería a nadie.",
+  "44963e2776d4e804": "Los ID de miembro de Slack tienen este aspecto: U0123ABCD.",
+  "fe114a911b89f770": "Los ID de organización de Enterprise Grid tienen este aspecto: E0123ABCD.",
+  "7602e43db14d631b": "Pega el token del bot (xoxb-) y el token de nivel de app (xapp-) de tu app de Slack.",
+  "5e2434ab21d268f6": "No se pudo conectar la app.",
+  "997fdbc0cc4eb2b5": "Conectado. Envía bind al bot en un mensaje directo para elegir su hilo.",
+  "4ea51c93089cf07f": "Conectar una app",
+  "eb5f31a88c335ecb": "Crea una app de Slack con Socket Mode activado, instálala en tu espacio de trabajo y pega su token del bot y su token de nivel de app. Solo los ID de miembro de Slack que indiques pueden usarla, y solo en un mensaje directo. Mientras está activa, CMDeck mantiene una conexión abierta con slack.com; los mensajes pasan por Slack.",
+  "3c2db3fcd2993fea": "Token del bot (xoxb-)",
+  "4cddd48eac83a358": "Token de nivel de app (xapp-)",
+  "bca15c5be369cf32": "Tu ID de miembro de Slack, como U0123ABCD",
+  "d2a990b83fc6b19d": "ID de miembro de Slack permitidos",
+  "33714465052a955b": "ID de organización de Enterprise Grid (solo para espacios de trabajo Grid)",
+  "4130211718af0542": "ID de organización de Enterprise Grid permitidos",
+  "6b28e563bc15a332": "Sin vincular. Envía bind al bot para elegir un hilo."
 }

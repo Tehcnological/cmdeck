@@ -13799,5 +13799,22 @@
   "e448abed30e756e4": "PDF kompilieren",
   "253af20c4c3b24c7": "Kompilierfehler",
   "9b48aaa6b8a0d523": "Der Compiler hat das Zeitlimit überschritten und wurde gestoppt.",
-  "b3022d572936fdaf": "Das PDF wurde nicht erstellt."
+  "b3022d572936fdaf": "Das PDF wurde nicht erstellt.",
+  "3a2f1cc0b79c6e6d": "Slack",
+  "a9734266d75a5025": "slack socket mode bot chat nachrichten direktnachricht genehmigen fernzugriff zulassungsliste",
+  "9ad28bcc022e8b31": "Füge mindestens eine Slack-Mitglieds-ID hinzu. Ohne sie würde der Bot niemandem antworten.",
+  "44963e2776d4e804": "Slack-Mitglieds-IDs sehen aus wie U0123ABCD.",
+  "fe114a911b89f770": "Enterprise-Grid-Organisations-IDs sehen aus wie E0123ABCD.",
+  "7602e43db14d631b": "Füge das Bot-Token (xoxb-) und das App-Token (xapp-) deiner Slack-App ein.",
+  "5e2434ab21d268f6": "Die App konnte nicht verbunden werden.",
+  "997fdbc0cc4eb2b5": "Verbunden. Sende dem Bot in einer Direktnachricht bind, um seinen Thread zu wählen.",
+  "4ea51c93089cf07f": "App verbinden",
+  "eb5f31a88c335ecb": "Erstelle eine Slack-App mit aktiviertem Socket Mode, installiere sie in deinem Workspace und füge ihr Bot-Token und ihr App-Token ein. Nur die Slack-Mitglieds-IDs, die du angibst, können sie nutzen, und nur in einer Direktnachricht. Solange sie aktiv ist, hält CMDeck eine Verbindung zu slack.com offen; Nachrichten laufen über Slack.",
+  "3c2db3fcd2993fea": "Bot-Token (xoxb-)",
+  "4cddd48eac83a358": "App-Token (xapp-)",
+  "bca15c5be369cf32": "Deine Slack-Mitglieds-ID, z. B. U0123ABCD",
+  "d2a990b83fc6b19d": "Zugelassene Slack-Mitglieds-IDs",
+  "33714465052a955b": "Enterprise-Grid-Organisations-IDs (nur für Grid-Workspaces)",
+  "4130211718af0542": "Zugelassene Enterprise-Grid-Organisations-IDs",
+  "6b28e563bc15a332": "Nicht verknüpft. Sende dem Bot bind, um einen Thread zu wählen."
 }

@@ -5,7 +5,12 @@ import * as Schema from "effect/Schema";
 /** A transport failure. `reason` is a short category, stored and shown after redaction. */
 export class MessagingTransportError extends Schema.TaggedError<MessagingTransportError>()(
   "MessagingTransportError",
-  { reason: Schema.String, cause: Schema.optionalKey(Schema.Defect()) },
+  {
+    reason: Schema.String,
+    /** Retrying cannot help (a refused workspace): the channel stops listening until re-enabled. */
+    fatal: Schema.optionalKey(Schema.Boolean),
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
 ) {
   override get message(): string {
     return `Messaging transport failed: ${this.reason}.`;
@@ -28,8 +33,17 @@ export type InboundEvent =
       readonly actionId: string;
       readonly chatId: string;
       readonly senderId: string;
+      /** Pressed in a direct chat with the bot; a press anywhere else is refused. */
+      readonly isPrivate: boolean;
       readonly messageId: string;
       readonly data: string;
+    }
+  | {
+      /** Something the adapter refused itself (a workspace not allowed); audited, never handled. */
+      readonly type: "refused";
+      readonly chatId: string;
+      readonly senderId: string;
+      readonly reason: string;
     };
 
 export interface OutboundButton {
@@ -47,6 +61,10 @@ export interface OutboundMessage {
 
 /** One connected bot. Every call is interruptible, so stopping a channel aborts its long poll. */
 export interface MessagingAdapter {
+  /** Closes a held connection (Slack's socket); the listener runs it when it stops. */
+  readonly close?: Effect.Effect<void>;
+  /** A chat inside another (a Slack thread) hears only about the thread it is bound to. */
+  readonly isThreadChat?: (chatId: string) => boolean;
   /** Waits for new events after `cursor` (null: whatever the app still holds). */
   readonly receive: (cursor: string | null) => Effect.Effect<
     {

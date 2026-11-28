@@ -85,6 +85,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Auto-Improvement](./auto-improvement.md) - A ready-made workflow that improves a number your project prints, keeps only changes that beat the noise, and drafts a pull request you approve.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [Bots](./bots.md) — Persistent agents with a pinned thread, standing instructions, private memory, and schedules.
+- [Slack](./slack.md) — Drive a thread and answer its approvals from a Slack direct message, over Socket Mode with an allowlist.
 - [Telegram](./telegram.md) — Drive a thread and answer its approvals from a Telegram bot, over long polling with an allowlist.
 - [Monitor loops and health monitoring](./monitoring.md) — Agent loops that watch something on their own thread, quiet automated turns, and alerts when turns, environments or your probes stop responding.
 - [Decision service](./decisions.md) — How scheduled tasks pick a model under usage limits, and opt-in local models for small decisions.

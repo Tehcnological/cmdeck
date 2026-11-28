@@ -13799,5 +13799,22 @@
   "e448abed30e756e4": "Compiler le PDF",
   "253af20c4c3b24c7": "Erreurs de compilation",
   "9b48aaa6b8a0d523": "Le compilateur a dépassé le délai et a été arrêté.",
-  "b3022d572936fdaf": "Le PDF n’a pas été généré."
+  "b3022d572936fdaf": "Le PDF n’a pas été généré.",
+  "3a2f1cc0b79c6e6d": "Slack",
+  "a9734266d75a5025": "slack socket mode bot chat messagerie message direct approuver distant liste autorisée",
+  "9ad28bcc022e8b31": "Ajoutez au moins un identifiant de membre Slack. Sans cela, le bot ne répondrait à personne.",
+  "44963e2776d4e804": "Les identifiants de membre Slack ressemblent à U0123ABCD.",
+  "fe114a911b89f770": "Les identifiants d’organisation Enterprise Grid ressemblent à E0123ABCD.",
+  "7602e43db14d631b": "Collez le jeton du bot (xoxb-) et le jeton d’application (xapp-) de votre app Slack.",
+  "5e2434ab21d268f6": "Impossible de connecter l’app.",
+  "997fdbc0cc4eb2b5": "Connecté. Envoyez bind au bot dans un message direct pour choisir son fil.",
+  "4ea51c93089cf07f": "Connecter une app",
+  "eb5f31a88c335ecb": "Créez une app Slack avec Socket Mode activé, installez-la dans votre espace de travail et collez son jeton de bot et son jeton d’application. Seuls les identifiants de membre Slack que vous indiquez peuvent l’utiliser, et uniquement dans un message direct. Tant qu’elle est active, CMDeck garde une connexion ouverte vers slack.com ; les messages passent par Slack.",
+  "3c2db3fcd2993fea": "Jeton du bot (xoxb-)",
+  "4cddd48eac83a358": "Jeton d’application (xapp-)",
+  "bca15c5be369cf32": "Votre identifiant de membre Slack, par exemple U0123ABCD",
+  "d2a990b83fc6b19d": "Identifiants de membre Slack autorisés",
+  "33714465052a955b": "Identifiants d’organisation Enterprise Grid (uniquement pour les espaces Grid)",
+  "4130211718af0542": "Identifiants d’organisation Enterprise Grid autorisés",
+  "6b28e563bc15a332": "Non associé. Envoyez bind au bot pour choisir un fil."
 }

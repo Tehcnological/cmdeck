@@ -13813,5 +13813,22 @@
   "e448abed30e756e4": "编译 PDF",
   "253af20c4c3b24c7": "编译错误",
   "9b48aaa6b8a0d523": "编译器超时，已被停止。",
-  "b3022d572936fdaf": "未生成 PDF。"
+  "b3022d572936fdaf": "未生成 PDF。",
+  "3a2f1cc0b79c6e6d": "Slack",
+  "a9734266d75a5025": "slack socket mode 机器人 聊天 消息 私信 批准 远程 允许列表",
+  "9ad28bcc022e8b31": "请至少添加一个 Slack 成员 ID。没有的话，机器人不会回复任何人。",
+  "44963e2776d4e804": "Slack 成员 ID 形如 U0123ABCD。",
+  "fe114a911b89f770": "Enterprise Grid 组织 ID 形如 E0123ABCD。",
+  "7602e43db14d631b": "粘贴你的 Slack 应用的机器人令牌（xoxb-）和应用级令牌（xapp-）。",
+  "5e2434ab21d268f6": "无法连接该应用。",
+  "997fdbc0cc4eb2b5": "已连接。在私信中向机器人发送 bind 来选择它的线程。",
+  "4ea51c93089cf07f": "连接应用",
+  "eb5f31a88c335ecb": "创建一个开启 Socket Mode 的 Slack 应用，将其安装到你的工作区，然后粘贴它的机器人令牌和应用级令牌。只有你列出的 Slack 成员 ID 可以使用它，且仅限私信。启用期间，CMDeck 会保持与 slack.com 的连接；消息会经过 Slack。",
+  "3c2db3fcd2993fea": "机器人令牌（xoxb-）",
+  "4cddd48eac83a358": "应用级令牌（xapp-）",
+  "bca15c5be369cf32": "你的 Slack 成员 ID，例如 U0123ABCD",
+  "d2a990b83fc6b19d": "允许的 Slack 成员 ID",
+  "33714465052a955b": "Enterprise Grid 组织 ID（仅适用于 Grid 工作区）",
+  "4130211718af0542": "允许的 Enterprise Grid 组织 ID",
+  "6b28e563bc15a332": "未绑定。向机器人发送 bind 来选择线程。"
 }
