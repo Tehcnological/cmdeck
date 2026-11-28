@@ -24,6 +24,7 @@ import * as WorkflowEngine from "../../workflows/WorkflowEngine.ts";
 import { loadDefinitions } from "../../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../../workflows/Workflows.ts";
 import type { WorkflowRun } from "../../workflows/WorkflowStore.ts";
+import { AUTO_IMPROVEMENT, AUTO_IMPROVEMENT_LIB } from "./auto-improvement.ts";
 import { CODE_REVIEW, CODE_REVIEW_LIB } from "./code-review.ts";
 import { PRESETS, type WorkflowPreset } from "./manifest.ts";
 import { RESEARCH_LAB } from "./research-lab.ts";
@@ -924,4 +925,334 @@ it.effect(
       const autoPosted = second.reviews.every((run) => JSON.stringify(run).includes("auto-post"));
       assert.isTrue(autoPosted);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+interface AutoImprovementLib {
+  readonly outsideAllowlist: (
+    paths: ReadonlyArray<string>,
+    allow: ReadonlyArray<string>,
+  ) => ReadonlyArray<string>;
+  readonly changedPaths: (nameStatusZ: string) => ReadonlyArray<string>;
+  readonly metricOf: (output: string, pattern?: string) => number | null;
+  readonly noiseBand: (samples: ReadonlyArray<number>, floor: number) => number;
+  readonly verdict: (input: {
+    testsPassed: boolean;
+    value: number | null;
+    best: number;
+    band: number;
+    direction: "lower" | "higher";
+  }) => { keep: boolean; reason: string };
+}
+
+/** The auto-improvement preset's own rules, loaded from the text that ships. */
+const autoImprovementLib = Effect.fnUntraced(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-auto-improvement-" });
+  const file = path.join(directory, "lib.mjs");
+  yield* fileSystem.writeFileString(
+    file,
+    `${AUTO_IMPROVEMENT_LIB}\nexport { outsideAllowlist, changedPaths, metricOf, noiseBand, verdict };\n`,
+  );
+  return yield* Effect.promise(
+    () => import(NodeURL.pathToFileURL(file).href) as Promise<AutoImprovementLib>,
+  );
+});
+
+it.effect("the auto-improvement allowlist covers globs and folders, and nothing else", () =>
+  Effect.gen(function* () {
+    const { outsideAllowlist, changedPaths } = yield* autoImprovementLib();
+    const table: ReadonlyArray<readonly [string, ReadonlyArray<string>, boolean]> = [
+      ["src/fast.ts", ["src/**"], true],
+      ["src/deep/fast.ts", ["src/**"], true],
+      ["src/fast.ts", ["src/*.ts"], true],
+      ["src/deep/fast.ts", ["src/*.ts"], false],
+      ["src/lib/a.ts", ["src/lib"], true],
+      ["src/lib/a.ts", ["./src/lib/"], true],
+      ["src/lib/a.ts", ["src\\lib"], true],
+      ["src/library.ts", ["src/lib"], false],
+      ["test/fast.test.ts", ["src/**"], false],
+      ["bench/metric.mjs", ["src/**", "README.md"], false],
+      ["README.md", ["src/**", "README.md"], true],
+      ["docs/a.md", ["**/*.md"], true],
+      ["src/a.ts", [""], false],
+    ];
+    for (const [path, allow, inside] of table) {
+      assert.deepStrictEqual(outsideAllowlist([path], allow), inside ? [] : [path], path);
+    }
+    // A rename lists both sides, so moving a fenced file into the allowlist still fails.
+    assert.deepStrictEqual(
+      changedPaths("M\0src/a.ts\0R100\0test/old.ts\0src/new.ts\0A\0src/b c.ts\0"),
+      ["src/a.ts", "test/old.ts", "src/new.ts", "src/b c.ts"],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the auto-improvement keeps only a tested change that clears the noise band", () =>
+  Effect.gen(function* () {
+    const { metricOf, noiseBand, verdict } = yield* autoImprovementLib();
+    assert.equal(metricOf("warm 3\nscore: 12.5 ms\n"), 12.5);
+    assert.equal(metricOf("took 1.5e3 ns"), 1500);
+    assert.equal(metricOf("score: 7\nother 99", "score: ([\\d.]+)"), 7);
+    assert.equal(metricOf("nothing here"), null);
+    assert.closeTo(noiseBand([10.1, 9.9, 10.1], 0), 0.1886, 0.0001);
+    assert.equal(noiseBand([5, 5, 5], 0.5), 0.5);
+    assert.equal(noiseBand([5, 5, 5], -1), 0);
+    const table: ReadonlyArray<
+      readonly [string, Parameters<AutoImprovementLib["verdict"]>[0], boolean, string]
+    > = [
+      [
+        "lower, beyond the band",
+        { testsPassed: true, value: 8, best: 10, band: 1, direction: "lower" },
+        true,
+        "beat",
+      ],
+      [
+        "lower, inside the band",
+        { testsPassed: true, value: 9.5, best: 10, band: 1, direction: "lower" },
+        false,
+        "within the noise band",
+      ],
+      [
+        "lower, exactly the band",
+        { testsPassed: true, value: 9, best: 10, band: 1, direction: "lower" },
+        false,
+        "within the noise band",
+      ],
+      [
+        "lower, worse",
+        { testsPassed: true, value: 12, best: 10, band: 1, direction: "lower" },
+        false,
+        "no better",
+      ],
+      [
+        "higher, beyond the band",
+        { testsPassed: true, value: 12, best: 10, band: 1, direction: "higher" },
+        true,
+        "beat",
+      ],
+      [
+        "higher, a drop",
+        { testsPassed: true, value: 8, best: 10, band: 1, direction: "higher" },
+        false,
+        "no better",
+      ],
+      [
+        "a big win with failing tests",
+        { testsPassed: false, value: 1, best: 10, band: 1, direction: "lower" },
+        false,
+        "tests failed",
+      ],
+      [
+        "no number",
+        { testsPassed: true, value: null, best: 10, band: 1, direction: "lower" },
+        false,
+        "no number",
+      ],
+    ];
+    for (const [name, input, keep, reason] of table) {
+      const decided = verdict(input);
+      assert.equal(decided.keep, keep, name);
+      assert.include(decided.reason, reason, name);
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** A git repository with a seeded metric (score.txt plus jitter) and a test that wants score >= 2. */
+const metricRepository = Effect.fnUntraced(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-auto-improvement-git-" });
+  const repo = path.join(root, "app");
+  yield* fileSystem.makeDirectory(repo);
+  const git = (cwd: string, ...args: ReadonlyArray<string>) =>
+    NodeChildProcess.execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
+      cwd,
+      encoding: "utf8",
+    }).trim();
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "config", "user.name", "Test");
+  git(repo, "config", "user.email", "test@example.com");
+  const write = (cwd: string, name: string, text: string) =>
+    fileSystem.writeFileString(path.join(cwd, name), text);
+  yield* write(repo, "score.txt", "10");
+  yield* write(repo, "README.md", "app\n");
+  yield* write(
+    repo,
+    "metric.mjs",
+    'import fs from "node:fs";\nconst seed = Number(process.argv[2]);\nconsole.log("warming up 123");\nconsole.log("score: " + (Number(fs.readFileSync("score.txt", "utf8")) + (seed % 2 ? 0.1 : -0.1)));\n',
+  );
+  yield* write(
+    repo,
+    "test.mjs",
+    'import fs from "node:fs";\nprocess.exit(Number(fs.readFileSync("score.txt", "utf8")) < 2 ? 1 : 0);\n',
+  );
+  git(repo, "add", ".");
+  git(repo, "commit", "-q", "-m", "start");
+  return { root, repo, git, write, base: git(repo, "rev-parse", "HEAD") };
+});
+
+const IMPROVE = {
+  objective: "Make the score lower.",
+  metric: "node metric.mjs {seed}",
+  pattern: "score: ([\\d.]+)",
+  direction: "lower",
+  test: "node test.mjs",
+  allow: ["score.txt"],
+  runs: 3,
+};
+
+it.effect(
+  "the auto-improvement keeps a change that clears the band, discards the rest, and drafts a pull request a person approves",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, repo, git, write, base } = yield* metricRepository();
+      const folders = new Map<string, string>();
+      const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
+        Effect.gen(function* () {
+          const step = stepOf(turn);
+          if (step === "publish") return { output: { url: "https://github.com/acme/app/pull/9" } };
+          const workspace = turn.launch?.workspace;
+          const baseRef = workspace?.type === "worktree" ? workspace.baseRef : "HEAD";
+          const folder = path.join(root, step);
+          git(repo, "worktree", "add", "-q", "--detach", folder, baseRef);
+          folders.set(step, folder);
+          const edits: Record<string, Record<string, string>> = {
+            "iteration-1": { "score.txt": "5" },
+            // Out of bounds, however good the number.
+            "iteration-2": { "score.txt": "3", "README.md": "faster\n" },
+            // Better, but inside the noise.
+            "iteration-3": { "score.txt": "4.95" },
+            // Much better, but the tests fail.
+            "iteration-4": { "score.txt": "1" },
+          };
+          for (const [name, text] of Object.entries(edits[step] ?? {})) {
+            yield* write(folder, name, text);
+          }
+          return { output: { summary: `${step} ${injected("summary")}`, folder } };
+        }).pipe(Effect.orDie),
+      );
+      const input = { ...IMPROVE, project: repo, maxIterations: 4 };
+
+      const done = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          const { runId } = yield* workflows.start("auto-improvement", input, {
+            idempotencyKey: "a",
+          });
+          yield* workflows.waitFor(runId, askedAt("confirm"));
+          const [confirm] = (yield* workflows.questions).filter((asked) => asked.runId === runId);
+          // A person sees every command that will run, and where, before any runs.
+          for (const text of [
+            "node metric.mjs 1",
+            "node metric.mjs 3",
+            "node test.mjs",
+            "- score.txt",
+          ]) {
+            assert.include(bodyOf(confirm?.request), text);
+          }
+          assert.include(JSON.stringify(confirm?.request), "outside any container");
+          yield* workflows.answer(runId, "confirm", { choice: "approve" });
+          yield* workflows.waitFor(runId, askedAt("approve"));
+          const [approve] = (yield* workflows.questions).filter((asked) => asked.runId === runId);
+          const body = bodyOf(approve?.request);
+          // Clients show only data.body: it is the pull request, with the reproducible table.
+          for (const text of [
+            "**Auto-improvement: Make the score lower.**",
+            "from 10.1 to 5.1",
+            "| baseline | " + base.slice(0, 10) + " | 1: 10.1, 2: 9.9, 3: 10.1 | 10.1 |",
+            "| kept: beat 10.1 by 5",
+            "edited outside the allowlist: README.md",
+            "within the noise band: 5.05 vs 5.1",
+            "tests failed",
+            "node metric.mjs 2",
+          ]) {
+            assert.include(body, text);
+          }
+          yield* workflows.answer(runId, "approve", { choice: "open" });
+          return yield* workflows.waitFor(runId, ended);
+        }),
+      );
+      assert.equal(done.status, "completed");
+      const result = done.result as {
+        readonly stoppedBecause: string;
+        readonly best: number;
+        readonly bestCommit: string;
+        readonly rows: ReadonlyArray<{ readonly outcome: string; readonly commit: string | null }>;
+        readonly table: string;
+        readonly pullRequest: string;
+      };
+      assert.equal(result.stoppedBecause, "iterations");
+      assert.equal(result.best, 5.1);
+      assert.deepStrictEqual(
+        result.rows.map((row) => row.outcome),
+        ["base", "kept", "discarded", "discarded", "discarded"],
+      );
+      assert.equal(result.pullRequest, "https://github.com/acme/app/pull/9");
+      // The kept change is a commit; each later iteration starts from it.
+      assert.equal(git(repo, "log", "-1", "--format=%H", result.bestCommit), result.bestCommit);
+      const byStep = new Map(turns.map((turn) => [stepOf(turn), turn]));
+      assert.deepStrictEqual(byStep.get("iteration-1")?.launch?.workspace, {
+        type: "worktree",
+        baseRef: base,
+      });
+      for (const step of ["iteration-2", "iteration-3", "iteration-4"]) {
+        assert.deepStrictEqual(byStep.get(step)?.launch?.workspace, {
+          type: "worktree",
+          baseRef: result.bestCommit,
+        });
+      }
+      // What an earlier agent said reaches the next brief defused, with the test failure's end.
+      assertDefused(byStep.get("iteration-2")?.prompt, ["summary"]);
+      // Discarded checkouts are gone; the kept one stays for the pull request.
+      for (const step of ["iteration-2", "iteration-3", "iteration-4"]) {
+        assert.isFalse(yield* fileSystem.exists(folders.get(step)!), step);
+      }
+      assert.isTrue(yield* fileSystem.exists(folders.get("iteration-1")!));
+      // The project's checkout and the kept one; the baseline's is gone too.
+      assert.equal(git(repo, "worktree", "list").split("\n").length, 2);
+      // The pull request is opened from the kept checkout, with exactly the approved body.
+      const publish = byStep.get("publish");
+      const worktreePath = (publish?.launch?.workspace as { worktreePath?: string } | undefined)
+        ?.worktreePath;
+      assert.equal(path.resolve(worktreePath!), path.resolve(folders.get("iteration-1")!));
+      const bodyFile = /contents of the file (.+?) \(read it/.exec(publish?.prompt ?? "")?.[1];
+      const written = yield* fileSystem.readFileString(bodyFile!);
+      assert.include(written, result.table);
+      assert.include(publish?.prompt, "DRAFT");
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the auto-improvement stops cleanly when its time budget runs out", () =>
+  Effect.gen(function* () {
+    const { repo, git } = yield* metricRepository();
+    const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, () =>
+      Effect.die("no iteration runs here"),
+    );
+    const done = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "auto-improvement",
+          { ...IMPROVE, project: repo, budgetMinutes: 0.00001 },
+          { idempotencyKey: "t" },
+        );
+        yield* workflows.waitFor(runId, askedAt("confirm"));
+        yield* workflows.answer(runId, "confirm", { choice: "approve" });
+        return yield* workflows.waitFor(runId, ended);
+      }),
+    );
+    assert.equal(done.status, "completed");
+    const result = done.result as {
+      readonly stoppedBecause: string;
+      readonly rows: ReadonlyArray<unknown>;
+      readonly pullRequest: unknown;
+    };
+    assert.equal(result.stoppedBecause, "time");
+    assert.equal(result.rows.length, 1);
+    assert.isNull(result.pullRequest);
+    assert.equal(turns.length, 0);
+    // The baseline's checkout is cleaned up too.
+    assert.equal(git(repo, "worktree", "list").split("\n").length, 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
