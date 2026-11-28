@@ -26,13 +26,16 @@ const STEP_LABELS = {
 
 // Tags inside a step cannot close the fence, and mentions cannot reach a provider CLI's parser.
 const step = (item: ToolItem) => {
-  const text = toolTexts(item)
-    .filter((part) => part !== "")
-    .join(" ")
-    .replaceAll(/\s+/gu, " ")
-    .trim();
+  // Redacted whole: a secret cut at the limit no longer matches its pattern.
+  const text = redactSecrets(
+    toolTexts(item)
+      .filter((part) => part !== "")
+      .join(" ")
+      .replaceAll(/\s+/gu, " ")
+      .trim(),
+  );
   const clipped = text.length <= STEP_MAX_CHARS ? text : `${text.slice(0, STEP_MAX_CHARS)}…`;
-  return `- ${STEP_LABELS[item.type]}: ${redactSecrets(clipped)
+  return `- ${STEP_LABELS[item.type]}: ${clipped
     .replaceAll(/<\/?(?:steps|conversation|message)\b[^>]*>/giu, "")
     .replace(MENTION, "$&⁠")}`;
 };

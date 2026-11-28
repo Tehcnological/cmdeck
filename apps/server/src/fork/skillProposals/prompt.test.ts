@@ -71,4 +71,10 @@ describe("sessionInput", () => {
     expect(block).not.toMatch(/ \$deploy/u);
     expect(block.match(/<\/steps>/gu)).toHaveLength(1);
   });
+
+  it("redacts a secret that crosses the step limit", () => {
+    const token = `ghp_${"a1B2".repeat(9)}`;
+    const text = sessionInput([], [command(`echo ${"x".repeat(255)} ${token}`)]);
+    expect(text).not.toContain(token.slice(0, 20));
+  });
 });
