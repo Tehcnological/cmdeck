@@ -45,6 +45,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 ### Everyday workflow
 
 - [Working with threads](./thread-sidebar.md) — Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
+- [LaTeX and slide decks](./latex-and-slides.md) — Compile a `.tex` file to PDF from the file view, and make `.pptx` decks with a presentation server you install.
 - [Message pins](./message-pins.md) — Pin messages and jump back to them from the thread's Pinned messages tab.
 - [Session state card](./session-state.md): The goal, phase and next step an agent saves for long-running work, shown again on automated runs and after compaction.
 - [Messages and context](./composer.md) — Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
