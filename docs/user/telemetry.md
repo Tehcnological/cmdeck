@@ -54,6 +54,10 @@ Besides the traffic you or your tools create, these are the outbound calls CMDec
 - **Health monitoring probes**: off by default. With **Settings > General > Health monitoring**
   on, the probes you list there are checked once a minute, and linked environments only when you
   turn on **Check linked environments**. Nothing else is contacted.
+- **Cloudflare Access signing keys**: off by default. With **Settings → General → Cloudflare
+  Access** checking on, the host downloads your team's public signing keys from
+  `<team>.cloudflareaccess.com` when a request arrives on your tunnel address, at most every 10
+  minutes and again when Cloudflare rotates its keys.
 - **Server update checks**: `t3 update` and the mobile app's server update check look up the newest
   release on CMDeck's GitHub releases (`github.com/Tehcnological/cmdeck`, then `api.github.com` if
   needed). CMDeck installs updates only from a build mirror you configure.

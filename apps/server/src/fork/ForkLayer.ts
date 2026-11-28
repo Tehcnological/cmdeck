@@ -23,6 +23,10 @@ import * as Heartbeat from "./monitoring/Heartbeat.ts";
 import * as MonitorGate from "./monitoring/MonitorGate.ts";
 import * as MonitorLoops from "./monitoring/MonitorLoops.ts";
 import * as Layers from "./layers.ts";
+import * as CloudflareAccess from "./cloudflareAccess/CloudflareAccess.ts";
+
+/** Global HTTP middleware fork modules add, provided to the routes in one `server.ts` line. */
+export const layerHttpMiddleware = CloudflareAccess.layerHttpMiddleware;
 
 /**
  * Every fork service the server provides, in one place so `server.ts` carries a single fork line.

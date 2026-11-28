@@ -22,6 +22,7 @@ import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToas
 import { startForkImportOfferToast } from "./components/ForkImportOfferToast";
 import { startForkSharedDataToasts } from "./components/ForkSharedDataToast";
 import { startForkAlertNotifications } from "./fork/forkAlertNotifications";
+import { startAccessGatePrompt } from "./fork/accessGate";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
@@ -329,6 +330,7 @@ export function startAppServices(): AppRouter {
   startThreadNotifications(appAtomRegistry, router);
   startGuideRunNotifications(appAtomRegistry, router);
   startForkAlertNotifications();
+  startAccessGatePrompt();
   if (isElectron) startDesktopUpdateLaunchNotice();
 
   return router;

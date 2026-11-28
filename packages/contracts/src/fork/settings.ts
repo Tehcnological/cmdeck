@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { ModelSelection } from "../modelSelection.ts";
 import { AgentDisciplineSettings, AgentDisciplineSettingsPatch } from "./agentDiscipline.ts";
 import { ApprovalPolicyRules } from "./approvalPolicy.ts";
+import { CloudflareAccessSettings, CloudflareAccessSettingsPatch } from "./cloudflareAccess.ts";
 import { DecisionModelSetting } from "./decisions.ts";
 import { MemoryEmbedderSetting } from "./memory.ts";
 import { HeartbeatSettings, HeartbeatSettingsPatch } from "./monitoring.ts";
@@ -49,6 +50,8 @@ export const CmdeckSettings = Schema.Struct({
   heartbeat: HeartbeatSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Serves pinned HTTPS on this machine's LAN addresses as a backup route; off opens no listener. */
   lanFallback: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Checks Cloudflare Access assertions on the tunnel address; off makes no request. */
+  cloudflareAccess: CloudflareAccessSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
 });
 
 export const CmdeckSettingsPatch = Schema.Struct({
@@ -61,4 +64,5 @@ export const CmdeckSettingsPatch = Schema.Struct({
   agentDiscipline: Schema.optionalKey(AgentDisciplineSettingsPatch),
   heartbeat: Schema.optionalKey(HeartbeatSettingsPatch),
   lanFallback: Schema.optionalKey(Schema.Boolean),
+  cloudflareAccess: Schema.optionalKey(CloudflareAccessSettingsPatch),
 });

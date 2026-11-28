@@ -113,7 +113,11 @@ function MemoryModeMenu(props: {
           })}
         </TooltipPopup>
       </Tooltip>
-      <MenuPopup align="start" className="w-80" {...composerFloatingLayerProps}>
+      <MenuPopup
+        align="start"
+        className="w-80 max-w-[calc(100vw-2rem)]"
+        {...composerFloatingLayerProps}
+      >
         <MenuGroup>
           <MenuGroupLabel>
             <T>Memory for this thread</T>
