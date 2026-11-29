@@ -1,0 +1,4 @@
+# WI-4.05: the context breakdown's table and its section in the thread details card.
+apps/server/src/fork/schemas.ts:export \{ ensureContextBreakdownSchema \}
+apps/web/src/components/chat/ThreadDetailsPanel.tsx:import \{ ContextBreakdownSection \} from "\.\./\.\./fork/contextBreakdown/ContextBreakdownSection";
+apps/web/src/components/chat/ThreadDetailsPanel.tsx:\{visible\.context \? <ContextBreakdownSection \{\.\.\.props\} /> : null\}

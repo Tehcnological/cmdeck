@@ -17,7 +17,11 @@ export const botInstructionsContributor = Effect.gen(function* () {
           .filter((line) => line !== "");
         return entries.length === 0
           ? undefined
-          : { title: `Bot "${bot.name}": the user's instructions for this bot`, entries };
+          : {
+              kind: "botInstructions" as const,
+              title: `Bot "${bot.name}": the user's instructions for this bot`,
+              entries,
+            };
       }),
       Effect.catchCause((cause) =>
         Effect.logWarning("Bot instructions unavailable; the turn goes without them.", cause).pipe(
