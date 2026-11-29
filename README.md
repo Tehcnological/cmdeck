@@ -77,6 +77,7 @@ by Amazon (Apache License 2.0), [LiteLLM](https://github.com/BerriAI/litellm) (M
 [OpenClaw](https://github.com/openclaw/openclaw) (MIT),
 [Sillage](https://github.com/MarlBurroW/sillage) by MarlBurroW (MIT),
 [OpenHands](https://github.com/OpenHands/software-agent-sdk) (MIT),
+[PR-Agent](https://github.com/The-PR-Agent/pr-agent) (MIT),
 [Agent of Empires](https://github.com/agent-of-empires/agent-of-empires) (MIT),
 [Podium](https://github.com/madeinorbit/podium) (Apache License 2.0) and
 [Jean](https://github.com/coollabsio/jean) by Andras Bacsai (Apache License 2.0); see

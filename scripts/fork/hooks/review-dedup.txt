@@ -1,0 +1,7 @@
+# WI-4.11: workflows read a pull request's comments once, so the Code Review preset skips findings posted before.
+apps/server/src/workflows/WorkflowForge.ts:import \{ pullRequestComments, type ReadComments \} from "\.\./fork/reviewDedup/comments\.ts";
+apps/server/src/workflows/WorkflowForge.ts:readonly comments: ReadComments<PullRequestAddress, WorkflowForgeError>;
+apps/server/src/workflows/WorkflowForge.ts:comments: missing\("Pull requests"\),
+apps/server/src/workflows/WorkflowForge.ts:comments: pullRequestComments\(pullRequests, pullRequestRef, failed\),
+apps/server/src/workflows/WorkflowEngine.ts:comments: plain\(trackers\.pullRequests\.comments\),
+apps/server/src/workflows/forgeApi.ts:comments: \(pr: PullRequestAddress\) => forge\(\(all\) => all\.pullRequests\.comments\(pr\)\),

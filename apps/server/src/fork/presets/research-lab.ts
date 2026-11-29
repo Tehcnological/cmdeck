@@ -3,7 +3,7 @@
 // parallel agents per cycle in a `within` pool, new findings counted by the workflow for the
 // stagnation stop, and the report written by the run's last thread.
 import type { WorkflowPreset } from "./manifest.ts";
-import { PRESET_STEPS } from "./steps.ts";
+import { presetSteps } from "./steps.ts";
 
 // The workflow file's text. No backticks or `${` inside: it is a template string.
 const BODY = String.raw`
@@ -296,5 +296,5 @@ export const RESEARCH_LAB: WorkflowPreset = {
   id: "research-lab",
   name: "research-lab.ts",
   title: "Research Lab",
-  source: PRESET_STEPS + BODY,
+  source: presetSteps("approvedPlan", "lines") + BODY,
 };

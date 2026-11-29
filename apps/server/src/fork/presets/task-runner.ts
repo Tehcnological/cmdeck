@@ -2,7 +2,7 @@
 // apps/builtins/spec_builder/skills/spec-workflow/SKILL.md (Apache-2.0); condensed, reworded for
 // returns schemas, and run as one CMDeck workflow instead of Kiro's task executor.
 import type { WorkflowPreset } from "./manifest.ts";
-import { PRESET_STEPS } from "./steps.ts";
+import { presetSteps } from "./steps.ts";
 
 // The workflow file's text. No backticks or `${` inside: it is a template string.
 const BODY = String.raw`
@@ -209,5 +209,5 @@ export const TASK_RUNNER: WorkflowPreset = {
   id: "task-runner",
   name: "task-runner.ts",
   title: "Task Runner",
-  source: PRESET_STEPS + BODY,
+  source: presetSteps("check", "approvedPlan", "untilChecked", "review") + BODY,
 };

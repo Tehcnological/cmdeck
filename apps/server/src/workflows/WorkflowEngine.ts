@@ -140,6 +140,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       list: plain(trackers.pullRequests.list),
       read: plain(trackers.pullRequests.read),
       comment: plain(trackers.pullRequests.comment),
+      comments: plain(trackers.pullRequests.comments),
       act: plain(trackers.pullRequests.act),
     },
   });
