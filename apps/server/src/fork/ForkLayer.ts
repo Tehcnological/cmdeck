@@ -4,6 +4,7 @@ import * as RemoteMcpTokens from "../auth/RemoteMcpTokens.ts";
 import * as PublicAddressCheck from "../environment/PublicAddressCheck.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as AgentDiscipline from "./agentDiscipline/AgentDiscipline.ts";
+import * as AgentRooms from "./agentRooms/AgentRooms.ts";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import * as ApprovalGate from "./approvalPolicy/ApprovalGate.ts";
 import * as ApprovalPolicy from "./approvalPolicy/ApprovalPolicy.ts";
@@ -63,6 +64,8 @@ export const layer = Layer.mergeAll(
     Layer.provideMerge(AuditLog.layer),
   ),
   MessagePins.layer.pipe(Layer.provide(ProjectionStore.layer)),
+  // Every forward passes the brakes; layers memoize, so this is the instance `layers.ts` provides.
+  AgentRooms.layer.pipe(Layer.provide(Layers.agentBrakes)),
   ...Object.values(Layers),
 );
 

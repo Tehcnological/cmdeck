@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 
 import * as AgentDiscipline from "../agentDiscipline/AgentDiscipline.ts";
 import * as ContextBreakdown from "../contextBreakdown/ContextBreakdown.ts";
+import { roomContributor } from "../agentRooms/brief.ts";
 import { conductorContributor } from "../workLedger/conductorBrief.ts";
 import { botInstructionsContributor } from "../bots/instructions.ts";
 import { sessionStateContributor } from "../sessionState/turnContext.ts";
@@ -181,6 +182,7 @@ const make = Effect.gen(function* () {
   const contributors: ReadonlyArray<Contributor> = [
     yield* disciplineContributor,
     yield* conductorContributor,
+    yield* roomContributor,
     yield* botInstructionsContributor,
     yield* sessionStateContributor,
     yield* memoryContributor,
