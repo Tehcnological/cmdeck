@@ -60,7 +60,9 @@ device. CMDeck sends to no other address.
 - **Everything:** turn **Web Push** off. CMDeck forgets every subscribed device
   and sends nothing more. Each device removes CMDeck's service worker the next
   time it opens CMDeck; the device you turned it off from removes it at once.
-  Turning it back on keeps the same keys, but each device subscribes again.
+  Turning it back on keeps the same keys. A device that was not opened while
+  Web Push was off signs itself up again the next time it opens CMDeck; the
+  others choose **Subscribe this device** again.
 
 Deleting the **Web Push** row under **Notification channels** also deletes its
 keys.

@@ -25,10 +25,14 @@ interface Sent {
   readonly message: Notifications.NotificationMessage;
 }
 
-/** A channel that reports each attempt, takes `delay` to answer and fails while `failing` is set. */
+/**
+ * A channel that reports each attempt, takes `delay` to answer, fails while `failing` is set and
+ * skips while `skipping` is set.
+ */
 const fakeChannel = Effect.gen(function* () {
   const sent = yield* Queue.unbounded<Sent>();
   const failing = yield* Ref.make(false);
+  const skipping = yield* Ref.make(false);
   const delay = yield* Ref.make(Duration.zero);
   const driver: Notifications.NotificationChannelDriver = {
     kind: "fake",
@@ -44,11 +48,13 @@ const fakeChannel = Effect.gen(function* () {
                   reason: `rejected token ${fakeToken}`,
                 }),
               )
-            : Effect.void,
+            : Ref.get(skipping).pipe(
+                Effect.map((skip) => (skip ? ("skipped" as const) : undefined)),
+              ),
         ),
       ),
   };
-  return { sent, failing, delay, driver };
+  return { sent, failing, skipping, delay, driver };
 });
 
 const run = <A, E>(
@@ -299,6 +305,33 @@ it.effect("drops a held message whose next attempt falls in quiet hours", () =>
         SELECT delivered_at IS NOT NULL AS delivered, failed_at IS NOT NULL AS dropped
         FROM notification_outbox WHERE dedupe_id = 'alert:held'`;
       expect(rows).toEqual([{ delivered: 0, dropped: 1 }]);
+    }),
+  ),
+);
+
+it.effect("a message the channel skips does not count toward its hourly limit", () =>
+  run(({ sent, skipping }) =>
+    Effect.gen(function* () {
+      const notifications = yield* Notifications.Notifications;
+      const sql = yield* SqlClient.SqlClient;
+      yield* notifications.addChannel({ kind: "fake", name: "Phone", rateLimitPerHour: 1 });
+      yield* Ref.set(skipping, true);
+      yield* notifications.alert({ id: "skipped", title: "One", body: "first" });
+      yield* Queue.take(sent);
+      yield* Ref.set(skipping, false);
+      yield* notifications.alert({ id: "sent", title: "Two", body: "second" });
+      expect((yield* Queue.take(sent)).message.dedupeId).toBe("alert:sent");
+
+      const rows = yield* sql<{
+        readonly dedupe_id: string;
+        readonly delivered: number;
+        readonly dropped: number;
+      }>`SELECT dedupe_id, delivered_at IS NOT NULL AS delivered, failed_at IS NOT NULL AS dropped
+        FROM notification_outbox ORDER BY dedupe_id`;
+      expect(rows).toEqual([
+        { dedupe_id: "alert:sent", delivered: 1, dropped: 0 },
+        { dedupe_id: "alert:skipped", delivered: 0, dropped: 1 },
+      ]);
     }),
   ),
 );

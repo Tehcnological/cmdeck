@@ -45,25 +45,26 @@ function WebPush({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const publicKey = status?.publicKey ?? null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the browser's push subscription lives outside React.
   useEffect(() => {
-    if (support !== "supported") return;
+    if (support !== "supported" || publicKey === null) return;
     let live = true;
-    void isThisDeviceSubscribed().then((value) => {
+    void isThisDeviceSubscribed({ environmentId, publicKey }).then((value) => {
       if (live) setSubscribed(value);
     });
     return () => {
       live = false;
     };
-  }, [support]);
+  }, [support, environmentId, publicKey]);
 
   if (status === null) return null;
 
   const toggle = async (enabled: boolean) => {
     setBusy(true);
     setMessage(null);
-    if (!enabled) await removeServiceWorker().catch(() => undefined);
+    if (!enabled) await removeServiceWorker(environmentId).catch(() => undefined);
     await setEnabled({ environmentId, input: { enabled } });
     setBusy(false);
     if (!enabled) setSubscribed(false);
@@ -88,7 +89,7 @@ function WebPush({ environmentId }: { readonly environmentId: EnvironmentId }) {
 
   const unsubscribe = async () => {
     setBusy(true);
-    await removeServiceWorker().catch(() => undefined);
+    await removeServiceWorker(environmentId).catch(() => undefined);
     setBusy(false);
     setSubscribed(false);
     setMessage(null);
