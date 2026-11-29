@@ -9,7 +9,8 @@ export type SkillTarget = typeof SkillTarget.Type;
 
 /**
  * `pending` waits for a person; `installed` is in a provider's skill folder; `archived` was moved
- * to CMDeck's archive (unused for 30 days, or by hand) and can be restored; `rejected` was declined.
+ * to CMDeck's archive (unused for 30 days, by hand, or replaced on approval) and can be restored;
+ * `rejected` was declined and can be reopened.
  */
 export const SkillProposalStatus = Schema.Literals([
   "pending",

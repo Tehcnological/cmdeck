@@ -89,6 +89,8 @@ export class SkillProposals extends Context.Service<
       input: SkillProposalApproveInput,
     ) => Effect.Effect<SkillProposal, SkillProposalsError>;
     readonly reject: (id: string) => Effect.Effect<SkillProposal, SkillProposalsError>;
+    /** Puts a rejected proposal back with the pending ones. */
+    readonly reopen: (id: string) => Effect.Effect<SkillProposal, SkillProposalsError>;
     /** Moves an installed skill's folder to CMDeck's archive. */
     readonly archive: (id: string) => Effect.Effect<SkillProposal, SkillProposalsError>;
     /** Moves an archived skill's folder back where it was installed. */
@@ -210,7 +212,7 @@ export const make = Effect.gen(function* () {
     );
 
   const list: SkillProposals["Service"]["list"] = sql<Row>`${select}
-    WHERE status != 'rejected' ORDER BY created_at DESC`.pipe(
+    ORDER BY created_at DESC`.pipe(
     Effect.map((rows) => ({
       proposals: rows.map(toProposal),
       targets: (Object.keys(folders) as Array<SkillTarget>).map((target) => ({
@@ -243,8 +245,15 @@ export const make = Effect.gen(function* () {
               exists: true,
             })();
           }
-          // Never deleted: the skill it replaces moves to the archive.
-          yield* moveFolder(dir, path.join(yield* archiveDirFor(row), "replaced", row.name));
+          // Never deleted: the skill it replaces moves to the archive, with a row so it can be
+          // restored. Its SKILL.md is not read: it is not CMDeck's and may be a link.
+          const archived = path.join(yield* archiveDirFor(row), "replaced", row.name);
+          yield* moveFolder(dir, archived);
+          yield* sql`INSERT INTO skill_proposals (id, project_id, thread_id, name, description,
+            content, status, created_at, target, path, archive_path, replaced)
+            VALUES (${yield* random.uuidV4()}, ${row.projectId}, ${row.threadId}, ${row.name},
+              ${"The skill that was in this folder before a proposal replaced it."}, '',
+              'archived', ${yield* now}, ${input.target}, ${dir}, ${archived}, 1)`;
         }
         yield* fs.makeDirectory(dir);
         // `wx` creates the file or fails; it never writes through something already there.
@@ -266,6 +275,17 @@ export const make = Effect.gen(function* () {
           Effect.flatMap((found) => requireStatus(found, "pending", "rejected")),
         );
         yield* sql`UPDATE skill_proposals SET status = 'rejected' WHERE id = ${row.id}`;
+        return toProposal(yield* load(row.id));
+      }).pipe(failsAs("Could not save the skill.")),
+    );
+
+  const reopen: SkillProposals["Service"]["reopen"] = (id) =>
+    changes.withPermits(1)(
+      Effect.gen(function* () {
+        const row = yield* load(id).pipe(
+          Effect.flatMap((found) => requireStatus(found, "rejected", "reopened")),
+        );
+        yield* sql`UPDATE skill_proposals SET status = 'pending' WHERE id = ${row.id}`;
         return toProposal(yield* load(row.id));
       }).pipe(failsAs("Could not save the skill.")),
     );
@@ -319,16 +339,24 @@ export const make = Effect.gen(function* () {
     const cutoff = DateTime.formatIso(
       DateTime.subtractDuration(yield* DateTime.now, Duration.fromInputUnsafe(ARCHIVE_AFTER)),
     );
-    const stale =
-      yield* sql<Row>`${select} WHERE status = 'installed' AND last_used_at < ${cutoff}`;
+    const stale = yield* sql<Row>`${select}
+      WHERE status = 'installed' AND replaced = 0 AND last_used_at < ${cutoff}`;
     let archived = 0;
-    for (const row of stale) {
+    for (const { id, name } of stale) {
       const moved = yield* changes
-        .withPermits(1)(archiveRow(row))
+        .withPermits(1)(
+          Effect.gen(function* () {
+            // A run may have used it, or someone moved it, since the list above was read.
+            const row = yield* load(id);
+            const unused = row.lastUsedAt !== null && row.lastUsedAt < cutoff;
+            if (row.status !== "installed" || !unused) return false;
+            yield* archiveRow(row);
+            return true;
+          }),
+        )
         .pipe(
-          Effect.as(true),
           Effect.catchCause((cause) =>
-            Effect.logWarning(`Could not archive the unused skill ${row.name}.`, cause).pipe(
+            Effect.logWarning(`Could not archive the unused skill ${name}.`, cause).pipe(
               Effect.as(false),
             ),
           ),
@@ -399,12 +427,17 @@ export const make = Effect.gen(function* () {
     const candidate = skillCandidate(reply);
     if (candidate === null) return 0;
     const id = yield* random.uuidV4();
-    // One proposal per name, whatever became of an earlier one.
+    // One proposal per name, except that a rejection only holds the name for `ARCHIVE_AFTER`.
+    // shortcut: counted from when it was proposed, not rejected; add a rejected_at if that matters.
+    const rejectedBefore = DateTime.formatIso(
+      DateTime.subtractDuration(yield* DateTime.now, Duration.fromInputUnsafe(ARCHIVE_AFTER)),
+    );
     const inserted = yield* sql<{ readonly id: string }>`INSERT INTO skill_proposals
       (id, project_id, thread_id, name, description, content, status, created_at)
       SELECT ${id}, ${thread.projectId}, ${threadId}, ${candidate.name}, ${candidate.description},
         ${candidate.content}, 'pending', ${at}
-      WHERE NOT EXISTS (SELECT 1 FROM skill_proposals WHERE name = ${candidate.name})
+      WHERE NOT EXISTS (SELECT 1 FROM skill_proposals WHERE name = ${candidate.name}
+        AND NOT (status = 'rejected' AND created_at < ${rejectedBefore}))
       RETURNING id`;
     return inserted.length;
   });
@@ -442,12 +475,18 @@ export const make = Effect.gen(function* () {
       ...messages.map((message) => message.text),
       ...turnItems.filter(isToolItem).flatMap(toolTexts),
     ];
-    const at = yield* now;
-    for (const skill of installed) {
-      if (!usesSkill(texts, skill.name)) continue;
-      yield* sql`UPDATE skill_proposals SET last_used_at = ${at}
-        WHERE id = ${skill.id} AND status = 'installed'`;
-    }
+    const used = installed.filter((skill) => usesSkill(texts, skill.name));
+    if (used.length === 0) return;
+    // Under the sweep's lock, so a skill is never archived on a use it has not seen.
+    yield* changes.withPermits(1)(
+      Effect.gen(function* () {
+        const at = yield* now;
+        for (const skill of used) {
+          yield* sql`UPDATE skill_proposals SET last_used_at = ${at}
+            WHERE id = ${skill.id} AND status = 'installed'`;
+        }
+      }),
+    );
   });
 
   const optedIn = decisions.status.pipe(
@@ -469,9 +508,10 @@ export const make = Effect.gen(function* () {
       Stream.runForEach((event) =>
         Effect.gen(function* () {
           if (event.type !== "thread.run_settled" || event.threadId === null) return;
-          if (event.outcome !== "completed") return;
           const threadId = event.threadId;
+          // A failed or interrupted run still used the skill.
           yield* markUsed(threadId, event.runId);
+          if (event.outcome !== "completed") return;
           if (event.projectId === null || !projectIds.includes(event.projectId)) return;
           yield* FiberMap.run(
             idle,
@@ -521,7 +561,17 @@ export const make = Effect.gen(function* () {
   });
 
   yield* sync;
-  return SkillProposals.of({ setProject, propose, list, approve, reject, archive, restore, sweep });
+  return SkillProposals.of({
+    setProject,
+    propose,
+    list,
+    approve,
+    reject,
+    reopen,
+    archive,
+    restore,
+    sweep,
+  });
 });
 
 export const layer = Layer.effect(SkillProposals, make).pipe(Layer.provide(ProjectionStore.layer));

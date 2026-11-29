@@ -23,6 +23,7 @@ export const methods = {
   skillProposalsSetProject: "cmdeck.skillProposals.setProject",
   skillProposalsApprove: "cmdeck.skillProposals.approve",
   skillProposalsReject: "cmdeck.skillProposals.reject",
+  skillProposalsReopen: "cmdeck.skillProposals.reopen",
   skillProposalsArchive: "cmdeck.skillProposals.archive",
   skillProposalsRestore: "cmdeck.skillProposals.restore",
 } as const;
@@ -49,6 +50,11 @@ export const rpcs = [
     success: SkillProposal,
     error: Failure,
   }),
+  Rpc.make(methods.skillProposalsReopen, {
+    payload: SkillProposalInput,
+    success: SkillProposal,
+    error: Failure,
+  }),
   Rpc.make(methods.skillProposalsArchive, {
     payload: SkillProposalInput,
     success: SkillProposal,
@@ -70,6 +76,7 @@ export const scopes = {
   [methods.skillProposalsSetProject]: AuthSettingsWriteScope,
   [methods.skillProposalsApprove]: AuthSettingsWriteScope,
   [methods.skillProposalsReject]: AuthSettingsWriteScope,
+  [methods.skillProposalsReopen]: AuthSettingsWriteScope,
   [methods.skillProposalsArchive]: AuthSettingsWriteScope,
   [methods.skillProposalsRestore]: AuthSettingsWriteScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;
