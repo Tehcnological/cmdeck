@@ -366,6 +366,9 @@ workflow(
     // The noise: the metric on the unmodified tree, in an agent's checkout so the project's setup
     // prepares it exactly as it prepares each iteration's (Full access only, like theirs).
     const calibrationCheckouts = yield* step("calibration-checkouts", { returns: Schema.Array(Schema.String) }, Effect.promise(() => worktrees(root)));
+    const calibrationNow = yield* step("clock-calibration", { returns: Schema.Number }, Effect.sync(() => Date.now()));
+    const calibrationLeft = startedAt + input.budgetMs - calibrationNow;
+    if (calibrationLeft <= 0) return yield* stop("The time budget ran out before the baseline was measured.");
     const prepared = yield* agent.try("calibration", {
       project: root,
       title: "Baseline: " + input.objective,
@@ -373,6 +376,7 @@ workflow(
       workspace: { type: "worktree", baseRef: base },
       brief: CALIBRATION_BRIEF,
       returns: Schema.Struct({ folder: Schema.String }),
+      timeout: Duration.millis(calibrationLeft),
     });
     if (prepared.outcome !== "done") return yield* stop("The baseline checkout could not be made: " + prepared.reason);
     const calibration = yield* step(

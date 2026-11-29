@@ -13936,5 +13936,14 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "f2143e18fb640b67": "Le même appel à {tool} a renvoyé le même résultat {count, plural, one {{count} fois} other {{count} fois}} de suite.",
+  "de0bc4f89090e521": "Le même appel à {tool} a échoué {count, plural, one {{count} fois} other {{count} fois}} de suite.",
+  "5600439a884cc01d": "L’agent a envoyé {count, plural, one {{count} message} other {{count} messages}} d’affilée sans rien faire.",
+  "09894c202cf7392b": "L’agent alternait sans cesse entre les deux mêmes appels et résultats.",
+  "c3e38521d780e756": "Le contexte a été compacté {count, plural, one {{count} fois} other {{count} fois}} de suite.",
+  "3f63a6e462bf8625": "En pause : boucle",
+  "677256b32cf13eea": "Sa tâche planifiée est aussi en pause.",
+  "e94ab7ae1cfe0d24": "Reprendre",
+  "97c3b67e736cfdf8": "Ignorer"
 }

@@ -13931,5 +13931,14 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "f2143e18fb640b67": "La misma llamada a {tool} devolvió el mismo resultado {count, plural, one {{count} vez} other {{count} veces}} seguidas.",
+  "de0bc4f89090e521": "La misma llamada a {tool} falló {count, plural, one {{count} vez} other {{count} veces}} seguidas.",
+  "5600439a884cc01d": "El agente envió {count, plural, one {{count} mensaje} other {{count} mensajes}} seguidos sin hacer nada.",
+  "09894c202cf7392b": "El agente alternaba una y otra vez entre las mismas dos llamadas y resultados.",
+  "c3e38521d780e756": "El contexto se compactó {count, plural, one {{count} vez} other {{count} veces}} seguidas.",
+  "3f63a6e462bf8625": "En pausa: bucle",
+  "677256b32cf13eea": "Su tarea programada también está en pausa.",
+  "e94ab7ae1cfe0d24": "Reanudar",
+  "97c3b67e736cfdf8": "Descartar"
 }

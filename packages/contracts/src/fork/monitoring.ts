@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { TrimmedNonEmptyString } from "../baseSchemas.ts";
+import { RunId, ScheduledTaskId, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 
 export const MAX_HEARTBEAT_PROBES = 20;
 
@@ -99,6 +99,45 @@ export const HeartbeatStatus = Schema.Struct({
 export type HeartbeatStatus = typeof HeartbeatStatus.Type;
 
 export class HeartbeatError extends Schema.TaggedError<HeartbeatError>()("HeartbeatError", {
+  reason: Schema.String,
+}) {
+  override get message(): string {
+    return this.reason;
+  }
+}
+
+/** How an autonomous run was looping when it was paused (WI-4.08). */
+export const LoopPausePattern = Schema.Literals([
+  "action_observation",
+  "action_error",
+  "monologue",
+  "alternating",
+  "context_window",
+]);
+export type LoopPausePattern = typeof LoopPausePattern.Type;
+
+/** A thread whose autonomous run was stopped for looping, until someone resumes or dismisses it. */
+export const LoopPause = Schema.Struct({
+  threadId: ThreadId,
+  runId: RunId,
+  pattern: LoopPausePattern,
+  repetitions: Schema.Int,
+  /** The repeated tool's name; never its input or output. */
+  tool: Schema.NullOr(Schema.String),
+  /** The scheduled task paused with the run, which Resume turns back on. */
+  scheduledTaskId: Schema.NullOr(ScheduledTaskId),
+  pausedAt: Schema.Number,
+});
+export type LoopPause = typeof LoopPause.Type;
+
+export const LoopPauseClearInput = Schema.Struct({
+  threadId: ThreadId,
+  /** Also turn the paused scheduled task back on. */
+  resume: Schema.Boolean,
+});
+export type LoopPauseClearInput = typeof LoopPauseClearInput.Type;
+
+export class LoopPauseError extends Schema.TaggedError<LoopPauseError>()("LoopPauseError", {
   reason: Schema.String,
 }) {
   override get message(): string {

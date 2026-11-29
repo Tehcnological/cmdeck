@@ -13945,5 +13945,14 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "f2143e18fb640b67": "The same {tool} call returned the same result {count, plural, one {{count} time} other {{count} times}} in a row.",
+  "de0bc4f89090e521": "The same {tool} call failed {count, plural, one {{count} time} other {{count} times}} in a row.",
+  "5600439a884cc01d": "The agent sent {count, plural, one {{count} message} other {{count} messages}} in a row without doing anything.",
+  "09894c202cf7392b": "The agent kept alternating between the same two calls and results.",
+  "c3e38521d780e756": "The context was compacted {count, plural, one {{count} time} other {{count} times}} in a row.",
+  "3f63a6e462bf8625": "Paused: looping",
+  "677256b32cf13eea": "Its scheduled task is paused too.",
+  "e94ab7ae1cfe0d24": "Resume",
+  "97c3b67e736cfdf8": "Dismiss"
 }

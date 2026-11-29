@@ -13943,5 +13943,14 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "f2143e18fb640b67": "Samma {tool}-anrop gav samma resultat {count, plural, one {{count} gång} other {{count} gånger}} i rad.",
+  "de0bc4f89090e521": "Samma {tool}-anrop misslyckades {count, plural, one {{count} gång} other {{count} gånger}} i rad.",
+  "5600439a884cc01d": "Agenten skickade {count, plural, one {{count} meddelande} other {{count} meddelanden}} i rad utan att göra något.",
+  "09894c202cf7392b": "Agenten växlade hela tiden mellan samma två anrop och resultat.",
+  "c3e38521d780e756": "Kontexten komprimerades {count, plural, one {{count} gång} other {{count} gånger}} i rad.",
+  "3f63a6e462bf8625": "Pausad: loop",
+  "677256b32cf13eea": "Den schemalagda uppgiften är också pausad.",
+  "e94ab7ae1cfe0d24": "Återuppta",
+  "97c3b67e736cfdf8": "Stäng"
 }

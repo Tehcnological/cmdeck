@@ -13936,5 +13936,14 @@
   "27d76249d09eb69f": "Guia de revisão pronto",
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
-  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão"
+  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
+  "f2143e18fb640b67": "A mesma chamada a {tool} retornou o mesmo resultado {count, plural, one {{count} vez} other {{count} vezes}} seguidas.",
+  "de0bc4f89090e521": "A mesma chamada a {tool} falhou {count, plural, one {{count} vez} other {{count} vezes}} seguidas.",
+  "5600439a884cc01d": "O agente enviou {count, plural, one {{count} mensagem} other {{count} mensagens}} seguidas sem fazer nada.",
+  "09894c202cf7392b": "O agente ficou alternando entre as mesmas duas chamadas e resultados.",
+  "c3e38521d780e756": "O contexto foi compactado {count, plural, one {{count} vez} other {{count} vezes}} seguidas.",
+  "3f63a6e462bf8625": "Pausado: em loop",
+  "677256b32cf13eea": "A tarefa agendada também foi pausada.",
+  "e94ab7ae1cfe0d24": "Retomar",
+  "97c3b67e736cfdf8": "Dispensar"
 }

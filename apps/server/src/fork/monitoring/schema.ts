@@ -40,4 +40,16 @@ export const ensureMonitoringSchema = Effect.fn("ensureMonitoringSchema")(functi
     checked_at INTEGER NOT NULL,
     detail TEXT
   )`;
+  // Autonomous runs the loop detector stopped (WI-4.08): why, never what the tools returned.
+  yield* sql`CREATE TABLE IF NOT EXISTS loop_pauses (
+    thread_id TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    pattern TEXT NOT NULL,
+    repetitions INTEGER NOT NULL,
+    tool TEXT,
+    scheduled_task_id TEXT,
+    paused_at INTEGER NOT NULL,
+    cleared_at INTEGER,
+    PRIMARY KEY (thread_id, run_id)
+  )`;
 });
