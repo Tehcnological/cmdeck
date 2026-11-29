@@ -46,6 +46,7 @@ import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { refreshPreviewStreamAccess, usePreviewStreamAccess } from "~/state/previewStream";
 import { observeResize } from "~/lib/observeResize";
+import { interceptElementPick, type ServerElementPickBinding } from "~/fork/elementPick.logic";
 
 export interface ServerBrowserHandle {
   readonly navigate: (url: string) => void;
@@ -161,6 +162,7 @@ export function ServerBrowserSurface(props: {
   readonly onPopup?: (tabId: string) => void;
   readonly className?: string;
   readonly pdfUrl?: string | null;
+  readonly elementPick?: ServerElementPickBinding | undefined;
   readonly ref?: Ref<ServerBrowserHandle>;
 }) {
   const {
@@ -234,6 +236,7 @@ export function ServerBrowserSurface(props: {
   );
   const controlChanged = useEffectEvent((next: PreviewStreamControl | null) => onControl?.(next));
   const popupOpened = useEffectEvent((popupTabId: string) => onPopup?.(popupTabId));
+  const elementPicked = useEffectEvent((message: unknown) => props.elementPick?.onResult(message));
   const [cap, setCap] = useState<{ width: number; height: number } | null>(null);
 
   // Keep clearInput stable: a new identity reconnects the stream.
@@ -422,6 +425,7 @@ export function ServerBrowserSurface(props: {
         onClipboard: (text) => void copyPageText(text),
         onDownload: offerDownload,
         onPopup: popupOpened,
+        onElementPicked: elementPicked,
         onFileChooser: setFileChooser,
         onSelectMenu: setSelectMenu,
         onViewport: (viewport) => {
@@ -533,6 +537,10 @@ export function ServerBrowserSurface(props: {
 
   const handlePointer = (event: PointerEvent<HTMLCanvasElement>) => {
     if (controlRef.current?.controller !== "you") return;
+    if (
+      interceptElementPick(event, props.elementPick, canvasRef.current, viewportRef.current, send)
+    )
+      return;
     // Thumb buttons drive this tab's history in handleMouseUp, never the page.
     if (historyDeltaOf(event.button) !== null) return;
     const { type, pointerId, clientX, clientY } = event;
@@ -813,7 +821,10 @@ export function ServerBrowserSurface(props: {
         ) : null}
         <canvas
           ref={canvasRef}
-          className="block size-full touch-none object-contain"
+          className={cn(
+            "block size-full touch-none object-contain",
+            props.elementPick?.active && "cursor-crosshair",
+          )}
           onPointerDown={handlePointer}
           onPointerMove={handlePointer}
           onPointerUp={handlePointer}

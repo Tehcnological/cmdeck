@@ -20,6 +20,7 @@ Configure defaults in **Settings → Browser**:
 ## Pick elements, annotate, and record
 
 - **Element picker & annotations**: Pick elements or annotate regions on the page to attach them directly into the composer as inline context chips.
+- **Picking in a streamed tab**: In the web app, an installed PWA, or a tab the host streams to you, press the pick button, then click or tap one element. Its HTML, selector, key styles and a cropped screenshot join the composer. Take control of the tab first: while the agent or another viewer holds it, picking is off. Press Esc or the button again to cancel. Streamed tabs pick one element at a time and do not show the React source file the desktop picker can find.
 - **Screen recordings**: Record browser interactions directly from the tab toolbar. Configure **Browser recording frame rate**, **Show key presses in recordings**, and **Show mouse presses in recordings** in **Settings → Browser**.
 
 ## Agent browser access

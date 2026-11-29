@@ -99,6 +99,7 @@ export type PreviewStreamInput =
   | { readonly type: "reload"; readonly ignoreCache?: boolean }
   | { readonly type: "stopLoading" }
   | { readonly type: "probe"; readonly x: number; readonly y: number }
+  | { readonly type: "pickElement"; readonly x: number; readonly y: number }
   | { readonly type: "selectMenu"; readonly id: string; readonly index: number };
 
 export interface PreviewStreamDownload {
@@ -216,6 +217,7 @@ export interface PreviewStreamEvents {
   readonly onFrame: (jpeg: ArrayBuffer) => void;
   readonly onViewport: (viewport: PreviewStreamViewport) => void;
   readonly onProbe?: (probe: PreviewStreamProbe) => void;
+  readonly onElementPicked?: (message: unknown) => void;
   readonly onPointer?: (pointer: PreviewStreamPointer) => void;
   readonly onControl?: (control: PreviewStreamControl) => void;
   readonly onClipboard?: (text: string) => void;
@@ -320,6 +322,7 @@ export function createPreviewStreamClient(
         options,
         selectedIndex,
       } = message as Record<string, unknown>;
+      if (type === "elementPicked") return events.onElementPicked?.(message);
       if (
         type === "fileChooser" &&
         typeof id === "string" &&
