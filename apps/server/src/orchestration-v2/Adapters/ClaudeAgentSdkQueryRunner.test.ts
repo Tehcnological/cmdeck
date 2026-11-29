@@ -394,6 +394,44 @@ it.effect.each([
   }),
 );
 
+// Fork: a Windows CLI has no process group to reap, so its exit alone must remove the
+// container its scope started.
+it.live("removes a container the CLI ran in once the CLI exits on Windows", () =>
+  Effect.gen(function* () {
+    const stopped = yield* Deferred.make<string>();
+    const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ options }) => {
+      options?.spawnClaudeCodeProcess?.({
+        command: process.execPath,
+        args: ["-e", ""],
+        env: process.env,
+        signal: new AbortController().signal,
+      });
+      return { close: vi.fn() } as unknown as ClaudeSdk.Query;
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
+    const session = yield* openFakeCli("/opt/claude/claude").pipe(
+      Effect.provide(
+        realQueryRunner.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(HostProcess.Platform, "win32"),
+              Layer.succeed(AgentScope, {
+                ...AgentScope.defaultValue(),
+                wrap: () =>
+                  Effect.succeed({ command: "docker", args: ["run"], unit: "cmdeck-claude-1" }),
+                stop: (unit) => Deferred.succeed(stopped, unit).pipe(Effect.asVoid),
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    yield* Effect.addFinalizer(() => session.close.pipe(Effect.orDie));
+    const unit = yield* Deferred.await(stopped).pipe(Effect.timeout("20 seconds"));
+    assert.strictEqual(unit, "cmdeck-claude-1");
+  }),
+);
+
 it.effect("reopens a stalled MCP registration before delivering the resumed prompt", () =>
   Effect.gen(function* () {
     const registrationStarted = Promise.withResolvers<void>();

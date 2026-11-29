@@ -471,6 +471,16 @@ describe("disabled with a reason", () => {
       name: "a lower-case docker_host on Windows",
       options: { platform: "win32" as const, env: { docker_host: "ssh://user@build-host" } },
     },
+    {
+      name: "a local DOCKER_HOST shadowing a remote docker_host on Windows",
+      options: {
+        platform: "win32" as const,
+        env: {
+          DOCKER_HOST: "npipe:////./pipe/docker_engine",
+          docker_host: "ssh://user@build-host",
+        },
+      },
+    },
   ])("Docker stays off for $name", ({ options }) =>
     withSandbox(options, () =>
       Effect.gen(function* () {
@@ -503,6 +513,23 @@ describe("disabled with a reason", () => {
         );
         const exit = yield* Effect.exit(
           wrapAs("claude", { DOCKER_CONFIG: "/tmp/elsewhere" }, THREAD),
+        );
+        expect(exit._tag).toBe("Failure");
+      }),
+    ),
+  );
+
+  it.effect("refuses a Windows launch whose Docker config is set twice with different values", () =>
+    withSandbox({ platform: "win32", env: { DOCKER_CONFIG: "C:\\docker" } }, () =>
+      Effect.gen(function* () {
+        yield* (yield* ContainerSandbox).configure(
+          { thread: { threadId: THREAD, mode: "on" } },
+          "user",
+        );
+        const same = yield* wrapAs("claude", { DOCKER_CONFIG: "C:\\docker" }, THREAD);
+        expect(same.unit).toMatch(/^cmdeck-claude-/);
+        const exit = yield* Effect.exit(
+          wrapAs("claude", { DOCKER_CONFIG: "C:\\docker", docker_config: "C:\\elsewhere" }, THREAD),
         );
         expect(exit._tag).toBe("Failure");
       }),

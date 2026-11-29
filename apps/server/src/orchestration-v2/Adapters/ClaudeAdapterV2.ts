@@ -1864,6 +1864,7 @@ export const layerQueryRunner: Layer.Layer<
             windowsHide: true,
           });
           child.stderr.setEncoding("utf8").on("data", (chunk: string) => options.stderr?.(chunk));
+          if (stopScope !== undefined) child.once("exit", stopScope);
           return child;
         });
       let spawnedProcess: ClaudeSpawnedProcess | undefined;
