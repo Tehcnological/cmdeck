@@ -75,6 +75,8 @@ export const LocalEngineStatus = Schema.Struct({
   registeredServerId: Schema.optional(Schema.String),
   logs: Schema.Array(Schema.String),
   lastError: Schema.optional(Schema.String),
+  /** The port answers, but rejected the registered server's API key or is not a model engine. */
+  portIssue: Schema.optional(Schema.Literals(["unauthorized", "otherService"])),
 });
 export type LocalEngineStatus = typeof LocalEngineStatus.Type;
 

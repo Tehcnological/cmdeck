@@ -15,7 +15,9 @@ Press **Start**. A started engine is added to your [inference servers](./local-m
 `<engine> (local)`, or an existing entry for the same port is turned back on, so you can pick its
 models right away. Turn off **Add to inference servers when started** in **Launch settings** to skip
 that. An engine that is already running, for example from Ollama's own app, is adopted: Start only
-registers it.
+registers it. CMDeck checks it with the API key of its inference server, if it has one. When
+another program answers on the port, or the engine rejects that key, the engine's card says so
+and Start does not launch a second copy.
 
 - **LM Studio** starts its server with `lms server start`, and loads the model set in **Launch
   settings**, if any. LM Studio keeps running its server itself, so **Stop** runs `lms server stop`.
@@ -37,7 +39,8 @@ removes models in its own app, and llama.cpp and MLX serve the model set in **La
 ## Privacy
 
 Nothing is checked while the page is closed. With it open, CMDeck asks each engine on its configured
-port at `127.0.0.1` and runs its version command. A download only happens when you, or an agent you
+port at `127.0.0.1` and runs its version command, and checks again every few seconds while an
+engine starts, a download runs, or CMDeck holds an engine process. A download only happens when you, or an agent you
 asked, pulls a model. Agents can read engine status, start and stop engines, and manage models with
 the `local_engines_status`, `local_engine_control` and `local_engine_model` tools when their thread
 has full access; only you change launch settings.

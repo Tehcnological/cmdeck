@@ -13627,6 +13627,8 @@
   "14e280ecf3b0fbf0": "Starta och stoppa modellmotorerna som är installerade på den här miljöns dator, och hämta eller ta bort deras modeller. CMDeck installerar aldrig en motor själv; installera via länkarna och tryck sedan på Uppdatera. En startad motor läggs till bland dina inferensservrar. Inget kontrolleras medan sidan är stängd.",
   "bd90fd96c98e9c6f": "Starta om",
   "4ff52bb11dc8663d": "MLX körs bara på Mac-datorer med Apple-chip.",
+  "8e49509c1c41252e": "{engine} avvisade API-nyckeln. Ange nyckeln på motsvarande inferensserver.",
+  "85067876d74ddcdd": "En annan tjänst använder port {port}. Välj en annan port i startinställningarna.",
   "d1dc077697c6c2bb": "Laddad",
   "2e424bf0d0b332e1": "Hämta",
   "7f41545dc72a20ff": "Loggar",

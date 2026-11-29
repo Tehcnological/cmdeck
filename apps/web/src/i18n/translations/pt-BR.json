@@ -13619,6 +13619,8 @@
   "14e280ecf3b0fbf0": "Inicie e pare os motores de modelos instalados no computador deste ambiente, e baixe ou remova os modelos deles. O CMDeck nunca instala um motor; use os links para instalar e depois toque em Atualizar. Um motor iniciado é adicionado aos seus servidores de inferência. Nada é verificado enquanto esta página está fechada.",
   "bd90fd96c98e9c6f": "Reiniciar",
   "4ff52bb11dc8663d": "O MLX só roda em Macs com chip da Apple.",
+  "8e49509c1c41252e": "{engine} recusou a chave de API. Defina a chave no servidor de inferência correspondente.",
+  "85067876d74ddcdd": "Outro serviço está usando a porta {port}. Escolha outra porta nas configurações de inicialização.",
   "d1dc077697c6c2bb": "Carregado",
   "2e424bf0d0b332e1": "Baixar",
   "7f41545dc72a20ff": "Logs",

@@ -1,7 +1,13 @@
 import type { LocalEngineStatus } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { configFromForm, engineState, formatBytes, formFromConfig } from "./localEngines.logic";
+import {
+  configFromForm,
+  engineState,
+  formatBytes,
+  formFromConfig,
+  refreshIntervalMs,
+} from "./localEngines.logic";
 
 const engine: LocalEngineStatus = {
   kind: "ollama",
@@ -48,9 +54,18 @@ describe("local engine state", () => {
   it("prefers unavailable, then running, then installed", () => {
     expect(engineState({ ...engine, supported: false, running: true })).toBe("unavailable");
     expect(engineState({ ...engine, running: true, installed: false })).toBe("running");
-    expect(engineState({ ...engine, managed: true })).toBe("running");
+    expect(engineState({ ...engine, managed: true, running: true })).toBe("running");
+    // A held process whose API does not answer yet is still starting, not running.
+    expect(engineState({ ...engine, managed: true })).toBe("starting");
     expect(engineState(engine)).toBe("stopped");
     expect(engineState({ ...engine, installed: false })).toBe("notInstalled");
+  });
+
+  it("refreshes while an engine starts or downloads, and watches held processes", () => {
+    expect(refreshIntervalMs([engine])).toBeNull();
+    expect(refreshIntervalMs([engine, { ...engine, pulling: ["qwen3:8b"] }])).toBe(3000);
+    expect(refreshIntervalMs([{ ...engine, managed: true }])).toBe(3000);
+    expect(refreshIntervalMs([{ ...engine, managed: true, running: true }])).toBe(15_000);
   });
 
   it("formats model sizes in decimal units", () => {

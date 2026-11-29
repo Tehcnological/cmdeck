@@ -1,3 +1,4 @@
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -48,6 +49,8 @@ export const makeWorld = Effect.gen(function* () {
   const refreshed: Array<InferenceServerId | undefined> = [];
   /** URL to body for every endpoint that answers. */
   const serving = new Map<string, string>();
+  /** URL to the bearer token it requires; a request without it gets 401. */
+  const requiredKeys = new Map<string, string>();
   let reply: (name: string, args: ReadonlyArray<string>) => Reply = () => ({ exitCode: 0 });
 
   const spawner = ChildProcessSpawner.make((command) =>
@@ -87,6 +90,10 @@ export const makeWorld = Effect.gen(function* () {
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
       requests.push(request.url);
+      const key = requiredKeys.get(request.url);
+      if (key !== undefined && request.headers.authorization !== `Bearer ${key}`) {
+        return HttpClientResponse.fromWeb(request, new Response("unauthorized", { status: 401 }));
+      }
       const body = serving.get(request.url);
       return HttpClientResponse.fromWeb(
         request,
@@ -97,6 +104,7 @@ export const makeWorld = Effect.gen(function* () {
 
   const services = Layer.mergeAll(
     ProcessRunner.layer,
+    SecureRandom.layerWebCrypto,
     Layer.succeed(HttpClient.HttpClient, http),
     Layer.mock(InferenceServerRegistry.InferenceServerRegistry)({
       refresh: (id) => Effect.sync(() => (refreshed.push(id), [])),
@@ -113,6 +121,7 @@ export const makeWorld = Effect.gen(function* () {
     requests,
     refreshed,
     serving,
+    requiredKeys,
     setReply: (next: typeof reply) => void (reply = next),
     layer: layer.pipe(
       Layer.provideMerge(services),

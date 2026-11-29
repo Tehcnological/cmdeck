@@ -13629,6 +13629,8 @@
   "14e280ecf3b0fbf0": "Start and stop the model engines installed on this environment's computer, and pull or remove their models. CMDeck never installs an engine; use the links to install one, then press Refresh. A started engine is added to your inference servers. Nothing is checked while this page is closed.",
   "bd90fd96c98e9c6f": "Restart",
   "4ff52bb11dc8663d": "MLX runs only on Apple silicon Macs.",
+  "8e49509c1c41252e": "{engine} rejected the API key. Set its key on the matching inference server.",
+  "85067876d74ddcdd": "Another service is using port {port}. Choose another port in the launch settings.",
   "d1dc077697c6c2bb": "Loaded",
   "2e424bf0d0b332e1": "Pull",
   "7f41545dc72a20ff": "Logs",

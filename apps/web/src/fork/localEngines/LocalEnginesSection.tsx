@@ -40,6 +40,7 @@ import {
   INSTALL_LINKS,
   LAUNCH_FIELDS,
   type LaunchForm,
+  refreshIntervalMs,
 } from "./localEngines.logic";
 
 export const localEngines = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
@@ -62,8 +63,6 @@ export const saveEngineConfig = createEnvironmentRpcCommand(connectionAtomRuntim
   label: "environment-data:cmdeck:local-engines-save",
   tag: CMDECK_WS_METHODS.localEnginesSaveConfig,
 });
-
-const PULL_REFRESH_MS = 3000;
 
 /** Settings > Inference: start, stop and fill the model engines on the server's machine (WI-4.03). */
 export function LocalEnginesSection() {
@@ -91,14 +90,14 @@ function LocalEngines({ environmentId }: { readonly environmentId: EnvironmentId
     null,
   );
   const engines = AsyncResult.getOrElse(result, () => null)?.engines ?? null;
-  const pulling = engines?.some((engine) => engine.pulling.length > 0) ?? false;
+  const interval = engines === null ? null : refreshIntervalMs(engines);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pull runs on the server; re-read its progress only while one runs and this panel is open.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pulls, startups and held processes change on the server; re-read them only while this panel is open.
   useEffect(() => {
-    if (!pulling) return;
-    const timer = setInterval(refresh, PULL_REFRESH_MS);
+    if (interval === null) return;
+    const timer = setInterval(refresh, interval);
     return () => clearInterval(timer);
-  }, [pulling, refresh]);
+  }, [interval, refresh]);
 
   const run: Run = async (label, action) => {
     setBusy(label);
@@ -181,6 +180,7 @@ function EngineCard(props: {
   const state = engineState(engine);
   const name = ENGINE_NAMES[engine.kind];
   const port = new URL(engine.baseUrl).port;
+  const live = state === "running" || state === "starting";
   const act = (action: "start" | "stop" | "restart") =>
     run(`${engine.kind}:${action}`, () =>
       control({ environmentId, input: { kind: engine.kind, action } }),
@@ -198,7 +198,7 @@ function EngineCard(props: {
           <span className="text-muted-foreground text-xs">{engine.version}</span>
         ) : null}
         <StateBadge state={state} />
-        {state === "running" || state === "stopped" ? (
+        {live || state === "stopped" ? (
           <span className="text-muted-foreground text-xs">
             {gt("Port {port}", { port })}
             {engine.registeredServerId ? ` · ${gt("Inference server")}` : ""}
@@ -210,7 +210,7 @@ function EngineCard(props: {
               {busy === `${engine.kind}:start` ? gt("Starting…") : gt("Start")}
             </Button>
           ) : null}
-          {state === "running" ? (
+          {live ? (
             <>
               <Button
                 size="xs"
@@ -239,6 +239,20 @@ function EngineCard(props: {
         </p>
       ) : null}
       {state === "notInstalled" ? <InstallHint kind={engine.kind} /> : null}
+      {engine.portIssue === "unauthorized" ? (
+        <p className="mt-2 text-destructive text-xs">
+          {gt("{engine} rejected the API key. Set its key on the matching inference server.", {
+            engine: name,
+          })}
+        </p>
+      ) : null}
+      {engine.portIssue === "otherService" ? (
+        <p className="mt-2 text-destructive text-xs">
+          {gt("Another service is using port {port}. Choose another port in the launch settings.", {
+            port,
+          })}
+        </p>
+      ) : null}
       {engine.lastError ? (
         <p className="mt-2 whitespace-pre-wrap text-destructive text-xs">{engine.lastError}</p>
       ) : null}
@@ -318,7 +332,7 @@ function EngineCard(props: {
         </p>
       ) : null}
 
-      {state === "running" || state === "stopped" ? (
+      {live || state === "stopped" ? (
         <LaunchSettings engine={engine} environmentId={environmentId} busy={busy} run={run} />
       ) : null}
       {engine.logs.length > 0 ? (
@@ -340,6 +354,12 @@ function EngineCard(props: {
 function StateBadge({ state }: { readonly state: ReturnType<typeof engineState> }) {
   const gt = useGT();
   switch (state) {
+    case "starting":
+      return (
+        <Badge size="sm" variant="outline">
+          {gt("Starting…")}
+        </Badge>
+      );
     case "running":
       return (
         <Badge size="sm" variant="success">

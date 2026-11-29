@@ -13619,6 +13619,8 @@
   "14e280ecf3b0fbf0": "Démarrez et arrêtez les moteurs de modèles installés sur l'ordinateur de cet environnement, et téléchargez ou supprimez leurs modèles. CMDeck n'installe jamais de moteur : utilisez les liens pour l'installer, puis appuyez sur Actualiser. Un moteur démarré est ajouté à vos serveurs d'inférence. Rien n'est vérifié tant que cette page est fermée.",
   "bd90fd96c98e9c6f": "Redémarrer",
   "4ff52bb11dc8663d": "MLX ne fonctionne que sur les Mac avec puce Apple.",
+  "8e49509c1c41252e": "{engine} a refusé la clé d’API. Définissez sa clé sur le serveur d’inférence correspondant.",
+  "85067876d74ddcdd": "Un autre service utilise le port {port}. Choisissez un autre port dans les paramètres de lancement.",
   "d1dc077697c6c2bb": "Chargé",
   "2e424bf0d0b332e1": "Télécharger",
   "7f41545dc72a20ff": "Journaux",

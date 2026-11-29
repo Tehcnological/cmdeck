@@ -13621,6 +13621,8 @@
   "14e280ecf3b0fbf0": "Starte und stoppe die Modell-Engines, die auf dem Computer dieser Umgebung installiert sind, und lade ihre Modelle herunter oder entferne sie. CMDeck installiert nie eine Engine; installiere sie über die Links und tippe dann auf Aktualisieren. Eine gestartete Engine wird zu deinen Inferenzservern hinzugefügt. Solange diese Seite geschlossen ist, wird nichts geprüft.",
   "bd90fd96c98e9c6f": "Neu starten",
   "4ff52bb11dc8663d": "MLX läuft nur auf Macs mit Apple-Chip.",
+  "8e49509c1c41252e": "{engine} hat den API-Schlüssel abgelehnt. Hinterlege den Schlüssel beim passenden Inferenzserver.",
+  "85067876d74ddcdd": "Ein anderer Dienst belegt Port {port}. Wähle in den Starteinstellungen einen anderen Port.",
   "d1dc077697c6c2bb": "Geladen",
   "2e424bf0d0b332e1": "Herunterladen",
   "7f41545dc72a20ff": "Protokolle",
