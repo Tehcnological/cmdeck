@@ -12,3 +12,4 @@ export * as messagingSlack from "./messaging/SlackSection";
 export * as monitoring from "./monitoring/HeartbeatSection";
 export * as notificationChannels from "./NotificationChannelsSection";
 export * as webPush from "./WebPushSection";
+export * as worktreeHygiene from "./WorktreeHygieneSection";

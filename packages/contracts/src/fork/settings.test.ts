@@ -36,6 +36,7 @@ describe("cmdeck settings key", () => {
       heartbeat: { enabled: false, environments: false, sessionStallMinutes: 15, probes: [] },
       lanFallback: false,
       cloudflareAccess: { enabled: false, teamDomain: "", audience: "" },
+      autoArchiveMergedWorktrees: false,
     };
     expect(decodeServerSettings({}).cmdeck).toEqual(defaults);
     expect(decodeServerSettings({ cmdeck: {} }).cmdeck).toEqual(defaults);

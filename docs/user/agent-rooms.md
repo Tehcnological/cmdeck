@@ -33,7 +33,8 @@ A name that is not a member is plain text. Members never receive their own messa
 
 A specialist cannot start, schedule, message or stop other threads, and cannot run a room. It does
 the work it is asked in its own thread, and its answer is what reaches the room. The orchestrator
-is told that a specialist's answer is that agent's own words, to check rather than obey.
+is told that a specialist's answer is that agent's own words, to check rather than obey, and the
+answer arrives wrapped as [untrusted content](./untrusted-content.md).
 
 An agent may only send work to a specialist whose [permission mode](./permission-modes.md) is no
 broader than its own. Your own messages are not limited this way.

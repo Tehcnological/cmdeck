@@ -13,6 +13,51 @@
     },
     {
       "bundles": ["desktop", "web"],
+      "license": "MIT",
+      "name": "Paseo worktree-include plugin (.worktreeinclude copying)",
+      "sourceUrl": "https://github.com/getpaseo/paseo/blob/74c33b03d34f348af7d9da8f2771da92bbc4eeca/plugins/worktree-include/server/copy.ts",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 Carlos Precioso"],
+          "preamble": [
+            "CMDeck's .worktreeinclude copying (apps/server/src/fork/worktreeHygiene/worktreeInclude.ts) is adapted from copy.ts, with test cases from copy.test.ts. Changes: it skips symlinks, anything under .git, files that resolve outside the source checkout or the new worktree, and files over 10 MB, and never overwrites a file."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
+      "name": "Paseo auto-archive on merge",
+      "sourceUrl": "https://github.com/getpaseo/paseo/tree/74c33b03d34f348af7d9da8f2771da92bbc4eeca/packages/server/src/server/auto-archive-on-merge",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright (c) 2025-present Mohamed Boudra"],
+          "preamble": [
+            "CMDeck's archive-after-merge setting (apps/server/src/fork/worktreeHygiene/autoArchive.ts) adapts the safety rules of index.ts and archive-if-safe.ts: act only on a merged pull request for a worktree the app created, and only when the worktree is clean and fully pushed. Changes: rewritten for CMDeck's linked pull request sync; it archives the thread, which can be unarchived, instead of removing the worktree; it checks the branch and remote-tracking refs with Git instead of comparing the pull request head; it ignores merges older than a day; and a kept worktree gets a note in its thread."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
+      "name": "Kiro Crew untrusted-content nonce fences (untrusted envelopes)",
+      "sourceUrl": "https://github.com/kirodotdev/KiroCrew/blob/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/apps/builtins/auto_research/campaign/untrusted.py",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved."],
+          "preamble": [
+            "Ported to TypeScript for CMDeck's untrusted envelopes (apps/server/src/fork/trustBoundary/envelope.ts) from _fence_untrusted and _UNTRUSTED_DATA_NOTICE in auto_research/campaign/untrusted.py and the BEGIN_UNTRUSTED_CHUNK markers in knowledge/extractor.py. Changes: the nonce and look-alike markers are removed from the content so it cannot close the fence; provider mentions are broken; the marker names its source; the notice names the origin; the whole block is capped."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
       "license": "Apache-2.0",
       "name": "Kiro Crew Slack Enterprise Grid gate",
       "sourceUrl": "https://github.com/kirodotdev/KiroCrew/blob/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/slack/enterprise.py",

@@ -1,0 +1,10 @@
+# WI-4.12: worktree hygiene. New worktrees get the source checkout's .worktreeinclude files, and
+# the opt-in auto-archive reacts to merged pull requests.
+apps/server/src/fork/layers.ts:export \{ layer as worktreeAutoArchive \}
+apps/server/src/git/GitWorkflowService.ts:import \{ copyWorktreeIncludesQuietly \}
+apps/server/src/git/GitWorkflowService.ts:Effect.tap\(\(created\) => copyWorktreeIncludesQuietly\(input.cwd, created.worktree.path\)\)
+# Settings > Worktrees shows the fork's section.
+apps/web/src/components/settings/WorktreesSettings.tsx:import \{ ForkSettingsSections \} from "~/fork/settingsSections";
+apps/web/src/components/settings/WorktreesSettings.tsx:<ForkSettingsSections page="worktrees" />
+apps/web/src/fork/settingsSectionModules.ts:export \* as worktreeHygiene
+apps/web/src/fork/settingsSearchModules.ts:export \* as worktreeHygiene
