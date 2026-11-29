@@ -78,7 +78,8 @@ by Amazon (Apache License 2.0), [LiteLLM](https://github.com/BerriAI/litellm) (M
 [Sillage](https://github.com/MarlBurroW/sillage) by MarlBurroW (MIT),
 [OpenHands](https://github.com/OpenHands/software-agent-sdk) (MIT),
 [Agent of Empires](https://github.com/agent-of-empires/agent-of-empires) (MIT),
-[Podium](https://github.com/madeinorbit/podium) (Apache License 2.0) and
+[Podium](https://github.com/madeinorbit/podium) (Apache License 2.0),
+[Paseo](https://github.com/getpaseo/paseo) (Apache License 2.0 and MIT) and
 [Jean](https://github.com/coollabsio/jean) by Andras Bacsai (Apache License 2.0); see
 [Open source licenses](./docs/user/open-source-licenses.md). The MIT License covers the source only; the
 T3 Code name, logos, and icons are T3 Tools' trademarks (see [TRADEMARK.md](./TRADEMARK.md)) and are not

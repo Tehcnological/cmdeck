@@ -13978,5 +13978,9 @@
   "b5b1d99fca6198ca": "Start room",
   "fde29c8e01ec01a3": "Start a room to talk to several threads from here. Messages without a name go to this thread, the orchestrator; @name sends one to the specialist thread bound under that name, and each reply comes back to the room.",
   "a35920851b058d43": "@orchestrator (this thread)",
-  "aa0cafb15a8af211": "No messages yet."
+  "aa0cafb15a8af211": "No messages yet.",
+  "2819389e8a78beaf": "Archive merged worktree threads",
+  "dfe2f1a3ccd42e17": "worktree archive merged pull request clean pushed cleanup after merge",
+  "1c99961516cc8ed5": "After merge",
+  "2b37d3ecf29793d2": "When a thread's pull request merges, archive the thread if its worktree has no uncommitted or untracked changes and every commit is pushed. Otherwise the thread says why it was kept. Unarchive it to pick up where you left off."
 }

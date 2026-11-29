@@ -13969,5 +13969,9 @@
   "b5b1d99fca6198ca": "Raum starten",
   "fde29c8e01ec01a3": "Starte einen Raum, um von hier aus mit mehreren Threads zu sprechen. Nachrichten ohne Namen gehen an diesen Thread, den Orchestrator; @name schickt eine an den Spezialisten-Thread, der unter diesem Namen gebunden ist, und jede Antwort kommt in den Raum zurück.",
   "a35920851b058d43": "@orchestrator (dieser Thread)",
-  "aa0cafb15a8af211": "Noch keine Nachrichten."
+  "aa0cafb15a8af211": "Noch keine Nachrichten.",
+  "2819389e8a78beaf": "Threads mit gemergtem Worktree archivieren",
+  "dfe2f1a3ccd42e17": "worktree archivieren gemergt pull request sauber gepusht aufräumen nach dem merge",
+  "1c99961516cc8ed5": "Nach dem Merge",
+  "2b37d3ecf29793d2": "Wenn der Pull Request eines Threads gemergt wird, wird der Thread archiviert, sofern sein Worktree keine nicht committeten oder nicht verfolgten Änderungen hat und jeder Commit gepusht ist. Sonst steht im Thread, warum er behalten wurde. Hol ihn aus dem Archiv, um dort weiterzumachen, wo du aufgehört hast."
 }

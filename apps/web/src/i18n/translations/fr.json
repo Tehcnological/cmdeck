@@ -13969,5 +13969,9 @@
   "b5b1d99fca6198ca": "Démarrer un salon",
   "fde29c8e01ec01a3": "Démarrez un salon pour parler à plusieurs fils depuis ici. Les messages sans nom vont à ce fil, l'orchestrateur ; @nom en envoie un au fil spécialiste lié sous ce nom, et chaque réponse revient dans le salon.",
   "a35920851b058d43": "@orchestrator (ce fil)",
-  "aa0cafb15a8af211": "Aucun message pour l'instant."
+  "aa0cafb15a8af211": "Aucun message pour l'instant.",
+  "2819389e8a78beaf": "Archiver les fils au worktree fusionné",
+  "dfe2f1a3ccd42e17": "worktree archiver fusionné pull request propre poussé nettoyage après fusion",
+  "1c99961516cc8ed5": "Après la fusion",
+  "2b37d3ecf29793d2": "Quand la pull request d'un fil est fusionnée, le fil est archivé si son worktree n'a aucune modification non validée ou non suivie et que chaque commit est poussé. Sinon, le fil indique pourquoi il a été conservé. Désarchivez-le pour reprendre là où vous en étiez."
 }

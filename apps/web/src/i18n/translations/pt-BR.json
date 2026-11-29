@@ -13969,5 +13969,9 @@
   "b5b1d99fca6198ca": "Iniciar sala",
   "fde29c8e01ec01a3": "Inicie uma sala para conversar com várias threads daqui. Mensagens sem nome vão para esta thread, o orquestrador; @nome envia uma para a thread especialista vinculada a esse nome, e cada resposta volta para a sala.",
   "a35920851b058d43": "@orchestrator (esta thread)",
-  "aa0cafb15a8af211": "Nenhuma mensagem ainda."
+  "aa0cafb15a8af211": "Nenhuma mensagem ainda.",
+  "2819389e8a78beaf": "Arquivar threads com worktree mesclado",
+  "dfe2f1a3ccd42e17": "worktree arquivar mesclado pull request limpo enviado limpeza depois do merge",
+  "1c99961516cc8ed5": "Depois do merge",
+  "2b37d3ecf29793d2": "Quando o pull request de uma thread é mesclado, a thread é arquivada se o worktree não tiver alterações sem commit nem não rastreadas e todos os commits tiverem sido enviados. Caso contrário, a thread informa por que foi mantida. Desarquive-a para continuar de onde parou."
 }

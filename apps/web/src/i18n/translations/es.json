@@ -13964,5 +13964,9 @@
   "b5b1d99fca6198ca": "Iniciar sala",
   "fde29c8e01ec01a3": "Inicia una sala para hablar con varios hilos desde aquí. Los mensajes sin nombre van a este hilo, el orquestador; @nombre envía uno al hilo especialista vinculado con ese nombre, y cada respuesta vuelve a la sala.",
   "a35920851b058d43": "@orchestrator (este hilo)",
-  "aa0cafb15a8af211": "Aún no hay mensajes."
+  "aa0cafb15a8af211": "Aún no hay mensajes.",
+  "2819389e8a78beaf": "Archivar hilos con worktree fusionado",
+  "dfe2f1a3ccd42e17": "worktree archivar fusionado pull request limpio subido limpieza después de fusionar",
+  "1c99961516cc8ed5": "Después de fusionar",
+  "2b37d3ecf29793d2": "Cuando se fusiona el pull request de un hilo, se archiva el hilo si su worktree no tiene cambios sin confirmar ni sin seguimiento y todos los commits están subidos. Si no, el hilo indica por qué se conservó. Desarchívalo para seguir donde lo dejaste."
 }

@@ -13976,5 +13976,9 @@
   "b5b1d99fca6198ca": "Starta rum",
   "fde29c8e01ec01a3": "Starta ett rum för att prata med flera trådar härifrån. Meddelanden utan namn går till den här tråden, orkestreraren; @namn skickar ett till specialisttråden som är kopplad under det namnet, och varje svar kommer tillbaka till rummet.",
   "a35920851b058d43": "@orchestrator (den här tråden)",
-  "aa0cafb15a8af211": "Inga meddelanden än."
+  "aa0cafb15a8af211": "Inga meddelanden än.",
+  "2819389e8a78beaf": "Arkivera trådar med mergade worktrees",
+  "dfe2f1a3ccd42e17": "worktree arkivera mergad pull request ren pushad städning efter merge",
+  "1c99961516cc8ed5": "Efter merge",
+  "2b37d3ecf29793d2": "När en tråds pull request mergas arkiveras tråden om dess worktree saknar ocommittade eller ospårade ändringar och varje commit är pushad. Annars skriver tråden varför den behölls. Avarkivera den för att fortsätta där du slutade."
 }
