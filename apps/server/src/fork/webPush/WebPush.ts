@@ -157,7 +157,8 @@ export const driver = Effect.gen(function* () {
         stillPending,
       });
       if (decision !== "send") {
-        return yield* Effect.logDebug("Web Push suppressed", { decision, kind: message.kind });
+        yield* Effect.logDebug("Web Push suppressed", { decision, kind: message.kind });
+        return "skipped" as const;
       }
       const keys = yield* readKeys(secrets);
       if (Option.isNone(keys)) {
