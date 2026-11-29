@@ -52,6 +52,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Memory](./memory.md) — What CMDeck remembers across threads, `/remember`, proposals, revisions, and incognito and temporary threads.
 - [Permission modes](./permission-modes.md) — Supervised, Auto-accept edits, Auto, Full access, push-hook prompts, and provider differences.
 - [Approval policy](./approval-policy.md) — Rules that decline approval requests for protected paths, banned commands and tools, before you see them.
+- [Untrusted content](./untrusted-content.md) — How check output, events and room reports reach agents as data, never instructions.
 - [Diffs and workspace files](./diffs.md) — Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
 - [Source control](./source-control.md) — GitHub, GitLab, Forgejo/Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear issues, PR review guides, stacks, and PR watching.
 - [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.

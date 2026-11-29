@@ -44,6 +44,21 @@
     {
       "bundles": ["desktop", "web"],
       "license": "Apache-2.0",
+      "name": "Kiro Crew untrusted-content nonce fences (untrusted envelopes)",
+      "sourceUrl": "https://github.com/kirodotdev/KiroCrew/blob/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/apps/builtins/auto_research/campaign/untrusted.py",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved."],
+          "preamble": [
+            "Ported to TypeScript for CMDeck's untrusted envelopes (apps/server/src/fork/trustBoundary/envelope.ts) from _fence_untrusted and _UNTRUSTED_DATA_NOTICE in auto_research/campaign/untrusted.py and the BEGIN_UNTRUSTED_CHUNK markers in knowledge/extractor.py. Changes: the nonce and look-alike markers are removed from the content so it cannot close the fence; provider mentions are broken; the marker names its source; the notice names the origin; the whole block is capped."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
       "name": "Kiro Crew Slack Enterprise Grid gate",
       "sourceUrl": "https://github.com/kirodotdev/KiroCrew/blob/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/slack/enterprise.py",
       "generatedNotices": [

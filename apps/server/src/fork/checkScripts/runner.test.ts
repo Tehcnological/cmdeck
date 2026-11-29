@@ -39,8 +39,18 @@ describe("failureMessage", () => {
 
 describe("promptWithCheckOutput", () => {
   it("places the output at {{check_output}} when the prompt asks for it", () => {
-    expect(promptWithCheckOutput("New tags:\n{{ check_output }}\nTriage them.", "v2", 1000)).toBe(
-      "New tags:\n```text\nv2\n```\nTriage them.",
+    const nonce = "0123456789abcdef0123456789abcdef";
+    const prompt = promptWithCheckOutput(
+      "New tags:\n{{ check_output }}\nTriage them.",
+      "v2",
+      1000,
+      nonce,
+    );
+    expect(prompt.startsWith("New tags:\nText between <<<BEGIN_UNTRUSTED_CHECK_OUTPUT_")).toBe(
+      true,
+    );
+    expect(prompt).toContain(
+      `<<<BEGIN_UNTRUSTED_CHECK_OUTPUT_${nonce}>>>\nv2\n<<<END_UNTRUSTED_CHECK_OUTPUT_${nonce}>>>\nTriage them.`,
     );
   });
 

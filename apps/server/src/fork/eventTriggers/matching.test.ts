@@ -173,8 +173,8 @@ describe("promptWithEvents", () => {
       watchEnded: false,
     };
     const prompt = promptWithEvents("Triage it.", { events: [event], more: 0 });
-    expect(prompt.startsWith("Triage it.\n\nThis event started this run.")).toBe(true);
-    expect(prompt).toContain("```text\n");
+    expect(prompt.startsWith("Triage it.\n\nThis event started this run:\n")).toBe(true);
+    expect(prompt).toMatch(/<<<BEGIN_UNTRUSTED_EVENTS_[0-9a-f]{32}>>>\n/u);
     expect(prompt).not.toContain("@secrets");
     expect(prompt).not.toContain(" /deploy ");
     expect(prompt).not.toContain("$skill");

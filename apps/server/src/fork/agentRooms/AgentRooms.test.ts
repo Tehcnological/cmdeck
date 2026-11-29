@@ -151,6 +151,11 @@ describe("AgentRooms", () => {
         expect(world.sent[2]!.text).toContain(
           `Room message from @${String.fromCodePoint(0x2060)}coder`,
         );
+        // A specialist's report is data to the orchestrator; the orchestrator's request is not.
+        expect(world.sent[2]!.text).toMatch(
+          /<<<BEGIN_UNTRUSTED_ROOM_MESSAGE_([0-9a-f]{32})>>>\nImplemented in abc123\.\n<<<END_UNTRUSTED_ROOM_MESSAGE_\1>>>$/u,
+        );
+        expect(world.sent[1]!.text).not.toContain("UNTRUSTED");
         const log = yield* rooms.read(ROOM);
         expect(log.messages.map((message) => [message.from, message.to])).toEqual([
           ["user", ["orchestrator"]],

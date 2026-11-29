@@ -105,7 +105,7 @@ const make = Effect.gen(function* () {
         WHERE task_id = ${input.task.id} AND task_created_at = ${input.task.createdAt}`;
       if (row === undefined) return checked;
       const now = yield* Clock.currentTimeMillis;
-      const outputHash = checked?._tag === "Wake" ? yield* hashOf(checked.prompt) : null;
+      const outputHash = checked?._tag === "Wake" ? yield* hashOf(checked.output) : null;
       const decision: LoopDecision = decide(
         {
           mode: row.mode,
@@ -168,6 +168,7 @@ const make = Effect.gen(function* () {
       return {
         _tag: "Wake",
         prompt: `${checked?._tag === "Wake" ? checked.prompt : input.prompt}\n\n${note}`,
+        output: checked?._tag === "Wake" ? checked.output : "",
       } as const;
     },
     (effect, input, checked) =>
