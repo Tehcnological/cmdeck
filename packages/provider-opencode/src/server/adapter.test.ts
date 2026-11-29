@@ -1567,6 +1567,17 @@ describe("OpenCodeAdapterV2", () => {
               event.type === "runtime_request.updated" && event.runtimeRequest.kind === "file-read",
           ),
         );
+        // The approval policy reads the tool and its paths from the approval's parent node.
+        const readTool = items.find((item) => item.nativeItemRef?.nativeId === "part-read");
+        assert.isDefined(readTool);
+        assert.equal(
+          events
+            .flatMap((event) => (event.type === "node.updated" ? [event.node] : []))
+            .find((node) => node.kind === "approval_request")?.parentNodeId,
+          readTool?.nodeId,
+        );
+        const card = items.find((item) => item.type === "approval_request");
+        assert.equal(card?.type === "approval_request" ? card.appName : undefined, "read");
         const assistant = items.filter((item) => item.type === "assistant_message");
         assert.equal(assistant.at(-1)?.text, "Tool results received");
         assert.equal(assistant.at(-1)?.status, "completed");

@@ -2673,6 +2673,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               OrchestrationV2TurnItem,
               { type: "approval_request" }
             >["options"];
+            readonly toolId?: string | undefined;
           }
         | {
             readonly type: "user_input_request";
@@ -2690,6 +2691,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         nativeRequestId: native.id,
       });
       const nodeId = idAllocator.derive.approvalNode({ requestId });
+      // Under its tool call so the approval policy reads the tool and what it would change.
+      const toolId = body.type === "approval_request" ? body.toolId : undefined;
+      const tool = toolId === undefined ? undefined : turn.tools.get(toolId);
       const request: OrchestrationV2RuntimeRequest = {
         id: requestId,
         nodeId,
@@ -2705,7 +2709,10 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         id: nodeId,
         threadId: turn.input.threadId,
         runId: turn.input.runId,
-        parentNodeId: turn.input.rootNodeId,
+        parentNodeId:
+          tool === undefined || toolId === undefined
+            ? turn.input.rootNodeId
+            : idAllocator.derive.nodeFromProviderItem({ driver, nativeItemId: toolId }),
         rootNodeId: turn.input.rootNodeId,
         kind: body.type,
         status: "waiting",
@@ -2742,6 +2749,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               requestId,
               requestKind: body.requestKind,
               prompt: body.prompt,
+              ...(tool === undefined ? {} : { appName: tool.name }),
               ...(body.options === undefined ? {} : { options: body.options }),
             }
           : {
@@ -2785,6 +2793,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           type: "approval_request",
           requestKind: openCodePermissionRequestKind(data.action, toolName),
           prompt: data.resources.length === 0 ? data.action : data.resources.join("\n"),
+          toolId: data.source?.id,
           options: [
             { decision: "cancel", label: "Cancel" },
             { decision: "decline", label: "Decline" },

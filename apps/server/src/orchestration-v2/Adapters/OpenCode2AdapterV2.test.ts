@@ -4711,6 +4711,71 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
+  it.effect("names the tool on a permission and puts it under its tool call", () =>
+    Effect.gen(function* () {
+      const tool = { sessionID: SESSION, assistantMessageID: "msg_assistant", id: "call_1" };
+      const { runtime, thread } = yield* resumed(
+        [
+          out("session.prompt", { sessionID: SESSION, text: "<any>" }),
+          promptAccepted,
+          event("session.execution.started", { sessionID: SESSION }),
+          event("session.tool.input.started", { ...tool, name: "edit" }),
+          event("session.tool.called", {
+            ...tool,
+            name: "edit",
+            input: { filePath: "/outside/b.ts", oldString: "a", newString: "b" },
+            executed: false,
+          }),
+          event("permission.asked", { ...shellAsk.data, action: "edit", resources: ["b.ts"] }),
+          out("permission.reply", {
+            sessionID: SESSION,
+            requestID: shellAsk.data.id,
+            decision: "once",
+          }),
+          reply("permission.reply", null),
+          event("session.execution.succeeded", { sessionID: SESSION }),
+        ],
+        { supervised: true },
+      );
+      const events = yield* runtime.events.pipe(
+        Stream.takeUntil((event) => event.type === "runtime_request.updated"),
+        Stream.runCollect,
+        Effect.forkScoped,
+      );
+      const terminal = yield* terminalOf(runtime).pipe(Effect.forkScoped);
+      yield* runtime.startTurn(turnInput(thread, bigPickle, "approval-required"));
+      const collected = yield* Fiber.join(events);
+      const toolItem = collected.find(
+        (event) =>
+          event.type === "turn_item.updated" && event.turnItem.nativeItemRef?.nativeId === tool.id,
+      );
+      const approval = collected.find(
+        (event) => event.type === "node.updated" && event.node.kind === "approval_request",
+      );
+      const card = collected.find(
+        (event) => event.type === "turn_item.updated" && event.turnItem.type === "approval_request",
+      );
+      assert.equal(
+        approval?.type === "node.updated" ? approval.node.parentNodeId : undefined,
+        toolItem?.type === "turn_item.updated" ? toolItem.turnItem.nodeId : null,
+      );
+      assert.equal(
+        card?.type === "turn_item.updated" && card.turnItem.type === "approval_request"
+          ? card.turnItem.appName
+          : undefined,
+        "edit",
+      );
+      const request = collected.at(-1);
+      assert.equal(request?.type, "runtime_request.updated");
+      if (request?.type !== "runtime_request.updated") return;
+      yield* runtime.respondToRuntimeRequest({
+        requestId: request.runtimeRequest.id,
+        decision: "accept",
+      });
+      yield* Fiber.join(terminal);
+    }),
+  );
+
   it.effect("shows a permission asked while the stream was down, and answers it", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed(
