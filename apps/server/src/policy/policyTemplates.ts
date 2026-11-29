@@ -132,6 +132,12 @@ const policies = (): ReadonlyArray<Policy> => [
     toggle: "WorktreeLayoutCommands",
   },
   {
+    id: "ClaudeProjectHooks",
+    title: "Allow trusting a project's Claude Code settings",
+    help: "Disabled stops Claude threads from running what a project folder's Claude Code configuration runs by itself: the hooks, helper commands and environment variables in .claude/settings.json and .claude/settings.local.json, and the servers in .mcp.json. No project can be trusted, and this applies in every permission mode. The user's own Claude Code settings, and the project's deny and ask rules, memory files, commands, skills and agents still apply.",
+    toggle: "ClaudeProjectHooks",
+  },
+  {
     id: "AllowedDrivers",
     title: "Allowed providers",
     help: "Only the checked providers may run. Threads on other providers stay, marked unavailable.\n\nDisabled or Not Configured: no restriction.",

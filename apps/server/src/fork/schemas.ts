@@ -4,6 +4,7 @@ export { ensureAgentRoomsSchema } from "./agentRooms/schema.ts";
 export { ensureAuditSchema } from "./audit/schema.ts";
 export { ensureBotsSchema } from "./bots/schema.ts";
 export { ensureCheckScriptsSchema } from "./checkScripts/schema.ts";
+export { ensureClaudeProjectTrustSchema } from "./claudeProjectTrust/schema.ts";
 export { ensureContextBreakdownSchema } from "./contextBreakdown/schema.ts";
 export { ensureDecisionsSchema } from "./decisions/schema.ts";
 export { ensureKnowledgeSchema } from "./knowledge/schema.ts";

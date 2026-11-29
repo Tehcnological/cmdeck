@@ -50,6 +50,7 @@ import { ClaudeDriver, type ClaudeDriverEnv } from "../../provider/Drivers/Claud
 import * as ModelManifest from "../../provider/ModelManifest.ts";
 import * as ProviderHostLive from "../../provider/ProviderHostLive.ts";
 import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
+import * as ClaudeProjectTrust from "../../provider/ClaudeProjectTrust.ts";
 import { makeProviderInstanceRegistry } from "../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderOrchestrationAdapterInfrastructure from "../../provider/ProviderOrchestrationAdapterInfrastructure.ts";
 import * as ResetCreditCoordinator from "../../provider/resetCreditCoordinator.ts";
@@ -204,7 +205,9 @@ const layerServer = (
     ),
     Layer.provideMerge(ProviderLatestVersions.layer),
     Layer.provideMerge(McpProviderSessions.layer),
-    Layer.provideMerge(ProviderInstallationGate.layer),
+    Layer.provideMerge(
+      Layer.merge(ProviderInstallationGate.layer, ClaudeProjectTrust.layerTrusted),
+    ),
     Layer.provideMerge(ResetCreditCoordinator.layerTest),
   );
   return ProviderOrchestrationAdapterInfrastructure.layer.pipe(

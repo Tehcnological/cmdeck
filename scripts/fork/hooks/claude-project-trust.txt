@@ -1,0 +1,13 @@
+# Issue #232: Claude project trust (port of pingdotgg/t3code#43157). CMDeck: Full access follows trust, and trust is tied to a hash of what the settings would run.
+apps/server/src/fork/schemas.ts:export \{ ensureClaudeProjectTrustSchema \}
+apps/server/src/provider/ClaudeProjectTrust.ts:import \* as TrustedSettings from "\.\./fork/claudeProjectTrust/TrustedSettings\.ts";
+apps/server/src/provider/ClaudeProjectTrust.ts:Effect\.flatMap\(TrustedSettings\.recheck\(sql, projectId, commands\)\),
+apps/server/src/provider/ClaudeProjectTrust.ts:// cmdeck: Full access follows trust like every other mode
+apps/server/src/provider/ClaudeProjectTrust.ts:\} \$\{TrustedSettings\.leftOutList\(folder\.commands\)\}`,
+apps/server/src/provider/ClaudeProjectTrustWrites.ts:Effect\.andThen\(TrustedSettings\.record\(sql, projectId, null\)\),
+apps/server/src/provider/ClaudeProjectTrustWrites.ts:Effect\.andThen\(TrustedSettings\.record\(sql, projectId, commands\)\)
+apps/server/src/ws.ts:Effect\.flatMap\(\(\{ commands \}\) => claudeProjectTrustWrites\.set\(\{ \.\.\.input, commands \}\)\),
+packages/contracts/src/workspaceFolders.ts:threadId: Schema\.optional\(ThreadId\),
+apps/web/src/components/ClaudeProjectTrust.tsx:input: \{ projectId: target\.projectId, trusted, threadId: target\.threadId \},
+apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:CMDeck asks in every mode, Full access included
+apps/web/src/components/ChatView.tsx:enabled: selectedProvider === "claudeAgent",
