@@ -2,7 +2,10 @@
 // Effect's process spawner and ProcessRunner instead of node:child_process, launch settings in
 // SQLite, status read from each engine's loopback HTTP API, background pulls, no installer,
 // updater or hardware probe, and nothing runs until a caller asks (WI-4.03).
+import * as NodeUtil from "node:util";
+
 import {
+  type InferenceServerConfig,
   InferenceServerId,
   type LocalEngineActionResult,
   type LocalEngineControlInput,
@@ -15,6 +18,7 @@ import {
   type LocalEngineStatus,
   type LocalEnginesList,
 } from "@t3tools/contracts";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -40,6 +44,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as InferenceServerRegistry from "../../inference/InferenceServerRegistry.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as SecretResolverLayer from "../../secrets/SecretResolver.ts";
+import { requireSettingsSecret } from "../../secrets/settingsSecretValue.ts";
 import * as Settings from "../../serverSettings.ts";
 import {
   ADAPTERS,
@@ -80,10 +86,21 @@ export class LocalEngineManager extends Context.Service<
   }
 >()("t3/fork/localEngines/LocalEngineManager") {}
 
+type Registered = ReadonlyArray<readonly [string, InferenceServerConfig]>;
+
 interface Managed {
   readonly pid: number;
   readonly scope: Scope.Closeable;
 }
+
+/** What answers a GET of the engine's `/v1/models`. */
+type Probe =
+  | { readonly _tag: "Down" }
+  | { readonly _tag: "Models"; readonly body: string }
+  | { readonly _tag: "Unauthorized" }
+  | { readonly _tag: "OtherService" };
+
+const PERCENT = /\d%/;
 
 const fail = (detail: string) => Effect.fail(new LocalEngineError({ detail }));
 const decodeConfig = Schema.decodeUnknownOption(Schema.fromJsonString(LocalEngineLaunchConfig));
@@ -124,6 +141,7 @@ const make = Effect.gen(function* () {
   const arch = yield* HostProcess.Architecture;
   const home = yield* HostProcess.HomeDirectory;
   const env = yield* HostProcess.Environment;
+  const secretResolver = yield* SecretResolver.SecretResolver;
   const layerScope = yield* Effect.scope;
 
   const managed = new Map<LocalEngineKind, Managed>();
@@ -135,13 +153,22 @@ const make = Effect.gen(function* () {
 
   /** Credential values from each engine's launch arguments, masked in its log lines. */
   const secrets = new Map<LocalEngineKind, ReadonlyArray<string>>();
-  const log = (kind: LocalEngineKind, line: string) => {
+  /** The last download progress line logged, which the next one replaces while it is still last. */
+  const progressLine = new Map<LocalEngineKind, string>();
+  const log = (kind: LocalEngineKind, line: string, progress = false) => {
     const buffer = logs.get(kind) ?? [];
     const masked = (secrets.get(kind) ?? []).reduce(
       (text, value) => text.replaceAll(value, "[redacted]"),
       line,
     );
-    buffer.push(redactSecrets(masked));
+    const text = redactSecrets(masked);
+    if (progress && buffer.length > 0 && buffer.at(-1) === progressLine.get(kind)) {
+      buffer[buffer.length - 1] = text;
+    } else {
+      buffer.push(text);
+    }
+    if (progress) progressLine.set(kind, text);
+    else progressLine.delete(kind);
     if (buffer.length > MAX_LOG_LINES) buffer.splice(0, buffer.length - MAX_LOG_LINES);
     logs.set(kind, buffer);
   };
@@ -211,8 +238,13 @@ const make = Effect.gen(function* () {
     return version;
   });
 
-  const getText = (url: string): Effect.Effect<string | undefined> =>
-    http.execute(HttpClientRequest.get(url)).pipe(
+  const get = (url: string, apiKey: string) =>
+    HttpClientRequest.get(url).pipe(
+      apiKey === "" ? (request) => request : HttpClientRequest.bearerToken(apiKey),
+    );
+
+  const getText = (url: string, apiKey: string): Effect.Effect<string | undefined> =>
+    http.execute(get(url, apiKey)).pipe(
       Effect.flatMap((response) =>
         Effect.map(response.text, (body) =>
           response.status >= 200 && response.status < 300 ? body : undefined,
@@ -223,9 +255,45 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => undefined),
     );
 
+  /** The key of the inference server registered for this port, as `InferenceServerRegistry.probe` sends it. */
+  const apiKeyFor = (registered: Registered, port: number) => {
+    const server = registered.find(([, entry]) => servesEngine(entry.baseUrl, port))?.[1];
+    return server === undefined
+      ? Effect.succeed("")
+      : requireSettingsSecret(secretResolver, server.apiKey).pipe(
+          Effect.map((value) => value.trim()),
+          Effect.orElseSucceed(() => ""),
+        );
+  };
+
+  const probe = (baseUrl: string, apiKey: string): Effect.Effect<Probe> =>
+    http.execute(get(`${baseUrl}/models`, apiKey)).pipe(
+      Effect.flatMap((response) =>
+        Effect.map(response.text, (body): Probe => {
+          if (response.status === 401 || response.status === 403) return { _tag: "Unauthorized" };
+          // llama.cpp answers 503 while it loads its model.
+          if (response.status >= 500) return { _tag: "Down" };
+          return response.status < 300 && InferenceServerRegistry.readModelList(body) !== undefined
+            ? { _tag: "Models", body }
+            : { _tag: "OtherService" };
+        }),
+      ),
+      Effect.timeoutOption(PROBE_TIMEOUT),
+      Effect.map(Option.getOrElse((): Probe => ({ _tag: "Down" }))),
+      Effect.orElseSucceed((): Probe => ({ _tag: "Down" })),
+    );
+
+  const probeEngine = Effect.fn("LocalEngineManager.probeEngine")(function* (
+    adapter: EngineAdapter,
+    config: LocalEngineLaunchConfig,
+  ) {
+    const apiKey = yield* apiKeyFor(yield* registeredServers, enginePort(adapter, config));
+    return yield* probe(engineBaseUrl(adapter, config), apiKey);
+  });
+
   const inspect = Effect.fn("LocalEngineManager.inspect")(function* (
     adapter: EngineAdapter,
-    registered: ReadonlyArray<readonly [string, { readonly baseUrl: string }]>,
+    registered: Registered,
   ) {
     const kind = adapter.kind;
     const launchConfig = yield* readConfig(kind);
@@ -257,27 +325,27 @@ const make = Effect.gen(function* () {
       binaryPath !== undefined && adapter.versionArgs !== undefined
         ? yield* versionOf(binaryPath, adapter.versionArgs)
         : undefined;
-    const served = yield* getText(`${baseUrl}/models`);
-    const running = served !== undefined;
-    let models: ReadonlyArray<LocalEngineModel> =
-      served === undefined
-        ? []
-        : (InferenceServerRegistry.readModelList(served)?.models ?? []).map((model) => ({
-            id: model.id,
-            loaded: true,
-          }));
+    const apiKey = yield* apiKeyFor(registered, port);
+    const served = yield* probe(baseUrl, apiKey);
+    const listed = served._tag === "Models";
+    let models: ReadonlyArray<LocalEngineModel> = listed
+      ? (InferenceServerRegistry.readModelList(served.body)?.models ?? []).map((model) => ({
+          id: model.id,
+          loaded: true,
+        }))
+      : [];
     const root = baseUrl.replace(/\/v1$/, "");
-    if (running && kind === "ollama") {
+    if (listed && kind === "ollama") {
       const [tags, ps] = yield* Effect.all(
-        [getText(`${root}/api/tags`), getText(`${root}/api/ps`)],
+        [getText(`${root}/api/tags`, apiKey), getText(`${root}/api/ps`, apiKey)],
         {
           concurrency: 2,
         },
       );
       if (tags !== undefined) models = parseOllamaModels(tags, ps);
     }
-    if (running && kind === "lm-studio") {
-      const body = yield* getText(`${root}/api/v0/models`);
+    if (listed && kind === "lm-studio") {
+      const body = yield* getText(`${root}/api/v0/models`, apiKey);
       models = (body === undefined ? undefined : parseLmStudioModels(body)) ?? models;
     }
     return {
@@ -285,12 +353,18 @@ const make = Effect.gen(function* () {
       installed: binaryPath !== undefined,
       ...(binaryPath ? { binaryPath } : {}),
       ...(version ? { version } : {}),
-      running,
+      // A server that rejects the key is still running; it only hides its models.
+      running: listed || served._tag === "Unauthorized",
+      ...(served._tag === "Unauthorized"
+        ? { portIssue: "unauthorized" as const }
+        : served._tag === "OtherService"
+          ? { portIssue: "otherService" as const }
+          : {}),
       models,
     } satisfies LocalEngineStatus;
   });
 
-  const registeredServers = settings.getSettings.pipe(
+  const registeredServers: Effect.Effect<Registered> = settings.getSettings.pipe(
     Effect.map((value) => Object.entries(value.inferenceServers)),
     Effect.orElseSucceed(() => []),
   );
@@ -430,8 +504,8 @@ const make = Effect.gen(function* () {
       if (!result.ok) return yield* fail(result.output || `Could not stop ${adapter.displayName}.`);
       return `Stopped the ${adapter.displayName} server.`;
     }
-    const config = yield* readConfig(adapter.kind);
-    if ((yield* getText(`${engineBaseUrl(adapter, config)}/models`)) !== undefined) {
+    const served = yield* probeEngine(adapter, yield* readConfig(adapter.kind));
+    if (served._tag === "Models" || served._tag === "Unauthorized") {
       return yield* fail(
         `${adapter.displayName} was started outside CMDeck. Stop it where it was started.`,
       );
@@ -446,9 +520,20 @@ const make = Effect.gen(function* () {
     const config = yield* readConfig(adapter.kind);
     const port = enginePort(adapter, config);
     if (managed.has(adapter.kind)) return `${adapter.displayName} is already running.`;
-    if ((yield* getText(`${engineBaseUrl(adapter, config)}/models`)) !== undefined) {
+    const served = yield* probeEngine(adapter, config);
+    if (served._tag === "Models") {
       yield* register(adapter, config);
       return `${adapter.displayName} is already running on port ${port}.`;
+    }
+    if (served._tag === "Unauthorized") {
+      return yield* fail(
+        `${adapter.displayName} is running on port ${port} but rejected the API key. Set the key on its inference server.`,
+      );
+    }
+    if (served._tag === "OtherService") {
+      return yield* fail(
+        `Port ${port} is in use by another service. Choose another port in the launch settings.`,
+      );
     }
     if (adapter.start === "cli") {
       const { args } = adapter.buildStart(config);
@@ -460,7 +545,17 @@ const make = Effect.gen(function* () {
         return yield* fail(result.output || `Could not start ${adapter.displayName}.`);
       }
       lastError.delete(adapter.kind);
-      if (config.model !== undefined) yield* loadModel(adapter, binaryPath, config.model, config);
+      if (config.model !== undefined) {
+        const loaded = yield* loadModel(adapter, binaryPath, config.model, config);
+        log(adapter.kind, `[cmdeck] load ${config.model}: ${loaded.ok ? "ok" : loaded.output}`);
+        if (!loaded.ok) {
+          // The server is up, so it is still registered; only the model is missing.
+          yield* register(adapter, config);
+          return yield* fail(
+            `Started ${adapter.displayName}, but could not load ${config.model}.\n${loaded.output}`.trim(),
+          );
+        }
+      }
     } else {
       yield* spawnServer(adapter, binaryPath, config);
     }
@@ -518,12 +613,46 @@ const make = Effect.gen(function* () {
         ? start(adapter, binaryPath)
         : input.action === "stop"
           ? stop(adapter, binaryPath)
-          : stop(adapter, binaryPath).pipe(
-              Effect.catch(() => Effect.void),
-              Effect.andThen(start(adapter, binaryPath)),
-            ),
+          : stop(adapter, binaryPath).pipe(Effect.andThen(start(adapter, binaryPath))),
     );
     return { engine: yield* statusOf(adapter), message } satisfies LocalEngineActionResult;
+  });
+
+  const lines = (stream: Stream.Stream<Uint8Array, unknown>) =>
+    stream.pipe(Stream.decodeText(), Stream.splitLines);
+
+  /** Runs a command to its exit code, writing each output line to the engine's log as it arrives. */
+  const runLogged = Effect.fn("LocalEngineManager.runLogged")(function* (
+    kind: LocalEngineKind,
+    binaryPath: string,
+    args: ReadonlyArray<string>,
+    extraEnv: Record<string, string> | undefined,
+  ) {
+    const resolved = yield* resolveSpawnCommand(
+      binaryPath,
+      args,
+      extraEnv ? { env: { ...env, ...extraEnv } } : {},
+    );
+    const child = yield* spawner.spawn(
+      ChildProcess.make(resolved.command, resolved.args, {
+        ...(extraEnv ? { env: extraEnv, extendEnv: true } : {}),
+        shell: resolved.shell,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        forceKillAfter: "3 seconds",
+      }),
+    );
+    yield* Stream.merge(lines(child.stdout), lines(child.stderr)).pipe(
+      Stream.runForEach((raw) =>
+        Effect.sync(() => {
+          const line = NodeUtil.stripVTControlCharacters(raw).trim();
+          if (line !== "") log(kind, line, PERCENT.test(line));
+        }),
+      ),
+      Effect.ignore,
+    );
+    return Number(yield* child.exitCode);
   });
 
   const pull = (
@@ -531,21 +660,28 @@ const make = Effect.gen(function* () {
     binaryPath: string,
     model: string,
     args: string[],
-    env?: Record<string, string>,
+    extraEnv?: Record<string, string>,
   ) => {
-    const set = pulling.get(adapter.kind) ?? new Set();
-    pulling.set(adapter.kind, set.add(model));
-    log(adapter.kind, `[cmdeck] pulling ${model}`);
-    return run(binaryPath, args, { timeout: PULL_TIMEOUT, ...(env ? { env } : {}) }).pipe(
-      Effect.tap((result) =>
+    const kind = adapter.kind;
+    const set = pulling.get(kind) ?? new Set();
+    pulling.set(kind, set.add(model));
+    log(kind, `[cmdeck] pulling ${model}`);
+    // Output goes to the log as it arrives; a progress line replaces the one before it.
+    return runLogged(kind, binaryPath, args, extraEnv).pipe(
+      Effect.scoped,
+      Effect.timeoutOption(PULL_TIMEOUT),
+      Effect.map(Option.getOrElse(() => "timed out")),
+      Effect.orElseSucceed(() => "could not run"),
+      Effect.tap((code) =>
         Effect.sync(() => {
+          const ok = code === 0;
           log(
-            adapter.kind,
-            result.ok
+            kind,
+            ok
               ? `[cmdeck] pulled ${model}`
-              : `[cmdeck] pull of ${model} failed: ${result.timedOut ? "timed out" : result.output.split("\n").slice(-3).join(" ")}`,
+              : `[cmdeck] pull of ${model} failed: ${typeof code === "number" ? `exit code ${code}` : code}`,
           );
-          if (!result.ok) lastError.set(adapter.kind, `Could not pull ${model}.`);
+          if (!ok) lastError.set(kind, `Could not pull ${model}.`);
         }),
       ),
       Effect.ensuring(Effect.sync(() => pulling.get(adapter.kind)?.delete(model))),
@@ -643,4 +779,6 @@ const make = Effect.gen(function* () {
   return LocalEngineManager.of({ list, control, model, saveConfig });
 });
 
-export const layer = Layer.effect(LocalEngineManager, make);
+export const layer = Layer.effect(LocalEngineManager, make).pipe(
+  Layer.provide(SecretResolverLayer.layer),
+);

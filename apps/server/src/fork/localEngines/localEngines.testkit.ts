@@ -1,3 +1,4 @@
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -29,6 +30,8 @@ interface Reply {
   /** Undefined keeps the process running until killed or `release` resolves. */
   readonly exitCode?: number;
   readonly release?: Deferred.Deferred<number>;
+  /** Resolved once the reader has consumed all of `output`. */
+  readonly drained?: Deferred.Deferred<void>;
 }
 
 /** A machine with fake engine binaries: every process start and HTTP request is recorded. */
@@ -48,6 +51,8 @@ export const makeWorld = Effect.gen(function* () {
   const refreshed: Array<InferenceServerId | undefined> = [];
   /** URL to body for every endpoint that answers. */
   const serving = new Map<string, string>();
+  /** URL to the bearer token it requires; a request without it gets 401. */
+  const requiredKeys = new Map<string, string>();
   let reply: (name: string, args: ReadonlyArray<string>) => Reply = () => ({ exitCode: 0 });
 
   const spawner = ChildProcessSpawner.make((command) =>
@@ -67,7 +72,12 @@ export const makeWorld = Effect.gen(function* () {
         Effect.asVoid,
       );
       yield* Effect.addFinalizer(() => kill);
-      const output = new TextEncoder().encode(answer.output ?? "");
+      const bytes = new TextEncoder().encode(answer.output ?? "");
+      const drained = answer.drained;
+      const output = () =>
+        drained === undefined
+          ? Stream.make(bytes)
+          : Stream.make(bytes).pipe(Stream.onEnd(Deferred.succeed(drained, undefined)));
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(4242),
         exitCode: Deferred.await(exit).pipe(Effect.map(ChildProcessSpawner.ExitCode)),
@@ -75,9 +85,9 @@ export const makeWorld = Effect.gen(function* () {
         kill: () => kill,
         unref: Effect.succeed(Effect.void),
         stdin: Sink.drain,
-        stdout: Stream.make(output),
+        stdout: output(),
         stderr: Stream.empty,
-        all: Stream.make(output),
+        all: output(),
         getInputFd: () => Sink.drain,
         getOutputFd: () => Stream.empty,
       });
@@ -87,6 +97,10 @@ export const makeWorld = Effect.gen(function* () {
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
       requests.push(request.url);
+      const key = requiredKeys.get(request.url);
+      if (key !== undefined && request.headers.authorization !== `Bearer ${key}`) {
+        return HttpClientResponse.fromWeb(request, new Response("unauthorized", { status: 401 }));
+      }
       const body = serving.get(request.url);
       return HttpClientResponse.fromWeb(
         request,
@@ -97,6 +111,7 @@ export const makeWorld = Effect.gen(function* () {
 
   const services = Layer.mergeAll(
     ProcessRunner.layer,
+    SecureRandom.layerWebCrypto,
     Layer.succeed(HttpClient.HttpClient, http),
     Layer.mock(InferenceServerRegistry.InferenceServerRegistry)({
       refresh: (id) => Effect.sync(() => (refreshed.push(id), [])),
@@ -113,6 +128,7 @@ export const makeWorld = Effect.gen(function* () {
     requests,
     refreshed,
     serving,
+    requiredKeys,
     setReply: (next: typeof reply) => void (reply = next),
     layer: layer.pipe(
       Layer.provideMerge(services),

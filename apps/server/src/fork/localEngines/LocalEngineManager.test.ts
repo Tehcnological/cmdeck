@@ -214,8 +214,95 @@ describe("LocalEngineManager", () => {
         const stop = yield* control("ollama", "stop");
         expect(stop._tag).toBe("Failure");
         if (stop._tag === "Failure") expect(stop.failure.detail).toContain("outside CMDeck");
+        // Restart cannot stop it either, so it must not report the external server as restarted.
+        const restart = yield* control("ollama", "restart");
+        expect(restart._tag).toBe("Failure");
+        if (restart._tag === "Failure") expect(restart.failure.detail).toContain("outside CMDeck");
+        expect(serverStarts(world)).toEqual([]);
       }),
     ),
+  );
+
+  it.effect("does not adopt another service answering on the engine's port", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        // A dev server's SPA fallback answers every path with 200 and HTML.
+        world.serving.set("http://127.0.0.1:11434/v1/models", "<!doctype html><html></html>");
+        const status = yield* engine("ollama");
+        expect(status).toMatchObject({ running: false, portIssue: "otherService", models: [] });
+        const start = yield* control("ollama", "start");
+        expect(start._tag).toBe("Failure");
+        if (start._tag === "Failure") {
+          expect(start.failure.detail).toContain("in use by another service");
+        }
+        expect(serverStarts(world)).toEqual([]);
+        expect(world.refreshed).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("probes with the registered server's API key and reports a rejected key", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const url = "http://127.0.0.1:8080/v1/models";
+        world.serving.set(url, JSON.stringify({ data: [{ id: "q.gguf" }] }));
+        world.requiredKeys.set(url, "sk-local");
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const registerKey = (apiKey: string) =>
+          settings.updateSettings({
+            inferenceServers: {
+              ["my-llama" as InferenceServerId]: {
+                baseUrl: "http://127.0.0.1:8080/v1",
+                apiKey,
+                enabled: true,
+              },
+            },
+          });
+
+        yield* registerKey("sk-local");
+        const authorized = yield* engine("llama-cpp");
+        expect(authorized).toMatchObject({ running: true, models: [{ id: "q.gguf" }] });
+        expect(authorized.portIssue).toBeUndefined();
+
+        yield* registerKey("sk-wrong");
+        expect(yield* engine("llama-cpp")).toMatchObject({
+          running: true,
+          portIssue: "unauthorized",
+          models: [],
+        });
+        const start = yield* control("llama-cpp", "start");
+        expect(start._tag).toBe("Failure");
+        if (start._tag === "Failure")
+          expect(start.failure.detail).toContain("rejected the API key");
+        expect(serverStarts(world)).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect(
+    "reports a saved LM Studio model that fails to load, keeping the server registered",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const engines = yield* LocalEngineManager;
+          yield* engines.saveConfig({
+            kind: "lm-studio",
+            launchConfig: { model: "qwen/missing" },
+          });
+          world.setReply((_name, args) =>
+            args[0] === "load"
+              ? { exitCode: 1, output: "Error: model qwen/missing not found" }
+              : { exitCode: 0 },
+          );
+          const started = yield* control("lm-studio", "start");
+          expect(started._tag).toBe("Failure");
+          if (started._tag === "Failure") {
+            expect(started.failure.detail).toContain("could not load qwen/missing");
+            expect(started.failure.detail).toContain("not found");
+          }
+          expect(world.refreshed).toEqual(["local-lm-studio"]);
+        }),
+      ),
   );
 
   it.effect("pulls an Ollama model in the background on its configured port", () =>
@@ -224,7 +311,17 @@ describe("LocalEngineManager", () => {
         const engines = yield* LocalEngineManager;
         yield* engines.saveConfig({ kind: "ollama", launchConfig: { port: 11500 } });
         const release = yield* Deferred.make<number>();
-        world.setReply((_name, args) => (args[0] === "pull" ? { release } : { exitCode: 0 }));
+        const drained = yield* Deferred.make<void>();
+        const progress = [
+          "\u001b[?25lpulling manifest",
+          "pulling 6a0746a1ec1a:  10% 0.4 GB/4.7 GB\rpulling 6a0746a1ec1a:  55% 2.6 GB/4.7 GB",
+          "pulling 6a0746a1ec1a: 100% 4.7 GB/4.7 GB",
+          "verifying sha256 digest",
+          "",
+        ].join("\n");
+        world.setReply((_name, args) =>
+          args[0] === "pull" ? { release, drained, output: progress } : { exitCode: 0 },
+        );
 
         const pulled = yield* engines.model({ kind: "ollama", action: "pull", model: "qwen3:8b" });
         expect(pulled.engine.pulling).toEqual(["qwen3:8b"]);
@@ -237,6 +334,14 @@ describe("LocalEngineManager", () => {
           engines.model({ kind: "ollama", action: "pull", model: "qwen3:8b" }),
         );
         expect(again.detail).toContain("already downloading");
+        // Progress reaches the logs while the download runs, one line per layer.
+        yield* Deferred.await(drained);
+        expect((yield* engine("ollama")).logs).toEqual([
+          "[cmdeck] pulling qwen3:8b",
+          "pulling manifest",
+          "pulling 6a0746a1ec1a: 100% 4.7 GB/4.7 GB",
+          "verifying sha256 digest",
+        ]);
 
         yield* Deferred.succeed(release, 0);
         let status = yield* engine("ollama");

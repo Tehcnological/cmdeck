@@ -89,12 +89,25 @@ export function configFromForm(
   return { config };
 }
 
-export type EngineState = "unavailable" | "notInstalled" | "running" | "stopped";
+export type EngineState = "unavailable" | "notInstalled" | "starting" | "running" | "stopped";
 
 export function engineState(engine: LocalEngineStatus): EngineState {
   if (!engine.supported) return "unavailable";
-  if (engine.running || engine.managed) return "running";
+  if (engine.running) return "running";
+  // CMDeck holds the process but its API does not answer yet, e.g. while it loads a model.
+  if (engine.managed) return "starting";
   return engine.installed ? "stopped" : "notInstalled";
+}
+
+/**
+ * How often the open panel re-reads the engines: fast while a download or startup runs, slower
+ * while CMDeck holds a process that may exit on its own, and not at all otherwise.
+ */
+export function refreshIntervalMs(engines: ReadonlyArray<LocalEngineStatus>): number | null {
+  if (engines.some((engine) => engine.pulling.length > 0 || engineState(engine) === "starting")) {
+    return 3000;
+  }
+  return engines.some((engine) => engine.managed) ? 15_000 : null;
 }
 
 /** Product names stay English in every language. */
