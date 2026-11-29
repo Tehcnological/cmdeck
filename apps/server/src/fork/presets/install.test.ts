@@ -9,6 +9,7 @@ import * as Stream from "effect/Stream";
 import { WorkflowDefinitions } from "../../workflows/WorkflowRuntime.ts";
 import { WorkflowTrust } from "../workflowTrust/WorkflowTrust.ts";
 import { BACKUP_FOLDER, makeWorkflowPresets, presetState, sha256 } from "./install.ts";
+import { replacedMeanwhile } from "./replacing.ts";
 import * as WorkflowPresetsTestkit from "./install.testkit.ts";
 import { PRESETS } from "./manifest.ts";
 
@@ -26,14 +27,15 @@ const trust = WorkflowTrust.of({
 
 /**
  * A workflows folder on disk and one presets record; `shipping(source)` is CMDeck shipping `source`
- * as the preset `flow`. `refuse.next` makes saves fail as the runtime's checks would.
+ * as the preset `flow`. `refuse.next` makes saves fail as the runtime's checks would;
+ * `refuse.editFirst` lands another client's edit just before the next save takes its lock.
  */
 const setup = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-presets-" });
   const at = (name: string) => path.join(directory, name);
-  const refuse = { next: false };
+  const refuse = { next: false, editFirst: undefined as string | undefined };
   const definitions = WorkflowDefinitions.of({
     read: Effect.gen(function* () {
       const names = (yield* fileSystem.readDirectory(directory)).filter((name) =>
@@ -49,12 +51,18 @@ const setup = Effect.gen(function* () {
       );
       return { directory, single: false, files, problems: [], revision: 0, problem: null };
     }).pipe(Effect.orDie),
-    save: (name, source) =>
-      refuse.next
-        ? Effect.succeed({ changed: false, problems: [{ message: "Broken." }] })
-        : fileSystem
-            .writeFileString(at(name), source)
-            .pipe(Effect.orDie, Effect.as({ changed: true, problems: [] })),
+    save: (name, source, replacing) =>
+      Effect.gen(function* () {
+        if (refuse.editFirst !== undefined) {
+          yield* fileSystem.writeFileString(at(name), refuse.editFirst);
+          refuse.editFirst = undefined;
+        }
+        if (refuse.next) return { changed: false, problems: [{ message: "Broken." }] };
+        const moved = yield* replacedMeanwhile(fileSystem, at(name), name, replacing);
+        if (moved !== undefined) return { changed: false, problems: [moved] };
+        yield* fileSystem.writeFileString(at(name), source);
+        return { changed: true, problems: [] };
+      }).pipe(Effect.orDie),
     remove: () => Effect.succeed({ changed: false, problems: [] }),
   });
   const { sql } = yield* WorkflowPresetsTestkit.make(trust, definitions);
@@ -162,6 +170,15 @@ it.effect("nothing is written without the reviewed bytes, and a refused save kee
     assert.include(stale.message, "changed after it was shown");
     assert.equal(yield* fileSystem.readFileString(at("flow.ts")), EDITED);
     assert.deepEqual(yield* backups, []);
+
+    // Another client saves between the hash check and the update's write: its edit is kept.
+    const shown = yield* v2.status("flow");
+    refuse.editFirst = V1;
+    const raced = yield* Effect.flip(v2.update("flow", shown.review!.sha256, "update"));
+    assert.include(raced.message, "changed after it was shown");
+    assert.equal(yield* fileSystem.readFileString(at("flow.ts")), V1);
+    assert.deepEqual(yield* backups, []);
+    yield* fileSystem.writeFileString(at("flow.ts"), EDITED);
 
     refuse.next = true;
     const again = yield* v2.status("flow");
