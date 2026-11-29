@@ -28,13 +28,16 @@ import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
 import { assertTargetWithinLimits } from "../../mcp/threadAccess.ts";
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { MENTION } from "../../scheduledTasks/webhookTemplate.ts";
 import * as AgentBrakes from "../agentBrakes/AgentBrakes.ts";
@@ -78,6 +81,12 @@ export class AgentRooms extends Context.Service<
      * routed back into the room. The layer feeds it every `thread.run_settled` milestone.
      */
     readonly forwardReply: (event: MilestoneEvent) => Effect.Effect<void>;
+    /** A thread was deleted or archived: a room on it closes, so its specialists are free again. */
+    readonly threadRemoved: (threadId: ThreadId) => Effect.Effect<void>;
+    /** Ticks whenever the room's log or members change, so open panels read it again. */
+    readonly changes: (
+      roomThreadId: ThreadId,
+    ) => Effect.Effect<Stream.Stream<number>, never, Scope.Scope>;
     /** Bound as a specialist in some room: such a thread may not dispatch or control threads. */
     readonly isSpecialist: (threadId: ThreadId) => Effect.Effect<boolean>;
     /** The room's specialists, when the thread is a room. */
@@ -117,6 +126,9 @@ const make = Effect.gen(function* () {
   const hub = yield* MilestoneHub.MilestoneHub;
   const random = yield* SecureRandom.SecureRandom;
   const brakes = yield* AgentBrakes.lookup;
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const changed = yield* PubSub.unbounded<ThreadId>();
+  const changeCount = yield* Ref.make(0);
 
   const wrap = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
@@ -171,6 +183,7 @@ const make = Effect.gen(function* () {
     yield* sql`DELETE FROM agent_room_messages WHERE room_thread_id = ${roomThreadId} AND id <= (
       SELECT id FROM agent_room_messages WHERE room_thread_id = ${roomThreadId}
       ORDER BY id DESC LIMIT 1 OFFSET ${AGENT_ROOM_LOG_KEPT})`;
+    yield* PubSub.publish(changed, roomThreadId);
   });
 
   /**
@@ -183,7 +196,7 @@ const make = Effect.gen(function* () {
     readonly specialists: ReadonlyArray<AgentRoomSpecialist>;
     readonly from: RoomAuthor;
     readonly text: string;
-    readonly inReplyTo?: RoomAuthor;
+    readonly inReplyTo?: ReadonlyArray<RoomAuthor>;
   }) {
     const threadOf = (name: string) =>
       name === ORCHESTRATOR
@@ -251,11 +264,10 @@ const make = Effect.gen(function* () {
           );
         if (hop !== undefined) yield* brakes.recordRun({ threadId, runId: result.run.id, hop });
         const now = yield* Clock.currentTimeMillis;
-        yield* sql`INSERT INTO agent_room_forwards
+        yield* sql`INSERT INTO agent_room_run_forwards
             (thread_id, run_id, room_thread_id, requester, created_at)
-          VALUES (${threadId}, ${result.run.id}, ${input.roomThreadId}, ${requester}, ${now})
-          ON CONFLICT (thread_id, run_id) DO NOTHING`;
-        yield* sql`DELETE FROM agent_room_forwards WHERE created_at < ${now - FORWARD_RETENTION_MS}`;
+          VALUES (${threadId}, ${result.run.id}, ${input.roomThreadId}, ${requester}, ${now})`;
+        yield* sql`DELETE FROM agent_room_run_forwards WHERE created_at < ${now - FORWARD_RETENTION_MS}`;
       }).pipe(Effect.result);
       if (sent._tag === "Success") delivered.push(name);
       else if (isMcpFailure(sent.failure))
@@ -283,38 +295,43 @@ const make = Effect.gen(function* () {
   /** A forwarded run settled: its last answer is the member's reply, routed back into the room. */
   const onSettled = Effect.fn("AgentRooms.onSettled")(function* (event: MilestoneEvent) {
     if (event.type !== "thread.run_settled" || event.threadId === null) return;
-    const [claim] = yield* sql<{
+    const claims = yield* sql<{
       readonly room_thread_id: string;
       readonly requester: string | null;
     }>`
-      DELETE FROM agent_room_forwards WHERE thread_id = ${event.threadId} AND run_id = ${event.runId}
+      DELETE FROM agent_room_run_forwards
+      WHERE thread_id = ${event.threadId} AND run_id = ${event.runId}
       RETURNING room_thread_id, requester`;
-    if (claim === undefined) return;
-    const roomThreadId = ThreadId.make(claim.room_thread_id);
-    const specialists = yield* specialistsOf(roomThreadId);
-    if (specialists === null || !isLive(yield* shellOf(roomThreadId))) return;
-    const name =
-      event.threadId === roomThreadId
-        ? ORCHESTRATOR
-        : specialists.find((specialist) => specialist.threadId === event.threadId)?.name;
-    if (name === undefined) return;
-    if (event.outcome !== "completed") {
-      return yield* appendLog(
-        roomThreadId,
-        "system",
-        [],
-        `@${name}'s turn ended ${event.outcome}; nothing was forwarded.`,
-      );
+    // Rooms whose messages steered into one run each get its reply, routed back to every asker.
+    const askersByRoom = new Map<string, Array<RoomAuthor>>();
+    for (const claim of claims) {
+      const askers = askersByRoom.get(claim.room_thread_id) ?? [];
+      if (claim.requester !== null) askers.push(claim.requester);
+      askersByRoom.set(claim.room_thread_id, askers);
     }
-    const reply = yield* finalReply(event.threadId, event.runId);
-    if (reply === undefined) return;
-    yield* deliver({
-      roomThreadId,
-      specialists,
-      from: name,
-      text: reply,
-      ...(claim.requester === null ? {} : { inReplyTo: claim.requester }),
-    });
+    let reply: string | undefined;
+    for (const [room, askers] of askersByRoom) {
+      const roomThreadId = ThreadId.make(room);
+      const specialists = yield* specialistsOf(roomThreadId);
+      if (specialists === null || !isLive(yield* shellOf(roomThreadId))) continue;
+      const name =
+        event.threadId === roomThreadId
+          ? ORCHESTRATOR
+          : specialists.find((specialist) => specialist.threadId === event.threadId)?.name;
+      if (name === undefined) continue;
+      if (event.outcome !== "completed") {
+        yield* appendLog(
+          roomThreadId,
+          "system",
+          [],
+          `@${name}'s turn ended ${event.outcome}; nothing was forwarded.`,
+        );
+        continue;
+      }
+      reply ??= yield* finalReply(event.threadId, event.runId);
+      if (reply === undefined) return;
+      yield* deliver({ roomThreadId, specialists, from: name, text: reply, inReplyTo: askers });
+    }
   });
 
   const forwardReply = (event: MilestoneEvent) =>
@@ -333,6 +350,49 @@ const make = Effect.gen(function* () {
   });
   yield* settled.pipe(
     Stream.runForEach((event) => FiberSet.run(replies, forwardReply(event))),
+    Effect.forkScoped,
+  );
+
+  /** Drops the room and everything it holds; the thread stays. */
+  const dropRoom = Effect.fn("AgentRooms.dropRoom")(function* (roomThreadId: ThreadId) {
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* sql`DELETE FROM agent_room_run_forwards WHERE room_thread_id = ${roomThreadId}`;
+        yield* sql`DELETE FROM agent_room_messages WHERE room_thread_id = ${roomThreadId}`;
+        yield* sql`DELETE FROM agent_room_specialists WHERE room_thread_id = ${roomThreadId}`;
+        yield* sql`DELETE FROM agent_rooms WHERE thread_id = ${roomThreadId}`;
+      }),
+    );
+    yield* refreshSpecialists;
+    yield* PubSub.publish(changed, roomThreadId);
+    yield* AuditLog.note({ kind: "agent_rooms.closed", subject: roomThreadId });
+  });
+
+  const threadRemoved = Effect.fn("AgentRooms.threadRemoved")(
+    function* (threadId: ThreadId) {
+      if (yield* roomExists(threadId)) yield* dropRoom(threadId);
+    },
+    Effect.catchCause((cause) => Effect.logWarning("An agent room could not be closed", { cause })),
+  );
+
+  // Rooms whose thread was deleted or archived (also while this was down) would keep their
+  // specialists from dispatching for good.
+  const removals = Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+    event.type === "thread.deleted" || event.type === "thread.archived"
+      ? threadRemoved(event.threadId)
+      : Effect.void,
+  );
+  const sweep = Effect.gen(function* () {
+    const rooms = yield* sql<{ readonly thread_id: string }>`SELECT thread_id FROM agent_rooms`;
+    for (const room of rooms) {
+      const roomThreadId = ThreadId.make(room.thread_id);
+      if (!isLive(yield* shellOf(roomThreadId))) yield* dropRoom(roomThreadId);
+    }
+  });
+  yield* Effect.andThen(sweep, removals).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Stopped closing rooms of removed threads", { cause }),
+    ),
     Effect.forkScoped,
   );
 
@@ -419,6 +479,7 @@ const make = Effect.gen(function* () {
           );
         }
         yield* refreshSpecialists;
+        yield* PubSub.publish(changed, input.roomThreadId);
         yield* AuditLog.note({
           kind: "agent_rooms.bound",
           subject: input.roomThreadId,
@@ -436,9 +497,10 @@ const make = Effect.gen(function* () {
           RETURNING thread_id`;
         if (removed.length === 0) return yield* fail(`@${input.name} is not in this room.`);
         // Its turns in flight no longer report back.
-        yield* sql`DELETE FROM agent_room_forwards
+        yield* sql`DELETE FROM agent_room_run_forwards
           WHERE room_thread_id = ${input.roomThreadId} AND thread_id = ${removed[0]!.thread_id}`;
         yield* refreshSpecialists;
+        yield* PubSub.publish(changed, input.roomThreadId);
         yield* AuditLog.note({
           kind: "agent_rooms.unbound",
           subject: input.roomThreadId,
@@ -448,20 +510,7 @@ const make = Effect.gen(function* () {
     ).pipe(Effect.withSpan("AgentRooms.unbind"));
 
   const close: AgentRooms["Service"]["close"] = (roomThreadId) =>
-    wrap(
-      Effect.gen(function* () {
-        yield* sql.withTransaction(
-          Effect.gen(function* () {
-            yield* sql`DELETE FROM agent_room_forwards WHERE room_thread_id = ${roomThreadId}`;
-            yield* sql`DELETE FROM agent_room_messages WHERE room_thread_id = ${roomThreadId}`;
-            yield* sql`DELETE FROM agent_room_specialists WHERE room_thread_id = ${roomThreadId}`;
-            yield* sql`DELETE FROM agent_rooms WHERE thread_id = ${roomThreadId}`;
-          }),
-        );
-        yield* refreshSpecialists;
-        yield* AuditLog.note({ kind: "agent_rooms.closed", subject: roomThreadId });
-      }),
-    ).pipe(Effect.withSpan("AgentRooms.close"));
+    wrap(dropRoom(roomThreadId)).pipe(Effect.withSpan("AgentRooms.close"));
 
   const post: AgentRooms["Service"]["post"] = (input) =>
     wrap(
@@ -487,6 +536,14 @@ const make = Effect.gen(function* () {
     close,
     post,
     forwardReply,
+    threadRemoved,
+    changes: Effect.fn("AgentRooms.changes")(function* (roomThreadId) {
+      const subscription = yield* PubSub.subscribe(changed);
+      return Stream.fromSubscription(subscription).pipe(
+        Stream.filter((id) => id === roomThreadId),
+        Stream.mapEffect(() => Ref.updateAndGet(changeCount, (count) => count + 1)),
+      );
+    }),
     isSpecialist: Effect.fn("AgentRooms.isSpecialist")(function* (threadId) {
       return (yield* Ref.get(specialistThreads)).has(threadId);
     }),

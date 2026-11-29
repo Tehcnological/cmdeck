@@ -40,37 +40,37 @@ const cases: ReadonlyArray<
   ],
   [
     "orchestrator answering the user reaches nobody",
-    { from: "orchestrator", text: "Done.", inReplyTo: "user" },
+    { from: "orchestrator", text: "Done.", inReplyTo: ["user"] },
     [],
   ],
   [
     "specialist reply goes back to the orchestrator that asked",
-    { from: "coder", text: "Fixed in abc123.", inReplyTo: "orchestrator" },
+    { from: "coder", text: "Fixed in abc123.", inReplyTo: ["orchestrator"] },
     ["orchestrator"],
   ],
   [
     "specialist reply to the user reaches nobody",
-    { from: "coder", text: "Fixed.", inReplyTo: "user" },
+    { from: "coder", text: "Fixed.", inReplyTo: ["user"] },
     [],
   ],
   [
     "specialist reply goes back to the specialist that asked",
-    { from: "reviewer", text: "Looks fine.", inReplyTo: "coder" },
+    { from: "reviewer", text: "Looks fine.", inReplyTo: ["coder"] },
     ["coder"],
   ],
   [
     "specialist names another member",
-    { from: "coder", text: "@reviewer please check", inReplyTo: "user" },
+    { from: "coder", text: "@reviewer please check", inReplyTo: ["user"] },
     ["reviewer"],
   ],
   [
     "a self-mention is dropped",
-    { from: "coder", text: "@coder note to self", inReplyTo: "orchestrator" },
+    { from: "coder", text: "@coder note to self", inReplyTo: ["orchestrator"] },
     ["orchestrator"],
   ],
   [
     "a reply to an unbound asker reaches nobody",
-    { from: "coder", text: "Done.", inReplyTo: "tester" },
+    { from: "coder", text: "Done.", inReplyTo: ["tester"] },
     [],
   ],
 ];
@@ -81,9 +81,9 @@ describe("agent room routing table", () => {
   });
 
   it("marks only a reply sent back to its asker as returned", () => {
-    expect(route({ specialists, from: "coder", text: "Done.", inReplyTo: "orchestrator" })).toEqual(
-      { to: ["orchestrator"], returned: true },
-    );
+    expect(
+      route({ specialists, from: "coder", text: "Done.", inReplyTo: ["orchestrator"] }),
+    ).toEqual({ to: ["orchestrator"], returned: true });
     expect(route({ specialists, from: "coder", text: "@orchestrator done" }).returned).toBe(false);
     // The orchestrator's answer to that returned reply names nobody, so it ends the exchange.
     expect(route({ specialists, from: "orchestrator", text: "Thanks." }).to).toEqual([]);

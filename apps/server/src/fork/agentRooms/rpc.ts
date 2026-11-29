@@ -1,6 +1,7 @@
 import { AgentRoomError, CMDECK_WS_METHODS, type ForkRpcModuleHandlers } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 
 import { AgentRooms } from "./AgentRooms.ts";
 
@@ -32,5 +33,7 @@ export const handlers = Effect.gen(function* () {
             .post({ roomThreadId: input.threadId, text: input.text, from: "user" })
             .pipe(Effect.map((to) => ({ to })))
         : noRooms,
+    [CMDECK_WS_METHODS.agentRoomChanges]: (input) =>
+      Option.isSome(rooms) ? Stream.unwrap(rooms.value.changes(input.threadId)) : Stream.empty,
   } satisfies ForkRpcModuleHandlers<"agentRooms">;
 });

@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -22,11 +23,14 @@ import * as AgentRooms from "./AgentRooms.ts";
 const ROOM = ThreadId.make("room");
 const CODER = ThreadId.make("coder");
 const REVIEWER = ThreadId.make("reviewer");
+const ROOM2 = ThreadId.make("room2");
 
 interface FakeThread {
   runtimeMode: RuntimeMode;
   latestRunId: string | null;
   archived: boolean;
+  /** A message while a run is live steers into it instead of starting another. */
+  steers?: boolean;
 }
 
 interface Sent {
@@ -41,6 +45,7 @@ const makeWorld = () => {
     [ROOM]: { runtimeMode: "approval-required", latestRunId: null, archived: false },
     [CODER]: { runtimeMode: "approval-required", latestRunId: null, archived: false },
     [REVIEWER]: { runtimeMode: "approval-required", latestRunId: null, archived: false },
+    [ROOM2]: { runtimeMode: "approval-required", latestRunId: null, archived: false },
   };
   const sent: Array<Sent> = [];
   const replies: Record<string, string> = {};
@@ -63,8 +68,12 @@ const makeWorld = () => {
     getThreadShell: (threadId) => Effect.succeed(shell(threadId)),
     sendToThread: (input) =>
       Effect.sync(() => {
-        const runId = `run-${sent.length + 1}`;
-        threads[input.threadId]!.latestRunId = runId;
+        const thread = threads[input.threadId]!;
+        const runId =
+          thread.steers && thread.latestRunId !== null
+            ? thread.latestRunId
+            : `run-${sent.length + 1}`;
+        thread.latestRunId = runId;
         sent.push({ threadId: input.threadId, text: input.text, sender: input.senderThreadId });
         return { run: { id: RunId.make(runId), status: "running" } } as never;
       }),
@@ -91,6 +100,7 @@ const layerFor = (world: World) =>
     Layer.provide(
       Layer.mock(MilestoneHub.MilestoneHub)({ subscribe: () => Effect.succeed(Stream.never) }),
     ),
+    Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({ streamDomainEvents: Stream.never })),
     Layer.provideMerge(Sqlite.layerMemory),
     Layer.provideMerge(NodeCrypto.layer),
   );
@@ -225,6 +235,69 @@ describe("AgentRooms", () => {
         expect(yield* rooms.read(ROOM)).toEqual({ room: false, specialists: [], messages: [] });
         expect(yield* rooms.isSpecialist(REVIEWER)).toBe(false);
       }),
+    );
+  });
+
+  it.effect("sends a shared run's reply to every room that asked", () => {
+    const world = makeWorld();
+    world.threads[CODER]!.steers = true;
+    return runWith(
+      world,
+      Effect.gen(function* () {
+        const rooms = yield* setUp;
+        yield* rooms.create(ROOM2);
+        yield* rooms.bind({ roomThreadId: ROOM2, name: "coder", specialistThreadId: CODER });
+        yield* rooms.post({ roomThreadId: ROOM, text: "@coder fix A", from: "orchestrator" });
+        yield* rooms.post({ roomThreadId: ROOM2, text: "@coder fix B", from: "orchestrator" });
+        yield* settle(world, CODER, "Fixed both.");
+
+        expect(world.sent.map((sent) => [sent.threadId, sent.sender])).toEqual([
+          [CODER, ROOM],
+          [CODER, ROOM2],
+          [ROOM, CODER],
+          [ROOM2, CODER],
+        ]);
+        for (const room of [ROOM, ROOM2]) {
+          expect((yield* rooms.read(room)).messages.at(-1)).toMatchObject({
+            from: "coder",
+            to: ["orchestrator"],
+          });
+        }
+      }),
+    );
+  });
+
+  it.effect("closes the room when its thread is deleted, freeing its specialists", () => {
+    const world = makeWorld();
+    return runWith(
+      world,
+      Effect.gen(function* () {
+        const rooms = yield* setUp;
+        expect(yield* rooms.isSpecialist(CODER)).toBe(true);
+        yield* rooms.threadRemoved(CODER);
+        expect(yield* rooms.isSpecialist(CODER)).toBe(true);
+        yield* rooms.threadRemoved(ROOM);
+        expect(yield* rooms.isSpecialist(CODER)).toBe(false);
+        expect((yield* rooms.read(ROOM)).room).toBe(false);
+      }),
+    );
+  });
+
+  it.effect("ticks the room's change stream after its log is written", () => {
+    const world = makeWorld();
+    return runWith(
+      world,
+      Effect.scoped(
+        Effect.gen(function* () {
+          const rooms = yield* setUp;
+          const changes = yield* rooms.changes(ROOM);
+          yield* rooms.post({ roomThreadId: ROOM, text: "@coder go", from: "user" });
+          yield* settle(world, CODER, "Done.");
+          // The user's post, then the reply forwarded after the turn settled.
+          const ticks = yield* changes.pipe(Stream.take(2), Stream.runCollect);
+          expect(ticks).toEqual([1, 2]);
+        }),
+      ),
     );
   });
 
