@@ -673,6 +673,7 @@ describe("memory", () => {
           ["memory_remember", { content: "Never saved" }],
           ["memory_forget", { id: "any" }],
           ["memory_mode", { mode: "temporary" }],
+          ["memory_forget_thread", {}],
         ] as const) {
           const result = yield* McpServer.McpServer.pipe(
             Effect.flatMap((server) => server.callTool({ name, arguments: args })),

@@ -56,6 +56,56 @@ describe("memory MCP tools", () => {
       }),
     );
 
+    it.effect("memory_forget_thread previews, then deletes only the caller's own thread", () =>
+      Effect.gen(function* () {
+        const store = yield* MemoryStore.MemoryStore;
+        const saveIn = (thread: (typeof threads)[keyof typeof threads], content: string) =>
+          Effect.flatMap(store.threadContext(thread), (context) =>
+            store.remember({
+              context,
+              scope: `project:${thread.projectId}`,
+              kind: "fact",
+              content,
+              actor: "user",
+            }),
+          );
+        const own = yield* saveIn(threads.fork, "The fork's token is in vault");
+        const others = yield* saveIn(threads.worktree, "The worktree uses port 4100");
+        const forgetThread = (args: Record<string, unknown>) =>
+          callTool("memory_forget_thread", args, threads.fork.id).pipe(
+            Effect.map(
+              (result) =>
+                [
+                  result.isError,
+                  result.structuredContent as {
+                    items: ReadonlyArray<{ id: string }>;
+                    deleted: boolean;
+                  },
+                ] as const,
+            ),
+          );
+
+        const [, preview] = yield* forgetThread({});
+        expect(preview.deleted).toBe(false);
+        expect(preview.items.map(({ id }) => id)).toEqual([own.id]);
+        expect(yield* store.learningBlock(threads.fork.id)).toBeNull();
+
+        // Another thread's item is not this thread's to forget.
+        const [refused] = yield* forgetThread({ itemIds: [own.id, others.id] });
+        expect(refused).toBe(true);
+        expect((yield* store.get(others.id))._tag).toBe("Some");
+
+        const [, deleted] = yield* forgetThread({ itemIds: [own.id] });
+        expect(deleted.deleted).toBe(true);
+        expect((yield* store.get(own.id))._tag).toBe("None");
+        expect(yield* store.learningBlock(threads.fork.id)).toMatchObject({
+          threadId: threads.fork.id,
+        });
+        const remember = yield* callTool("memory_remember", { content: "x" }, threads.fork.id);
+        expect(remember.isError).toBe(true);
+      }),
+    );
+
     it.effect("memory_mode reads the mode and only makes it more private", () =>
       Effect.gen(function* () {
         const mode = (args: Record<string, unknown>) =>

@@ -1,0 +1,13 @@
+# WI-4.09: "Forget memories from this thread" in the thread menu (sidebar, header, command palette).
+apps/web/src/components/threadActionMenu.logic.ts:import \{ forgetMemoryMenuItem \} from "\.\./fork/memory/forgetThreadMenu";
+apps/web/src/components/threadActionMenu.logic.ts:\| "forget-memory"
+apps/web/src/components/threadActionMenu.logic.ts:readonly canForgetMemory\?: boolean;
+apps/web/src/components/threadActionMenu.logic.ts:"share-guest", +"forget-memory",
+apps/web/src/components/threadActionMenu.logic.ts:\.\.\.\(state\.canForgetMemory \? \[forgetMemoryMenuItem\(resolve\)\] : \[\]\),
+apps/web/src/hooks/useThreadActionMenu.ts:import \{ +canForgetThreadMemory, +requestForgetThreadMemory,? +\} from "\.\./fork/memory/forgetThreadMemory";
+apps/web/src/hooks/useThreadActionMenu.ts:canForgetMemory: canForgetThreadMemory\(threadRef\.environmentId\),
+apps/web/src/hooks/useThreadActionMenu.ts:case "forget-memory": +requestForgetThreadMemory\(threadRef\);
+apps/web/src/components/Sidebar.tsx:import \{ +canForgetThreadMemory, +requestForgetThreadMemory,? +\} from "\.\./fork/memory/forgetThreadMemory";
+apps/web/src/components/Sidebar.tsx:canForgetMemory: canForgetThreadMemory\(threadRef\.environmentId\),
+apps/web/src/components/Sidebar.tsx:case "forget-memory": +void navigateToThread\(threadRef\)\.then\(\(\) => requestForgetThreadMemory\(threadRef\)\);
+apps/web/src/hooks/useThreadActionMenu.test.ts:vi\.mock\("\.\./fork/memory/forgetThreadMemory", \(\) => \(\{ canForgetThreadMemory: \(\) => false \}\)\);
