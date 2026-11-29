@@ -95,10 +95,11 @@ export interface NotificationChannelTarget {
 /** What a channel module (Telegram, Slack, Web Push) implements. */
 export interface NotificationChannelDriver {
   readonly kind: string;
+  /** `"skipped"` when the module chose not to send (Web Push while focused); it is dropped, not counted. */
   readonly send: (
     channel: NotificationChannelTarget,
     message: NotificationMessage,
-  ) => Effect.Effect<void, NotificationDeliveryError>;
+  ) => Effect.Effect<void | "skipped", NotificationDeliveryError>;
   /**
    * After every channel change and at startup, with this kind's enabled channels; a module that
    * listens (messaging) starts and stops its listeners here, so disabling stops it at once.
@@ -462,18 +463,23 @@ const make = Effect.fn("Notifications.make")(function* (
               threadId: row.thread_id,
             },
           );
-    const failure = yield* send.pipe(
+    const outcome = yield* send.pipe(
       Effect.timeout(SEND_TIMEOUT),
-      Effect.as<string | null>(null),
+      Effect.map((result) => ({ skipped: result === "skipped", failure: null })),
       Effect.catchTags({
-        NotificationDeliveryError: (error) => Effect.succeed(error.reason),
-        TimeoutError: () => Effect.succeed("timed out"),
+        NotificationDeliveryError: (error) =>
+          Effect.succeed({ skipped: false, failure: error.reason }),
+        TimeoutError: () => Effect.succeed({ skipped: false, failure: "timed out" }),
       }),
-      Effect.catchDefect(() => Effect.succeed("channel module crashed")),
+      Effect.catchDefect(() =>
+        Effect.succeed({ skipped: false, failure: "channel module crashed" }),
+      ),
     );
     const after = yield* Clock.currentTimeMillis;
-    if (failure !== null) return yield* recordFailure(row, after, failure);
-    yield* sql`UPDATE notification_outbox SET delivered_at = ${after}, attempts = ${row.attempts + 1}
+    if (outcome.failure !== null) return yield* recordFailure(row, after, outcome.failure);
+    // A skipped message is dropped like quiet hours, so the hourly limit counts only real sends.
+    yield* sql`UPDATE notification_outbox SET attempts = ${row.attempts + 1},
+          delivered_at = ${outcome.skipped ? null : after}, failed_at = ${outcome.skipped ? after : null}
         WHERE channel_id = ${row.channel_id} AND dedupe_id = ${row.dedupe_id}`;
   });
 

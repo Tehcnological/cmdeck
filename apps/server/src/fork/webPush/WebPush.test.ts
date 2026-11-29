@@ -328,6 +328,17 @@ it.effect(
         // "Seen" while focused and "Again" inside thread-1's cooldown were dropped, not retried.
         yield* TestClock.adjust("1 hour");
         expect(yield* Queue.size(pushed)).toBe(0);
+        // Dropped, not delivered, so they leave the channel's hourly limit alone.
+        const sql = yield* SqlClient.SqlClient;
+        const rows = yield* sql<{ readonly dedupe_id: string; readonly delivered: number }>`
+          SELECT dedupe_id, delivered_at IS NOT NULL AS delivered FROM notification_outbox
+          ORDER BY dedupe_id`;
+        expect(rows).toEqual([
+          { dedupe_id: "alert:again", delivered: 0 },
+          { dedupe_id: "alert:first", delivered: 1 },
+          { dedupe_id: "alert:other", delivered: 1 },
+          { dedupe_id: "alert:seen", delivered: 0 },
+        ]);
       }).pipe(Effect.provide(layer));
     }),
 );
