@@ -2,6 +2,7 @@
 export * as audit from "../audit/rpc.ts";
 export * as bots from "../bots/rpc.ts";
 export * as checkScripts from "../checkScripts/rpc.ts";
+export * as contextBreakdown from "../contextBreakdown/rpc.ts";
 export * as decisions from "../decisions/rpc.ts";
 export * as knowledge from "../knowledge/rpc.ts";
 export * as latex from "../latex/rpc.ts";

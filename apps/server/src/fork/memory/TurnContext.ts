@@ -1,4 +1,6 @@
 import type {
+  ComposerContextRecord,
+  ContextBreakdownCategory,
   OrchestrationV2Actor,
   ProjectId,
   ProviderDriverKind,
@@ -12,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import * as AgentDiscipline from "../agentDiscipline/AgentDiscipline.ts";
+import * as ContextBreakdown from "../contextBreakdown/ContextBreakdown.ts";
 import { conductorContributor } from "../workLedger/conductorBrief.ts";
 import { botInstructionsContributor } from "../bots/instructions.ts";
 import { sessionStateContributor } from "../sessionState/turnContext.ts";
@@ -25,6 +28,8 @@ export interface TurnContextInput {
     readonly text: string;
     readonly createdBy: OrchestrationV2Actor;
     readonly scheduledTaskId?: ScheduledTaskId | undefined;
+    readonly context?: { readonly records: ReadonlyArray<ComposerContextRecord> } | undefined;
+    readonly attachments?: ReadonlyArray<{ readonly sizeBytes: number }> | undefined;
   };
   /** False for a turn that sends no prompt of its own: a manual resume or a slash command. */
   readonly inject: boolean;
@@ -34,6 +39,8 @@ export interface TurnContextInput {
 
 /** One contributor's part of the block, most important entry first. */
 export interface TurnContextSection {
+  /** The context breakdown category this section is counted under. */
+  readonly kind: ContextBreakdownCategory;
   readonly title: string;
   readonly entries: ReadonlyArray<string>;
   /** Told how many leading entries fit the budget and reached the provider. */
@@ -69,9 +76,15 @@ const fenceSafe = (text: string, max = ENTRY_MAX_CHARS) => {
 export const renderBlock = (
   sections: ReadonlyArray<TurnContextSection>,
   budget = BLOCK_BUDGET_CHARS,
-): { readonly text: string; readonly counts: ReadonlyArray<number> } => {
+): {
+  readonly text: string;
+  readonly counts: ReadonlyArray<number>;
+  /** Characters each section added, its heading included. */
+  readonly sizes: ReadonlyArray<number>;
+} => {
   let used = OPEN.length + CLOSE.length + PREAMBLE.length + 4;
   const parts: Array<string> = [];
+  const sizes: Array<number> = [];
   const counts = sections.map((section) => {
     const heading = `\n## ${section.title}\n`;
     const lines: Array<string> = [];
@@ -84,12 +97,15 @@ export const renderBlock = (
       lines.push(line);
       count += 1;
     }
-    if (count > 0) parts.push(`${heading}${lines.join("\n")}`);
+    const part = count > 0 ? `${heading}${lines.join("\n")}` : "";
+    if (count > 0) parts.push(part);
+    sizes.push(part.length);
     return count;
   });
   return {
     text: parts.length === 0 ? "" : `${OPEN}\n${PREAMBLE}\n${parts.join("\n")}\n${CLOSE}`,
     counts,
+    sizes,
   };
 };
 
@@ -115,6 +131,7 @@ const memoryContributor = Effect.gen(function* () {
     });
     const items = [...rules, ...kept];
     return {
+      kind: "memory",
       title: "Memory",
       // Only the content is cut, so a long item keeps the id memory_forget needs.
       entries: items.map((item) => {
@@ -142,7 +159,9 @@ const disciplineContributor = Effect.gen(function* () {
   ): Effect.fn.Return<TurnContextSection | undefined> {
     if (!input.inject) return undefined;
     const entries = yield* discipline.guidance({ threadId: input.thread.id, driver: input.driver });
-    return entries.length === 0 ? undefined : { title: "How to work", entries };
+    return entries.length === 0
+      ? undefined
+      : { kind: "workingRules", title: "How to work", entries };
   }, skipOnFailure);
 });
 
@@ -166,16 +185,34 @@ const make = Effect.gen(function* () {
     yield* sessionStateContributor,
     yield* memoryContributor,
   ];
+  const breakdown = yield* ContextBreakdown.make;
   return TurnContext.of({
     contribute: Effect.fn("TurnContext.contribute")(function* (input) {
       const sections = yield* Effect.forEach(contributors, (contribute) =>
         skipOnFailure(contribute(input)),
       );
       const present = sections.filter((section) => section !== undefined);
-      const { text, counts } = renderBlock(present);
+      const { text, counts, sizes } = renderBlock(present);
       yield* Effect.forEach(present, (section, index) =>
         section.rendered === undefined ? Effect.void : section.rendered(counts[index] ?? 0),
       );
+      yield* breakdown
+        .record({
+          threadId: input.thread.id,
+          runId: input.runId,
+          parts: ContextBreakdown.measure({
+            sections: present.map((section, index) => ({
+              kind: section.kind,
+              items: counts[index] ?? 0,
+              chars: sizes[index] ?? 0,
+            })),
+            blockChars: text.length,
+            message: input.message,
+          }),
+        })
+        .pipe(
+          Effect.catchCause((cause) => Effect.logWarning("Context breakdown not recorded", cause)),
+        );
       return text;
     }),
   });

@@ -13847,5 +13847,14 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "350db910674bd5c8": "Reglas de trabajo",
+  "0c22bdcb60082f50": "Rol de director",
+  "90ea2c057a8aa208": "Marco del bloque",
+  "cdf9aaa902532d6f": "Contextos del compositor",
+  "05dc45d12b98a373": "Adjuntos",
+  "1cf0fd3e4873ed35": "{size} caract.",
+  "052f68184f541bf5": "Añadido por CMDeck",
+  "f461d835055edb82": "CMDeck no añadió nada al último turno.",
+  "5044808c761cdb1c": "Medido al iniciar el último turno. El resto de la ventana de contexto lo arma el proveedor."
 }

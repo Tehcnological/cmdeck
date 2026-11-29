@@ -63,6 +63,7 @@ export const sessionStateContributor = Effect.gen(function* () {
       const entries = cardEntries(card);
       if (entries.length === 0) return undefined;
       return {
+        kind: "stateCard",
         title: SESSION_STATE_TITLE,
         entries,
         rendered: (count: number) =>

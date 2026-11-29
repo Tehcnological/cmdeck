@@ -13852,5 +13852,14 @@
   "27d76249d09eb69f": "Guia de revisão pronto",
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
-  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão"
+  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
+  "350db910674bd5c8": "Regras de trabalho",
+  "0c22bdcb60082f50": "Papel de regente",
+  "90ea2c057a8aa208": "Moldura do bloco",
+  "cdf9aaa902532d6f": "Contextos do compositor",
+  "05dc45d12b98a373": "Anexos",
+  "1cf0fd3e4873ed35": "{size} caract.",
+  "052f68184f541bf5": "Adicionado pelo CMDeck",
+  "f461d835055edb82": "O CMDeck não adicionou nada ao último turno.",
+  "5044808c761cdb1c": "Medido quando o último turno começou. O restante da janela de contexto é montado pelo provedor."
 }

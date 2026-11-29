@@ -13861,5 +13861,14 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "350db910674bd5c8": "Working rules",
+  "0c22bdcb60082f50": "Conductor role",
+  "90ea2c057a8aa208": "Block framing",
+  "cdf9aaa902532d6f": "Composer contexts",
+  "05dc45d12b98a373": "Attachments",
+  "1cf0fd3e4873ed35": "{size} chars",
+  "052f68184f541bf5": "Added by CMDeck",
+  "f461d835055edb82": "CMDeck added nothing to the last turn.",
+  "5044808c761cdb1c": "Measured when the last turn started. The rest of the context window is assembled by the provider."
 }
