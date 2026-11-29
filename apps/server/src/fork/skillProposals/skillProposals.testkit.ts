@@ -104,6 +104,8 @@ export const makeWorld = (
     during: Effect.Effect<void>;
     /** Runs after the service moves a folder, to change things between its steps. */
     afterMove: Effect.Effect<void>;
+    /** Runs once after the next thread lookup, then resets. */
+    afterFind: Effect.Effect<void>;
   } = {
     reply: GOOD_SKILL,
     prompts: [],
@@ -112,6 +114,7 @@ export const makeWorld = (
     tools: toolCalls(6),
     during: Effect.void,
     afterMove: Effect.void,
+    afterFind: Effect.void,
   };
   const runner: TextGenerationOperations.Runner = (request) => {
     state.prompts.push(request.prompt);
@@ -148,7 +151,11 @@ export const makeWorld = (
       Layer.provide(
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           findThread: (threadId) =>
-            Effect.sync(() => (threadId === thread.id ? state.thread : null)),
+            Effect.suspend(() => {
+              const hook = state.afterFind;
+              state.afterFind = Effect.void;
+              return hook.pipe(Effect.as(threadId === thread.id ? state.thread : null));
+            }),
           getMessageCount: () => Effect.sync(() => state.messages.length),
           getThreadRecords: (() =>
             Effect.sync(() => ({

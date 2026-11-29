@@ -36,7 +36,10 @@ const merged = <K extends "methods" | "readScopes" | "scopes">(key: K) =>
 export const CMDECK_WS_METHODS = { status: "cmdeck.status", ...merged("methods") } as const;
 
 /** Fork stream methods the client runtime subscribes to like upstream's. */
-export type CmdeckSubscriptionRpcTag = typeof CMDECK_WS_METHODS.notificationsSubscribeAlerts;
+export type CmdeckSubscriptionRpcTag =
+  | typeof CMDECK_WS_METHODS.notificationsSubscribeAlerts
+  | typeof CMDECK_WS_METHODS.agentRoomChanges
+  | typeof CMDECK_WS_METHODS.loopPausesChanges;
 
 /** Raised when a fork RPC changes incompatibly, so a client can tell which fork methods a server has. */
 export const CMDECK_RPC_VERSION = 1;

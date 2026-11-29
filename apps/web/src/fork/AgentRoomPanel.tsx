@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { AGENT_ROOM_POST_MAX_CHARS, type ScopedThreadRef, type ThreadId } from "@t3tools/contracts";
 import { msg, T, useGT } from "gt-react";
 import { MessagesSquareIcon, RefreshCwIcon, XIcon } from "lucide-react";
+import { AsyncResult } from "effect/reactivity";
 import { useEffect, useState } from "react";
 
 import { Button } from "../components/ui/button";
@@ -19,6 +20,7 @@ import { useQuietThreadShells } from "../state/entities";
 import { useEnvironmentQuery } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
 import {
+  agentRoomChanges,
   agentRoomQuery,
   bindAgentRoomSpecialist,
   closeAgentRoom,
@@ -51,7 +53,8 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
   const room = query.data;
   const specialists = room?.specialists ?? [];
   const shells = useQuietThreadShells();
-  const revision = roomRevision(shells, threadRef, specialists);
+  const changes = useAtomValue(agentRoomChanges({ environmentId, input: { threadId } }));
+  const revision = `${roomRevision(shells, threadRef, specialists)}#${AsyncResult.getOrElse(changes, () => 0)}`;
 
   const candidates = bindCandidates(shells, threadRef, specialists);
   const [candidateId, setCandidateId] = useState<string | null>(null);

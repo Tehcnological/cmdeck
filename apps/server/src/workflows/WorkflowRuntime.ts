@@ -31,6 +31,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
+import { replacedMeanwhile } from "../fork/presets/replacing.ts";
 import * as WorkflowTrust from "../fork/workflowTrust/WorkflowTrust.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { engineTag, text, type WorkflowDefinition } from "./workflow.ts";
@@ -73,7 +74,11 @@ export class WorkflowDefinitions extends Context.Service<
      * Verify `source` as the file `name`, and when nothing is wrong write it and run it from now
      * on. A file that was written can still fail to run, and then says why.
      */
-    readonly save: (name: string, source: string) => Effect.Effect<WorkflowDefinitionChangeResult>;
+    readonly save: (
+      name: string,
+      source: string,
+      replacing?: string,
+    ) => Effect.Effect<WorkflowDefinitionChangeResult>;
     /** Take a file away, unless runs still need what it defines. */
     readonly remove: (name: string) => Effect.Effect<WorkflowDefinitionChangeResult>;
   }
@@ -702,10 +707,16 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     };
   });
 
-  const save = Effect.fn("WorkflowRuntime.save")(function* (name: string, source: string) {
+  const save = Effect.fn("WorkflowRuntime.save")(function* (
+    name: string,
+    source: string,
+    replacing?: string,
+  ) {
     const no = refused(name);
     if (no !== undefined) return refusal([no]);
     const file = path.join(directory, name);
+    const moved = yield* replacedMeanwhile(fileSystem, file, name, replacing);
+    if (moved !== undefined) return refusal([moved]);
     // Beside the real file, so what it imports resolves the same way. The dot keeps it out.
     const draft = path.join(directory, `.${name}.check-${loads + 1}${path.extname(name)}`);
     const checked = yield* fileSystem.writeFileString(draft, source).pipe(
@@ -773,8 +784,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
             .flatMap(([, problems]) => problems);
           return { directory, single, files, problems: [...misnamed, ...between, ...gone], ...at };
         }),
-        save: Effect.fn("WorkflowDefinitions.save")(function* (name, source) {
-          return yield* lock.withPermits(1)(save(name, source));
+        save: Effect.fn("WorkflowDefinitions.save")(function* (name, source, replacing) {
+          return yield* lock.withPermits(1)(save(name, source, replacing));
         }),
         remove: Effect.fn("WorkflowDefinitions.remove")(function* (name) {
           return yield* lock.withPermits(1)(remove(name));
@@ -939,8 +950,8 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
         WorkflowDefinitions,
         WorkflowDefinitions.of({
           read: Effect.flatMap(definitions, (files) => files.read),
-          save: Effect.fn("WorkflowDefinitions.save")(function* (name, source) {
-            return yield* (yield* definitions).save(name, source);
+          save: Effect.fn("WorkflowDefinitions.save")(function* (name, source, replacing) {
+            return yield* (yield* definitions).save(name, source, replacing);
           }),
           remove: Effect.fn("WorkflowDefinitions.remove")(function* (name) {
             return yield* (yield* definitions).remove(name);

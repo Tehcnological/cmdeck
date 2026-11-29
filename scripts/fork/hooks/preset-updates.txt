@@ -1,3 +1,9 @@
 # #111: installed presets get a reviewed update path.
 apps/server/src/workflows/WorkflowRuntime.test.ts:import \* as WorkflowPresetsTestkit from "\.\./fork/presets/install\.testkit\.ts";
 apps/server/src/workflows/WorkflowRuntime.test.ts:const installed = yield\* presets\.install\("marker"\);
+# #227: a reviewed update replaces only the text it was shown, checked inside the save lock.
+apps/server/src/workflows/WorkflowRuntime.ts:import \{ replacedMeanwhile \} from "\.\./fork/presets/replacing\.ts";
+apps/server/src/workflows/WorkflowRuntime.ts:replacing\?: string,
+apps/server/src/workflows/WorkflowRuntime.ts:const moved = yield\* replacedMeanwhile\(fileSystem, file, name, replacing\);
+apps/server/src/workflows/WorkflowRuntime.ts:if \(moved !== undefined\) return refusal\(\[moved\]\);
+apps/server/src/workflows/WorkflowRuntime.ts:save\(name, source, replacing\)
