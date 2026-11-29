@@ -2785,7 +2785,12 @@ export function makeClaudeQueryOptions(input: {
           hooks: {
             ...input.budgetHooks,
             ...(deviceInstructions
-              ? { SubagentStart: [{ hooks: [subagentDeviceInstructions] }] }
+              ? {
+                  SubagentStart: [
+                    ...(input.budgetHooks?.SubagentStart ?? []),
+                    { hooks: [subagentDeviceInstructions] },
+                  ],
+                }
               : {}),
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
           },

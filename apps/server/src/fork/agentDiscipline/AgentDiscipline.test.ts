@@ -25,15 +25,25 @@ const layer = (tags: ReadonlyArray<string> = []) =>
     ),
   );
 
-const agentCall = (prompt: string): HookInput =>
+let toolUses = 0;
+const agentCall = (prompt: string, toolUseId = `tool-${++toolUses}`): HookInput =>
   ({
     hook_event_name: "PreToolUse",
     tool_name: "Agent",
     tool_input: { description: "look", prompt },
-    tool_use_id: "tool",
+    tool_use_id: toolUseId,
     session_id: "session",
     transcript_path: "",
     cwd: "",
+  }) as HookInput;
+
+const event = (hook_event_name: string, fields: object = {}): HookInput =>
+  ({
+    hook_event_name,
+    session_id: "session",
+    transcript_path: "",
+    cwd: "",
+    ...fields,
   }) as HookInput;
 
 const denied = (output: unknown) =>
@@ -46,6 +56,7 @@ describe("AgentDiscipline.claudeHooks", () => {
       const discipline = yield* AgentDiscipline.AgentDiscipline;
       const hooks = discipline.claudeHooks(threadId);
       const preToolUse = hooks.PreToolUse![0]!.hooks[0]!;
+      const subagentStart = hooks.SubagentStart![0]!.hooks[0]!;
       const subagentStop = hooks.SubagentStop![0]!.hooks[0]!;
 
       const burst = yield* Effect.promise(() =>
@@ -67,12 +78,46 @@ describe("AgentDiscipline.claudeHooks", () => {
       expect(denied(justified)).toBe(false);
 
       // Three running now; two finishing leaves one, so one more fits.
-      yield* Effect.promise(() => subagentStop(agentCall(""), undefined, { signal }));
-      yield* Effect.promise(() => subagentStop(agentCall(""), undefined, { signal }));
+      for (let started = 0; started < 3; started++) {
+        yield* Effect.promise(() => subagentStart(event("SubagentStart"), undefined, { signal }));
+      }
+      yield* Effect.promise(() => subagentStop(event("SubagentStop"), undefined, { signal }));
+      yield* Effect.promise(() => subagentStop(event("SubagentStop"), undefined, { signal }));
       const after = yield* Effect.promise(() =>
         preToolUse(agentCall("task 4"), undefined, { signal }),
       );
       expect(denied(after)).toBe(false);
+    }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("frees the slot of a launch that is denied or fails before a subagent starts", () =>
+    Effect.gen(function* () {
+      const discipline = yield* AgentDiscipline.AgentDiscipline;
+      const hooks = discipline.claudeHooks(threadId);
+      const preToolUse = hooks.PreToolUse![0]!.hooks[0]!;
+      const failed = hooks.PostToolUseFailure![0]!.hooks[0]!;
+      const batchEnded = hooks.PostToolBatch![0]!.hooks[0]!;
+      const call = (id: string) =>
+        Effect.promise(() => preToolUse(agentCall(`task ${id}`, id), undefined, { signal }));
+
+      expect(denied(yield* call("a"))).toBe(false);
+      expect(denied(yield* call("b"))).toBe(false);
+      // The adapter denies `a` after the hook passed it; `b` fails before starting.
+      yield* Effect.promise(() =>
+        failed(event("PostToolUseFailure", { tool_name: "Agent", tool_use_id: "b" }), "b", {
+          signal,
+        }),
+      );
+      yield* Effect.promise(() =>
+        batchEnded(
+          event("PostToolBatch", {
+            tool_calls: [{ tool_name: "Agent", tool_input: {}, tool_use_id: "a" }],
+          }),
+          undefined,
+          { signal },
+        ),
+      );
+      expect(denied(yield* call("c"))).toBe(false);
     }).pipe(Effect.provide(layer())),
   );
 
