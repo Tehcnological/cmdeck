@@ -64,6 +64,17 @@ const layer = (threads: Record<string, Thread>, settings: Partial<AgentBrakesSet
     Layer.provideMerge(NodeCrypto.layer),
   );
 
+/** Two threads whose current run is whichever one the last reply started. */
+const runs: Record<string, string> = {};
+const pingPong: Record<string, Thread> = {
+  get a() {
+    return { activeRunId: runs.a ?? null };
+  },
+  get b() {
+    return { activeRunId: runs.b ?? null };
+  },
+};
+
 const thread = (id: string): AgentBrakes.BrakeSender => ({
   kind: "thread",
   threadId: ThreadId.make(id),
@@ -128,6 +139,37 @@ describe("AgentBrakes", () => {
         ),
       ),
     ),
+  );
+
+  it.effect("stops two agents replying to each other at the hop limit", () =>
+    Effect.gen(function* () {
+      const brakes = yield* AgentBrakes.AgentBrakes;
+      // Each reply wakes the other thread, whose new run carries the hop it was sent at.
+      let run = 0;
+      const reply = (from: string, to: string) =>
+        send(from, [to]).pipe(
+          Effect.tap(({ hop }) => {
+            run += 1;
+            runs[to] = `run-${run}`;
+            return brakes.recordRun({
+              threadId: ThreadId.make(to),
+              runId: RunId.make(`run-${run}`),
+              hop,
+            });
+          }),
+        );
+      const hops: Array<number> = [];
+      for (const [from, to] of [
+        ["a", "b"],
+        ["b", "a"],
+        ["a", "b"],
+        ["b", "a"],
+      ] as const) {
+        hops.push((yield* reply(from, to)).hop);
+      }
+      expect(hops).toEqual([1, 2, 3, 4]);
+      expect(failureOf(yield* Effect.exit(reply("a", "b")))?.message).toContain("hop 5");
+    }).pipe(Effect.provide(layer(pingPong, { maxHops: 4, wakeCooldownSeconds: 0 }))),
   );
 
   it.effect("keeps a steered run at the higher hop it was given", () =>
