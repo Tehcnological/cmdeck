@@ -1378,6 +1378,7 @@ export const layerTools = Layer.mergeAll(
   layerHtmlToolkit,
   layerMessageToolkit,
   ForkMcpToolkits.layer(toolkitRegistration),
+  ForkMcpToolkits.visibility(McpServer.visibility),
 );
 
 const layerToolExposure = Layer.effect(

@@ -10,7 +10,7 @@ apps/server/src/mcp/OrchestratorMcpService.ts:yield\* agentBrakes\.recordRun\(\{
 apps/server/src/mcp/toolkits/attachment/handlers.ts:operation: "t3_thread_send_attachments",
 apps/server/src/mcp/toolkits/project/handlers.ts:operation: "t3_thread_launch",
 apps/server/src/mcp/toolkits/project/handlers.ts:yield\* AgentBrakes\.recordRun\(\{ threadId: thread\.id, runId: run\.id, hop: brakes\.hop \}\);
-apps/server/src/peer/PeerForwarding.ts:hop: yield\* AgentBrakes\.beforeForwarding\(scope, toolName\),
+apps/server/src/peer/PeerForwarding.ts:hop: yield\* AgentBrakes\.beforeForwarding\(
 apps/server/src/peer/PeerMcpClient.ts:\.\.\.AgentHopHeader\.hopHeader\(input\.hop\),
 apps/server/src/mcp/McpHttpServer.ts:AgentHopHeader\.withAgentHop\(withSenderThread\(invocation, request\), request\.headers\),
 apps/server/src/mcp/McpInvocationContext.ts:readonly agentHop\?: number \| undefined;
@@ -18,3 +18,4 @@ packages/contracts/src/fork/settings.ts:agentBrakes: AgentBrakesSettings\.pipe\(
 apps/web/src/fork/settingsSectionModules.ts:export \* as agentBrakes from "\./AgentBrakesSection";
 apps/web/src/fork/settingsSearchModules.ts:export \* as agentBrakes from "\./agentBrakes\.search";
 apps/server/src/mcp/OrchestratorMcpService.ts:operation: "update_scheduled_task",
+apps/server/src/mcp/OrchestratorMcpService.ts:input\.clientRequestId !== undefined && \(yield\* threadManagement\.hasReceipt\(commandId\)\),

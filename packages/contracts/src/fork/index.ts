@@ -27,3 +27,4 @@ export * from "./elementPick.ts";
 export * from "./contextBreakdown.ts";
 export * from "./localEngines.ts";
 export * from "./agentBrakes.ts";
+export * from "./agentRooms.ts";

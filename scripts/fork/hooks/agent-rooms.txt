@@ -1,0 +1,5 @@
+# WI-4.01: agent rooms. The room's tables, and its role brief on each member's turns.
+apps/server/src/fork/schemas.ts:export \{ ensureAgentRoomsSchema \}
+apps/server/src/fork/memory/TurnContext.ts:yield\* roomContributor,
+# Room specialists do not see dispatch and thread-control tools.
+apps/server/src/mcp/McpHttpServer.ts:ForkMcpToolkits\.visibility\(McpServer\.visibility\),

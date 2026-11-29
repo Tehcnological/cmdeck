@@ -2955,6 +2955,20 @@ const make = Effect.gen(function* () {
       if (input.target !== undefined && environmentId !== undefined) {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
+        const isRetryOfAcceptedRemoteDelegation =
+          input.clientRequestId !== undefined &&
+          (yield* threadManagement.hasReceipt(
+            RemoteDelegation.remoteDelegateCommandId(scope.requestNamespace, input.clientRequestId),
+          ));
+        const remoteBudgetRefusal =
+          agentDiscipline === undefined || isRetryOfAcceptedRemoteDelegation
+            ? undefined
+            : yield* agentDiscipline.delegationRefusal({
+                threadId: scope.thread.threadId,
+                task: input.task,
+              });
+        if (remoteBudgetRefusal !== undefined)
+          return yield* failure("capability_denied", remoteBudgetRefusal);
         // The task's child runs as an ordinary thread there; this thread keeps the task.
         const { taskId } = yield* remoteDelegation.delegate(scope, {
           ...input,
@@ -3003,12 +3017,6 @@ const make = Effect.gen(function* () {
               task: input.task,
             });
       if (budgetRefusal !== undefined) return yield* failure("capability_denied", budgetRefusal);
-      const brakes = yield* agentBrakes.admit({
-        action: "spawn",
-        operation: "delegate_task",
-        sender: AgentBrakes.senderOf(scope),
-        replay: isRetryOfAcceptedDelegation,
-      });
       const target = yield* resolveTargetRechecking({
         parent,
         target: input.target,
@@ -3078,6 +3086,13 @@ const make = Effect.gen(function* () {
           startFromOrigin: false,
         };
       }
+      // Charged after validation: a rejected request has no receipt, so its retry would charge again.
+      const brakes = yield* agentBrakes.admit({
+        action: "spawn",
+        operation: "delegate_task",
+        sender: AgentBrakes.senderOf(scope),
+        replay: isRetryOfAcceptedDelegation,
+      });
       const parentNodeId = parentRun.rootNodeId;
       // The command commits the child's preparing run, which only this call
       // prepares, so a caller that goes away must not stop it in between.
@@ -3407,12 +3422,6 @@ const make = Effect.gen(function* () {
                 index,
               });
               const isRetryOfAcceptedCreation = yield* threadManagement.hasReceipt(commandId);
-              const brakes = yield* agentBrakes.admit({
-                action: "spawn",
-                operation: "create_threads",
-                sender: AgentBrakes.senderOf(scope),
-                replay: isRetryOfAcceptedCreation,
-              });
               const committedThread = isRetryOfAcceptedCreation
                 ? yield* threadManagement
                     .getThreadShell(threadId)
@@ -3442,6 +3451,12 @@ const make = Effect.gen(function* () {
                 request.interactionMode,
               );
               yield* assertTargetEnabledForProject(parent, commandId, target);
+              const brakes = yield* agentBrakes.admit({
+                action: "spawn",
+                operation: "create_threads",
+                sender: AgentBrakes.senderOf(scope),
+                replay: isRetryOfAcceptedCreation,
+              });
               const title = threadTitle({
                 parentTitle: parent.thread.title,
                 prompt: request.prompt,
@@ -3816,17 +3831,20 @@ const make = Effect.gen(function* () {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread);
+      const mode = input.mode ?? "auto";
+      const key = yield* requestKey(input.clientRequestId);
+      const commandId = stableCommandId({ scope, requestKey: key, operation: "thread-send" });
       const brakes = yield* agentBrakes.admit({
         action: "message",
         operation: "t3_thread_send",
         sender: AgentBrakes.senderOf(scope),
         targets: [input.threadId],
+        replay:
+          input.clientRequestId !== undefined && (yield* threadManagement.hasReceipt(commandId)),
         notFound: (id) =>
           threadNotFound(threadManagement, scope, id, `Thread ${id} was not found.`),
       });
 
-      const mode = input.mode ?? "auto";
-      const key = yield* requestKey(input.clientRequestId);
       const messageId = stableOperationMessageId({
         scope,
         requestKey: key,
@@ -3835,11 +3853,7 @@ const make = Effect.gen(function* () {
       const result = yield* threadManagement
         .sendToThread({
           projectId: target.thread.projectId,
-          commandId: stableCommandId({
-            scope,
-            requestKey: key,
-            operation: "thread-send",
-          }),
+          commandId,
           threadId: input.threadId,
           ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
           // A linked environment's agent has no thread here; the link names it.

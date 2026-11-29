@@ -299,12 +299,6 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             code: "invalid_request",
             message: "A launch retry must use the original project.",
           });
-        const brakes = yield* AgentBrakes.admit({
-          action: "spawn",
-          operation: "t3_thread_launch",
-          sender: AgentBrakes.senderOf(scope),
-          replay: replaying,
-        });
         const project =
           replaying && input.workspaceStrategy?.type !== "existing_worktree"
             ? undefined
@@ -476,6 +470,13 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             )?.supportedRuntimeModes,
           });
         }
+        // Charged after validation: a rejected launch has no receipt, so its retry would charge again.
+        const brakes = yield* AgentBrakes.admit({
+          action: "spawn",
+          operation: "t3_thread_launch",
+          sender: AgentBrakes.senderOf(scope),
+          replay: replaying,
+        });
         const result = yield* ThreadMessageIntake.launchThread({
           commandId,
           threadId,
