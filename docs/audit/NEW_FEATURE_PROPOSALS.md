@@ -1,6 +1,6 @@
 # New feature proposals
 
-> **None of these proposals is in the approved roadmap.** They are ideas surfaced by the audit that go
+> **Only the proposals marked Approved are in the roadmap.** They are ideas surfaced by the audit that go
 > beyond the brief's existing requirements (§4) and selected Kiro Crew features (§5). Each needs the
 > user's explicit approval before it enters `IMPLEMENTATION_ROADMAP.md` (brief §3 rules 9–10, §12.5).
 
@@ -19,14 +19,14 @@ Effort uses brief §12.1 (S/M/L/XL) and assumes reuse of existing CMDeck service
 
 | #   | ID      | Proposal                                               | Value               | Effort        | Recommendation                    | Merged from                                          |
 | --- | ------- | ------------------------------------------------------ | ------------------- | ------------- | --------------------------------- | ---------------------------------------------------- |
-| 1   | NEW-A01 | Trust boundary for repo config and external content    | High                | M–L           | **Recommend**                     | NEW-A01, NEW-B02, Kiro skill trust + nonce fences    |
-| 2   | NEW-A02 | Agent-messaging brakes and addressing ceiling          | High                | S–M           | **Recommend**                     | NEW-A02, Kiro `authorize_target`, Jean depth counter |
+| 1   | NEW-A01 | Trust boundary for repo config and external content    | High                | M–L           | **Approved 2026-11-29 → WI-4.14** | NEW-A01, NEW-B02, Kiro skill trust + nonce fences    |
+| 2   | NEW-A02 | Agent-messaging brakes and addressing ceiling          | High                | S–M           | **Approved 2026-11-29 → WI-4.07** | NEW-A02, Kiro `authorize_target`, Jean depth counter |
 | 3   | NEW-A09 | Web Push for the PWA                                   | High (CMD-23 users) | M             | **Approved 2026-11-26 → WI-3.11** | —                                                    |
-| 4   | NEW-B01 | Forget memory by source thread                         | High                | S             | **Recommend**                     | —                                                    |
-| 5   | NEW-B03 | Stuck-loop detector for autonomous runs                | High                | S–M           | **Recommend**                     | —                                                    |
-| 6   | NEW-A05 | Worktree hygiene                                       | Medium              | S each        | **Recommend** (after verify)      | —                                                    |
-| 7   | NEW-A06 | GitHub API quota reserve for background polling        | Medium              | S             | **Recommend**                     | NEW-A06, Kiro batched PR GraphQL                     |
-| 8   | NEW-B04 | Cross-run review comment dedup                         | Medium              | S             | **Recommend**                     | —                                                    |
+| 4   | NEW-B01 | Forget memory by source thread                         | High                | S             | **Approved 2026-11-29 → WI-4.09** | —                                                    |
+| 5   | NEW-B03 | Stuck-loop detector for autonomous runs                | High                | S–M           | **Approved 2026-11-29 → WI-4.08** | —                                                    |
+| 6   | NEW-A05 | Worktree hygiene                                       | Medium              | S each        | **Approved 2026-11-29 → WI-4.12** | —                                                    |
+| 7   | NEW-A06 | GitHub API quota reserve for background polling        | Medium              | S             | **Approved 2026-11-29 → WI-4.10** | NEW-A06, Kiro batched PR GraphQL                     |
+| 8   | NEW-B04 | Cross-run review comment dedup                         | Medium              | S             | **Approved 2026-11-29 → WI-4.11** | —                                                    |
 | 9   | NEW-B06 | Agent-invisible secret use                             | Medium–high         | M             | Consider                          | NEW-B06, KCX-T07                                     |
 | 10  | NEW-A03 | Decisions inbox for unattended runs                    | Medium              | M             | Consider                          | —                                                    |
 | 11  | NEW-A07 | Issue-driven automation template                       | Medium              | M             | Consider                          | —                                                    |
