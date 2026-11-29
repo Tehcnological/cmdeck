@@ -1,0 +1,43 @@
+# Local engines
+
+**Settings → Inference → Local engines** starts and stops the model engines installed on the
+environment's computer, and pulls, loads and removes their models: LM Studio, Ollama, llama.cpp
+(`llama-server`) on every system, and MLX (`mlx_lm.server`) on Apple silicon Macs. It needs the
+**Manage providers** permission.
+
+CMDeck never installs an engine or runs a package manager. An engine that is not installed shows a
+link to its install instructions; install it, then press **Refresh**. CMDeck looks for each engine on
+`PATH` and in its usual install folder (for example `~/.lmstudio/bin` for LM Studio's `lms`).
+
+## Start an engine
+
+Press **Start**. A started engine is added to your [inference servers](./local-models.md) as
+`<engine> (local)`, or an existing entry for the same port is turned back on, so you can pick its
+models right away. Turn off **Add to inference servers when started** in **Launch settings** to skip
+that. An engine that is already running, for example from Ollama's own app, is adopted: Start only
+registers it.
+
+- **LM Studio** starts its server with `lms server start`, and loads the model set in **Launch
+  settings**, if any. LM Studio keeps running its server itself, so **Stop** runs `lms server stop`.
+- **Ollama, llama.cpp and MLX** run as processes CMDeck holds. They stop when you press **Stop** or
+  when the CMDeck server shuts down. An engine started elsewhere has to be stopped where it was
+  started.
+
+**Launch settings** holds the port, whether other devices on your network may reach the engine
+(**Local network** has no password), the model to serve, context length and other engine options,
+and **Extra arguments**. Extra arguments are passed to the engine as separate words, never through a
+shell. Values after options such as `--api-key` are hidden in the logs.
+
+## Models
+
+While an engine runs, its models are listed. **Pull** downloads a model by name (`qwen3:8b` for
+Ollama, `qwen/qwen3-8b` for LM Studio) in the background; progress shows in **Logs**. LM Studio
+removes models in its own app, and llama.cpp and MLX serve the model set in **Launch settings**.
+
+## Privacy
+
+Nothing is checked while the page is closed. With it open, CMDeck asks each engine on its configured
+port at `127.0.0.1` and runs its version command. A download only happens when you, or an agent you
+asked, pulls a model. Agents can read engine status, start and stop engines, and manage models with
+the `local_engines_status`, `local_engine_control` and `local_engine_model` tools when their thread
+has full access; only you change launch settings.

@@ -96,6 +96,8 @@ import * as LanFallback from "../lanFallback/LanFallback.ts";
 import { layerLatexTest } from "../latex/latex.testkit.ts";
 import { compilerArgs } from "../latex/latexCommand.ts";
 import { LatexCompiler } from "../latex/LatexCompiler.ts";
+import { LocalEngineManager } from "../localEngines/LocalEngineManager.ts";
+import { makeWorld as makeEngineWorld } from "../localEngines/localEngines.testkit.ts";
 import { layerLanFallbackTest } from "../lanFallback/lanFallback.testkit.ts";
 import * as CloudflareAccess from "../cloudflareAccess/CloudflareAccess.ts";
 
@@ -1059,6 +1061,28 @@ it.effect("LaTeX compile, with no compiler installed, starts no process and neve
     // Tectonic fetches missing packages unless told not to; CMDeck always tells it.
     expect(compilerArgs("tectonic", "main.tex", "out")).toContain("--only-cached");
   }),
+);
+
+it.effect(
+  "local engines, with the panel closed, start nothing, probe nothing and pull nothing",
+  () =>
+    Effect.gen(function* () {
+      const world = yield* makeEngineWorld;
+      yield* Effect.gen(function* () {
+        yield* LocalEngineManager;
+        yield* TestClock.adjust("1 hour");
+        expect(world.spawned).toEqual([]);
+        expect(world.requests).toEqual([]);
+        // Opening the panel probes only the configured ports on loopback and starts no engine.
+        yield* (yield* LocalEngineManager).list;
+        expect(world.requests.every((url) => url.startsWith("http://127.0.0.1:"))).toBe(true);
+        expect(
+          world.spawned.every(
+            (entry) => entry.args.includes("--version") || entry.args[0] === "version",
+          ),
+        ).toBe(true);
+      }).pipe(Effect.provide(world.layer));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("the container sandbox, unused, runs no container CLI and waits on nothing", () =>

@@ -7,6 +7,7 @@ export { layer as eventTriggers } from "./eventTriggers/EventTriggers.ts";
 export { layer as lanFallback } from "./lanFallback/LanFallback.ts";
 export { layer as latex } from "./latex/LatexCompiler.ts";
 export { layer as lessons } from "./lessons/Lessons.ts";
+export { layer as localEngines } from "./localEngines/LocalEngineManager.ts";
 export { layer as monitorLoops } from "./monitoring/MonitorLoops.ts";
 export { layer as sandboxReaper } from "./sandbox/archiveReaper.ts";
 export { layer as sessionState } from "./sessionState/SessionState.ts";

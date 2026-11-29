@@ -7,6 +7,7 @@ export * as decisions from "../decisions/rpc.ts";
 export * as knowledge from "../knowledge/rpc.ts";
 export * as latex from "../latex/rpc.ts";
 export * as lessons from "../lessons/rpc.ts";
+export * as localEngines from "../localEngines/rpc.ts";
 export * as memory from "../memory/rpc.ts";
 export * as messagePins from "../messagePins/rpc.ts";
 export * as messaging from "../messaging/rpc.ts";
