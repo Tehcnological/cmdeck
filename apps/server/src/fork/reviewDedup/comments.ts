@@ -4,6 +4,7 @@ import type { PullRequestRef } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import type * as PullRequestService from "../../pullRequest/PullRequestService.ts";
+import { asBackgroundRead } from "../githubQuota/githubQuota.ts";
 
 /** One comment on a pull request as a workflow sees it: who wrote it and its text. */
 export interface PullRequestCommentBody {
@@ -29,7 +30,10 @@ export const pullRequestComments =
     Effect.gen(function* () {
       const activity = yield* service
         .activity(yield* refOf(address))
-        .pipe(Effect.mapError(failed("Could not read the pull request's comments")));
+        .pipe(
+          asBackgroundRead,
+          Effect.mapError(failed("Could not read the pull request's comments")),
+        );
       return [
         ...activity.comments,
         ...[...activity.reviewThreads, ...(activity.overviewThreads ?? [])].flatMap(
