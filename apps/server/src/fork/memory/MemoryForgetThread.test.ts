@@ -181,6 +181,31 @@ describe("MemoryStore: a forgotten thread learns nothing", () => {
       }),
     );
 
+    it.effect(
+      "a fork's save that read its context before the parent was forgotten is refused",
+      () =>
+        Effect.gen(function* () {
+          const store = yield* MemoryStore.MemoryStore;
+          const before = yield* store.threadContext(threads.fork);
+          expect(before.learningBlocked).toBe(false);
+          const saved = (yield* store.previewForgetThread(threads.fork.id)).items;
+          yield* store.forgetThread({ threadId: threads.parent.id, itemIds: [] });
+
+          const refused = yield* store
+            .remember({
+              context: before,
+              scope: `project:${threads.fork.projectId}`,
+              kind: "fact",
+              content: "A lesson from a fork of the forgotten thread",
+              actor: "agent",
+            })
+            .pipe(Effect.flip);
+          expect(refused).toBeInstanceOf(MemoryStore.MemoryAccessDeniedError);
+          expect((yield* store.previewForgetThread(threads.fork.id)).items).toEqual(saved);
+          yield* store.unblockThread(threads.parent.id);
+        }),
+    );
+
     it.effect("forgetting a blocked thread again keeps its block and count", () =>
       Effect.gen(function* () {
         const store = yield* MemoryStore.MemoryStore;

@@ -289,7 +289,12 @@ const make = Effect.gen(function* () {
         sql`UPDATE memory_items SET scope = ${after.scope}, kind = ${after.kind},
           content = ${after.content}, provenance = ${after.provenance}, status = ${after.status},
           updated_at = ${after.updatedAt}
-          WHERE id = ${after.id}`.pipe(Effect.andThen(writeRevision(before, after, actor))),
+          WHERE id = ${after.id} RETURNING id`.pipe(
+          // An item forgotten since it was read gets no new revision, which would bring its text back.
+          Effect.flatMap((rows) =>
+            rows.length > 0 ? writeRevision(before, after, actor) : Effect.void,
+          ),
+        ),
       )
       .pipe(Effect.as(after));
 
@@ -456,9 +461,11 @@ const make = Effect.gen(function* () {
       yield* sql
         .withTransaction(
           Effect.gen(function* () {
-            const block = yield* sql`SELECT 1 FROM memory_learning_blocks
-              WHERE thread_id = ${context.threadId}`;
-            if (block.length > 0) return yield* blocked;
+            // Ancestors too: a fork whose parent was forgotten meanwhile must not save either.
+            const block = yield* findBlock(context.threadId).pipe(
+              failsTo("check the thread's learning block"),
+            );
+            if (block !== null) return yield* blocked;
             yield* sql`INSERT INTO memory_items
               (id, scope, kind, content, provenance, status, origin_thread_id, created_at, updated_at)
               VALUES (${item.id}, ${item.scope}, ${item.kind}, ${item.content}, ${item.provenance},
