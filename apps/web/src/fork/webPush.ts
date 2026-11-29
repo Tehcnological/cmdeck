@@ -72,19 +72,42 @@ export function applicationServerKey(publicKey: string): Uint8Array<ArrayBuffer>
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-/** Our worker's registration, never another worker that happens to cover the scope. */
-async function ownRegistration(): Promise<ServiceWorkerRegistration | null> {
+/**
+ * Our worker's registration, never another worker that happens to cover the scope; with an
+ * environment, only the worker registered for it, so another environment's Settings leave it be.
+ */
+async function ownRegistration(
+  environmentId?: EnvironmentId,
+): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   const registration = await navigator.serviceWorker.getRegistration("/");
   const worker = registration?.active ?? registration?.waiting ?? registration?.installing;
-  return registration !== undefined && worker?.scriptURL.includes(SERVICE_WORKER_PATH) === true
+  if (registration === undefined || worker?.scriptURL.includes(SERVICE_WORKER_PATH) !== true) {
+    return null;
+  }
+  return environmentId === undefined ||
+    new URL(worker.scriptURL).searchParams.get("environmentId") === environmentId
     ? registration
     : null;
 }
 
-export async function isThisDeviceSubscribed(): Promise<boolean> {
-  const registration = await ownRegistration();
-  return (await registration?.pushManager.getSubscription()) != null;
+/**
+ * Hands the server the subscription this browser still holds before calling it subscribed:
+ * Web Push turned off and on from another device makes the server forget every device.
+ */
+export async function isThisDeviceSubscribed(input: {
+  readonly environmentId: EnvironmentId;
+  readonly publicKey: string;
+}): Promise<boolean> {
+  const registration = await ownRegistration(input.environmentId);
+  const subscription = await registration?.pushManager.getSubscription();
+  if (subscription == null) return false;
+  // Made for other server keys, so it cannot get this server's pushes; subscribing replaces it.
+  if (!sameKey(subscription.options.applicationServerKey, applicationServerKey(input.publicKey))) {
+    return false;
+  }
+  const response = await sendSubscription("POST", subscription.toJSON()).catch(() => null);
+  return response?.ok === true;
 }
 
 const sendSubscription = (method: "POST" | "DELETE", body: unknown) =>
@@ -135,8 +158,8 @@ function sameKey(current: ArrayBuffer | null, wanted: Uint8Array): boolean {
 }
 
 /** Drops this device's subscription here and on the server, and removes the worker. */
-export async function removeServiceWorker(): Promise<void> {
-  const registration = await ownRegistration();
+export async function removeServiceWorker(environmentId: EnvironmentId): Promise<void> {
+  const registration = await ownRegistration(environmentId);
   if (registration === null) return;
   const subscription = await registration.pushManager.getSubscription();
   if (subscription !== null) {
@@ -148,7 +171,8 @@ export async function removeServiceWorker(): Promise<void> {
 
 /**
  * Removes the worker once the server says Web Push is off, for a device that subscribed before
- * another device turned it off. Costs nothing on a device that never subscribed.
+ * another device turned it off, and hands a server that forgot it this device's subscription
+ * again. Costs nothing on a device that never subscribed.
  */
 export function startWebPushCleanup(): void {
   if (window.desktopBridge !== undefined) return;
@@ -158,13 +182,19 @@ export function startWebPushCleanup(): void {
     let stopStatus: (() => void) | undefined;
     let stopPrimary: (() => void) | undefined;
     // Callbacks run during subscribe(), before its stop function exists, so stop afterwards.
-    const finish = (enabled: boolean) => {
+    const finish = (
+      environmentId: EnvironmentId,
+      status: { readonly enabled: boolean; readonly publicKey: string | null },
+    ) => {
       done = true;
       queueMicrotask(() => {
         stopStatus?.();
         stopPrimary?.();
       });
-      if (!enabled) void removeServiceWorker();
+      if (!status.enabled) void removeServiceWorker(environmentId);
+      else if (status.publicKey !== null) {
+        void isThisDeviceSubscribed({ environmentId, publicKey: status.publicKey });
+      }
     };
     stopPrimary = appAtomRegistry.subscribe(
       primaryEnvironmentIdAtom,
@@ -175,7 +205,9 @@ export function startWebPushCleanup(): void {
         stopStatus = appAtomRegistry.subscribe(
           webPushStatus({ environmentId, input: {} }),
           (result) => {
-            if (!done && AsyncResult.isSuccess(result)) finish(result.value.enabled);
+            if (!done && AsyncResult.isSuccess(result)) {
+              finish(environmentId, result.value);
+            }
           },
           { immediate: true },
         );

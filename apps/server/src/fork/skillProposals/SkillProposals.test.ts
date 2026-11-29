@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import { MilestoneId, RunId } from "@t3tools/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../../config.ts";
@@ -27,6 +29,7 @@ const withWorld = <A, E>(
     | ServerConfig.ServerConfig
     | FileSystem.FileSystem
     | Path.Path
+    | SqlClient.SqlClient
   >,
 ) =>
   Effect.gen(function* () {
@@ -34,6 +37,27 @@ const withWorld = <A, E>(
     const home = yield* fs.makeTempDirectoryScoped({ prefix: "cmdeck-skills-home-" });
     return yield* body(home).pipe(Effect.provide(world.layer(home)));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const settled = (runId: string, outcome: "completed" | "failed" | "interrupted") =>
+  Effect.flatMap(MilestoneHub.MilestoneHub, (hub) =>
+    hub.publish({
+      id: MilestoneId.make(`settled-${runId}`),
+      occurredAt: "2026-11-28T10:00:00.000Z",
+      projectId: project,
+      threadId: thread.id,
+      parentThreadId: null,
+      actor: { type: "agent" },
+      isSubagentChild: false,
+      type: "thread.run_settled",
+      runId: RunId.make(runId),
+      outcome,
+    }),
+  );
+
+const statuses = Effect.gen(function* () {
+  const { proposals } = yield* (yield* SkillProposals.SkillProposals).list;
+  return proposals.map(({ name, status }) => `${name}:${status}`).toSorted();
+});
 
 const pendingIds = Effect.gen(function* () {
   const { proposals } = yield* (yield* SkillProposals.SkillProposals).list;
@@ -156,6 +180,24 @@ describe("SkillProposals", () => {
           expect(
             (yield* Effect.flip(skills.approve({ id: id!, target: "codex" }))).detail,
           ).toContain("pending");
+
+          // The replaced skill is listed as archived and comes back once the new one is put away.
+          const replaced = (yield* skills.list).proposals.find(
+            (proposal) => proposal.status === "archived",
+          );
+          expect(replaced).toMatchObject({
+            name: "flaky-test-triage",
+            target: "claude",
+            path: dir,
+          });
+          expect((yield* Effect.flip(skills.restore(replaced!.id))).exists).toBe(true);
+          yield* skills.archive(id!);
+          expect((yield* skills.restore(replaced!.id)).status).toBe("installed");
+          expect(yield* fs.readFileString(path.join(dir, "SKILL.md"))).toBe("mine");
+          // It is not a skill CMDeck wrote, so the unused-skill sweep leaves it alone.
+          yield* TestClock.adjust("40 days");
+          yield* skills.sweep;
+          expect(yield* fs.readFileString(path.join(dir, "SKILL.md"))).toBe("mine");
         }),
       );
     },
@@ -184,19 +226,50 @@ describe("SkillProposals", () => {
     );
   });
 
-  it.effect("rejecting keeps the proposal out of the list and off disk", () => {
+  it.effect(
+    "a rejected proposal stays listed and off disk, and reopening it allows approval",
+    () => {
+      const world = makeWorld();
+      return withWorld(world, () =>
+        Effect.gen(function* () {
+          const skills = yield* SkillProposals.SkillProposals;
+          yield* skills.setProject({ projectId: project, source: "local" });
+          yield* skills.propose(thread.id);
+          const [id] = yield* pendingIds;
+          expect((yield* skills.reject(id!)).status).toBe("rejected");
+          expect(yield* statuses).toEqual(["flaky-test-triage:rejected"]);
+          expect(
+            (yield* Effect.flip(skills.approve({ id: id!, target: "claude" }))).detail,
+          ).toContain("pending");
+
+          expect((yield* skills.reopen(id!)).status).toBe("pending");
+          expect((yield* Effect.flip(skills.reopen(id!))).detail).toContain("rejected");
+          expect((yield* skills.approve({ id: id!, target: "claude" })).status).toBe("installed");
+        }),
+      );
+    },
+  );
+
+  it.effect("a rejection holds the name for 30 days, then a new proposal may use it", () => {
     const world = makeWorld();
     return withWorld(world, () =>
       Effect.gen(function* () {
         const skills = yield* SkillProposals.SkillProposals;
         yield* skills.setProject({ projectId: project, source: "local" });
         yield* skills.propose(thread.id);
-        const [id] = yield* pendingIds;
-        expect((yield* skills.reject(id!)).status).toBe("rejected");
-        expect((yield* skills.list).proposals).toEqual([]);
-        expect(
-          (yield* Effect.flip(skills.approve({ id: id!, target: "claude" }))).detail,
-        ).toContain("pending");
+        yield* skills.reject((yield* pendingIds)[0]!);
+
+        world.state.tools = [...world.state.tools, ...world.state.tools];
+        yield* skills.propose(thread.id);
+        expect(yield* statuses).toEqual(["flaky-test-triage:rejected"]);
+
+        yield* TestClock.adjust("31 days");
+        world.state.tools = [...world.state.tools, ...world.state.tools];
+        yield* skills.propose(thread.id);
+        expect(yield* statuses).toEqual([
+          "flaky-test-triage:pending",
+          "flaky-test-triage:rejected",
+        ]);
       }),
     );
   });
@@ -206,7 +279,6 @@ describe("SkillProposals", () => {
     return withWorld(world, () =>
       Effect.gen(function* () {
         const skills = yield* SkillProposals.SkillProposals;
-        const hub = yield* MilestoneHub.MilestoneHub;
         yield* skills.setProject({ projectId: project, source: "local" });
         yield* skills.propose(thread.id);
         const [id] = yield* pendingIds;
@@ -214,18 +286,7 @@ describe("SkillProposals", () => {
 
         yield* TestClock.adjust("20 days");
         world.state.messages = [message("user", "/flaky-test-triage on the cart test", 30)];
-        yield* hub.publish({
-          id: MilestoneId.make("settled-use"),
-          occurredAt: "2026-11-28T10:00:00.000Z",
-          projectId: project,
-          threadId: thread.id,
-          parentThreadId: null,
-          actor: { type: "agent" },
-          isSubagentChild: false,
-          type: "thread.run_settled",
-          runId: RunId.make("run-use"),
-          outcome: "completed",
-        });
+        yield* settled("run-use", "completed");
         yield* TestClock.adjust("20 days");
         yield* skills.sweep;
         expect((yield* skills.list).proposals[0]!.status).toBe("installed");
@@ -233,6 +294,61 @@ describe("SkillProposals", () => {
         yield* TestClock.adjust("31 days");
         yield* skills.sweep;
         expect((yield* skills.list).proposals[0]!.status).toBe("archived");
+      }),
+    );
+  });
+
+  it.effect("use in a failed or interrupted run keeps a skill installed", () => {
+    const world = makeWorld();
+    return withWorld(world, () =>
+      Effect.gen(function* () {
+        const skills = yield* SkillProposals.SkillProposals;
+        yield* skills.setProject({ projectId: project, source: "local" });
+        yield* skills.propose(thread.id);
+        const [id] = yield* pendingIds;
+        yield* skills.approve({ id: id!, target: "cursor" });
+        world.state.messages = [message("user", "/flaky-test-triage on the cart test", 30)];
+
+        yield* TestClock.adjust("20 days");
+        yield* settled("run-failed", "failed");
+        yield* TestClock.adjust("20 days");
+        yield* settled("run-interrupted", "interrupted");
+        yield* TestClock.adjust("20 days");
+        yield* skills.sweep;
+        expect(yield* statuses).toEqual(["flaky-test-triage:installed"]);
+      }),
+    );
+  });
+
+  it.effect("the sweep does not archive a skill used after it listed the stale ones", () => {
+    const world = makeWorld();
+    return withWorld(world, () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const skills = yield* SkillProposals.SkillProposals;
+        yield* skills.setProject({ projectId: project, source: "local" });
+        yield* skills.propose(thread.id);
+        world.state.reply = {
+          skill: { ...GOOD_SKILL.skill!, name: "release-check" },
+        };
+        world.state.tools = [...world.state.tools, ...world.state.tools];
+        yield* skills.propose(thread.id);
+        for (const id of yield* pendingIds) yield* skills.approve({ id, target: "claude" });
+
+        // Between the worker's own daily sweeps, so only this one sees the stale skills.
+        yield* TestClock.adjust("30 days");
+        yield* TestClock.adjust("12 hours");
+        // A run uses both skills while the sweep archives the first one.
+        world.state.afterMove = DateTime.now.pipe(
+          Effect.flatMap(
+            (at) => sql`UPDATE skill_proposals SET last_used_at = ${DateTime.formatIso(at)}
+              WHERE status = 'installed'`,
+          ),
+          Effect.orDie,
+          Effect.asVoid,
+        );
+        expect(yield* skills.sweep).toBe(1);
+        expect((yield* statuses).filter((entry) => entry.endsWith(":installed"))).toHaveLength(1);
       }),
     );
   });

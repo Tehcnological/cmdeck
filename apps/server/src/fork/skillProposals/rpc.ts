@@ -22,6 +22,7 @@ export const handlers = Effect.gen(function* () {
         : Effect.fail(new DecisionsError({ detail: "Skill proposals are not available." })),
     [CMDECK_WS_METHODS.skillProposalsApprove]: (input) => use((skills) => skills.approve(input)),
     [CMDECK_WS_METHODS.skillProposalsReject]: ({ id }) => use((skills) => skills.reject(id)),
+    [CMDECK_WS_METHODS.skillProposalsReopen]: ({ id }) => use((skills) => skills.reopen(id)),
     [CMDECK_WS_METHODS.skillProposalsArchive]: ({ id }) => use((skills) => skills.archive(id)),
     [CMDECK_WS_METHODS.skillProposalsRestore]: ({ id }) => use((skills) => skills.restore(id)),
   } satisfies ForkRpcModuleHandlers<"skillProposals">;
