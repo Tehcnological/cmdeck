@@ -36,6 +36,7 @@ export const SPECIALIST_BLOCKED_TOOLS: ReadonlySet<string> = new Set([
   "run_scheduled_task_now",
   "schedule_task",
   "t3_pending_request",
+  "t3_queue",
   "t3_room",
   "t3_thread_configure",
   "t3_thread_interrupt",

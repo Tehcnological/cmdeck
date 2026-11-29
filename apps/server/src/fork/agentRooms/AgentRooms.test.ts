@@ -239,6 +239,11 @@ describe("AgentRooms", () => {
         expect(
           (yield* refused({ name: "orchestrator", specialistThreadId: CODER })).reason,
         ).toContain("room thread's own name");
+        for (const name of ["user", "User", "system"]) {
+          expect((yield* refused({ name, specialistThreadId: CODER })).reason).toContain(
+            "reserved",
+          );
+        }
         expect((yield* refused({ name: "self", specialistThreadId: ROOM })).reason).toContain(
           "orchestrator",
         );

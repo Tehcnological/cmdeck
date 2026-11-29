@@ -394,6 +394,9 @@ const make = Effect.gen(function* () {
         const name = input.name.toLowerCase();
         if (name === ORCHESTRATOR)
           return yield* fail(`@${ORCHESTRATOR} is the room thread's own name.`);
+        // Room log authors "user" and "system" are not members; a member under either name would speak as the human.
+        if (name === "user" || name === "system")
+          return yield* fail(`@${name} is reserved for the room log.`);
         if (input.specialistThreadId === input.roomThreadId) {
           return yield* fail("The room thread is the orchestrator; bind another thread.");
         }
