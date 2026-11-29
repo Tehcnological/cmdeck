@@ -1,4 +1,5 @@
 // One line per fork module, sorted. `.gitattributes` merges this file with merge=union.
+export * as agentRooms from "./agentRoomCommands";
 export * as bots from "./botsCommands";
 export * as containers from "./containerCommands";
 export * as designCritique from "./designCritiqueCommand";

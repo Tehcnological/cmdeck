@@ -1,4 +1,5 @@
 // One line per fork module, sorted. `.gitattributes` merges this file with merge=union.
+export * as agentRooms from "./agentRooms/mcpTools.ts";
 export * as bots from "./bots/mcpTools.ts";
 export * as checkScripts from "./checkScripts/mcpTools.ts";
 export * as knowledge from "./knowledge/mcpTools.ts";
