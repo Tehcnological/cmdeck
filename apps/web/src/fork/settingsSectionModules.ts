@@ -1,4 +1,5 @@
 // One line per fork module, sorted. `.gitattributes` merges this file with merge=union.
+export * as agentBrakes from "./AgentBrakesSection";
 export * as bots from "./BotsSection";
 export * as cloudflareAccess from "./CloudflareAccessSection";
 export * as containers from "./ContainerSandboxSection";
