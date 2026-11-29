@@ -9,8 +9,10 @@ export const SKILL_TARGET_NAMES = {
 
 export interface SkillProposalGroups {
   readonly pending: ReadonlyArray<SkillProposal>;
-  /** Installed and archived skills CMDeck wrote. */
+  /** Installed and archived skills CMDeck wrote, and the ones those replaced. */
   readonly written: ReadonlyArray<SkillProposal>;
+  /** Declined proposals, which can be reopened. */
+  readonly rejected: ReadonlyArray<SkillProposal>;
 }
 
 export const groupSkillProposals = (list: SkillProposalsList | null): SkillProposalGroups => {
@@ -20,6 +22,7 @@ export const groupSkillProposals = (list: SkillProposalsList | null): SkillPropo
     written: proposals.filter(
       (proposal) => proposal.status === "installed" || proposal.status === "archived",
     ),
+    rejected: proposals.filter((proposal) => proposal.status === "rejected"),
   };
 };
 

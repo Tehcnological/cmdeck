@@ -43,7 +43,7 @@ const Id = Schema.Struct({
 const ListTool = Tool.make("skill_proposals_list", {
   ...shared,
   description:
-    "List the skills CMDeck proposed from earlier sessions (pending, waiting for the user's approval) and the ones it installed or archived. Only the user approves a proposal, in CMDeck's Memory settings.",
+    "List the skills CMDeck proposed from earlier sessions (pending, waiting for the user's approval, or rejected) and the ones it installed or archived. Only the user approves a proposal, in CMDeck's Memory settings.",
   success: Schema.Struct({ skills: Schema.Array(Entry) }),
 })
   .annotate(Tool.Title, "List skill proposals")
@@ -55,11 +55,26 @@ const ListTool = Tool.make("skill_proposals_list", {
 
 const RejectTool = Tool.make("skill_proposal_reject", {
   ...shared,
-  description: "Decline a pending skill proposal when the user asks. It is kept, never deleted.",
+  description:
+    "Decline a pending skill proposal when the user asks. It is kept, never deleted; skill_proposal_reopen brings it back.",
   parameters: Id,
   success: Entry,
 })
   .annotate(Tool.Title, "Reject skill proposal")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const ReopenTool = Tool.make("skill_proposal_reopen", {
+  ...shared,
+  description:
+    "Put a rejected skill proposal back with the pending ones when the user changes their mind, so they can approve it in CMDeck's Memory settings.",
+  parameters: Id,
+  success: Entry,
+})
+  .annotate(Tool.Title, "Reopen skill proposal")
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false)
@@ -96,7 +111,7 @@ const RestoreTool = Tool.make("skill_restore", {
 
 // Approving is deliberately not a tool: it is the person's consent to write a model-made skill
 // into their home folder, so an agent approving its own proposal would bypass it.
-export const toolkit = Toolkit.make(ListTool, RejectTool, ArchiveTool, RestoreTool);
+export const toolkit = Toolkit.make(ListTool, RejectTool, ReopenTool, ArchiveTool, RestoreTool);
 
 // Model-made text goes back to a model: mentions must not reach a provider CLI's parser.
 const entry = (skill: SkillProposal) => ({
@@ -137,6 +152,9 @@ export const layer = McpToolAccess.toLayer(
       // Each moves files in the user's home: only a full-access caller that is not a link's work.
       skill_proposal_reject: McpToolAccess.writesEnvironment(({ id }) =>
         use((skills) => skills.reject(id)).pipe(Effect.map(entry)),
+      ),
+      skill_proposal_reopen: McpToolAccess.writesEnvironment(({ id }) =>
+        use((skills) => skills.reopen(id)).pipe(Effect.map(entry)),
       ),
       skill_archive: McpToolAccess.writesEnvironment(({ id }) =>
         use((skills) => skills.archive(id)).pipe(Effect.map(entry)),

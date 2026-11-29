@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 /**
- * Skill proposals and the skills CMDeck wrote from them (only those are ever archived), and how
+ * Skill proposals, the skills CMDeck wrote from them and the ones those replaced, and how
  * many tool calls each thread had at its last pass, so an unchanged thread is not read again.
  */
 export const ensureSkillProposalsSchema = Effect.fn("ensureSkillProposalsSchema")(function* () {
@@ -21,6 +21,11 @@ export const ensureSkillProposalsSchema = Effect.fn("ensureSkillProposalsSchema"
     archive_path TEXT,
     last_used_at TEXT
   )`;
+  // 1 for a skill an approval moved aside: someone else's, so the unused-skill sweep skips it.
+  const columns = yield* sql<{ name: string }>`PRAGMA table_info(skill_proposals)`;
+  if (!columns.some((column) => column.name === "replaced")) {
+    yield* sql`ALTER TABLE skill_proposals ADD COLUMN replaced INTEGER NOT NULL DEFAULT 0`;
+  }
   yield* sql`CREATE TABLE IF NOT EXISTS skill_proposal_threads (
     thread_id TEXT PRIMARY KEY,
     tool_count INTEGER NOT NULL,

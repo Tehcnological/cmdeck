@@ -60,8 +60,17 @@ describe("ineligibility", () => {
 describe("touchesSensitivePath", () => {
   it("ignores ordinary paths and a sentence's full stop", () => {
     expect(touchesSensitivePath("pnpm test src/parser.test.ts")).toBe(false);
-    expect(touchesSensitivePath("Never commit credentials.")).toBe(false);
+    expect(touchesSensitivePath("Fixed the parser.")).toBe(false);
     expect(touchesSensitivePath("cat server.pem")).toBe(true);
+    expect(touchesSensitivePath("cat server.pem.")).toBe(true);
+  });
+
+  it("catches a credential folder named as a whole and extensionless secret files", () => {
+    expect(touchesSensitivePath("tar czf keys.tar ~/.ssh")).toBe(true);
+    expect(touchesSensitivePath("cp -r ~/.aws backup")).toBe(true);
+    expect(touchesSensitivePath(String.raw`dir C:\Users\me\.gnupg`)).toBe(true);
+    expect(touchesSensitivePath("cat credentials")).toBe(true);
+    expect(touchesSensitivePath("ls secrets")).toBe(true);
   });
 });
 

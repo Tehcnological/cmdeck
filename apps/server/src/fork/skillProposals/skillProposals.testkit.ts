@@ -12,6 +12,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "../../config.ts";
@@ -101,6 +102,8 @@ export const makeWorld = (
     tools: ReadonlyArray<ToolItem>;
     /** Runs while the model is answering, to change settings or the thread meanwhile. */
     during: Effect.Effect<void>;
+    /** Runs after the service moves a folder, to change things between its steps. */
+    afterMove: Effect.Effect<void>;
   } = {
     reply: GOOD_SKILL,
     prompts: [],
@@ -108,6 +111,7 @@ export const makeWorld = (
     messages: chat(),
     tools: toolCalls(6),
     during: Effect.void,
+    afterMove: Effect.void,
   };
   const runner: TextGenerationOperations.Runner = (request) => {
     state.prompts.push(request.prompt);
@@ -119,6 +123,17 @@ export const makeWorld = (
   };
   const layer = (home: string, hub?: Layer.Layer<MilestoneHub.MilestoneHub>) =>
     Layer.effect(SkillProposals.SkillProposals, SkillProposals.make).pipe(
+      Layer.provide(
+        Layer.effect(
+          FileSystem.FileSystem,
+          Effect.map(FileSystem.FileSystem, (fs) =>
+            FileSystem.make({
+              ...fs,
+              rename: (from, to) => fs.rename(from, to).pipe(Effect.tap(() => state.afterMove)),
+            }),
+          ),
+        ),
+      ),
       Layer.provideMerge(Decisions.layer),
       Layer.provideMerge(MemoryStore.layer),
       Layer.provideMerge(hub ?? MilestoneHub.layer),
