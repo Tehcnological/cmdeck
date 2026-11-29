@@ -1,0 +1,3 @@
+# WI-4.03: the local engine manager's panel at the end of Settings > Inference.
+apps/web/src/components/settings/InferenceSettings.tsx:import \{ ForkSettingsSections \} from "~/fork/settingsSections";
+apps/web/src/components/settings/InferenceSettings.tsx:<ForkSettingsSections page="inference" />
