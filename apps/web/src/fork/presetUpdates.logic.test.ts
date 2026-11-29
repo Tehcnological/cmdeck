@@ -26,6 +26,13 @@ describe("preset updates", () => {
       "modified",
       "unknown",
     ]);
+    // Reopened from the palette after "Keep mine": offered again, so there is a way back.
+    expect(offeredUpdates(presets, "modified").map((entry) => entry.kept)).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
   });
 
   it("reads a unified diff without its file header", () => {
@@ -36,6 +43,23 @@ describe("preset updates", () => {
       { kind: "context", text: " a" },
       { kind: "remove", text: "-b" },
       { kind: "add", text: "+c" },
+    ]);
+  });
+
+  it("keeps hunk lines that look like file headers", () => {
+    const patch = [
+      "--- installed/a.ts",
+      "+++ bundled/a.ts",
+      "@@ -1,2 +1,2 @@",
+      " a",
+      "--- remaining;",
+      "+++ count;",
+    ].join("\n");
+    expect(patchLines(patch)).toEqual([
+      { kind: "hunk", text: "@@ -1,2 +1,2 @@" },
+      { kind: "context", text: " a" },
+      { kind: "remove", text: "--- remaining;" },
+      { kind: "add", text: "+++ count;" },
     ]);
   });
 });

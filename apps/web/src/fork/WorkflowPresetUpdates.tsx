@@ -10,7 +10,7 @@ import { Button } from "../components/ui/button";
 import { cn } from "../lib/utils";
 import { useEnvironmentQuery } from "../state/query";
 import { useAtomCommand } from "../state/use-atom-command";
-import { presetStatus, updatePreset } from "./presetUpdates";
+import { presetStatus, reopenedPresetAtom, updatePreset } from "./presetUpdates";
 import { offeredUpdates, patchLines } from "./presetUpdates.logic";
 
 type Notice = { readonly tone: "done" | "failed"; readonly text: string };
@@ -33,7 +33,8 @@ export function WorkflowPresetUpdates({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const offered = offeredUpdates(status.data?.presets ?? []);
+  const reopened = useAtomValue(reopenedPresetAtom);
+  const offered = offeredUpdates(status.data?.presets ?? [], reopened);
   if (offered.length === 0 && notice === null) return null;
 
   const review = (id: string) => {
@@ -59,6 +60,7 @@ export function WorkflowPresetUpdates({
       return;
     }
     setOpen(null);
+    registry.set(reopenedPresetAtom, null);
     setNotice({
       tone: "done",
       text:

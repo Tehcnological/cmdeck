@@ -3,8 +3,12 @@ import {
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import { CMDECK_WS_METHODS } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+
+/** A preset reopened from the palette after "Keep mine", so the banner offers it again. */
+export const reopenedPresetAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
 
 /** Bundled presets against the workflows folder; with `review`, also that preset's diff. */
 export const presetStatus = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {

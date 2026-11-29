@@ -1,11 +1,11 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 import { CMDECK_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import { useGT } from "gt-react";
 import { FlaskConicalIcon, ListChecksIcon, SirenIcon, TrendingUpIcon } from "lucide-react";
-import { createElement } from "react";
+import { createElement, useContext } from "react";
 
 import { type CommandPaletteActionItem, ITEM_ICON_CLASS } from "../components/CommandPalette.logic";
 import { PullRequestGlyph } from "../components/pullRequest/pullRequestIcons";
@@ -16,8 +16,8 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
 import { workflowEnvironmentFor } from "./commands.logic";
-import { presetStatus } from "./presetUpdates";
-import { offeredUpdates } from "./presetUpdates.logic";
+import { presetStatus, reopenedPresetAtom } from "./presetUpdates";
+import { reviewableUpdates } from "./presetUpdates.logic";
 
 const installPreset = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:workflow-preset-install",
@@ -30,6 +30,7 @@ export const commandOrder = 20;
 export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
   const gt = useGT();
   const navigate = useNavigate();
+  const registry = useContext(RegistryContext);
   const environmentId = workflowEnvironmentFor(
     usePrimaryEnvironmentId(),
     useWorkflowEnvironmentIds(),
@@ -40,7 +41,8 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
     environmentId === null || !canInstall ? null : presetStatus({ environmentId, input: {} }),
   );
   if (environmentId === null || !canInstall) return [];
-  const updates = new Set(offeredUpdates(status.data?.presets ?? []).map((preset) => preset.id));
+  // Kept presets stay reviewable here: the way back after "Keep mine".
+  const updates = new Set(reviewableUpdates(status.data?.presets ?? []).map((preset) => preset.id));
   const presetRow = (
     target: EnvironmentId,
     preset: {
@@ -60,6 +62,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
           title: gt("Review the update to {name}", { name: `${preset.id}.ts` }),
           icon: createElement(preset.icon, { className: ITEM_ICON_CLASS }),
           run: async () => {
+            registry.set(reopenedPresetAtom, preset.id);
             await navigate({ to: "/workflows", search: { env: target } });
           },
         }
