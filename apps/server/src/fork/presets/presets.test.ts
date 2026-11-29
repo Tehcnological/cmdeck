@@ -5,7 +5,7 @@ import * as NodeURL from "node:url";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, it, vi } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1309,16 +1309,23 @@ it.effect(
 it.effect("the auto-improvement stops cleanly when its time budget runs out", () =>
   Effect.gen(function* () {
     const { repo, git, checkout } = yield* metricRepository();
+    // Long past any budget a run started today has.
+    const later = Date.UTC(2999, 0, 1);
+    yield* Effect.addFinalizer(() => Effect.sync(() => vi.restoreAllMocks()));
     const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
       stepOf(turn) === "calibration"
-        ? Effect.map(checkout(turn), (folder) => ({ output: { folder } }))
+        ? Effect.map(checkout(turn), (folder) => {
+            // The baseline uses up the budget on the wall clock, which the preset reads.
+            vi.spyOn(Date, "now").mockReturnValue(later);
+            return { output: { folder } };
+          })
         : Effect.die("no iteration runs here"),
     );
     const done = yield* boot((workflows) =>
       Effect.gen(function* () {
         const { runId } = yield* workflows.start(
           "auto-improvement",
-          { ...IMPROVE, project: repo, budgetMinutes: 0.00001 },
+          { ...IMPROVE, project: repo, budgetMinutes: 60 },
           { idempotencyKey: "t" },
         );
         yield* workflows.waitFor(runId, askedAt("confirm"));
@@ -1338,6 +1345,36 @@ it.effect("the auto-improvement stops cleanly when its time budget runs out", ()
     assert.deepStrictEqual(turns.map(stepOf), ["calibration"]);
     // The baseline's checkout is cleaned up too.
     assert.equal(git(repo, "worktree", "list").split("\n").length, 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the auto-improvement's baseline agent gets only the time budget", () =>
+  Effect.gen(function* () {
+    const { repo } = yield* metricRepository();
+    let reads = 0;
+    // The baseline agent never answers; once stopped, its turn has ended without a result.
+    const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
+      stepOf(turn) !== "calibration"
+        ? Effect.die("no iteration runs here")
+        : ++reads === 1
+          ? Effect.never
+          : Effect.succeed({}),
+    );
+    const done = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "auto-improvement",
+          { ...IMPROVE, project: repo, budgetMinutes: 1 },
+          { idempotencyKey: "b" },
+        );
+        yield* workflows.waitFor(runId, askedAt("confirm"));
+        yield* workflows.answer(runId, "confirm", { choice: "approve" });
+        return yield* workflows.waitFor(runId, ended);
+      }),
+    );
+    assert.equal(done.status, "stopped");
+    assert.include(done.detail, "it was not done after");
+    assert.deepStrictEqual(turns.map(stepOf), ["calibration"]);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
