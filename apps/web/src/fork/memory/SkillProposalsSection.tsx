@@ -48,6 +48,10 @@ const rejectSkill = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:skill-proposals-reject",
   tag: CMDECK_WS_METHODS.skillProposalsReject,
 });
+const reopenSkill = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:skill-proposals-reopen",
+  tag: CMDECK_WS_METHODS.skillProposalsReopen,
+});
 const archiveSkill = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:skill-proposals-archive",
   tag: CMDECK_WS_METHODS.skillProposalsArchive,
@@ -71,7 +75,7 @@ export function SkillProposalsSection({
   const canWrite = useAtomValue(approveSkill.permissionAtom(environmentId));
   const setProject = useAtomCommand(setSkillProposalsProject);
   const projects = lessonProjects(useProjects(), environmentId);
-  const { pending, written } = groupSkillProposals(query.data);
+  const { pending, written, rejected } = groupSkillProposals(query.data);
   const { refresh } = query;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a server worker adds proposals in the background; read them again whenever the section opens
   useEffect(() => {
@@ -150,8 +154,8 @@ export function SkillProposalsSection({
           onChanged={refresh}
         />
       ))}
-      {written.map((proposal) => (
-        <WrittenSkill
+      {[...written, ...rejected].map((proposal) => (
+        <ReviewedSkill
           key={proposal.id}
           environmentId={environmentId}
           proposal={proposal}
@@ -270,7 +274,7 @@ function PendingSkill(props: {
   );
 }
 
-function WrittenSkill(props: {
+function ReviewedSkill(props: {
   readonly environmentId: EnvironmentId;
   readonly proposal: SkillProposal;
   readonly canWrite: boolean;
@@ -279,15 +283,21 @@ function WrittenSkill(props: {
   const gt = useGT();
   const archive = useAtomCommand(archiveSkill);
   const restore = useAtomCommand(restoreSkill);
+  const reopen = useAtomCommand(reopenSkill);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const { proposal } = props;
   const archived = proposal.status === "archived";
+  const rejected = proposal.status === "rejected";
 
   const run = async () => {
     setBusy(true);
     const input = { environmentId: props.environmentId, input: { id: proposal.id } };
-    const result = archived ? await restore(input) : await archive(input);
+    const result = rejected
+      ? await reopen(input)
+      : archived
+        ? await restore(input)
+        : await archive(input);
     setBusy(false);
     if (result._tag === "Success") {
       setError(undefined);
@@ -301,7 +311,9 @@ function WrittenSkill(props: {
     <SettingsRow
       title={proposal.name}
       description={
-        archived ? (
+        rejected ? (
+          gt("Rejected. Reopen puts it back with the proposals to review.")
+        ) : archived ? (
           gt("Archived. Restore puts it back in {folder}.", { folder: proposal.path ?? "" })
         ) : (
           <>
@@ -321,9 +333,11 @@ function WrittenSkill(props: {
       control={
         props.canWrite ? (
           <Button size="xs" variant="outline" disabled={busy} onClick={() => void run()}>
-            {archived
-              ? gt("Restore", { $context: "restore an archived skill" })
-              : gt("Archive", { $context: "move a skill to the archive" })}
+            {rejected
+              ? gt("Reopen", { $context: "bring back a rejected skill proposal" })
+              : archived
+                ? gt("Restore", { $context: "restore an archived skill" })
+                : gt("Archive", { $context: "move a skill to the archive" })}
           </Button>
         ) : null
       }

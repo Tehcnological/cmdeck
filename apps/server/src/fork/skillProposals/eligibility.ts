@@ -57,9 +57,10 @@ export const touchesSensitivePath = (text: string): boolean => {
   for (const raw of text.split(/[\s"'`=,;:()[\]{}<>|&!?*]+/u)) {
     // A sentence's full stop is not a file extension.
     const token = raw.replace(/\.+$/u, "");
-    if (!/[./\\]|^id_/u.test(token)) continue;
+    if (!/[./\\]|^id_|credentials|secret/iu.test(token)) continue;
     const relative = token.replaceAll("\\", "/").replace(/^~?\/*/u, "");
-    if (relative !== "" && isSecretPath(relative, false)) return true;
+    // Checked as a folder too, so `~/.ssh` named as a whole matches the `.ssh/` rule.
+    if (relative !== "" && isSecretPath(relative, true)) return true;
   }
   return false;
 };

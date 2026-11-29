@@ -25,7 +25,7 @@ const proposal = (id: string, status: SkillProposal["status"]): SkillProposal =>
 });
 
 describe("groupSkillProposals", () => {
-  it("splits pending from the skills CMDeck wrote", () => {
+  it("splits pending from the skills CMDeck wrote and the rejected ones", () => {
     const groups = groupSkillProposals({
       proposals: [
         proposal("a", "pending"),
@@ -37,7 +37,8 @@ describe("groupSkillProposals", () => {
     });
     expect(groups.pending.map(({ id }) => id)).toEqual(["a"]);
     expect(groups.written.map(({ id }) => id)).toEqual(["b", "c"]);
-    expect(groupSkillProposals(null)).toEqual({ pending: [], written: [] });
+    expect(groups.rejected.map(({ id }) => id)).toEqual(["d"]);
+    expect(groupSkillProposals(null)).toEqual({ pending: [], written: [], rejected: [] });
   });
 });
 
