@@ -311,6 +311,7 @@ describe("LocalEngineManager", () => {
         const engines = yield* LocalEngineManager;
         yield* engines.saveConfig({ kind: "ollama", launchConfig: { port: 11500 } });
         const release = yield* Deferred.make<number>();
+        const drained = yield* Deferred.make<void>();
         const progress = [
           "\u001b[?25lpulling manifest",
           "pulling 6a0746a1ec1a:  10% 0.4 GB/4.7 GB\rpulling 6a0746a1ec1a:  55% 2.6 GB/4.7 GB",
@@ -319,7 +320,7 @@ describe("LocalEngineManager", () => {
           "",
         ].join("\n");
         world.setReply((_name, args) =>
-          args[0] === "pull" ? { release, output: progress } : { exitCode: 0 },
+          args[0] === "pull" ? { release, drained, output: progress } : { exitCode: 0 },
         );
 
         const pulled = yield* engines.model({ kind: "ollama", action: "pull", model: "qwen3:8b" });
@@ -334,12 +335,8 @@ describe("LocalEngineManager", () => {
         );
         expect(again.detail).toContain("already downloading");
         // Progress reaches the logs while the download runs, one line per layer.
-        let logs: ReadonlyArray<string> = [];
-        for (let step = 0; step < 50 && !logs.includes("verifying sha256 digest"); step++) {
-          yield* TestClock.adjust("100 millis");
-          logs = (yield* engine("ollama")).logs;
-        }
-        expect(logs).toEqual([
+        yield* Deferred.await(drained);
+        expect((yield* engine("ollama")).logs).toEqual([
           "[cmdeck] pulling qwen3:8b",
           "pulling manifest",
           "pulling 6a0746a1ec1a: 100% 4.7 GB/4.7 GB",

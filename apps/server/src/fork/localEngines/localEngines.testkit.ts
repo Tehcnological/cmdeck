@@ -30,6 +30,8 @@ interface Reply {
   /** Undefined keeps the process running until killed or `release` resolves. */
   readonly exitCode?: number;
   readonly release?: Deferred.Deferred<number>;
+  /** Resolved once the reader has consumed all of `output`. */
+  readonly drained?: Deferred.Deferred<void>;
 }
 
 /** A machine with fake engine binaries: every process start and HTTP request is recorded. */
@@ -70,7 +72,12 @@ export const makeWorld = Effect.gen(function* () {
         Effect.asVoid,
       );
       yield* Effect.addFinalizer(() => kill);
-      const output = new TextEncoder().encode(answer.output ?? "");
+      const bytes = new TextEncoder().encode(answer.output ?? "");
+      const drained = answer.drained;
+      const output = () =>
+        drained === undefined
+          ? Stream.make(bytes)
+          : Stream.make(bytes).pipe(Stream.onEnd(Deferred.succeed(drained, undefined)));
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(4242),
         exitCode: Deferred.await(exit).pipe(Effect.map(ChildProcessSpawner.ExitCode)),
@@ -78,9 +85,9 @@ export const makeWorld = Effect.gen(function* () {
         kill: () => kill,
         unref: Effect.succeed(Effect.void),
         stdin: Sink.drain,
-        stdout: Stream.make(output),
+        stdout: output(),
         stderr: Stream.empty,
-        all: Stream.make(output),
+        all: output(),
         getInputFd: () => Sink.drain,
         getOutputFd: () => Stream.empty,
       });
