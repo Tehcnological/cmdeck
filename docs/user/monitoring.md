@@ -1,4 +1,4 @@
-# Monitor loops, quiet turns and health monitoring
+# Monitor loops, quiet turns, loop detection and health monitoring
 
 ## Monitor loops
 
@@ -15,6 +15,18 @@ With a [decision model](./decisions.md) set up and consented to, it may also hol
 ## Quiet turns
 
 When an automated turn (a scheduled task, a monitor loop, an event automation, or another agent's message) finds nothing worth telling you, the agent calls `nothing_to_report`. The turn shows as a compact **Checked, nothing to report** row and sends no notification to your channels. The tool is refused on a turn you started, so the agent still has to answer you.
+
+## Paused: looping
+
+CMDeck stops an automated run that is going in circles, so an overnight task or a bot does not burn your usage repeating itself. It watches runs started by a scheduled task, a monitor loop, a bot, a workflow or another agent, never a turn you started or wrote into. A run is stopped when its agent:
+
+- makes the same tool call and gets the same result 4 times in a row,
+- makes the same tool call and it fails 4 times in a row,
+- sends 3 messages in a row without doing anything,
+- alternates between the same two calls and results 3 times over, or
+- has its context compacted 3 times in a row.
+
+The run is interrupted, not the session. The thread shows **Paused: looping** above the composer with the reason, you get a notification, and a scheduled task that started the run is paused too, so it does not loop again on its next run. **Resume** turns that task back on; **Dismiss** clears the notice and leaves the task paused. Only the pattern and the count are kept, never what the tools returned. The detection uses no model.
 
 ## Health monitoring
 

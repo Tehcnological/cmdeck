@@ -1,0 +1,336 @@
+// @effect-diagnostics nodeBuiltinImport:off - fingerprints turn items synchronously in a pure mapper.
+// Fork-only. Stuck-loop detector (WI-4.08): follows each autonomous run's turn items as they finish
+// (scheduled tasks, monitor loops, bots, workflow and agent-sent turns; never a turn the user
+// started) and pauses a run that loops: interrupts it, pauses its scheduled task, records why and
+// notifies. Only fingerprints of tool calls are held, in memory, for the run's last few steps.
+import * as NodeCrypto from "node:crypto";
+
+import {
+  CommandId,
+  type LoopPause,
+  type LoopPauseClearInput,
+  LoopPauseError,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2TurnItem,
+  type RunId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
+
+import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
+import { forkParked } from "../../serverActivation.ts";
+import * as Notifications from "../notifications/Notifications.ts";
+import {
+  describeStuck,
+  detectStuck,
+  type LoopEvent,
+  MAX_EVENTS_TO_SCAN,
+  type StuckVerdict,
+} from "./stuckDetector.ts";
+
+/** Cleared pauses are kept this long, for a later look at why a run stopped. */
+const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
+/** Runs followed at once; past this the oldest is dropped (a run whose end was missed). */
+const MAX_RUNS = 500;
+const ENDED_RUN = new Set(["completed", "interrupted", "failed", "cancelled", "rolled_back"]);
+
+export class LoopGuard extends Context.Service<
+  LoopGuard,
+  {
+    /** Follows one stored orchestration event. Never fails. */
+    readonly observe: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
+    /** Threads paused for looping that no one has resumed or dismissed yet, newest first. */
+    readonly list: Effect.Effect<ReadonlyArray<LoopPause>, LoopPauseError>;
+    /** Clears a thread's pause; `resume` also turns its paused scheduled task back on. */
+    readonly clear: (input: LoopPauseClearInput) => Effect.Effect<void, LoopPauseError>;
+  }
+>()("t3/fork/monitoring/LoopGuard") {}
+
+const digest = (value: unknown) =>
+  NodeCrypto.createHash("sha256")
+    .update(typeof value === "string" ? value : (JSON.stringify(value) ?? ""))
+    .digest("base64url");
+
+const toolCall = (
+  callId: string,
+  tool: string,
+  input: unknown,
+  result: unknown,
+  failed: boolean,
+): ReadonlyArray<LoopEvent> => [
+  { kind: "action", callId, tool, key: digest(input) },
+  { kind: failed ? "error" : "observation", callId, tool, key: digest(result) },
+];
+
+/** The detector's view of a finished turn item; null for anything it ignores. */
+export function itemEvents(item: OrchestrationV2TurnItem): ReadonlyArray<LoopEvent> | null {
+  if (item.status !== "completed" && item.status !== "failed") return null;
+  const failed = item.status === "failed";
+  switch (item.type) {
+    case "assistant_message":
+      return item.streaming ? null : [{ kind: "agent_message" }];
+    case "compaction":
+      return [{ kind: "condensation" }];
+    case "command_execution":
+      return toolCall(
+        item.id,
+        "command",
+        item.input,
+        // Output withheld from this copy is never equal to another call's.
+        item.outputOmitted === true ? item.id : [item.exitCode ?? null, item.output ?? ""],
+        failed || (item.exitCode ?? 0) !== 0 || item.outputIndicatesFailure === true,
+      );
+    case "dynamic_tool":
+      return toolCall(
+        item.id,
+        item.toolName ?? "tool",
+        item.input,
+        item.outputOmitted === true ? item.id : (item.output ?? null),
+        failed,
+      );
+    case "file_search":
+      return toolCall(item.id, "file_search", item.pattern, item.results ?? [], failed);
+    case "web_search":
+      return toolCall(item.id, "web_search", item.patterns, item.results ?? [], failed);
+    case "file_change":
+      return toolCall(
+        item.id,
+        "file_change",
+        [item.fileName, item.diffStr ?? null, item.newStr ?? null],
+        null,
+        failed,
+      );
+    default:
+      return null;
+  }
+}
+
+/** A turn started by a scheduled task, a workflow or another agent, not by a person. */
+const isAutomated = (message: {
+  readonly scheduledTaskId?: string | undefined;
+  readonly createdBy: string;
+}) => message.scheduledTaskId !== undefined || message.createdBy !== "user";
+
+interface RunWatch {
+  automated: boolean;
+  scheduledTaskId: string | null;
+  paused: boolean;
+  readonly userMessages: Set<string>;
+  /** One window per agent in the run (the main one and each subagent), keyed by turn item. */
+  readonly windows: Map<string, Map<string, { ordinal: number; events: ReadonlyArray<LoopEvent> }>>;
+}
+
+interface PauseRow {
+  readonly thread_id: string;
+  readonly run_id: string;
+  readonly pattern: LoopPause["pattern"];
+  readonly repetitions: number;
+  readonly tool: string | null;
+  readonly scheduled_task_id: string | null;
+  readonly paused_at: number;
+}
+
+export const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
+  const notifications = yield* Effect.serviceOption(Notifications.Notifications);
+  const runs = new Map<string, RunWatch>();
+
+  /** Whether the run's prompt came from automation, read once when the run is first seen. */
+  const watch = Effect.fn("LoopGuard.watch")(function* (threadId: ThreadId, runId: RunId) {
+    const known = runs.get(runId);
+    if (known !== undefined) return known;
+    const { runs: found } = yield* threads.getThreadRecords(threadId, ["runs"], {
+      runIds: [runId],
+    });
+    const run = found.find((candidate) => candidate.id === runId);
+    const prompt =
+      run === undefined
+        ? undefined
+        : (yield* threads.getMessagesById(threadId, [run.userMessageId])).get(run.userMessageId);
+    const entry: RunWatch = {
+      automated: prompt !== undefined && isAutomated(prompt),
+      scheduledTaskId: prompt?.scheduledTaskId ?? null,
+      paused: false,
+      userMessages: new Set(),
+      windows: new Map(),
+    };
+    if (runs.size >= MAX_RUNS) runs.delete(runs.keys().next().value!);
+    runs.set(runId, entry);
+    return entry;
+  });
+
+  const pause = Effect.fn("LoopGuard.pause")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+    entry: RunWatch,
+    verdict: StuckVerdict,
+  ) {
+    const shell = yield* threads.getThreadShell(threadId);
+    if (shell === null) return;
+    const why = describeStuck(verdict);
+    const stopped = yield* threads.interruptThread({
+      projectId: shell.projectId,
+      threadId,
+      runId,
+      commandId: CommandId.make(`loop-guard:${runId}`),
+      reason: `Paused: looping (${why})`,
+    });
+    // A run that ended on its own was not stuck after all.
+    if (stopped.type !== "interrupt_requested") return;
+    let pausedTask: string | null = null;
+    if (entry.scheduledTaskId !== null) {
+      const [task] = yield* sql<{ readonly enabled: number }>`SELECT enabled FROM scheduled_tasks
+        WHERE task_id = ${entry.scheduledTaskId}`;
+      if (task?.enabled === 1) {
+        yield* scheduledTasks.setEnabled({
+          id: ScheduledTaskId.make(entry.scheduledTaskId),
+          enabled: false,
+        });
+        pausedTask = entry.scheduledTaskId;
+      }
+    }
+    const now = yield* Clock.currentTimeMillis;
+    yield* sql`INSERT INTO loop_pauses ${sql.insert({
+      thread_id: threadId,
+      run_id: runId,
+      pattern: verdict.pattern,
+      repetitions: verdict.repetitions,
+      tool: verdict.tool,
+      scheduled_task_id: pausedTask,
+      paused_at: now,
+      cleared_at: null,
+    })} ON CONFLICT (thread_id, run_id) DO NOTHING`;
+    yield* sql`DELETE FROM loop_pauses WHERE cleared_at < ${now - KEPT_MS}`;
+    if (Option.isSome(notifications)) {
+      yield* notifications.value.alert({
+        id: `loop-pause:${runId}`,
+        title: "Paused: looping",
+        body: `${shell.title || "A thread"}: stopped because ${why}.${pausedTask === null ? "" : " Its scheduled task is paused too."} Open the thread to resume or dismiss.`,
+        projectId: shell.projectId,
+        threadId,
+      });
+    }
+  });
+
+  const onItem = Effect.fn("LoopGuard.onItem")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+    item: OrchestrationV2TurnItem,
+  ) {
+    const entry = yield* watch(threadId, runId);
+    if (item.type === "user_message") {
+      if (entry.userMessages.has(item.id)) return;
+      entry.userMessages.add(item.id);
+      // New input starts a fresh window; a person writing into the run takes it over.
+      entry.windows.clear();
+      entry.automated &&= isAutomated(item);
+      return;
+    }
+    if (!entry.automated || entry.paused) return;
+    const events = itemEvents(item);
+    if (events === null) return;
+    const key = item.parentItemId ?? "";
+    const window = entry.windows.get(key) ?? new Map();
+    entry.windows.set(key, window);
+    window.set(item.id, { ordinal: item.ordinal, events });
+    const ordered = [...window.entries()].toSorted(([, a], [, b]) => a.ordinal - b.ordinal);
+    for (const [id] of ordered.slice(0, -MAX_EVENTS_TO_SCAN)) window.delete(id);
+    const verdict = detectStuck(ordered.flatMap(([, step]) => step.events));
+    if (verdict === null) return;
+    entry.paused = true;
+    yield* pause(threadId, runId, entry, verdict);
+  });
+
+  const observe: LoopGuard["Service"]["observe"] = (event) => {
+    if (event.type === "run.updated" && ENDED_RUN.has(event.payload.status)) {
+      runs.delete(event.payload.id);
+      return Effect.void;
+    }
+    if (event.type !== "turn-item.updated" || event.payload.runId === null) return Effect.void;
+    return onItem(event.threadId, event.payload.runId, event.payload).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("The loop detector could not follow a turn item", { cause }),
+      ),
+    );
+  };
+
+  const failsTo = (what: string) =>
+    Effect.mapError(
+      (cause: { readonly message: string }) =>
+        new LoopPauseError({ reason: `Could not ${what}: ${cause.message}` }),
+    );
+
+  const list: LoopGuard["Service"]["list"] = sql<PauseRow>`SELECT thread_id, run_id, pattern,
+      repetitions, tool, scheduled_task_id, paused_at
+    FROM loop_pauses WHERE cleared_at IS NULL ORDER BY paused_at DESC`.pipe(
+    Effect.map((rows) =>
+      rows.map((row): LoopPause => ({
+        threadId: ThreadId.make(row.thread_id),
+        runId: row.run_id as RunId,
+        pattern: row.pattern,
+        repetitions: row.repetitions,
+        tool: row.tool,
+        scheduledTaskId:
+          row.scheduled_task_id === null ? null : ScheduledTaskId.make(row.scheduled_task_id),
+        pausedAt: row.paused_at,
+      })),
+    ),
+    failsTo("read paused loops"),
+  );
+
+  const clear: LoopGuard["Service"]["clear"] = Effect.fn("LoopGuard.clear")(function* ({
+    threadId,
+    resume,
+  }) {
+    const rows = yield* sql<{ readonly scheduled_task_id: string | null }>`SELECT
+        scheduled_task_id FROM loop_pauses WHERE thread_id = ${threadId} AND cleared_at IS NULL`.pipe(
+      failsTo("read the paused loop"),
+    );
+    if (rows.length === 0) {
+      return yield* new LoopPauseError({ reason: "This thread has no paused loop." });
+    }
+    if (resume) {
+      for (const { scheduled_task_id: taskId } of rows) {
+        if (taskId === null) continue;
+        // A task deleted since has nothing to resume.
+        const exists = yield* sql`SELECT 1 FROM scheduled_tasks WHERE task_id = ${taskId}`.pipe(
+          failsTo("read the scheduled task"),
+        );
+        if (exists.length === 0) continue;
+        yield* scheduledTasks
+          .setEnabled({ id: ScheduledTaskId.make(taskId), enabled: true })
+          .pipe(failsTo("turn the scheduled task back on"));
+      }
+    }
+    const now = yield* Clock.currentTimeMillis;
+    yield* sql`UPDATE loop_pauses SET cleared_at = ${now}
+      WHERE thread_id = ${threadId} AND cleared_at IS NULL`.pipe(failsTo("clear the pause"));
+  });
+
+  return LoopGuard.of({ observe, list, clear });
+});
+
+/** Follows every stored orchestration event from server start. */
+export const layer = Layer.effect(
+  LoopGuard,
+  Effect.gen(function* () {
+    const guard = yield* make;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    yield* forkParked(
+      Stream.runForEach(threads.streamDomainEvents, guard.observe).pipe(
+        Effect.catchCause((cause) => Effect.logWarning("loop detector stream failed", { cause })),
+      ),
+    );
+    return guard;
+  }),
+);

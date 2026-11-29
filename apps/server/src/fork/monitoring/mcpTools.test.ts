@@ -20,6 +20,7 @@ import * as ThreadManagementService from "../../orchestration-v2/ThreadManagemen
 import * as ProjectService from "../../project/ProjectService.ts";
 import { layerOrchestratorMcpStubs } from "../checkScripts/checkScripts.testkit.ts";
 import * as ForkMcpToolkits from "../mcpToolkits.ts";
+import { LoopGuard } from "./LoopGuard.ts";
 import { MonitorLoops } from "./MonitorLoops.ts";
 
 const PROJECT = ProjectId.make("project:mcp-test");
@@ -44,6 +45,16 @@ const armed: Array<{
 }> = [];
 const stopped: Array<string> = [];
 const quiet: Array<{ readonly threadId: string; readonly runId: string }> = [];
+const cleared: Array<{ readonly threadId: string; readonly resume: boolean }> = [];
+const pausedOn = (threadId: ThreadId) => ({
+  threadId,
+  runId: RUN,
+  pattern: "action_observation" as const,
+  repetitions: 4,
+  tool: "command",
+  scheduledTaskId: loopTask,
+  pausedAt: 1,
+});
 
 const storedTask = (input: Partial<ScheduledTaskUpsertInput> & { readonly id: ScheduledTaskId }) =>
   ({
@@ -131,6 +142,13 @@ const layer = ForkMcpToolkits.layer(McpHttpServer.toolkitRegistration).pipe(
       settled: () => Effect.void,
     }),
   ),
+  Layer.provide(
+    Layer.succeed(LoopGuard, {
+      observe: () => Effect.void,
+      list: Effect.succeed([pausedOn(otherThread), pausedOn(narrowCaller)]),
+      clear: (input) => Effect.sync(() => void cleared.push(input)),
+    }),
+  ),
 );
 
 const client = McpSchema.McpServerClient.of({
@@ -211,6 +229,42 @@ it.layer(layer)((it) => {
         (yield* callAs(userTurn, "monitor_stop", { scheduledTaskId: loopTask })).isError,
       ).toBeFalsy();
       expect(stopped).toEqual([loopTask]);
+    }),
+  );
+
+  it.effect("loop_pause_clear needs the caller's limits for the thread and its task", () =>
+    Effect.gen(function* () {
+      const none = yield* callAs(userTurn, "loop_pause_clear", {
+        threadId: userTurn,
+        resume: false,
+      });
+      expect(JSON.stringify(none.content)).toContain("no paused loop");
+
+      const otherThreadDenied = yield* callAs(narrowCaller, "loop_pause_clear", {
+        threadId: otherThread,
+        resume: false,
+      });
+      expect(otherThreadDenied.isError).toBe(true);
+      // Its own thread may be dismissed, but resuming a broader task is refused.
+      const resumeDenied = yield* callAs(narrowCaller, "loop_pause_clear", {
+        threadId: narrowCaller,
+        resume: true,
+      });
+      expect(JSON.stringify(resumeDenied.content)).toContain("runtime_mode_escalation_denied");
+      expect(cleared).toEqual([]);
+      expect(
+        (yield* callAs(narrowCaller, "loop_pause_clear", { threadId: narrowCaller, resume: false }))
+          .isError,
+      ).toBeFalsy();
+
+      expect(
+        (yield* callAs(userTurn, "loop_pause_clear", { threadId: otherThread, resume: true }))
+          .isError,
+      ).toBeFalsy();
+      expect(cleared).toEqual([
+        { threadId: narrowCaller, resume: false },
+        { threadId: otherThread, resume: true },
+      ]);
     }),
   );
 });

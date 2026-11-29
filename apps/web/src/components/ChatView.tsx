@@ -1440,6 +1440,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const forkComposerBannerItems = useForkComposerBannerItems({
     draftThread: isServerThread ? null : draftThread,
+    threadRef: isServerThread ? activeThreadRef : null,
   });
   const providerInstanceEntries = providerInstanceEntriesFor(
     providerStatuses,
