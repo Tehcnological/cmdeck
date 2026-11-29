@@ -189,6 +189,10 @@ import {
 } from "./threadActionMenu.logic";
 import { canOpenThreadBeside, openThreadBeside } from "../fork/openThreadBeside";
 import {
+  canForgetThreadMemory,
+  requestForgetThreadMemory,
+} from "../fork/memory/forgetThreadMemory";
+import {
   applySidebarThreadDrop,
   filterSidebarV2VisibleThreads,
   groupSidebarThreadsByProject,
@@ -2780,6 +2784,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canOpenBeside: canOpenThreadBeside(threadRef, routeThreadRef),
+              canForgetMemory: canForgetThreadMemory(threadRef.environmentId),
               canRename: !fromSearch,
               supports: {
                 settlement: configLoaded,
@@ -2912,6 +2917,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "share-guest":
             openGuestShareDialog(threadRef);
+            return;
+          case "forget-memory":
+            void navigateToThread(threadRef).then(() => requestForgetThreadMemory(threadRef));
             return;
           case "regenerate-title": {
             if (isRegeneratingTitle) return;

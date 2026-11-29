@@ -8,6 +8,7 @@ import {
   EnvironmentAuthorizationError,
 } from "../auth.ts";
 import {
+  ForgetThreadMemoryInput,
   MemoryBulkEditInput,
   MemoryBulkEditResult,
   MemoryEditInput,
@@ -21,6 +22,8 @@ import {
   MemoryRevision,
   MemoryRpcError,
   SetThreadMemoryModeInput,
+  ThreadForgetPreview,
+  ThreadLearningBlock,
   ThreadMemoryMode,
   ThreadMemoryModeInput,
 } from "./memory.ts";
@@ -38,6 +41,10 @@ export const methods = {
   memorySetThreadMode: "cmdeck.memory.setThreadMode",
   memoryInjections: "cmdeck.memory.injections",
   memoryEmbeddingsStatus: "cmdeck.memory.embeddingsStatus",
+  memoryPreviewForgetThread: "cmdeck.memory.previewForgetThread",
+  memoryForgetThread: "cmdeck.memory.forgetThread",
+  memoryLearningBlocks: "cmdeck.memory.learningBlocks",
+  memoryUnblockThread: "cmdeck.memory.unblockThread",
 } as const;
 
 const MemoryError = Schema.Union([MemoryRpcError, EnvironmentAuthorizationError]);
@@ -98,6 +105,26 @@ export const rpcs = [
     success: MemoryEmbeddingsStatus,
     error: EnvironmentAuthorizationError,
   }),
+  Rpc.make(methods.memoryPreviewForgetThread, {
+    payload: ThreadMemoryModeInput,
+    success: ThreadForgetPreview,
+    error: MemoryError,
+  }),
+  Rpc.make(methods.memoryForgetThread, {
+    payload: ForgetThreadMemoryInput,
+    success: Schema.Array(MemoryItem),
+    error: MemoryError,
+  }),
+  Rpc.make(methods.memoryLearningBlocks, {
+    payload: Schema.Struct({}),
+    success: Schema.Array(ThreadLearningBlock),
+    error: MemoryError,
+  }),
+  Rpc.make(methods.memoryUnblockThread, {
+    payload: ThreadMemoryModeInput,
+    success: Schema.Struct({}),
+    error: MemoryError,
+  }),
 ] as const;
 
 export const readScopes = {
@@ -107,6 +134,8 @@ export const readScopes = {
   [methods.memoryThreadMode]: AuthOrchestrationReadScope,
   [methods.memoryInjections]: AuthOrchestrationReadScope,
   [methods.memoryEmbeddingsStatus]: AuthOrchestrationReadScope,
+  [methods.memoryPreviewForgetThread]: AuthOrchestrationReadScope,
+  [methods.memoryLearningBlocks]: AuthOrchestrationReadScope,
 } as const;
 
 export const scopes = {
@@ -114,6 +143,9 @@ export const scopes = {
   [methods.memoryEdit]: AuthSettingsWriteScope,
   [methods.memoryRevert]: AuthSettingsWriteScope,
   [methods.memoryApplyEdit]: AuthSettingsWriteScope,
+  // Deleting what a thread taught, and letting it teach again, are edits of that memory too.
+  [methods.memoryForgetThread]: AuthSettingsWriteScope,
+  [methods.memoryUnblockThread]: AuthSettingsWriteScope,
   // Acting in one thread, as sending it a message does.
   [methods.memoryRemember]: AuthOrchestrationOperateScope,
   [methods.memorySetThreadMode]: AuthOrchestrationOperateScope,

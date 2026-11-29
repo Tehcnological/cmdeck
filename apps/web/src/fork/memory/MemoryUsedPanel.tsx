@@ -10,6 +10,7 @@ import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useEnvironmentQuery } from "../../state/query";
 import { groupInjectionsByRun } from "./memoryMode.logic";
 import { threadMemoryInjections } from "./memoryRpc";
+import { ThreadLearningBar } from "./ThreadForgetMemory";
 
 /** The thread panel's "Memory used here" tab: what each turn was given, from memory_injections. */
 export function MemoryUsedPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
@@ -34,7 +35,14 @@ export function MemoryUsedPanel({ threadRef }: { readonly threadRef: ScopedThrea
       </Empty>
     );
   }
-  return <InjectedMemory environmentId={threadRef.environmentId} threadId={threadRef.threadId} />;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ThreadLearningBar environmentId={threadRef.environmentId} threadId={threadRef.threadId} />
+      <div className="min-h-0 flex-1">
+        <InjectedMemory environmentId={threadRef.environmentId} threadId={threadRef.threadId} />
+      </div>
+    </div>
+  );
 }
 
 function InjectedMemory(props: {

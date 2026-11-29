@@ -3,6 +3,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
+import { forgetMemoryMenuItem } from "../fork/memory/forgetThreadMenu";
 
 export type ThreadActionMenuId =
   | "find"
@@ -25,6 +26,7 @@ export type ThreadActionMenuId =
   | "regenerate-title"
   | "mark-unread"
   | "share-guest"
+  | "forget-memory"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -130,6 +132,7 @@ export interface ThreadActionMenuState {
   readonly canShareWithGuest?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
+  readonly canForgetMemory?: boolean;
 }
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
@@ -141,6 +144,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "project-settings",
     "mark-unread",
     "share-guest",
+    "forget-memory",
     "copy",
     "copy-path",
     "copy-branch",
@@ -246,6 +250,7 @@ export function buildThreadActionMenuItems(
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
       : []),
+    ...(state.canForgetMemory ? [forgetMemoryMenuItem(resolve)] : []),
     ...(state.projectFilter
       ? [
           {

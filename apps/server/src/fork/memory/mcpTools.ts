@@ -1,4 +1,10 @@
-import { MemoryKind, OrchestratorMcpFailure, ThreadMemoryMode } from "@t3tools/contracts";
+import {
+  type MemoryItem,
+  MemoryKind,
+  MemoryStatus,
+  OrchestratorMcpFailure,
+  ThreadMemoryMode,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -113,11 +119,36 @@ const MemoryModeTool = Tool.make("memory_mode", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const MemoryForgetThreadTool = Tool.make("memory_forget_thread", {
+  ...shared,
+  description:
+    "When the user asks to forget everything memory learned from this thread (it held a secret or bad advice): deletes every memory item saved from this thread, in any scope or status, and stops this thread and its forks saving new memory. Call without itemIds to preview, then with exactly the previewed ids to delete. Deletion cannot be undone. To forget one item, use memory_forget.",
+  parameters: Schema.Struct({
+    itemIds: Schema.optionalKey(
+      Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(Schema.isMaxLength(10_000)),
+    ).annotate({
+      description: "The ids the preview listed. Leave out to only preview.",
+    }),
+  }),
+  success: Schema.Struct({
+    items: Schema.Array(Schema.Struct({ ...MemoryEntry.fields, status: MemoryStatus })),
+    deleted: Schema.Boolean,
+    message: Schema.String,
+  }),
+})
+  .annotate(Tool.Title, "Forget this thread's memory")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
 export const toolkit = Toolkit.make(
   MemorySearchTool,
   MemoryRememberTool,
   MemoryForgetTool,
   MemoryModeTool,
+  MemoryForgetThreadTool,
 );
 
 const MODE_MESSAGES = {
@@ -135,13 +166,14 @@ const toFailure = (
   error:
     | MemoryStore.MemoryAccessDeniedError
     | MemoryStore.MemoryItemNotFoundError
+    | MemoryStore.MemorySelectionStaleError
     | MemoryStore.MemoryStoreError,
 ) =>
   new OrchestratorMcpFailure({
     code:
       error._tag === "MemoryAccessDeniedError"
         ? "capability_denied"
-        : error._tag === "MemoryItemNotFoundError"
+        : error._tag === "MemoryItemNotFoundError" || error._tag === "MemorySelectionStaleError"
           ? "invalid_request"
           : "orchestration_error",
     message: error.message,
@@ -162,6 +194,7 @@ export const layer = McpToolAccess.toLayer(
           | OrchestratorMcpFailure
           | MemoryStore.MemoryAccessDeniedError
           | MemoryStore.MemoryItemNotFoundError
+          | MemoryStore.MemorySelectionStaleError
           | MemoryStore.MemoryStoreError
         >,
       ) {
@@ -174,6 +207,7 @@ export const layer = McpToolAccess.toLayer(
       Effect.catchTags({
         MemoryAccessDeniedError: (error) => Effect.fail(toFailure(error)),
         MemoryItemNotFoundError: (error) => Effect.fail(toFailure(error)),
+        MemorySelectionStaleError: (error) => Effect.fail(toFailure(error)),
         MemoryStoreError: (error) => Effect.fail(toFailure(error)),
       }),
     );
@@ -244,6 +278,39 @@ export const layer = McpToolAccess.toLayer(
                   : MODE_MESSAGES[current],
             })),
           ),
+        ),
+      ),
+      // Only the caller's own thread: an agent never forgets what another thread taught.
+      memory_forget_thread: McpToolAccess.actsAsCaller(({ itemIds }) =>
+        withCaller((store, context) =>
+          Effect.gen(function* () {
+            const entries = (items: ReadonlyArray<MemoryItem>) =>
+              items.map(({ id, kind, scope, content, status }) => ({
+                id,
+                kind,
+                scope,
+                content,
+                status,
+              }));
+            if (itemIds === undefined) {
+              const preview = yield* store.previewForgetThread(context.threadId);
+              return {
+                items: entries(preview.items),
+                deleted: false,
+                message:
+                  preview.items.length === 0
+                    ? "Nothing saved came from this thread. Deleting with no ids still stops it saving new memory."
+                    : "Preview only. Call again with these ids to delete them and stop this thread saving new memory.",
+              };
+            }
+            const deleted = yield* store.forgetThread({ threadId: context.threadId, itemIds });
+            return {
+              items: entries(deleted),
+              deleted: true,
+              message:
+                "Deleted. This thread and its forks save no new memory until the user allows it again from the thread's Memory panel.",
+            };
+          }),
         ),
       ),
     } satisfies McpToolAccess.Handlers<typeof toolkit.tools>;

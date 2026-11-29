@@ -1,4 +1,5 @@
 import {
+  type ForgetThreadMemoryInput,
   type MemoryBulkEditInput,
   type MemoryEditInput,
   type MemoryListInput,
@@ -88,5 +89,12 @@ export const make = Effect.gen(function* () {
         store.setThreadMode(input.threadId, input.mode).pipe(Effect.as({ mode: input.mode })),
       ),
     injections: (threadId: ThreadId) => withStore((store) => store.injections(threadId)),
+    previewForgetThread: (threadId: ThreadId) =>
+      withStore((store) => store.previewForgetThread(threadId)),
+    forgetThread: (input: ForgetThreadMemoryInput) =>
+      withStore((store) => store.forgetThread(input)),
+    learningBlocks: () => withStore((store) => store.learningBlocks),
+    unblockThread: (threadId: ThreadId) =>
+      withStore((store) => store.unblockThread(threadId).pipe(Effect.as({}))),
   };
 });
