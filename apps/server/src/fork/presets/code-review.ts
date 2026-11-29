@@ -332,8 +332,9 @@ const formatReview = (pr, change, risk, review) => {
 
 // --- Cross-run dedup: a finding an earlier run posted is not posted again. ---
 // Ported from PR-Agent inline_comment_dedup.py. Changes: one fingerprint of path, anchor and title;
-// the anchor is the text of the finding's line, not its number, so lines moving above it keep it;
-// markers count only in comments the reviewing account wrote, so nobody else can silence a finding.
+// the anchor is the text of the finding's line, not its number, so lines moving above it keep it,
+// and which occurrence of that text it is when the file repeats it; markers count only in comments
+// the reviewing account wrote, so nobody else can silence a finding.
 
 const FINDING_MARKER = /<!-- cmdeck-review-finding: ([a-f0-9]{12}) -->/g;
 const findingMarker = (fingerprint) => "<!-- cmdeck-review-finding: " + fingerprint + " -->";
@@ -345,6 +346,21 @@ const fingerprintOf = (finding, anchor) =>
     .update(finding.path + "|" + squash(anchor) + "|" + squash(finding.title).toLowerCase())
     .digest("hex")
     .slice(0, 12);
+
+/**
+ * Each finding's fingerprint, anchored on its line's text in linesOf(path). A text that repeats
+ * in the file also counts which occurrence it is, so identical code elsewhere is its own finding.
+ */
+const fingerprintsFor = (findings, linesOf) =>
+  findings.map((finding) => {
+    const lines = finding.line === null ? [] : linesOf(finding.path);
+    const text = lines[finding.line - 1];
+    if (text === undefined) return fingerprintOf(finding, "");
+    const occurrence = lines
+      .slice(0, finding.line)
+      .filter((line) => squash(line) === squash(text)).length;
+    return fingerprintOf(finding, occurrence === 1 ? text : text + " #" + occurrence);
+  });
 
 /** The fingerprints in comments by viewer, the account that posts reviews; none when unknown. */
 const postedFingerprints = (comments, viewer) => {
@@ -534,19 +550,16 @@ const changeOf = async (pr, last) => {
   };
 };
 
-/** Each finding's fingerprint, anchored on its line's text in the head commit. */
+/** Each finding's fingerprint, anchored on its lines in the head commit. */
 const fingerprintsOf = async (pr, findings) => {
   const files = new Map();
-  const fingerprints = [];
   for (const finding of findings) {
     if (finding.line !== null && !files.has(finding.path)) {
       const text = await git(pr.root, ["show", pr.headSha + ":" + finding.path]).catch(() => "");
       files.set(finding.path, text.split("\n"));
     }
-    const anchor = finding.line === null ? "" : (files.get(finding.path)[finding.line - 1] ?? "");
-    fingerprints.push(fingerprintOf(finding, anchor));
   }
-  return fingerprints;
+  return fingerprintsFor(findings, (path) => files.get(path) ?? []);
 };
 
 const factsOf = (detail) => ({
