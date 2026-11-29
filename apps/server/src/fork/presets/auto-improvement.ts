@@ -194,6 +194,24 @@ const inspect = async (root, folder, base, existing) => {
   }
 };
 
+/**
+ * What the test or metric commands changed after inspect staged the agent's change. The commit
+ * is that staged tree, so a kept change must leave none: what is committed is what was measured.
+ */
+const changedSince = async (top) =>
+  (await git(top, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]))
+    .split("\0")
+    .filter((entry) => entry.length > 3 && entry[1] !== " ")
+    .map((entry) => entry.slice(3));
+
+/** The branch a ref names (a remote's branch without the remote), or null for a commit or tag. */
+const branchOf = async (root, ref) => {
+  const full = (await git(root, ["rev-parse", "--symbolic-full-name", ref])).trim();
+  if (full.startsWith("refs/heads/")) return full.slice("refs/heads/".length);
+  if (full.startsWith("refs/remotes/")) return full.slice("refs/remotes/".length).split("/").slice(1).join("/") || null;
+  return null;
+};
+
 /** The metric, once per seed, in folder. Never fails: a run without a number is null. */
 const measure = (name, input, folder, seeds) =>
   Effect.forEach(seeds, (seed) =>
@@ -238,11 +256,16 @@ const iterationBrief = (input, n, best, band, history) =>
       : ["Earlier iterations, newest last. Avoid repeating what failed.", UNTRUSTED, fence(history.slice(-HISTORY_LIMIT))]),
   ].join("\n").slice(0, MAX_BRIEF);
 
-const publishBrief = (prTitle, bodyFile, folder) =>
+const CALIBRATION_BRIEF =
+  "You only make the starting checkout for an automatic improvement loop; the workflow measures it itself. Change no file, run no command and make no commit. Submit folder: the absolute path of the checkout you are in.";
+
+const publishBrief = (prTitle, bodyFile, folder, baseBranch) =>
   [
     "A person approved opening a DRAFT pull request for the commits in this checkout (" + folder + "). Do exactly this and nothing else:",
     "1. Push the checkout's current branch to the project's remote. Change no file and make no commit.",
-    "2. Open a DRAFT pull request from that branch against the branch it started from, with this title:",
+    "2. Open a DRAFT pull request from that branch against " +
+      (baseBranch === null ? "the branch it started from" : "the branch \"" + baseBranch + "\" (pass it as the base branch)") +
+      ", with this title:",
     fence(prTitle),
     "   and as its body the exact contents of the file " + bodyFile + " (read it; do not edit it). Use the pull_request_create tool when you have it, or the forge's CLI with its draft flag.",
     "Submit url: the pull request's web address.",
@@ -333,19 +356,41 @@ workflow(
       { returns: Schema.String },
       Effect.tryPromise(async () => (await git(root, ["rev-parse", "--verify", (input.baseRef ?? "HEAD") + "^{commit}"])).trim()),
     );
-
-    // The noise: the metric on the unmodified tree, in a checkout of its own.
-    const calibration = yield* step(
-      "calibration-checkout",
-      { returns: Schema.String },
-      Effect.tryPromise(async () => {
-        const folder = mkdtempSync(join(tmpdir(), "t3-auto-improvement-"));
-        await git(root, ["worktree", "add", "--detach", folder, base]);
-        return folder;
-      }),
+    // The draft pull request targets it: base is only a commit.
+    const baseBranch = yield* step(
+      "base-branch",
+      { returns: Schema.NullOr(Schema.String) },
+      Effect.tryPromise(() => branchOf(root, input.baseRef ?? "HEAD")),
     );
-    const baseline = yield* measure("calibration", input, calibration, seeds);
-    yield* step("calibration-cleanup", { returns: Schema.Boolean }, Effect.promise(() => gitOk(root, ["worktree", "remove", "--force", calibration])));
+
+    // The noise: the metric on the unmodified tree, in an agent's checkout so the project's setup
+    // prepares it exactly as it prepares each iteration's (Full access only, like theirs).
+    const calibrationCheckouts = yield* step("calibration-checkouts", { returns: Schema.Array(Schema.String) }, Effect.promise(() => worktrees(root)));
+    const prepared = yield* agent.try("calibration", {
+      project: root,
+      title: "Baseline: " + input.objective,
+      ...(input.model === undefined ? {} : { model: input.model }),
+      workspace: { type: "worktree", baseRef: base },
+      brief: CALIBRATION_BRIEF,
+      returns: Schema.Struct({ folder: Schema.String }),
+    });
+    if (prepared.outcome !== "done") return yield* stop("The baseline checkout could not be made: " + prepared.reason);
+    const calibration = yield* step(
+      "calibration-diff",
+      { returns: Checkout },
+      Effect.promise(() => inspect(root, prepared.value.folder, base, calibrationCheckouts)),
+    );
+    const unmodified = calibration.ok && calibration.paths.length === 0;
+    const baseline = unmodified ? yield* measure("calibration", input, calibration.top, seeds) : [];
+    if (calibration.ok) {
+      yield* step("calibration-cleanup", { returns: Schema.Boolean }, Effect.promise(() => gitOk(root, ["worktree", "remove", "--force", calibration.top])));
+    }
+    if (!unmodified) {
+      return yield* stop(
+        "The baseline checkout is not an unmodified checkout of " + base + ": " +
+          (calibration.ok ? "it changed " + calibration.paths.slice(0, 20).join(", ") : calibration.error),
+      );
+    }
     const failedRun = baseline.find((run) => run.value === null);
     if (failedRun !== undefined) {
       return yield* stop(
@@ -403,7 +448,13 @@ workflow(
           row.values = runs.map(({ seed, value }) => ({ seed, value }));
           const value = runs.length > 0 && runs.every((run) => run.value !== null) ? median(runs.map((run) => run.value)) : null;
           row.median = value;
-          const decided = verdict({ testsPassed: tests.passed, value, best: best.value, band, direction: input.direction });
+          let decided = verdict({ testsPassed: tests.passed, value, best: best.value, band, direction: input.direction });
+          if (decided.keep) {
+            const changed = yield* step(name + "-measured", { returns: Schema.Array(Schema.String) }, Effect.tryPromise(() => changedSince(checkout.top)));
+            if (changed.length > 0) {
+              decided = { keep: false, reason: "the tests or the metric changed files after the check: " + changed.slice(0, 20).join(", ") };
+            }
+          }
           row.reason = decided.reason;
           if (!tests.passed) output = tests.output.slice(-1500);
           if (decided.keep) {
@@ -462,8 +513,9 @@ workflow(
     const opened = yield* agent("publish", {
       project: root,
       title: "Draft PR: " + input.objective,
+      ...(input.model === undefined ? {} : { model: input.model }),
       workspace: { type: "existing_worktree", worktreePath: best.folder },
-      brief: publishBrief(prTitle, bodyFile, best.folder),
+      brief: publishBrief(prTitle, bodyFile, best.folder, baseBranch),
       returns: Schema.Struct({ url: Schema.String }),
     });
     return { ...result, pullRequest: opened.value.url };

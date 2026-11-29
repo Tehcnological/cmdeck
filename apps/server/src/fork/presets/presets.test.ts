@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- the code review test builds a repository with the git CLI.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -1061,7 +1062,10 @@ it.effect("the auto-improvement keeps only a tested change that clears the noise
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-/** A git repository with a seeded metric (score.txt plus jitter) and a test that wants score >= 2. */
+/**
+ * A git repository with a seeded metric (score.txt plus jitter) that needs the project's setup,
+ * and a test that wants score >= 2 and regenerates a score of 7 as 2.
+ */
 const metricRepository = Effect.fnUntraced(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -1083,16 +1087,35 @@ const metricRepository = Effect.fnUntraced(function* () {
   yield* write(
     repo,
     "metric.mjs",
-    'import fs from "node:fs";\nconst seed = Number(process.argv[2]);\nconsole.log("warming up 123");\nconsole.log("score: " + (Number(fs.readFileSync("score.txt", "utf8")) + (seed % 2 ? 0.1 : -0.1)));\n',
+    'import fs from "node:fs";\nfs.readFileSync("node_modules/ready");\nconst seed = Number(process.argv[2]);\nconsole.log("warming up 123");\nconsole.log("score: " + (Number(fs.readFileSync("score.txt", "utf8")) + (seed % 2 ? 0.1 : -0.1)));\n',
   );
   yield* write(
     repo,
     "test.mjs",
-    'import fs from "node:fs";\nprocess.exit(Number(fs.readFileSync("score.txt", "utf8")) < 2 ? 1 : 0);\n',
+    'import fs from "node:fs";\nif (fs.readFileSync("score.txt", "utf8") === "7") fs.writeFileSync("score.txt", "2");\nprocess.exit(Number(fs.readFileSync("score.txt", "utf8")) < 2 ? 1 : 0);\n',
   );
+  yield* write(repo, ".gitignore", "node_modules/\n");
   git(repo, "add", ".");
   git(repo, "commit", "-q", "-m", "start");
-  return { root, repo, git, write, base: git(repo, "rev-parse", "HEAD") };
+  /** What launching an agent in a new worktree does: the checkout, then the project's setup. */
+  const checkout = (turn: Turn) =>
+    Effect.sync(() => {
+      const workspace = turn.launch?.workspace;
+      const folder = path.join(root, stepOf(turn));
+      git(
+        repo,
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        folder,
+        workspace?.type === "worktree" ? workspace.baseRef : "HEAD",
+      );
+      NodeFS.mkdirSync(path.join(folder, "node_modules"));
+      NodeFS.writeFileSync(path.join(folder, "node_modules", "ready"), "");
+      return folder;
+    });
+  return { root, repo, git, write, checkout, base: git(repo, "rev-parse", "HEAD") };
 });
 
 const IMPROVE = {
@@ -1111,16 +1134,15 @@ it.effect(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const { root, repo, git, write, base } = yield* metricRepository();
+      const { repo, git, write, checkout, base } = yield* metricRepository();
+      // The draft pull request targets this branch, not the default one.
+      git(repo, "branch", "develop");
       const folders = new Map<string, string>();
       const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
         Effect.gen(function* () {
           const step = stepOf(turn);
           if (step === "publish") return { output: { url: "https://github.com/acme/app/pull/9" } };
-          const workspace = turn.launch?.workspace;
-          const baseRef = workspace?.type === "worktree" ? workspace.baseRef : "HEAD";
-          const folder = path.join(root, step);
-          git(repo, "worktree", "add", "-q", "--detach", folder, baseRef);
+          const folder = yield* checkout(turn);
           folders.set(step, folder);
           const edits: Record<string, Record<string, string>> = {
             "iteration-1": { "score.txt": "5" },
@@ -1130,6 +1152,8 @@ it.effect(
             "iteration-3": { "score.txt": "4.95" },
             // Much better, but the tests fail.
             "iteration-4": { "score.txt": "1" },
+            // The test command regenerates 7 as 2: what it measured is not what would be committed.
+            "iteration-5": { "score.txt": "7" },
           };
           for (const [name, text] of Object.entries(edits[step] ?? {})) {
             yield* write(folder, name, text);
@@ -1137,7 +1161,8 @@ it.effect(
           return { output: { summary: `${step} ${injected("summary")}`, folder } };
         }).pipe(Effect.orDie),
       );
-      const input = { ...IMPROVE, project: repo, maxIterations: 4 };
+      const model = { instanceId: "claude", model: "haiku" };
+      const input = { ...IMPROVE, project: repo, maxIterations: 5, baseRef: "develop", model };
 
       const done = yield* boot((workflows) =>
         Effect.gen(function* () {
@@ -1169,6 +1194,7 @@ it.effect(
             "edited outside the allowlist: README.md",
             "within the noise band: 5.05 vs 5.1",
             "tests failed",
+            "the tests or the metric changed files after the check: score.txt",
             "node metric.mjs 2",
           ]) {
             assert.include(body, text);
@@ -1190,17 +1216,22 @@ it.effect(
       assert.equal(result.best, 5.1);
       assert.deepStrictEqual(
         result.rows.map((row) => row.outcome),
-        ["base", "kept", "discarded", "discarded", "discarded"],
+        ["base", "kept", "discarded", "discarded", "discarded", "discarded"],
       );
       assert.equal(result.pullRequest, "https://github.com/acme/app/pull/9");
       // The kept change is a commit; each later iteration starts from it.
       assert.equal(git(repo, "log", "-1", "--format=%H", result.bestCommit), result.bestCommit);
       const byStep = new Map(turns.map((turn) => [stepOf(turn), turn]));
+      // The baseline is measured in a checkout launched and set up like each iteration's.
+      assert.deepStrictEqual(byStep.get("calibration")?.launch?.workspace, {
+        type: "worktree",
+        baseRef: base,
+      });
       assert.deepStrictEqual(byStep.get("iteration-1")?.launch?.workspace, {
         type: "worktree",
         baseRef: base,
       });
-      for (const step of ["iteration-2", "iteration-3", "iteration-4"]) {
+      for (const step of ["iteration-2", "iteration-3", "iteration-4", "iteration-5"]) {
         assert.deepStrictEqual(byStep.get(step)?.launch?.workspace, {
           type: "worktree",
           baseRef: result.bestCommit,
@@ -1209,7 +1240,13 @@ it.effect(
       // What an earlier agent said reaches the next brief defused, with the test failure's end.
       assertDefused(byStep.get("iteration-2")?.prompt, ["summary"]);
       // Discarded checkouts are gone; the kept one stays for the pull request.
-      for (const step of ["iteration-2", "iteration-3", "iteration-4"]) {
+      for (const step of [
+        "calibration",
+        "iteration-2",
+        "iteration-3",
+        "iteration-4",
+        "iteration-5",
+      ]) {
         assert.isFalse(yield* fileSystem.exists(folders.get(step)!), step);
       }
       assert.isTrue(yield* fileSystem.exists(folders.get("iteration-1")!));
@@ -1224,6 +1261,8 @@ it.effect(
       const written = yield* fileSystem.readFileString(bodyFile!);
       assert.include(written, result.table);
       assert.include(publish?.prompt, "DRAFT");
+      assert.include(publish?.prompt, 'against the branch "develop"');
+      assert.deepStrictEqual(publish?.model, model);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -1233,14 +1272,16 @@ it.effect(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const { root, repo, git, write } = yield* metricRepository();
+      const { root, repo, git, write, checkout } = yield* metricRepository();
       // The project is itself a linked worktree, with work nobody committed.
       const project = path.join(root, "project");
       git(repo, "worktree", "add", "-q", "-b", "work", project);
       yield* write(project, "README.md", "uncommitted work\n");
       // The agent hands back the project folder instead of a checkout of its own.
-      const { boot } = yield* presetServer(AUTO_IMPROVEMENT, () =>
-        Effect.succeed({ output: { summary: "done", folder: project } }),
+      const { boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
+        stepOf(turn) === "calibration"
+          ? Effect.map(checkout(turn), (folder) => ({ output: { folder } }))
+          : Effect.succeed({ output: { summary: "done", folder: project } }),
       );
       const done = yield* boot((workflows) =>
         Effect.gen(function* () {
@@ -1267,9 +1308,11 @@ it.effect(
 
 it.effect("the auto-improvement stops cleanly when its time budget runs out", () =>
   Effect.gen(function* () {
-    const { repo, git } = yield* metricRepository();
-    const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, () =>
-      Effect.die("no iteration runs here"),
+    const { repo, git, checkout } = yield* metricRepository();
+    const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
+      stepOf(turn) === "calibration"
+        ? Effect.map(checkout(turn), (folder) => ({ output: { folder } }))
+        : Effect.die("no iteration runs here"),
     );
     const done = yield* boot((workflows) =>
       Effect.gen(function* () {
@@ -1292,7 +1335,7 @@ it.effect("the auto-improvement stops cleanly when its time budget runs out", ()
     assert.equal(result.stoppedBecause, "time");
     assert.equal(result.rows.length, 1);
     assert.isNull(result.pullRequest);
-    assert.equal(turns.length, 0);
+    assert.deepStrictEqual(turns.map(stepOf), ["calibration"]);
     // The baseline's checkout is cleaned up too.
     assert.equal(git(repo, "worktree", "list").split("\n").length, 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
