@@ -35,6 +35,10 @@ export const conductorContributor = Effect.gen(function* () {
         ),
       );
     if (!conductor) return undefined;
-    return { title: "Conductor", entries: CONDUCTOR_BRIEF } satisfies TurnContextSection;
+    return {
+      kind: "conductor",
+      title: "Conductor",
+      entries: CONDUCTOR_BRIEF,
+    } satisfies TurnContextSection;
   });
 });

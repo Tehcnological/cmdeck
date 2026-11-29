@@ -65,3 +65,5 @@ Memory kept by a provider itself, such as Claude Code project memory or Codex me
 ## See what a thread was given
 
 Choose **Memory used here** from the memory chip. The panel lists the items each turn received, newest first. The items are added to what the provider receives, never to the thread's messages, so they do not show in the transcript.
+
+With **Context window** on in thread details, **Added by CMDeck** shows how much the last turn carried from CMDeck: working rules, bot instructions, the state card, memory, composer contexts and attachments. Text is counted in characters and attachments in bytes, not tokens. Everything else in the context window (the provider's own instructions, tools and conversation history) is assembled by the provider and is not broken down.
