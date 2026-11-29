@@ -688,14 +688,6 @@
           ]
         }
       ]
-    }
-  ],
-  "packageOverrides": [
-    {
-      "name": "entities",
-      "version": "8.1.0",
-      "license": "BSD-2-Clause",
-      "sourceUrl": "https://github.com/fb55/entities"
     },
     {
       "bundles": ["desktop", "web"],
@@ -707,10 +699,18 @@
           "licenseId": "MIT",
           "copyrights": ["Copyright (c) 2026 OpenHands contributors"],
           "preamble": [
-            "CMDeck's stuck-loop detector for automated runs (apps/server/src/fork/monitoring/stuckDetector.ts) is a TypeScript translation of StuckDetector: its checks for repeated action and observation pairs, repeated errors, monologues and alternating patterns, their order, thresholds and scan window, with test cases from tests/cross/test_stuck_detector.py. Changes: it reads fingerprints of turn items instead of conversation events, drops the nudge and the parallel-call and validation-error handling, and counts compactions in a row for the context-window check that the source leaves as a TODO."
+            "CMDeck's stuck-loop detector for automated runs (apps/server/src/fork/monitoring/stuckDetector.ts) is a TypeScript translation of StuckDetector: its checks for repeated action and observation pairs, repeated errors, monologues and alternating patterns, their order, thresholds and scan window, with test cases from tests/cross/test_stuck_detector.py. Changes: it reads fingerprints of turn items instead of conversation events, drops the nudge and the parallel-call and validation-error handling, and counts compactions in a row for the context-window check that the source leaves unimplemented."
           ]
         }
       ]
+    }
+  ],
+  "packageOverrides": [
+    {
+      "name": "entities",
+      "version": "8.1.0",
+      "license": "BSD-2-Clause",
+      "sourceUrl": "https://github.com/fb55/entities"
     },
     {
       "name": "@nodable/entities",
