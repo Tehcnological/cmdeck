@@ -108,6 +108,21 @@
     {
       "bundles": ["desktop", "web"],
       "license": "Apache-2.0",
+      "name": "Kiro Crew agent channels routing and blocked tools (agent rooms)",
+      "sourceUrl": "https://github.com/kirodotdev/KiroCrew/blob/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/channel.py",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved."],
+          "preamble": [
+            "Adapted for CMDeck's agent rooms (apps/server/src/fork/agentRooms/) from Channel._append, CHANNEL_AGENT_BLOCKED_TOOLS and test/test_channel.py in channel.py. Changes: rewritten in TypeScript; members are T3 threads named in the room and the room thread is the orchestrator; mentions are parsed from the message text; a member's final reply is posted to the room and goes back to whoever asked, once; the agent brakes' hop limit, cooldown and target gate replace the A2A exchange count; blocked tools are T3's dispatch and thread-control tools, hidden by an MCP visibility gate."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
       "name": "KiroCrew work ledger (adapted)",
       "sourceUrl": "https://github.com/kirodotdev/KiroCrew/tree/b75544f0dbef43b7340800819b36ae6cf9fbc2bd",
       "generatedNotices": [

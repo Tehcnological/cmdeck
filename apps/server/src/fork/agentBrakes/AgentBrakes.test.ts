@@ -286,6 +286,31 @@ describe("AgentBrakes", () => {
     }).pipe(Effect.provide(layer({ a: {} }, { dailySpawnBudget: 3 }))),
   );
 
+  it.effect("charges a forwarded launch once, however often it is retried", () =>
+    Effect.gen(function* () {
+      const scope = { thread: { threadId: ThreadId.make("a") } } as McpInvocationScope;
+      const launch = (key: string) =>
+        AgentBrakes.beforeForwarding(scope, "t3_thread_launch", "peer", key);
+      // Concurrent retries of one request pass together and spend one slot.
+      const retries = yield* Effect.forEach(
+        Array.from({ length: 3 }, () => launch("first")),
+        Effect.exit,
+        { concurrency: "unbounded" },
+      );
+      expect(retries.every(Exit.isSuccess)).toBe(true);
+      yield* launch("second");
+      // The budget of 2 is spent, yet an accepted request's retry still reaches the other side.
+      expect(failureOf(yield* Effect.exit(launch("third")))?.message).toContain("started 2");
+      yield* launch("first");
+      // A refused request was never charged, so it is charged once the budget frees.
+      yield* TestClock.adjust("1 day");
+      yield* launch("third");
+      yield* launch("third");
+      yield* launch("fourth");
+      expect(failureOf(yield* Effect.exit(launch("fifth")))?.message).toContain("started 2");
+    }).pipe(Effect.provide(layer({ a: {} }, { dailySpawnBudget: 2 }))),
+  );
+
   it.effect("counts a linked environment's hop from its header", () =>
     Effect.gen(function* () {
       const linked = (hop: number): AgentBrakes.BrakeSender => ({

@@ -1,6 +1,8 @@
 import * as Layer from "effect/Layer";
+import type { McpServer } from "effect/ai";
 
 import type { toolkitRegistration } from "../mcp/McpHttpServer.ts";
+import { specialistVisibility } from "./agentRooms/mcpTools.ts";
 import * as Modules from "./mcpToolModules.ts";
 
 /**
@@ -10,3 +12,7 @@ import * as Modules from "./mcpToolModules.ts";
  */
 export const layer = (register: typeof toolkitRegistration) =>
   Layer.mergeAll(Layer.empty, ...Object.values(Modules).map((module) => module.register(register)));
+
+/** Per-request tool visibility fork modules add; McpHttpServer passes `McpServer.visibility` in. */
+export const visibility = (make: typeof McpServer.visibility) =>
+  make(specialistVisibility, { global: true });

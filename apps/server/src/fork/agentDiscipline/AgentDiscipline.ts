@@ -93,7 +93,10 @@ const make = Effect.gen(function* () {
   });
 
   const claudeHooks: AgentDiscipline["Service"]["claudeHooks"] = (threadId) => {
-    let live = 0;
+    // Started subagents, plus admitted calls (by tool use id) that have not started one yet.
+    let started = 0;
+    const reserved = new Set<string>();
+    const release = (toolUseId: string) => reserved.delete(toolUseId);
     const preToolUse: HookCallback = (input) =>
       runPromise(
         Effect.gen(function* () {
@@ -103,7 +106,7 @@ const make = Effect.gen(function* () {
           // Decided after the last await, so parallel Agent calls each see the ones before them.
           const refusal = budgetRefusal({
             cap: budget.cap,
-            running: live + budget.delegated,
+            running: started + reserved.size + budget.delegated,
             prompt: typeof toolInput?.prompt === "string" ? toolInput.prompt : undefined,
             tool: input.tool_name,
           });
@@ -116,16 +119,40 @@ const make = Effect.gen(function* () {
               },
             };
           }
-          live += 1;
+          reserved.add(input.tool_use_id);
           return {};
         }),
       );
+    // shortcut: a start does not name its tool use, so it takes the oldest reservation; a parallel
+    // call denied after a later one started stays counted until that later call ends.
+    const subagentStart: HookCallback = () => {
+      const [oldest] = reserved;
+      if (oldest !== undefined) release(oldest);
+      started += 1;
+      return Promise.resolve({});
+    };
     const subagentStop: HookCallback = () => {
-      live = Math.max(0, live - 1);
+      started = Math.max(0, started - 1);
+      return Promise.resolve({});
+    };
+    // A call that ends with its reservation unused was denied or failed before a subagent started.
+    const launchEnded: HookCallback = (input) => {
+      if (input.hook_event_name === "PostToolBatch") {
+        for (const call of input.tool_calls) release(call.tool_use_id);
+      } else if (
+        input.hook_event_name === "PostToolUseFailure" ||
+        input.hook_event_name === "PermissionDenied"
+      ) {
+        release(input.tool_use_id);
+      }
       return Promise.resolve({});
     };
     return {
       PreToolUse: [{ matcher: CLAUDE_SUBAGENT_TOOLS, hooks: [preToolUse] }],
+      PostToolUseFailure: [{ matcher: CLAUDE_SUBAGENT_TOOLS, hooks: [launchEnded] }],
+      PermissionDenied: [{ matcher: CLAUDE_SUBAGENT_TOOLS, hooks: [launchEnded] }],
+      PostToolBatch: [{ hooks: [launchEnded] }],
+      SubagentStart: [{ hooks: [subagentStart] }],
       SubagentStop: [{ hooks: [subagentStop] }],
     };
   };

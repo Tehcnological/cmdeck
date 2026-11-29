@@ -24,4 +24,9 @@ export const ensureAgentBrakesSchema = Effect.fn("ensureAgentBrakesSchema")(func
     day TEXT PRIMARY KEY,
     count INTEGER NOT NULL
   )`;
+  // Forwarded spawns already charged, by request key, so their retries are not charged again.
+  yield* sql`CREATE TABLE IF NOT EXISTS agent_brake_forwarded (
+    request_key TEXT PRIMARY KEY,
+    charged_at INTEGER NOT NULL
+  )`;
 });
