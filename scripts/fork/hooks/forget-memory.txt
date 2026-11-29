@@ -11,3 +11,6 @@ apps/web/src/components/Sidebar.tsx:import \{ +canForgetThreadMemory, +requestFo
 apps/web/src/components/Sidebar.tsx:canForgetMemory: canForgetThreadMemory\(threadRef\.environmentId\),
 apps/web/src/components/Sidebar.tsx:case "forget-memory": +void navigateToThread\(threadRef\)\.then\(\(\) => requestForgetThreadMemory\(threadRef\)\);
 apps/web/src/hooks/useThreadActionMenu.test.ts:vi\.mock\("\.\./fork/memory/forgetThreadMemory", \(\) => \(\{ canForgetThreadMemory: \(\) => false \}\)\);
+# The fork's cmdeck.* RPCs all land in the "other" handler group; these upstream prefixes move to
+# the split group so neither crosses TypeScript's instantiation limit (WI-4.09 pushed it over).
+apps/server/src/ws.ts:"orchestration", +"device", +"preview", +"peerLinks", +"workflows", +\] as const;
