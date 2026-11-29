@@ -13909,5 +13909,19 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "aa348e7c54053850": "Gräns för överlämningar",
+  "653ae63ccedf7e77": "agent bromsar hopp djup kedja delegera skicka loop gräns länkad",
+  "7eaf40e4d46e2eec": "Väckningsintervall",
+  "bf586b173e2a7f87": "agent bromsar väcka intervall sekunder pingpong svar loop",
+  "0323e8998fa63e7c": "Nya trådar per dag",
+  "b4fcd82df1943369": "agent bromsar budget dagligen trådar delegerade starta inkognito",
+  "adb66603ea2981ca": "Agentbromsar",
+  "3c580b09c0d34fef": "Hur många gånger arbete får gå vidare från en agent till nästa via trådmeddelanden och delegerade uppgifter, även mellan länkade miljöer. Därefter uppmanas agenten att sluta och rapportera till dig. En tur som du startar räknas alltid från noll.",
+  "a083b0bafcc5a0c9": "Återställ gränsen för överlämningar till standard",
+  "8ffe5f7c349c84bb": "Sekunder innan samma agent får väcka samma inaktiva tråd igen. En kort väntan inväntas innan det fortsätter; en längre avvisas. Meddelanden till en tråd som redan arbetar räknas inte. 0 stänger av det.",
+  "5a45684a8966b8cf": "Återställ väckningsintervallet till standard",
+  "70900568bd257ed0": "Väckningsintervall i sekunder",
+  "e50f87442f2cc4f3": "Trådar som agenter får starta i den här miljön per dag (UTC), via delegerade uppgifter och trådstarter. Agenter kan inte skriva till inkognito-, tillfälliga eller sidochattrådar, och de trådarna kan inte skriva till andra.",
+  "3a661f65c506b124": "Återställ den dagliga trådgränsen till standard"
 }

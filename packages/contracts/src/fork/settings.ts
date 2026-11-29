@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { ModelSelection } from "../modelSelection.ts";
+import { AgentBrakesSettings, AgentBrakesSettingsPatch } from "./agentBrakes.ts";
 import { AgentDisciplineSettings, AgentDisciplineSettingsPatch } from "./agentDiscipline.ts";
 import { ApprovalPolicyRules } from "./approvalPolicy.ts";
 import { CloudflareAccessSettings, CloudflareAccessSettingsPatch } from "./cloudflareAccess.ts";
@@ -47,6 +48,8 @@ export const CmdeckSettings = Schema.Struct({
   approvalPolicy: ApprovalPolicyRules.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Unlike the modules above, on by default: it is how CMDeck wants agents to work. */
   agentDiscipline: AgentDisciplineSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  /** Brakes on agents driving each other (WI-4.07); on by default like agent discipline. */
+  agentBrakes: AgentBrakesSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   heartbeat: HeartbeatSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Serves pinned HTTPS on this machine's LAN addresses as a backup route; off opens no listener. */
   lanFallback: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -62,6 +65,7 @@ export const CmdeckSettingsPatch = Schema.Struct({
   usageAlertPercents: Schema.optionalKey(Schema.Array(UsageAlertPercent)),
   approvalPolicy: Schema.optionalKey(ApprovalPolicyRules),
   agentDiscipline: Schema.optionalKey(AgentDisciplineSettingsPatch),
+  agentBrakes: Schema.optionalKey(AgentBrakesSettingsPatch),
   heartbeat: Schema.optionalKey(HeartbeatSettingsPatch),
   lanFallback: Schema.optionalKey(Schema.Boolean),
   cloudflareAccess: Schema.optionalKey(CloudflareAccessSettingsPatch),

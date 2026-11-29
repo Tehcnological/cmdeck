@@ -13902,5 +13902,19 @@
   "27d76249d09eb69f": "Guia de revisão pronto",
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
-  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão"
+  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
+  "aa348e7c54053850": "Limite de repasses",
+  "653ae63ccedf7e77": "agente freios saltos profundidade cadeia delegar enviar loop limite vinculado",
+  "7eaf40e4d46e2eec": "Intervalo entre ativações",
+  "bf586b173e2a7f87": "agente freios ativar intervalo segundos pingue-pongue resposta loop",
+  "0323e8998fa63e7c": "Novas threads por dia",
+  "b4fcd82df1943369": "agente freios orçamento diário threads delegadas iniciar anônima",
+  "adb66603ea2981ca": "Freios de agentes",
+  "3c580b09c0d34fef": "Quantas vezes o trabalho pode passar de um agente para o próximo por mensagens a threads e tarefas delegadas, contando também entre ambientes vinculados. Depois disso, o agente é instruído a parar e reportar a você. Um turno que você inicia sempre conta a partir de zero.",
+  "a083b0bafcc5a0c9": "Redefinir o limite de repasses para o padrão",
+  "8ffe5f7c349c84bb": "Segundos até que o mesmo agente possa ativar de novo a mesma thread ociosa. Uma espera curta é aguardada antes de continuar; uma mais longa é recusada. Mensagens para uma thread que já está trabalhando não contam. 0 desativa.",
+  "5a45684a8966b8cf": "Redefinir o intervalo entre ativações para o padrão",
+  "70900568bd257ed0": "Intervalo entre ativações em segundos",
+  "e50f87442f2cc4f3": "Threads que os agentes podem iniciar neste ambiente por dia (UTC), por tarefas delegadas e inícios de thread. Os agentes não podem enviar mensagens para threads anônimas, temporárias ou de chat lateral, e essas threads não podem enviar para outras.",
+  "3a661f65c506b124": "Redefinir o limite diário de threads para o padrão"
 }

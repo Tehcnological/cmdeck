@@ -1,0 +1,20 @@
+# WI-4.07: agent-messaging brakes. Every agent-to-agent path asks the one gate, and the hop rides
+# across linked environments as T3-Agent-Hop.
+apps/server/src/fork/schemas.ts:export \{ ensureAgentBrakesSchema \}
+apps/server/src/fork/layers.ts:export \{ layer as agentBrakes \}
+apps/server/src/mcp/OrchestratorMcpService.ts:const agentBrakes = yield\* AgentBrakes\.lookup;
+apps/server/src/mcp/OrchestratorMcpService.ts:operation: "delegate_task",
+apps/server/src/mcp/OrchestratorMcpService.ts:operation: "create_threads",
+apps/server/src/mcp/OrchestratorMcpService.ts:operation: "t3_thread_send",
+apps/server/src/mcp/OrchestratorMcpService.ts:yield\* agentBrakes\.recordRun\(\{ threadId, runId: run\.id, hop: brakes\.hop \}\);
+apps/server/src/mcp/toolkits/attachment/handlers.ts:operation: "t3_thread_send_attachments",
+apps/server/src/mcp/toolkits/project/handlers.ts:operation: "t3_thread_launch",
+apps/server/src/mcp/toolkits/project/handlers.ts:yield\* AgentBrakes\.recordRun\(\{ threadId: thread\.id, runId: run\.id, hop: brakes\.hop \}\);
+apps/server/src/peer/PeerForwarding.ts:hop: yield\* AgentBrakes\.beforeForwarding\(scope, toolName\),
+apps/server/src/peer/PeerMcpClient.ts:\.\.\.AgentHopHeader\.hopHeader\(input\.hop\),
+apps/server/src/mcp/McpHttpServer.ts:AgentHopHeader\.withAgentHop\(withSenderThread\(invocation, request\), request\.headers\),
+apps/server/src/mcp/McpInvocationContext.ts:readonly agentHop\?: number \| undefined;
+packages/contracts/src/fork/settings.ts:agentBrakes: AgentBrakesSettings\.pipe\(
+apps/web/src/fork/settingsSectionModules.ts:export \* as agentBrakes from "\./AgentBrakesSection";
+apps/web/src/fork/settingsSearchModules.ts:export \* as agentBrakes from "\./agentBrakes\.search";
+apps/server/src/mcp/OrchestratorMcpService.ts:operation: "update_scheduled_task",

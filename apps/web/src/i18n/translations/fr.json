@@ -13902,5 +13902,19 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "aa348e7c54053850": "Limite de transmissions",
+  "653ae63ccedf7e77": "agent freins sauts profondeur chaîne déléguer envoyer boucle limite lié",
+  "7eaf40e4d46e2eec": "Délai entre réveils",
+  "bf586b173e2a7f87": "agent freins réveil délai secondes ping pong réponse boucle",
+  "0323e8998fa63e7c": "Nouveaux fils par jour",
+  "b4fcd82df1943369": "agent freins budget quotidien fils délégués lancer navigation privée",
+  "adb66603ea2981ca": "Freins des agents",
+  "3c580b09c0d34fef": "Combien de fois le travail peut passer d'un agent au suivant via les messages de fil et les tâches déléguées, y compris entre environnements liés. Au-delà, l'agent est invité à s'arrêter et à vous faire un rapport. Un tour que vous lancez repart toujours de zéro.",
+  "a083b0bafcc5a0c9": "Rétablir la limite de transmissions par défaut",
+  "8ffe5f7c349c84bb": "Secondes avant que le même agent puisse réveiller à nouveau le même fil inactif. Une courte attente est observée avant de continuer ; une plus longue est refusée. Les messages envoyés à un fil déjà au travail ne comptent pas. 0 le désactive.",
+  "5a45684a8966b8cf": "Rétablir le délai entre réveils par défaut",
+  "70900568bd257ed0": "Délai entre réveils en secondes",
+  "e50f87442f2cc4f3": "Fils que les agents peuvent démarrer dans cet environnement chaque jour (UTC), via les tâches déléguées et les lancements de fils. Les agents ne peuvent pas écrire aux fils en navigation privée, temporaires ou de discussion annexe, et ces fils ne peuvent pas écrire aux autres.",
+  "3a661f65c506b124": "Rétablir la limite quotidienne de fils par défaut"
 }
