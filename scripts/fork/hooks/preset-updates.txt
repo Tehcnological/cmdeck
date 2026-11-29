@@ -1,4 +1,3 @@
-# #111: installed presets get a reviewed update path; fork RPCs register in the split WS group to stay under TypeScript's instantiation limit.
-apps/server/src/ws.ts:"orchestration", +"cmdeck",
+# #111: installed presets get a reviewed update path.
 apps/server/src/workflows/WorkflowRuntime.test.ts:import \* as WorkflowPresetsTestkit from "\.\./fork/presets/install\.testkit\.ts";
 apps/server/src/workflows/WorkflowRuntime.test.ts:const installed = yield\* presets\.install\("marker"\);

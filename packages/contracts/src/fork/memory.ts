@@ -174,6 +174,31 @@ export const MemoryInjection = Schema.Struct({
 });
 export type MemoryInjection = typeof MemoryInjection.Type;
 
+/**
+ * A thread that teaches memory nothing because a person forgot what it taught. `threadId` is
+ * the thread they forgot; a fork of it inherits the block. Undoing it does not bring items back.
+ */
+export const ThreadLearningBlock = Schema.Struct({
+  threadId: ThreadId,
+  blockedAt: IsoDateTime,
+  forgottenCount: NonNegativeInt,
+});
+export type ThreadLearningBlock = typeof ThreadLearningBlock.Type;
+
+/** Every item a thread taught, whatever its scope or status, and whether it is blocked now. */
+export const ThreadForgetPreview = Schema.Struct({
+  items: Schema.Array(MemoryItem),
+  block: Schema.NullOr(ThreadLearningBlock),
+});
+export type ThreadForgetPreview = typeof ThreadForgetPreview.Type;
+
+/** The preview's item ids: the delete refuses when the thread's items are no longer exactly these. */
+export const ForgetThreadMemoryInput = Schema.Struct({
+  threadId: ThreadId,
+  itemIds: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(10_000)),
+});
+export type ForgetThreadMemoryInput = typeof ForgetThreadMemoryInput.Type;
+
 export class MemoryRpcError extends Schema.TaggedError<MemoryRpcError>()("MemoryRpcError", {
   reason: Schema.String,
 }) {

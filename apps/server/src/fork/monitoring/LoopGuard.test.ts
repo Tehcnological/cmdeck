@@ -224,6 +224,32 @@ describe("LoopGuard", () => {
   );
 });
 
+it.effect("repeated web searches whose results the provider does not report never pause", () =>
+  Effect.gen(function* () {
+    const h = yield* harness;
+    yield* Ref.set(
+      h.prompts,
+      new Map([["run:search", { scheduledTaskId: TASK, createdBy: "user" }]]),
+    );
+    yield* Effect.gen(function* () {
+      const guard = yield* LoopGuard;
+      for (let i = 0; i < 6; i++) {
+        yield* guard.observe(
+          event("run:search", { type: "web_search", patterns: ["effect docs"] }),
+        );
+      }
+      expect(yield* Ref.get(h.interrupts)).toEqual([]);
+      // Reported results that repeat are still a loop.
+      for (let i = 0; i < 4; i++) {
+        yield* guard.observe(
+          event("run:search", { type: "web_search", patterns: ["effect docs"], results: [] }),
+        );
+      }
+      expect(yield* Ref.get(h.interrupts)).toHaveLength(1);
+    }).pipe(Effect.provide(h.layer));
+  }),
+);
+
 describe("itemEvents", () => {
   const item = (fields: Record<string, unknown>) =>
     ({ id: "item:x", status: "completed", ...fields }) as never;

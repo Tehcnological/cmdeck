@@ -96,10 +96,11 @@ export function itemEvents(item: OrchestrationV2TurnItem): ReadonlyArray<LoopEve
         item.outputOmitted === true ? item.id : (item.output ?? null),
         failed,
       );
+    // Results a provider does not report (Codex web searches) are unknown, like withheld output.
     case "file_search":
-      return toolCall(item.id, "file_search", item.pattern, item.results ?? [], failed);
+      return toolCall(item.id, "file_search", item.pattern, item.results ?? item.id, failed);
     case "web_search":
-      return toolCall(item.id, "web_search", item.patterns, item.results ?? [], failed);
+      return toolCall(item.id, "web_search", item.patterns, item.results ?? item.id, failed);
     case "file_change":
       return toolCall(
         item.id,

@@ -770,7 +770,10 @@ const SPLIT_WS_RPC_PREFIXES = [
   "issueTrackers",
   "provider",
   "orchestration",
-  "cmdeck",
+  "device",
+  "preview",
+  "peerLinks",
+  "workflows",
 ] as const;
 type SplitWsRpc = Extract<
   ServerWsRpc,

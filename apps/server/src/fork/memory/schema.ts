@@ -33,6 +33,12 @@ export const ensureMemorySchema = Effect.fn("ensureMemorySchema")(function* () {
     mode TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`;
+  // Threads whose items a person forgot (WI-4.09): they and their forks save nothing until unblocked.
+  yield* sql`CREATE TABLE IF NOT EXISTS memory_learning_blocks (
+    thread_id TEXT PRIMARY KEY,
+    blocked_at TEXT NOT NULL,
+    forgotten_count INTEGER NOT NULL
+  )`;
   yield* sql`CREATE TABLE IF NOT EXISTS memory_injections (
     run_id TEXT NOT NULL,
     item_id TEXT NOT NULL,

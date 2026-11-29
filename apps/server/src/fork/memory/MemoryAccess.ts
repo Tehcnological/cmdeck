@@ -14,6 +14,8 @@ export interface MemoryThreadContext {
   /** Set for a live bot's own thread; its `bot:<id>` memory is visible nowhere else. */
   readonly botId: string | null;
   readonly mode: ThreadMemoryMode;
+  /** A person forgot what this thread (or a thread it forked from) taught: it saves nothing. */
+  readonly learningBlocked: boolean;
 }
 
 /** A thread whose context could not be read gets no memory at all. */
@@ -23,6 +25,7 @@ export const restrictedContext = (threadId: ThreadId): MemoryThreadContext => ({
   repoKey: null,
   botId: null,
   mode: "temporary",
+  learningBlocked: false,
 });
 
 const scopesOf = (context: MemoryThreadContext): ReadonlyArray<MemoryScope> => [
@@ -35,7 +38,8 @@ const scopesOf = (context: MemoryThreadContext): ReadonlyArray<MemoryScope> => [
 
 /**
  * The one access check every memory reader and writer goes through. Incognito reads but never
- * writes; temporary does neither; a scope outside the thread's own is never touched.
+ * writes; temporary does neither; a blocked thread reads but never writes; a scope outside the
+ * thread's own is never touched.
  */
 export const allows = (
   context: MemoryThreadContext,
@@ -43,7 +47,9 @@ export const allows = (
   scope?: MemoryScope,
 ): boolean => {
   const modeAllows =
-    access === "read" ? context.mode !== "temporary" : context.mode === "persistent";
+    access === "read"
+      ? context.mode !== "temporary"
+      : context.mode === "persistent" && !context.learningBlocked;
   return modeAllows && (scope === undefined || scopesOf(context).includes(scope));
 };
 

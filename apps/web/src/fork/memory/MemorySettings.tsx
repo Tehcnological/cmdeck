@@ -8,6 +8,7 @@ import {
   type MemoryProvenance,
   type MemoryScopeKind,
   type MemoryStatus,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
@@ -61,8 +62,14 @@ import {
 import { LessonsSection } from "./LessonsSection";
 import { SkillProposalsSection } from "./SkillProposalsSection";
 import {
+  ForgetItemThreadButton,
+  ForgetThreadMemoryDialog,
+  LearningBlocksSection,
+} from "./ThreadForgetMemory";
+import {
   applyMemoryEdit,
   editMemory,
+  memoryLearningBlocks,
   memoryList,
   memoryEditPreview,
   memoryRevisions,
@@ -102,6 +109,9 @@ function MemoryEnvironment({ environmentId }: { readonly environmentId: Environm
   );
   const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
+  const blocks = useEnvironmentQuery(
+    enabled ? memoryLearningBlocks({ environmentId, input: {} }) : null,
+  );
   return (
     <>
       <SettingsSection
@@ -130,7 +140,13 @@ function MemoryEnvironment({ environmentId }: { readonly environmentId: Environm
       </SettingsSection>
       {enabled ? (
         <>
-          <MemoryItems environmentId={environmentId} />
+          <MemoryItems environmentId={environmentId} onForgotten={blocks.refresh} />
+          <LearningBlocksSection
+            environmentId={environmentId}
+            blocks={blocks.data ?? []}
+            error={blocks.error}
+            onChanged={blocks.refresh}
+          />
           <LessonsSection environmentId={environmentId} />
           <SkillProposalsSection environmentId={environmentId} />
         </>
@@ -142,7 +158,13 @@ function MemoryEnvironment({ environmentId }: { readonly environmentId: Environm
 type StatusFilter = MemoryStatus | "all";
 type ScopeFilter = MemoryScopeKind | "all";
 
-function MemoryItems({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function MemoryItems({
+  environmentId,
+  onForgotten,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onForgotten: () => void;
+}) {
   const gt = useGT();
   const [status, setStatus] = useState<StatusFilter>("all");
   const [scopeKind, setScopeKind] = useState<ScopeFilter>("all");
@@ -150,6 +172,7 @@ function MemoryItems({ environmentId }: { readonly environmentId: EnvironmentId 
   const [bulk, setBulk] = useState<MemoryBulkOperationType | null>(null);
   const [editing, setEditing] = useState<MemoryItem | null>(null);
   const [history, setHistory] = useState<MemoryItem | null>(null);
+  const [forgetting, setForgetting] = useState<ThreadId | null>(null);
   const query = useEnvironmentQuery(
     memoryList({
       environmentId,
@@ -296,8 +319,10 @@ function MemoryItems({ environmentId }: { readonly environmentId: EnvironmentId 
           {items.map((item) => (
             <MemoryItemRow
               key={item.id}
+              environmentId={environmentId}
               item={item}
               canEdit={canEdit}
+              onForgetThread={setForgetting}
               selected={selectedIds.has(item.id)}
               onToggle={() => setSelectedIds(toggleSelected(selectedIds, item.id))}
               onEdit={() => setEditing(item)}
@@ -329,6 +354,20 @@ function MemoryItems({ environmentId }: { readonly environmentId: EnvironmentId 
           onClose={(saved) => {
             setEditing(null);
             if (saved) refresh();
+          }}
+        />
+      )}
+      {forgetting === null ? null : (
+        <ForgetThreadMemoryDialog
+          environmentId={environmentId}
+          threadId={forgetting}
+          onClose={(changed) => {
+            setForgetting(null);
+            if (changed) {
+              setSelectedIds(new Set());
+              refresh();
+              onForgotten();
+            }
           }}
         />
       )}
@@ -400,8 +439,10 @@ function useProvenanceLabel() {
 }
 
 function MemoryItemRow(props: {
+  readonly environmentId: EnvironmentId;
   readonly item: MemoryItem;
   readonly canEdit: boolean;
+  readonly onForgetThread: (threadId: ThreadId) => void;
   readonly selected: boolean;
   readonly onToggle: () => void;
   readonly onEdit: () => void;
@@ -442,6 +483,18 @@ function MemoryItemRow(props: {
           <span>{scopeLabel(item.scope)}</span>
           <span aria-hidden="true">·</span>
           <span>{provenanceLabel(item.provenance)}</span>
+          {item.originThreadId === null ? null : (
+            <>
+              <span aria-hidden="true">·</span>
+              <ForgetItemThreadButton
+                environmentId={props.environmentId}
+                threadId={item.originThreadId}
+                onClick={() => {
+                  if (item.originThreadId !== null) props.onForgetThread(item.originThreadId);
+                }}
+              />
+            </>
+          )}
           <span aria-hidden="true">·</span>
           <RelativeTime timestamp={item.updatedAt} />
         </div>
