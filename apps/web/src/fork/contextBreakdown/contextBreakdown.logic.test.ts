@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { summarizeContextBreakdown } from "./contextBreakdown.logic";
+import { breakdownRevision, summarizeContextBreakdown } from "./contextBreakdown.logic";
 
 describe("summarizeContextBreakdown", () => {
   it("orders rows like the prompt and totals characters without bytes", () => {
@@ -21,5 +21,15 @@ describe("summarizeContextBreakdown", () => {
 
   it("is empty for a turn CMDeck added nothing to", () => {
     expect(summarizeContextBreakdown([])).toEqual({ rows: [], chars: 0 });
+  });
+});
+
+describe("breakdownRevision", () => {
+  it("changes when a turn starts and when it settles, with or without a usage report", () => {
+    const running = breakdownRevision({ runId: "run-2", status: "running" });
+    expect(breakdownRevision(null)).not.toBe(running);
+    expect(breakdownRevision({ runId: "run-1", status: "completed" })).not.toBe(running);
+    expect(breakdownRevision({ runId: "run-2", status: "completed" })).not.toBe(running);
+    expect(breakdownRevision({ runId: "run-2", status: "running" })).toBe(running);
   });
 });

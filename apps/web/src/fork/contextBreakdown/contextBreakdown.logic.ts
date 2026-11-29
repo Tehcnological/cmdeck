@@ -12,6 +12,16 @@ const ORDER: ReadonlyArray<ContextBreakdownCategory> = [
   "attachments",
 ];
 
+/**
+ * Changes as the thread's latest turn starts and settles. The server rewrites the breakdown at
+ * turn start; provider usage reports are no signal, since some providers send none.
+ */
+export function breakdownRevision(
+  latestRun: { readonly runId: string; readonly status: string } | null,
+): string {
+  return latestRun === null ? "" : `${latestRun.runId}:${latestRun.status}`;
+}
+
 /** Rows in display order, and the characters CMDeck added. Bytes never mix into characters. */
 export function summarizeContextBreakdown(parts: ReadonlyArray<ContextBreakdownPart>): {
   readonly rows: ReadonlyArray<ContextBreakdownPart>;
