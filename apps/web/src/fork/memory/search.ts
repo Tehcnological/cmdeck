@@ -11,4 +11,10 @@ export const items = [
     to: "/settings/memory",
     searchTerms: [msg("remember incognito temporary proposals rules facts revisions")],
   },
+  {
+    id: "memory-forgotten-threads",
+    title: msg("Forgotten threads"),
+    to: "/settings/memory",
+    searchTerms: [msg("forget thread delete memory block learning secret")],
+  },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;

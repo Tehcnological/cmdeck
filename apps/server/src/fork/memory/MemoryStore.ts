@@ -10,7 +10,9 @@ import {
   type ProjectId,
   repositoryGroupingKeyOf,
   stricterMemoryMode,
-  type ThreadId,
+  type ThreadForgetPreview,
+  ThreadId,
+  type ThreadLearningBlock,
   ThreadMemoryMode,
 } from "@t3tools/contracts";
 import { redactSecrets } from "@t3tools/shared/redaction";
@@ -52,11 +54,15 @@ export class MemoryAccessDeniedError extends Schema.TaggedError<MemoryAccessDeni
     access: Schema.Literals(["read", "write"]),
     mode: ThreadMemoryMode,
     scope: Schema.optional(Schema.String),
+    learningBlocked: Schema.optional(Schema.Boolean),
   },
 ) {
   override get message(): string {
     if (this.access === "write" && this.mode !== "persistent") {
       return `This thread's memory is ${this.mode}, so nothing it learns is saved.`;
+    }
+    if (this.access === "write" && this.learningBlocked === true) {
+      return "Memories from this thread were forgotten, so nothing it learns is saved until you allow it again.";
     }
     if (this.access === "read" && this.mode === "temporary") {
       return "This thread's memory is temporary, so it reads no saved memory.";
@@ -223,6 +229,26 @@ export class MemoryStore extends Context.Service<
       readonly runId: string;
       readonly itemIds: ReadonlyArray<string>;
     }) => Effect.Effect<void, MemoryStoreError>;
+    /** The block that stops the thread saving: its own, or the nearest one it forked from. */
+    readonly learningBlock: (
+      threadId: ThreadId,
+    ) => Effect.Effect<ThreadLearningBlock | null, MemoryStoreError>;
+    /** Every item the thread taught, in any scope or status: exactly what `forgetThread` deletes. */
+    readonly previewForgetThread: (
+      threadId: ThreadId,
+    ) => Effect.Effect<ThreadForgetPreview, MemoryStoreError>;
+    /**
+     * Deletes the previewed items with their revisions, injections, search rows and embeddings,
+     * and blocks the thread from saving, in one transaction. Refuses when the thread's items are
+     * no longer exactly `itemIds`. Not reversible; only the block can be undone.
+     */
+    readonly forgetThread: (input: {
+      readonly threadId: ThreadId;
+      readonly itemIds: ReadonlyArray<string>;
+    }) => Effect.Effect<ReadonlyArray<MemoryItem>, MemorySelectionStaleError | MemoryStoreError>;
+    readonly learningBlocks: Effect.Effect<ReadonlyArray<ThreadLearningBlock>, MemoryStoreError>;
+    /** Lets the thread save again. What was forgotten stays deleted. */
+    readonly unblockThread: (threadId: ThreadId) => Effect.Effect<void, MemoryStoreError>;
   }
 >()("t3/fork/memory/MemoryStore") {}
 
@@ -263,7 +289,12 @@ const make = Effect.gen(function* () {
         sql`UPDATE memory_items SET scope = ${after.scope}, kind = ${after.kind},
           content = ${after.content}, provenance = ${after.provenance}, status = ${after.status},
           updated_at = ${after.updatedAt}
-          WHERE id = ${after.id}`.pipe(Effect.andThen(writeRevision(before, after, actor))),
+          WHERE id = ${after.id} RETURNING id`.pipe(
+          // An item forgotten since it was read gets no new revision, which would bring its text back.
+          Effect.flatMap((rows) =>
+            rows.length > 0 ? writeRevision(before, after, actor) : Effect.void,
+          ),
+        ),
       )
       .pipe(Effect.as(after));
 
@@ -312,6 +343,31 @@ const make = Effect.gen(function* () {
 
   const threadMode = (threadId: ThreadId) => resolveMode(threadId, 0);
 
+  const allBlocks = sql<{
+    readonly threadId: string;
+    readonly blockedAt: string;
+    readonly forgottenCount: number;
+  }>`SELECT thread_id AS "threadId", blocked_at AS "blockedAt", forgotten_count AS "forgottenCount"
+    FROM memory_learning_blocks ORDER BY blocked_at DESC`.pipe(
+    Effect.map((rows) =>
+      rows.map((row): ThreadLearningBlock => ({ ...row, threadId: ThreadId.make(row.threadId) })),
+    ),
+  );
+
+  // A fork carries its parent's messages, so a forgotten parent blocks it too.
+  const findBlock = Effect.fn("MemoryStore.findBlock")(function* (threadId: ThreadId) {
+    const blocks = yield* allBlocks;
+    if (blocks.length === 0) return null;
+    let current: ThreadId | null = threadId;
+    for (let depth = 0; current !== null && depth <= LINEAGE_DEPTH_LIMIT; depth += 1) {
+      const id: ThreadId = current;
+      const block = blocks.find((candidate) => candidate.threadId === id);
+      if (block !== undefined) return block;
+      current = (yield* projections.findThread(id))?.lineage.parentThreadId ?? null;
+    }
+    return null;
+  });
+
   const writeMode = Effect.fn("MemoryStore.writeMode")(function* (
     threadId: ThreadId,
     mode: ThreadMemoryMode,
@@ -336,6 +392,7 @@ const make = Effect.gen(function* () {
         repoKey: identity == null ? null : repositoryGroupingKeyOf(identity),
         botId: bot?.id ?? null,
         mode,
+        learningBlocked: (yield* findBlock(thread.id)) !== null,
       } satisfies MemoryAccess.MemoryThreadContext;
     },
     (effect, thread) =>
@@ -360,12 +417,20 @@ const make = Effect.gen(function* () {
   const remember: MemoryStore["Service"]["remember"] = Effect.fn("MemoryStore.remember")(
     function* (input) {
       const { context } = input;
+      const blocked = new MemoryAccessDeniedError({
+        access: "write",
+        mode: context.mode,
+        scope: input.scope,
+        learningBlocked: true,
+      });
       if (!MemoryAccess.allows(context, "write", input.scope)) {
-        return yield* new MemoryAccessDeniedError({
-          access: "write",
-          mode: context.mode,
-          scope: input.scope,
-        });
+        return yield* context.learningBlocked
+          ? blocked
+          : new MemoryAccessDeniedError({
+              access: "write",
+              mode: context.mode,
+              scope: input.scope,
+            });
       }
       // An agent's write is a proposal even in a turn a person started: text it read in that
       // turn (a file, a web page) could otherwise plant a standing rule. A person accepts it.
@@ -391,16 +456,29 @@ const make = Effect.gen(function* () {
         createdAt: at,
         updatedAt: at,
       };
+      // Checked again inside the write: a thread forgotten since its context was read (a lesson
+      // pass waiting on its model) must not save an item the forget did not delete.
       yield* sql
         .withTransaction(
-          sql`INSERT INTO memory_items
-            (id, scope, kind, content, provenance, status, origin_thread_id, created_at, updated_at)
-            VALUES (${item.id}, ${item.scope}, ${item.kind}, ${item.content}, ${item.provenance},
-              ${item.status}, ${item.originThreadId}, ${item.createdAt}, ${item.updatedAt})`.pipe(
-            Effect.andThen(writeRevision(null, item, input.actor)),
-          ),
+          Effect.gen(function* () {
+            // Ancestors too: a fork whose parent was forgotten meanwhile must not save either.
+            const block = yield* findBlock(context.threadId).pipe(
+              failsTo("check the thread's learning block"),
+            );
+            if (block !== null) return yield* blocked;
+            yield* sql`INSERT INTO memory_items
+              (id, scope, kind, content, provenance, status, origin_thread_id, created_at, updated_at)
+              VALUES (${item.id}, ${item.scope}, ${item.kind}, ${item.content}, ${item.provenance},
+                ${item.status}, ${item.originThreadId}, ${item.createdAt}, ${item.updatedAt})`;
+            yield* writeRevision(null, item, input.actor);
+          }),
         )
-        .pipe(failsTo("save the item"));
+        .pipe(
+          Effect.catchTags({
+            SqlError: (cause) =>
+              Effect.fail(new MemoryStoreError({ operation: "save the item", cause })),
+          }),
+        );
       return item;
     },
   );
@@ -744,6 +822,45 @@ const make = Effect.gen(function* () {
     failsTo("read what the thread was given"),
   );
 
+  const itemsTaughtBy = (threadId: ThreadId) =>
+    sql<ItemRow>`${selectItems} WHERE origin_thread_id = ${threadId}
+      ORDER BY created_at ASC, seq ASC`.pipe(Effect.map((rows) => rows.map(toItem)));
+
+  const forgetThread: MemoryStore["Service"]["forgetThread"] = Effect.fn(
+    "MemoryStore.forgetThread",
+  )(function* (input) {
+    // Read, compare and delete in one write, so nothing saved after the preview is deleted unseen.
+    const plan = Effect.gen(function* () {
+      const items = yield* itemsTaughtBy(input.threadId);
+      const current = new Set(items.map((item) => item.id));
+      const expected = new Set(input.itemIds);
+      const stale = [
+        ...items.filter((item) => !expected.has(item.id)).map((item) => item.id),
+        ...[...expected].filter((itemId) => !current.has(itemId)),
+      ];
+      if (stale.length > 0) return yield* new MemorySelectionStaleError({ itemIds: stale });
+      const ids = [...current];
+      if (ids.length > 0) {
+        yield* sql`DELETE FROM memory_revisions WHERE item_id IN ${sql.in(ids)}`;
+        yield* sql`DELETE FROM memory_injections WHERE item_id IN ${sql.in(ids)}`;
+        // Triggers drop the search rows and embeddings with each item.
+        yield* sql`DELETE FROM memory_items WHERE id IN ${sql.in(ids)}`;
+      }
+      const at = yield* now;
+      yield* sql`INSERT INTO memory_learning_blocks (thread_id, blocked_at, forgotten_count)
+        VALUES (${input.threadId}, ${at}, ${ids.length})
+        ON CONFLICT (thread_id) DO UPDATE SET blocked_at = excluded.blocked_at,
+          forgotten_count = memory_learning_blocks.forgotten_count + excluded.forgotten_count`;
+      return items;
+    });
+    return yield* sql.withTransaction(plan).pipe(
+      Effect.catchTags({
+        SqlError: (cause) =>
+          Effect.fail(new MemoryStoreError({ operation: "forget the thread's memory", cause })),
+      }),
+    );
+  });
+
   return MemoryStore.of({
     enabled: settings.getSettings.pipe(
       Effect.map((current) => current.cmdeck.memoryEnabled),
@@ -793,6 +910,18 @@ const make = Effect.gen(function* () {
             VALUES (${input.runId}, ${itemId}, ${input.threadId}, ${at})`;
       }
     }, failsTo("record what was injected")),
+    learningBlock: Effect.fn("MemoryStore.learningBlock")(
+      (threadId) => findBlock(threadId),
+      failsTo("read the thread's learning block"),
+    ),
+    previewForgetThread: Effect.fn("MemoryStore.previewForgetThread")(function* (threadId) {
+      return { items: yield* itemsTaughtBy(threadId), block: yield* findBlock(threadId) };
+    }, failsTo("preview the thread's memory")),
+    forgetThread,
+    learningBlocks: allBlocks.pipe(failsTo("list blocked threads")),
+    unblockThread: Effect.fn("MemoryStore.unblockThread")(function* (threadId) {
+      yield* sql`DELETE FROM memory_learning_blocks WHERE thread_id = ${threadId}`;
+    }, failsTo("unblock the thread")),
   });
 });
 

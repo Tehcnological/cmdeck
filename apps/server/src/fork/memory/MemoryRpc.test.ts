@@ -101,6 +101,47 @@ describe("memory RPCs", () => {
     );
   });
 
+  it.layer(layerMemoryTest({ memoryEnabled: true }))((it) => {
+    it.effect(
+      "a reader previews a thread's memory; forgetting and unblocking need settings write",
+      () =>
+        Effect.gen(function* () {
+          const operator = yield* clientWith([
+            AuthOrchestrationReadScope,
+            AuthOrchestrationOperateScope,
+          ]);
+          const item = yield* operator[CMDECK_WS_METHODS.memoryRemember]({
+            threadId: threads.clone.id,
+            content: "The clone deploys from tags",
+          });
+          const preview = yield* operator[CMDECK_WS_METHODS.memoryPreviewForgetThread]({
+            threadId: threads.clone.id,
+          });
+          expect(preview).toEqual({ items: [item], block: null });
+          const input = { threadId: threads.clone.id, itemIds: [item.id] };
+          for (const refused of [
+            operator[CMDECK_WS_METHODS.memoryForgetThread](input),
+            operator[CMDECK_WS_METHODS.memoryUnblockThread]({ threadId: threads.clone.id }),
+          ]) {
+            expect(yield* refused.pipe(Effect.flip)).toMatchObject({
+              _tag: "EnvironmentAuthorizationError",
+              requiredPermission: AuthSettingsWriteScope,
+            });
+          }
+
+          const editor = yield* clientWith([AuthSettingsWriteScope]);
+          expect(yield* editor[CMDECK_WS_METHODS.memoryForgetThread](input)).toEqual([item]);
+          expect(
+            (yield* operator[CMDECK_WS_METHODS.memoryLearningBlocks]({})).map(
+              ({ threadId }) => threadId,
+            ),
+          ).toEqual([threads.clone.id]);
+          yield* editor[CMDECK_WS_METHODS.memoryUnblockThread]({ threadId: threads.clone.id });
+          expect(yield* operator[CMDECK_WS_METHODS.memoryLearningBlocks]({})).toEqual([]);
+        }).pipe(Effect.scoped),
+    );
+  });
+
   it.layer(layerMemoryTest({ memoryEnabled: false }))((it) => {
     it.effect("refuses every method while memory is off", () =>
       Effect.gen(function* () {

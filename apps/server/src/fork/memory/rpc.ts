@@ -19,6 +19,11 @@ export const handlers = Effect.gen(function* () {
     [CMDECK_WS_METHODS.memoryThreadMode]: (input) => memory.threadMode(input.threadId),
     [CMDECK_WS_METHODS.memorySetThreadMode]: memory.setThreadMode,
     [CMDECK_WS_METHODS.memoryInjections]: (input) => memory.injections(input.threadId),
+    [CMDECK_WS_METHODS.memoryPreviewForgetThread]: (input) =>
+      memory.previewForgetThread(input.threadId),
+    [CMDECK_WS_METHODS.memoryForgetThread]: memory.forgetThread,
+    [CMDECK_WS_METHODS.memoryLearningBlocks]: memory.learningBlocks,
+    [CMDECK_WS_METHODS.memoryUnblockThread]: (input) => memory.unblockThread(input.threadId),
     [CMDECK_WS_METHODS.memoryEmbeddingsStatus]: () =>
       Option.isSome(embeddings)
         ? embeddings.value.status

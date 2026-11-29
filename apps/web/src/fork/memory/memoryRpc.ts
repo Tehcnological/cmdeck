@@ -61,3 +61,26 @@ export const setThreadMemoryMode = createEnvironmentRpcCommand(connectionAtomRun
   label: "environment-data:cmdeck:memory-set-thread-mode",
   tag: CMDECK_WS_METHODS.memorySetThreadMode,
 });
+
+/** Everything a thread taught, and its learning block: read again whenever the forget dialog opens. */
+export const threadForgetPreview = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:memory-preview-forget-thread",
+  tag: CMDECK_WS_METHODS.memoryPreviewForgetThread,
+  staleTimeMs: 0,
+});
+
+export const forgetThreadMemory = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:memory-forget-thread",
+  tag: CMDECK_WS_METHODS.memoryForgetThread,
+});
+
+export const memoryLearningBlocks = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:memory-learning-blocks",
+  tag: CMDECK_WS_METHODS.memoryLearningBlocks,
+  staleTimeMs: 0,
+});
+
+export const unblockThreadLearning = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:memory-unblock-thread",
+  tag: CMDECK_WS_METHODS.memoryUnblockThread,
+});
