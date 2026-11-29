@@ -57,5 +57,6 @@ Auto-post is off unless an entry or a run's input says `"autoPost": true`. Runs 
 
 - The pull request's title, description, diff and check logs are treated as untrusted: they are fenced, cut to size, and mentions that would trigger skills, files or commands are broken before the agent sees them.
 - The review is posted as one comment that lists every finding with its file and line, not as separate line comments.
+- A finding already posted on the pull request is not posted again, even after a force push, from another machine, or after reinstalling. Each posted finding carries a hidden marker made from its file, the text of its line and its title, so it is still recognized when lines move or are reindented. Only comments by the account CMDeck posts as count, and the review reads the pull request's comments once to find them. A review whose findings were all posted before is not posted or asked about. Delete a comment to have its findings posted again.
 - The workflow fetches the head and base branches from `origin` into the project's checkout. It does not check anything out there.
 - Which head was reviewed last is kept per pull request in the workflow store, under `code-review/reviewed/<url>`.
