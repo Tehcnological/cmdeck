@@ -1746,3 +1746,81 @@ it.effect(
       assert.include(look, "Title: Disk 97% full on db-1");
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect(
+  "ops mission control keeps an incident run from version 1 on the counts its looks were given",
+  () =>
+    Effect.gen(function* () {
+      const { directory, turns, boot } = yield* presetServer(OPS_MISSION_CONTROL, () =>
+        Effect.succeed({ output: { summary: "Disk is full on db-1.", remediation: null } }),
+      );
+      const key = "grafana:disk";
+      const at = "2026-11-28T00:00:00.000Z";
+      const record = (titles: ReadonlyArray<string>) => ({
+        key,
+        generation: 1,
+        status: "open",
+        opener: "intake/0",
+        runId: null,
+        asking: null,
+        thread: null,
+        resolvedBySource: false,
+        count: titles.length,
+        firstAt: at,
+        lastAt: at,
+        title: titles[0]!,
+        signals: titles.map((title) => ({ at, title, state: "firing", evidence: title })),
+        resolvedAt: null,
+      });
+      const first = "Disk 91% full on db-1";
+      const steps = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          yield* workflows.storeSet(`ops-mission-control/incident/${key}`, record([first]));
+          // A run started before version 2: replayed, it must keep the step order it journaled.
+          const { runId } = yield* workflows.start(
+            "ops-incident",
+            {
+              key,
+              generation: 1,
+              settings: {
+                project: directory,
+                autonomy: "observe",
+                runtimeMode: "approval-required",
+                interactionMode: "default",
+                model: null,
+              },
+              signal: {
+                source: "grafana",
+                title: first,
+                state: "firing",
+                severity: "",
+                resource: "",
+                url: "",
+                fingerprint: "",
+                evidence: first,
+                at,
+              },
+              previous: null,
+            },
+            { idempotencyKey: "v1", version: 1 },
+          );
+          yield* workflows.waitFor(runId, askedAt("incident-1"));
+          yield* workflows.storeSet(
+            `ops-mission-control/incident/${key}`,
+            record([first, "Disk 97% full on db-1"]),
+          );
+          yield* workflows.answer(runId, "incident-1", { choice: "investigate" });
+          yield* workflows.waitFor(runId, askedAt("incident-2"));
+          yield* workflows.answer(runId, "incident-2", { choice: "investigate" });
+          yield* workflows.waitFor(runId, askedAt("incident-3"));
+          return (yield* workflows.get(runId)).steps.map((step) => step.name);
+        }),
+      );
+      assert.isFalse(steps.some((name) => name.startsWith("latest-")));
+      const look = (name: string) => turns.find((turn) => stepOf(turn) === name)?.prompt ?? "";
+      assert.include(look("look-1"), "No new signals came in since you last looked.");
+      // The signal look-1 never got is still new to look-2.
+      assert.include(look("look-2"), "1 new signal(s) came in since you last looked");
+      assert.include(look("look-2"), "Title: Disk 97% full on db-1");
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

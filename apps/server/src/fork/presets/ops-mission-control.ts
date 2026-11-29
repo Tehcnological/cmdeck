@@ -454,22 +454,25 @@ const closeIncident = (incident) =>
     );
   });
 
-/** One incident: its own run and its own agent thread, from the first signal until it is resolved. */
-const incident = workflow(
-  "ops-incident",
-  {
-    version: 1,
-    payload: Schema.Struct({
-      key: Schema.String,
-      generation: Schema.Number,
-      settings: Settings,
-      signal: Signal,
-      previous: Schema.NullOr(Previous),
-    }),
-    asks: { incident: "Open incident", remediation: "Approve a remediation" },
-    // A cancelled run never reaches its last step: left open, its record would swallow every later signal.
-    onEnd: (payload) => closeIncident(payload),
-  },
+const incidentOptions = (version) => ({
+  version,
+  payload: Schema.Struct({
+    key: Schema.String,
+    generation: Schema.Number,
+    settings: Settings,
+    signal: Signal,
+    previous: Schema.NullOr(Previous),
+  }),
+  asks: { incident: "Open incident", remediation: "Approve a remediation" },
+  // A cancelled run never reaches its last step: left open, its record would swallow every later signal.
+  onEnd: (payload) => closeIncident(payload),
+});
+
+/**
+ * One incident: its own run and its own agent thread, from the first signal until it is resolved.
+ * fresh reads the record again before each look; without it the look gets what the question saw.
+ */
+const incidentRun = (fresh) =>
   Effect.fn(function* (payload, run) {
     const { settings } = payload;
     const name = capText(payload.signal.title, 150).split("\n")[0];
@@ -543,7 +546,7 @@ const incident = workflow(
       } else if (choice === "deny") {
         event = { type: "declined", command: proposal.command, reason: answer.value.reason ?? "" };
       }
-      const latest = yield* step("latest-" + n, { returns: State }, readState(payload));
+      const latest = fresh ? yield* step("latest-" + n, { returns: State }, readState(payload)) : state;
       const next = yield* agent("look-" + n, {
         thread,
         brief: followUpBrief(payload, latest, seen, event),
@@ -560,8 +563,12 @@ const incident = workflow(
     );
     yield* title("Resolved: " + name);
     return { key: payload.key, generation: payload.generation, thread: thread.threadId, signals: closed, resolvedBy, remediations: ran };
-  }),
-);
+  });
+
+// Version 1 runs journaled each look with the question's count; a new read on replay would mark
+// signals seen that their cached look never got. Keep version 1 until no run of it is left.
+workflow("ops-incident", incidentOptions(1), incidentRun(false));
+const incident = workflow("ops-incident", incidentOptions(2), incidentRun(true));
 
 /** Settings for a start: its own fields first, then the owner's config, then the narrow defaults. */
 const settingsOf = (own, config) => ({
