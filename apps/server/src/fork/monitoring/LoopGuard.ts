@@ -21,6 +21,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
@@ -51,6 +53,8 @@ export class LoopGuard extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<LoopPause>, LoopPauseError>;
     /** Clears a thread's pause; `resume` also turns its paused scheduled task back on. */
     readonly clear: (input: LoopPauseClearInput) => Effect.Effect<void, LoopPauseError>;
+    /** Ticks after a pause is recorded or cleared, so every client reads the list again. */
+    readonly changes: Effect.Effect<Stream.Stream<number>, never, Scope.Scope>;
   }
 >()("t3/fork/monitoring/LoopGuard") {}
 
@@ -145,11 +149,10 @@ export const make = Effect.gen(function* () {
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const notifications = yield* Effect.serviceOption(Notifications.Notifications);
   const runs = new Map<string, RunWatch>();
+  const changed = yield* PubSub.unbounded<void>();
+  const changeCount = { value: 0 };
 
-  /** Whether the run's prompt came from automation, read once when the run is first seen. */
-  const watch = Effect.fn("LoopGuard.watch")(function* (threadId: ThreadId, runId: RunId) {
-    const known = runs.get(runId);
-    if (known !== undefined) return known;
+  const promptOf = Effect.fn("LoopGuard.promptOf")(function* (threadId: ThreadId, runId: RunId) {
     const { runs: found } = yield* threads.getThreadRecords(threadId, ["runs"], {
       runIds: [runId],
     });
@@ -158,9 +161,25 @@ export const make = Effect.gen(function* () {
       run === undefined
         ? undefined
         : (yield* threads.getMessagesById(threadId, [run.userMessageId])).get(run.userMessageId);
+    return { run, prompt };
+  });
+
+  /** Whether the run's prompt came from automation, read once when the run is first seen. */
+  const watch = Effect.fn("LoopGuard.watch")(function* (threadId: ThreadId, runId: RunId) {
+    const known = runs.get(runId);
+    if (known !== undefined) return known;
+    const { run, prompt } = yield* promptOf(threadId, runId);
+    // A restart continuation's prompt is the server's: its task is on the run it continues.
+    let scheduledTaskId = prompt?.scheduledTaskId;
+    let source = run?.restartContinuationOfRunId;
+    for (let hops = 0; scheduledTaskId === undefined && source !== undefined && hops < 8; hops++) {
+      const earlier = yield* promptOf(threadId, source);
+      scheduledTaskId = earlier.prompt?.scheduledTaskId;
+      source = earlier.run?.restartContinuationOfRunId;
+    }
     const entry: RunWatch = {
       automated: prompt !== undefined && isAutomated(prompt),
-      scheduledTaskId: prompt?.scheduledTaskId ?? null,
+      scheduledTaskId: scheduledTaskId ?? null,
       paused: false,
       userMessages: new Set(),
       windows: new Map(),
@@ -190,8 +209,10 @@ export const make = Effect.gen(function* () {
     if (stopped.type !== "interrupt_requested") return;
     let pausedTask: string | null = null;
     if (entry.scheduledTaskId !== null) {
+      // Only a task that would run again is paused: a one-time task that already ran could not
+      // be turned back on, so Resume would always fail.
       const [task] = yield* sql<{ readonly enabled: number }>`SELECT enabled FROM scheduled_tasks
-        WHERE task_id = ${entry.scheduledTaskId}`;
+        WHERE task_id = ${entry.scheduledTaskId} AND next_run_at IS NOT NULL`;
       if (task?.enabled === 1) {
         yield* scheduledTasks.setEnabled({
           id: ScheduledTaskId.make(entry.scheduledTaskId),
@@ -212,6 +233,7 @@ export const make = Effect.gen(function* () {
       cleared_at: null,
     })} ON CONFLICT (thread_id, run_id) DO NOTHING`;
     yield* sql`DELETE FROM loop_pauses WHERE cleared_at < ${now - KEPT_MS}`;
+    yield* PubSub.publish(changed, undefined);
     if (Option.isSome(notifications)) {
       yield* notifications.value.alert({
         id: `loop-pause:${runId}`,
@@ -227,6 +249,7 @@ export const make = Effect.gen(function* () {
     threadId: ThreadId,
     runId: RunId,
     item: OrchestrationV2TurnItem,
+    windowKey: string,
   ) {
     const entry = yield* watch(threadId, runId);
     if (item.type === "user_message") {
@@ -240,9 +263,8 @@ export const make = Effect.gen(function* () {
     if (!entry.automated || entry.paused) return;
     const events = itemEvents(item);
     if (events === null) return;
-    const key = item.parentItemId ?? "";
-    const window = entry.windows.get(key) ?? new Map();
-    entry.windows.set(key, window);
+    const window = entry.windows.get(windowKey) ?? new Map();
+    entry.windows.set(windowKey, window);
     window.set(item.id, { ordinal: item.ordinal, events });
     const ordered = [...window.entries()].toSorted(([, a], [, b]) => a.ordinal - b.ordinal);
     for (const [id] of ordered.slice(0, -MAX_EVENTS_TO_SCAN)) window.delete(id);
@@ -252,13 +274,39 @@ export const make = Effect.gen(function* () {
     yield* pause(threadId, runId, entry, verdict);
   });
 
+  /** A provider-native subagent's child thread runs inside its parent thread's active run. */
+  const parentRun = Effect.fn("LoopGuard.parentRun")(function* (childThreadId: ThreadId) {
+    const child = yield* threads.getThreadShell(childThreadId);
+    const parentId =
+      child?.lineage.relationshipToParent === "subagent" ? child.lineage.parentThreadId : null;
+    if (parentId === null || parentId === undefined) return undefined;
+    const parent = yield* threads.getThreadShell(parentId);
+    const runId = parent?.activeRunId;
+    return runId === null || runId === undefined ? undefined : { threadId: parentId, runId };
+  });
+
+  const onChildItem = Effect.fn("LoopGuard.onChildItem")(function* (
+    childThreadId: ThreadId,
+    item: OrchestrationV2TurnItem,
+  ) {
+    if (item.type === "user_message" || itemEvents(item) === null) return;
+    const owner = yield* parentRun(childThreadId);
+    if (owner === undefined) return;
+    yield* onItem(owner.threadId, owner.runId, item, `child:${childThreadId}`);
+  });
+
   const observe: LoopGuard["Service"]["observe"] = (event) => {
     if (event.type === "run.updated" && ENDED_RUN.has(event.payload.status)) {
       runs.delete(event.payload.id);
       return Effect.void;
     }
-    if (event.type !== "turn-item.updated" || event.payload.runId === null) return Effect.void;
-    return onItem(event.threadId, event.payload.runId, event.payload).pipe(
+    if (event.type !== "turn-item.updated") return Effect.void;
+    const item = event.payload;
+    return (
+      item.runId === null
+        ? onChildItem(event.threadId, item)
+        : onItem(event.threadId, item.runId, item, item.parentItemId ?? "")
+    ).pipe(
       Effect.catchCause((cause) =>
         Effect.logWarning("The loop detector could not follow a turn item", { cause }),
       ),
@@ -316,9 +364,16 @@ export const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     yield* sql`UPDATE loop_pauses SET cleared_at = ${now}
       WHERE thread_id = ${threadId} AND cleared_at IS NULL`.pipe(failsTo("clear the pause"));
+    yield* PubSub.publish(changed, undefined);
   });
 
-  return LoopGuard.of({ observe, list, clear });
+  const changes: LoopGuard["Service"]["changes"] = PubSub.subscribe(changed).pipe(
+    Effect.map((subscription) =>
+      Stream.fromSubscription(subscription).pipe(Stream.map(() => ++changeCount.value)),
+    ),
+  );
+
+  return LoopGuard.of({ observe, list, clear, changes });
 });
 
 /** Follows every stored orchestration event from server start. */

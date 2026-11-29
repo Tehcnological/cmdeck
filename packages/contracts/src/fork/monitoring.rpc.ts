@@ -19,6 +19,7 @@ export const methods = {
   heartbeatStatus: "cmdeck.heartbeat.status",
   loopPausesList: "cmdeck.loopPauses.list",
   loopPausesClear: "cmdeck.loopPauses.clear",
+  loopPausesChanges: "cmdeck.loopPauses.changes",
 } as const;
 
 const LoopPauseFailure = Schema.Union([LoopPauseError, EnvironmentAuthorizationError]);
@@ -38,6 +39,12 @@ export const rpcs = [
     payload: LoopPauseClearInput,
     error: LoopPauseFailure,
   }),
+  Rpc.make(methods.loopPausesChanges, {
+    payload: Schema.Struct({}),
+    success: Schema.Number,
+    error: LoopPauseFailure,
+    stream: true,
+  }),
 ] as const;
 
 export const readScopes = {
@@ -48,4 +55,5 @@ export const readScopes = {
 export const scopes = {
   // Resume turns the paused scheduled task back on, which needs what editing the task needs.
   [methods.loopPausesClear]: AuthOrchestrationOperateScope,
+  [methods.loopPausesChanges]: AuthOrchestrationReadScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;

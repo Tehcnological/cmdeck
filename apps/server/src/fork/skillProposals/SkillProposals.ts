@@ -438,13 +438,19 @@ export const make = Effect.gen(function* () {
     const rejectedBefore = DateTime.formatIso(
       DateTime.subtractDuration(yield* DateTime.now, Duration.fromInputUnsafe(ARCHIVE_AFTER)),
     );
-    const inserted = yield* sql<{ readonly id: string }>`INSERT INTO skill_proposals
-      (id, project_id, thread_id, name, description, content, status, created_at)
-      SELECT ${id}, ${thread.projectId}, ${threadId}, ${candidate.name}, ${candidate.description},
-        ${candidate.content}, 'pending', ${at}
-      WHERE NOT EXISTS (SELECT 1 FROM skill_proposals WHERE name = ${candidate.name}
-        AND NOT (status = 'rejected' AND created_at < ${rejectedBefore}))
-      RETURNING id`;
+    const inserted = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        // Checked again inside the write, ancestors too: a forget since the check above wins.
+        if ((yield* memory.learningBlock(threadId)) !== null) return [];
+        return yield* sql<{ readonly id: string }>`INSERT INTO skill_proposals
+          (id, project_id, thread_id, name, description, content, status, created_at)
+          SELECT ${id}, ${thread.projectId}, ${threadId}, ${candidate.name}, ${candidate.description},
+            ${candidate.content}, 'pending', ${at}
+          WHERE NOT EXISTS (SELECT 1 FROM skill_proposals WHERE name = ${candidate.name}
+            AND NOT (status = 'rejected' AND created_at < ${rejectedBefore}))
+          RETURNING id`;
+      }),
+    );
     return inserted.length;
   });
 

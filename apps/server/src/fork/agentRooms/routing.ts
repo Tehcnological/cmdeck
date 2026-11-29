@@ -24,8 +24,8 @@ export interface RouteInput {
   readonly specialists: ReadonlyArray<AgentRoomSpecialist>;
   readonly from: RoomAuthor;
   readonly text: string;
-  /** For a member's reply to a request: who asked. Absent when the turn answered a reply. */
-  readonly inReplyTo?: RoomAuthor;
+  /** For a member's reply to requests: who asked (several when they steered into one run). */
+  readonly inReplyTo?: ReadonlyArray<RoomAuthor>;
 }
 
 export interface Route {
@@ -50,8 +50,8 @@ export const route = (input: RouteInput): Route => {
   );
   if (named.length > 0) return { to: named, returned: false };
   if (input.from === "user") return { to: [AGENT_ROOM_ORCHESTRATOR_NAME], returned: false };
-  const asker = input.inReplyTo;
-  return asker !== undefined && asker !== "user" && asker !== input.from && members.has(asker)
-    ? { to: [asker], returned: true }
-    : { to: [], returned: false };
+  const askers = [...new Set(input.inReplyTo ?? [])].filter(
+    (asker) => asker !== "user" && asker !== input.from && members.has(asker),
+  );
+  return askers.length > 0 ? { to: askers, returned: true } : { to: [], returned: false };
 };

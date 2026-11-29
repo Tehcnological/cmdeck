@@ -2,9 +2,10 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import { CMDECK_WS_METHODS } from "@t3tools/contracts";
+import { CMDECK_WS_METHODS, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 
 export const memoryList = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:memory-list",
@@ -68,6 +69,12 @@ export const threadForgetPreview = createEnvironmentRpcQueryAtomFamily(connectio
   tag: CMDECK_WS_METHODS.memoryPreviewForgetThread,
   staleTimeMs: 0,
 });
+
+/** After a forget, both the thread's taught list and the memory its turns were given changed. */
+export function refreshForgottenThread(environmentId: EnvironmentId, threadId: ThreadId) {
+  appAtomRegistry.refresh(threadForgetPreview({ environmentId, input: { threadId } }));
+  appAtomRegistry.refresh(threadMemoryInjections({ environmentId, input: { threadId } }));
+}
 
 export const forgetThreadMemory = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:memory-forget-thread",

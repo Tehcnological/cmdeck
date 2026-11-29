@@ -6,6 +6,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 
 import { Heartbeat } from "./Heartbeat.ts";
 import { LoopGuard } from "./LoopGuard.ts";
@@ -24,5 +25,7 @@ export const handlers = Effect.gen(function* () {
     [CMDECK_WS_METHODS.loopPausesList]: () => (Option.isSome(guard) ? guard.value.list : noGuard),
     [CMDECK_WS_METHODS.loopPausesClear]: (input) =>
       Option.isSome(guard) ? guard.value.clear(input) : noGuard,
+    [CMDECK_WS_METHODS.loopPausesChanges]: () =>
+      Option.isSome(guard) ? Stream.unwrap(guard.value.changes) : Stream.empty,
   } satisfies ForkRpcModuleHandlers<"monitoring">;
 });

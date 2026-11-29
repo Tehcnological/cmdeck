@@ -542,6 +542,10 @@ interface CodeReviewLib {
     writer: string,
   ) => { instanceId: string; model: string } | undefined;
   readonly fingerprintOf: (finding: Finding, anchor: string) => string;
+  readonly fingerprintsFor: (
+    findings: ReadonlyArray<Finding>,
+    linesOf: (path: string) => ReadonlyArray<string>,
+  ) => ReadonlyArray<string>;
   readonly postedFingerprints: (
     comments: ReadonlyArray<{ author: string | null; body: string }>,
     viewer: string | null,
@@ -575,7 +579,7 @@ const codeReviewLib = Effect.fnUntraced(function* () {
   const file = path.join(directory, "lib.mjs");
   yield* fileSystem.writeFileString(
     file,
-    `${CODE_REVIEW_LIB}\nexport { riskOf, fileSignals, pickReviewer, fingerprintOf, postedFingerprints, freshFindings, formatReview };\n`,
+    `${CODE_REVIEW_LIB}\nexport { riskOf, fileSignals, pickReviewer, fingerprintOf, fingerprintsFor, postedFingerprints, freshFindings, formatReview };\n`,
   );
   return yield* Effect.promise(
     () => import(NodeURL.pathToFileURL(file).href) as Promise<CodeReviewLib>,
@@ -660,6 +664,41 @@ it.effect("the code review picks a reviewer from another provider than the write
     // Only the writer's provider is listed: better a review than none.
     assert.deepStrictEqual(pickReviewer([claude], "Made with Claude Code"), claude);
     assert.equal(pickReviewer([], "anything"), undefined);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("identical code in two places of one file keeps two findings", () =>
+  Effect.gen(function* () {
+    const { fingerprintOf, fingerprintsFor, freshFindings } = yield* codeReviewLib();
+    const block = (name: string) => [`function ${name}(user) {`, "  return user.name;", "}", ""];
+    const file = [...block("first"), ...block("second")];
+    const finding = (line: number): Finding => ({
+      path: "src/user.ts",
+      line,
+      severity: "must-fix",
+      title: "Handle missing user",
+      detail: "user may be undefined.",
+    });
+    const fingerprints = fingerprintsFor([finding(2), finding(6)], () => file);
+    assert.notEqual(fingerprints[0], fingerprints[1]);
+    assert.equal(freshFindings([finding(2), finding(6)], fingerprints, []).fresh.length, 2);
+    // An old comment on the first hides only the first.
+    assert.deepStrictEqual(
+      freshFindings([finding(2), finding(6)], fingerprints, [fingerprints[0]!]).fresh.map(
+        (fresh) => fresh.line,
+      ),
+      [6],
+    );
+    // Lines added above both: the same findings, and a line not repeated keeps its old anchor.
+    const moved = ["// new header", "", ...file];
+    assert.deepStrictEqual(
+      fingerprintsFor([finding(4), finding(8)], () => moved),
+      fingerprints,
+    );
+    assert.equal(
+      fingerprintsFor([{ ...finding(1), title: "x" }], () => file)[0],
+      fingerprintOf({ ...finding(1), title: "x" }, "function first(user) {"),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

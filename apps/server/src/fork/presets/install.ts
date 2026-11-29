@@ -215,8 +215,8 @@ export const makeWorkflowPresets = (
       }),
     );
     // Not approved ahead as an install is: a refused save would leave the old bytes unapproved.
-    // The save approves what it writes.
-    const result = yield* definitions.save(preset.name, preset.source);
+    // The save approves what it writes, and only over the reviewed text it was backed up from.
+    const result = yield* definitions.save(preset.name, preset.source, installed.source);
     if (!result.changed) {
       yield* Effect.ignore(fileSystem.remove(backup));
       return yield* fail(

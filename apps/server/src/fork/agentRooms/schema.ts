@@ -32,12 +32,16 @@ export const ensureAgentRoomsSchema = Effect.fn("ensureAgentRoomsSchema")(functi
   )`;
   yield* sql`CREATE INDEX IF NOT EXISTS idx_agent_room_messages_room
     ON agent_room_messages(room_thread_id, id)`;
-  yield* sql`CREATE TABLE IF NOT EXISTS agent_room_forwards (
+  // One row per room and asker: rooms sharing a steered run each get the reply. Replaces
+  // `agent_room_forwards`, whose (thread_id, run_id) key kept only the first room.
+  yield* sql`DROP TABLE IF EXISTS agent_room_forwards`;
+  yield* sql`CREATE TABLE IF NOT EXISTS agent_room_run_forwards (
     thread_id TEXT NOT NULL,
     run_id TEXT NOT NULL,
     room_thread_id TEXT NOT NULL,
     requester TEXT,
-    created_at INTEGER NOT NULL,
-    PRIMARY KEY (thread_id, run_id)
+    created_at INTEGER NOT NULL
   )`;
+  yield* sql`CREATE INDEX IF NOT EXISTS idx_agent_room_run_forwards_run
+    ON agent_room_run_forwards(thread_id, run_id)`;
 });

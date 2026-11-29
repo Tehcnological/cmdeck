@@ -125,6 +125,30 @@ describe("SkillProposals", () => {
     );
   });
 
+  it.effect("a forget landing after the last eligibility check still blocks the proposal", () => {
+    const world = makeWorld();
+    return withWorld(world, () =>
+      Effect.gen(function* () {
+        const memory = yield* MemoryStore;
+        const skills = yield* SkillProposals.SkillProposals;
+        yield* skills.setProject({ projectId: project, source: "local" });
+        // A stored mode, so the only lookup after the model call is the one right before the write.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO thread_memory_mode (thread_id, mode, updated_at)
+          VALUES (${thread.id}, 'persistent', '2026-11-28T09:00:00.000Z')`;
+        world.state.during = Effect.sync(() => {
+          world.state.afterFind = memory
+            .forgetThread({ threadId: thread.id, itemIds: [] })
+            .pipe(Effect.orDie, Effect.asVoid);
+        });
+        expect(yield* skills.propose(thread.id)).toBe(0);
+        expect(world.state.prompts).toHaveLength(1);
+        expect(yield* pendingIds).toEqual([]);
+        expect((yield* memory.learningBlocks).map((block) => block.threadId)).toEqual([thread.id]);
+      }),
+    );
+  });
+
   it.effect("a candidate that downloads and runs code is dropped", () => {
     const world = makeWorld();
     return withWorld(world, () =>

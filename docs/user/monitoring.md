@@ -26,7 +26,7 @@ CMDeck stops an automated run that is going in circles, so an overnight task or 
 - alternates between the same two calls and results 3 times over, or
 - has its context compacted 3 times in a row.
 
-The run is interrupted, not the session. The thread shows **Paused: looping** above the composer with the reason, you get a notification, and a scheduled task that started the run is paused too, so it does not loop again on its next run. **Resume** turns that task back on; **Dismiss** clears the notice and leaves the task paused. Only the pattern and the count are kept, never what the tools returned. The detection uses no model.
+The run is interrupted, not the session. The thread shows **Paused: looping** above the composer with the reason, you get a notification, and a scheduled task that started the run is paused too, so it does not loop again on its next run (a one-time task that already ran has no next run and stays as it is). Runs a restart continued and a run's subagents are watched as part of the run that started them. **Resume** turns that task back on; **Dismiss** clears the notice and leaves the task paused. Only the pattern and the count are kept, never what the tools returned. The detection uses no model.
 
 ## Health monitoring
 

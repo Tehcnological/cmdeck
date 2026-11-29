@@ -24,6 +24,7 @@ export const methods = {
   agentRoomUnbind: "cmdeck.agentRooms.unbind",
   agentRoomClose: "cmdeck.agentRooms.close",
   agentRoomPost: "cmdeck.agentRooms.post",
+  agentRoomChanges: "cmdeck.agentRooms.changes",
 } as const;
 
 const AgentRoomRpcError = Schema.Union([AgentRoomError, EnvironmentAuthorizationError]);
@@ -43,6 +44,12 @@ export const rpcs = [
     success: AgentRoomPostResult,
     error: AgentRoomRpcError,
   }),
+  Rpc.make(methods.agentRoomChanges, {
+    payload: AgentRoomThreadInput,
+    success: Schema.Number,
+    error: AgentRoomRpcError,
+    stream: true,
+  }),
 ] as const;
 
 export const readScopes = {
@@ -56,4 +63,5 @@ export const scopes = {
   [methods.agentRoomUnbind]: AuthOrchestrationOperateScope,
   [methods.agentRoomClose]: AuthOrchestrationOperateScope,
   [methods.agentRoomPost]: AuthOrchestrationOperateScope,
+  [methods.agentRoomChanges]: AuthOrchestrationReadScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;

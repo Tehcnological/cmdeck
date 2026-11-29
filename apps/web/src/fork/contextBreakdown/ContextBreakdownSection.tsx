@@ -1,4 +1,4 @@
-import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ContextBreakdownCategory, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react";
 import { useEffect, type ReactNode } from "react";
@@ -6,8 +6,9 @@ import { useEffect, type ReactNode } from "react";
 import { ThreadDetailsSection } from "../../components/chat/ThreadDetailsSection";
 import { formatBytes } from "../../lib/formatBytes";
 import { cn } from "../../lib/utils";
+import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
-import { summarizeContextBreakdown } from "./contextBreakdown.logic";
+import { breakdownRevision, summarizeContextBreakdown } from "./contextBreakdown.logic";
 import { threadContextBreakdown } from "./contextBreakdownRpc";
 
 const LABEL: Record<ContextBreakdownCategory, string> = {
@@ -25,13 +26,15 @@ interface ContextBreakdownProps {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly draftId?: string | undefined;
-  readonly usage: { readonly contextWindow: ContextWindowSnapshot | null };
 }
 
 /** What CMDeck added to the thread's last turn, as measured. The provider's share is never guessed. */
 export function ContextBreakdownSection(props: ContextBreakdownProps) {
-  // A new usage report means a new turn started, so the remount reads the server again.
-  return props.draftId ? null : <Breakdown key={props.usage.contextWindow?.updatedAt} {...props} />;
+  const shell = useQuietThreadShell(scopeThreadRef(props.environmentId, props.threadId));
+  // Remounts, so reads the server again, as each turn starts and settles.
+  return props.draftId ? null : (
+    <Breakdown key={breakdownRevision(shell?.latestRun ?? null)} {...props} />
+  );
 }
 
 function Breakdown({ environmentId, threadId }: ContextBreakdownProps) {
