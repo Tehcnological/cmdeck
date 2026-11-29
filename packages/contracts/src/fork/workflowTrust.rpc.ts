@@ -10,6 +10,10 @@ import { WorkflowDefinitionChangeResult } from "../workflow.ts";
 import type { ForkRpcScopes } from "./rpc.ts";
 import {
   WorkflowPresetInstallInput,
+  WorkflowPresetStatusInput,
+  WorkflowPresetStatusResult,
+  WorkflowPresetUpdateInput,
+  WorkflowPresetUpdateResult,
   WorkflowTrustApproveInput,
   WorkflowTrustError,
   WorkflowTrustPendingResult,
@@ -19,6 +23,8 @@ export const methods = {
   workflowTrustPending: "cmdeck.workflowTrust.pending",
   workflowTrustApprove: "cmdeck.workflowTrust.approve",
   workflowPresetInstall: "cmdeck.workflowPreset.install",
+  workflowPresetStatus: "cmdeck.workflowPreset.status",
+  workflowPresetUpdate: "cmdeck.workflowPreset.update",
 } as const;
 
 export const rpcs = [
@@ -37,9 +43,22 @@ export const rpcs = [
     success: WorkflowDefinitionChangeResult,
     error: Schema.Union([WorkflowTrustError, EnvironmentAuthorizationError]),
   }),
+  Rpc.make(methods.workflowPresetStatus, {
+    payload: WorkflowPresetStatusInput,
+    success: WorkflowPresetStatusResult,
+    error: Schema.Union([WorkflowTrustError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(methods.workflowPresetUpdate, {
+    payload: WorkflowPresetUpdateInput,
+    success: WorkflowPresetUpdateResult,
+    error: Schema.Union([WorkflowTrustError, EnvironmentAuthorizationError]),
+  }),
 ] as const;
 
-export const readScopes = {} as const;
+export const readScopes = {
+  // A review returns the installed file's text in its diff.
+  [methods.workflowPresetStatus]: AuthFilesystemReadScope,
+} as const;
 
 export const scopes = {
   // Returns each file's source, as reading a definition does.
@@ -47,4 +66,5 @@ export const scopes = {
   // Approving or installing a file lets the server run it, as saving one in the editor does.
   [methods.workflowTrustApprove]: AuthTerminalOperateScope,
   [methods.workflowPresetInstall]: AuthTerminalOperateScope,
+  [methods.workflowPresetUpdate]: AuthTerminalOperateScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;

@@ -14,7 +14,10 @@ import { useWorkflowEnvironmentIds } from "../components/workflows/useWorkflowEn
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useAtomCommand } from "../state/use-atom-command";
 import { usePrimaryEnvironmentId } from "../state/environments";
+import { useEnvironmentQuery } from "../state/query";
 import { workflowEnvironmentFor } from "./commands.logic";
+import { presetStatus } from "./presetUpdates";
+import { offeredUpdates } from "./presetUpdates.logic";
 
 const installPreset = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:workflow-preset-install",
@@ -33,7 +36,11 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
   );
   const canInstall = useAtomValue(installPreset.permissionAtom(environmentId));
   const install = useAtomCommand(installPreset, { reportFailure: false });
+  const status = useEnvironmentQuery(
+    environmentId === null || !canInstall ? null : presetStatus({ environmentId, input: {} }),
+  );
   if (environmentId === null || !canInstall) return [];
+  const updates = new Set(offeredUpdates(status.data?.presets ?? []).map((preset) => preset.id));
   const presetRow = (
     target: EnvironmentId,
     preset: {
@@ -43,31 +50,44 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       readonly icon: typeof ListChecksIcon;
       readonly searchTerms: ReadonlyArray<string>;
     },
-  ): CommandPaletteActionItem => ({
-    kind: "action",
-    value: `action:cmdeck:${preset.id}`,
-    searchTerms: [...preset.searchTerms, "workflow", "preset"],
-    title: preset.title,
-    icon: createElement(preset.icon, { className: ITEM_ICON_CLASS }),
-    run: async () => {
-      const result = await install({ environmentId: target, input: { id: preset.id } });
-      if (result._tag === "Failure") {
-        const error = Cause.squash(result.cause);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: preset.failure,
-            description: error instanceof Error ? error.message : String(error),
-          }),
-        );
-        return;
-      }
-      await navigate({
-        to: "/workflows",
-        search: { env: target, file: `${preset.id}.ts` },
-      });
-    },
-  });
+  ): CommandPaletteActionItem =>
+    updates.has(preset.id)
+      ? {
+          // The workflows page shows the diff and asks before anything is replaced.
+          kind: "action",
+          value: `action:cmdeck:${preset.id}:update`,
+          searchTerms: [...preset.searchTerms, "workflow", "preset", "update"],
+          title: gt("Review the update to {name}", { name: `${preset.id}.ts` }),
+          icon: createElement(preset.icon, { className: ITEM_ICON_CLASS }),
+          run: async () => {
+            await navigate({ to: "/workflows", search: { env: target } });
+          },
+        }
+      : {
+          kind: "action",
+          value: `action:cmdeck:${preset.id}`,
+          searchTerms: [...preset.searchTerms, "workflow", "preset"],
+          title: preset.title,
+          icon: createElement(preset.icon, { className: ITEM_ICON_CLASS }),
+          run: async () => {
+            const result = await install({ environmentId: target, input: { id: preset.id } });
+            if (result._tag === "Failure") {
+              const error = Cause.squash(result.cause);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: preset.failure,
+                  description: error instanceof Error ? error.message : String(error),
+                }),
+              );
+              return;
+            }
+            await navigate({
+              to: "/workflows",
+              search: { env: target, file: `${preset.id}.ts` },
+            });
+          },
+        };
   return [
     presetRow(environmentId, {
       id: "task-runner",
