@@ -3,11 +3,11 @@
 The Auto-Improvement is a ready-made [workflow](./workflows.md) that tries to improve a number your project prints, such as a benchmark's time or a bundle's size, and keeps only changes that really help:
 
 1. You get a question under **Needs you** with every command it will run. Nothing runs until you choose **approve**.
-2. It runs your metric command several times on the unmodified code, in a checkout of its own, to measure how much the number varies by itself. That spread is the noise band: twice the standard deviation of those runs, or the floor you set if that is larger.
+2. It runs your metric command several times on the unmodified code, in a fresh worktree prepared like each iteration's (your project's setup script runs there too, in **Full access**), to measure how much the number varies by itself. That spread is the noise band: twice the standard deviation of those runs, or the floor you set if that is larger.
 3. Each iteration starts a new agent thread in a fresh worktree of the best code so far, with one goal: make one focused change that improves the number.
-4. The workflow checks the change itself, never by the agent's word. A change to any file outside the paths you allowed fails the iteration. Then your test command must pass, and the metric's median must beat the best so far by more than the noise band. A change that passes is committed and becomes the base of the next iteration. Anything else is discarded and its worktree removed.
+4. The workflow checks the change itself, never by the agent's word. A change to any file outside the paths you allowed fails the iteration. Then your test command must pass, and the metric's median must beat the best so far by more than the noise band. If the test or metric command changed any file, the change is discarded, so what gets committed is exactly what was measured. A change that passes is committed and becomes the base of the next iteration. Anything else is discarded and its worktree removed.
 5. It stops after the maximum number of iterations or when the time budget runs out, whichever comes first.
-6. When a change was kept, you get a second question with the draft pull request exactly as it would be opened, results table included. Choose **open** and an agent pushes the branch and opens it as a draft. Choose **discard** and nothing leaves your machine.
+6. When a change was kept, you get a second question with the draft pull request exactly as it would be opened, results table included. Choose **open** and an agent pushes the branch and opens it as a draft, against the branch `baseRef` names (the current branch by default). Choose **discard** and nothing leaves your machine.
 
 ## Add it
 
