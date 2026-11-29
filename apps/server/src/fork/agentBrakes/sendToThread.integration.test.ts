@@ -2,13 +2,18 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  type CommandId,
   EnvironmentId,
+  NodeId,
+  OrchestratorMcpFailure,
   type OrchestrationV2ThreadShell,
+  ProviderInstanceId,
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { McpInvocationScope } from "../../mcp/McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
@@ -24,6 +29,7 @@ import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as AgentDiscipline from "../agentDiscipline/AgentDiscipline.ts";
 import * as MemoryStore from "../memory/MemoryStore.ts";
 import * as AgentBrakes from "./AgentBrakes.ts";
 
@@ -39,15 +45,50 @@ const client: McpInvocationScope = {
 
 const idle = liveThreadShell(ThreadId.make("thread:idle"), { activeRunId: null });
 const incognito = liveThreadShell(ThreadId.make("thread:incognito"), { activeRunId: null });
+const parent = liveThreadShell(ThreadId.make("thread:parent"), {
+  runtimeMode: "approval-required",
+});
 
-const layer = (shells: ReadonlyArray<OrchestrationV2ThreadShell>, sends: Array<ThreadId>) => {
+const parentScope: McpInvocationScope = {
+  ...client,
+  thread: {
+    threadId: parent.id,
+    providerSessionId: "session:parent",
+    providerInstanceId: ProviderInstanceId.make("codex"),
+  },
+};
+
+const layer = (
+  shells: ReadonlyArray<OrchestrationV2ThreadShell>,
+  sends: Array<ThreadId>,
+  options: {
+    readonly budgetRefusal?: string;
+    readonly delegated?: Array<string | undefined>;
+    readonly receipts?: Set<CommandId>;
+  } = {},
+) => {
+  const receipts = options.receipts ?? new Set<CommandId>();
   const threads = Layer.mock(ThreadManagementService.ThreadManagementService)({
     getThreadShell: (threadId) =>
       Effect.succeed(shells.find((shell) => shell.id === threadId) ?? null),
     getProjectThreadRecords: (input) =>
       Effect.succeed(idleThreadProjection(shells.find((shell) => shell.id === input.threadId)!)),
+    getThreadRecords: (threadId) =>
+      Effect.succeed({
+        ...idleThreadProjection(shells.find((shell) => shell.id === threadId)!),
+        runs: [
+          {
+            id: RunId.make("run:parent"),
+            status: "running",
+            rootNodeId: NodeId.make("node:parent"),
+            providerInstanceId: ProviderInstanceId.make("codex"),
+          },
+        ],
+      } as never),
+    hasReceipt: (commandId) => Effect.succeed(receipts.has(commandId)),
     sendToThread: (input) => {
       sends.push(input.threadId);
+      receipts.add(input.commandId);
       return Effect.succeed({
         run: { id: RunId.make(`run:${sends.length}`), status: "running" },
         delivery: "started",
@@ -59,13 +100,28 @@ const layer = (shells: ReadonlyArray<OrchestrationV2ThreadShell>, sends: Array<T
     NodeCrypto.layer,
     threads,
     ServerSettings.layerTest({ cmdeck: { agentBrakes: { wakeCooldownSeconds: 300 } } }),
-    Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+    Layer.mock(ProviderRegistry.ProviderRegistry)({
+      getProviders: Effect.succeed([]),
+      refreshInstance: () => Effect.succeed([]),
+    }),
     Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
       list: () => Effect.succeed([]),
     }),
     Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
     Layer.mock(SecretRequests.SecretRequests)({}),
-    Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+    Layer.mock(RemoteDelegation.RemoteDelegation)({
+      // Stops before the task is read back: reaching here means the delegation was let through.
+      delegate: (_scope, input) => {
+        options.delegated?.push(input.clientRequestId);
+        return Effect.fail(
+          new OrchestratorMcpFailure({ code: "orchestration_error", message: "delegated" }),
+        );
+      },
+    }),
+    Layer.mock(AgentDiscipline.AgentDiscipline)({
+      delegationRefusal: () => Effect.succeed(options.budgetRefusal),
+      claudeHooks: () => ({}),
+    }),
     Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
     Layer.mock(GitVcsDriver.GitVcsDriver)({}),
@@ -102,5 +158,60 @@ describe("t3_thread_send through the agent brakes", () => {
       }).pipe(Effect.provide(layer([idle, incognito], sends)));
       assert.deepStrictEqual(sends, [idle.id]);
     }),
+  );
+
+  it.effect("replays an accepted send instead of holding it to the cooldown", () =>
+    Effect.gen(function* () {
+      const sends: Array<ThreadId> = [];
+      yield* Effect.gen(function* () {
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const request = { threadId: idle.id, message: "first", clientRequestId: "send-1" };
+        yield* mcp.sendToThread(client, request);
+        yield* mcp.sendToThread(client, request);
+      }).pipe(Effect.provide(layer([idle], sends)));
+      assert.deepStrictEqual(sends, [idle.id, idle.id]);
+    }),
+  );
+});
+
+describe("delegate_task through the budgets", () => {
+  const remote = { environmentId: EnvironmentId.make("environment:there") };
+
+  it.effect("holds a remote delegation to the parent's subagent budget, except a retry", () =>
+    Effect.gen(function* () {
+      const delegated: Array<string | undefined> = [];
+      const receipts = new Set<CommandId>([
+        RemoteDelegation.remoteDelegateCommandId(client.requestNamespace, "accepted"),
+      ]);
+      yield* Effect.gen(function* () {
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const refused = yield* mcp
+          .delegateTask(parentScope, { task: "look", target: remote, clientRequestId: "new" })
+          .pipe(Effect.flip);
+        assert.equal(refused.code, "capability_denied");
+        assert.equal(refused.message, "cap reached");
+        const retried = yield* mcp
+          .delegateTask(parentScope, { task: "look", target: remote, clientRequestId: "accepted" })
+          .pipe(Effect.flip);
+        assert.equal(retried.message, "delegated");
+      }).pipe(
+        Effect.provide(layer([parent], [], { budgetRefusal: "cap reached", delegated, receipts })),
+      );
+      assert.deepStrictEqual(delegated, ["accepted"]);
+    }),
+  );
+
+  it.effect("charges no spawn for a delegation its own checks reject", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const rejected = yield* mcp
+        .delegateTask(parentScope, { task: "look", runtimeMode: "full-access" })
+        .pipe(Effect.flip);
+      assert.notEqual(rejected.code, "capability_denied");
+      const sql = yield* SqlClient.SqlClient;
+      const charged = yield* sql<{ readonly count: number }>`
+        SELECT count FROM agent_brake_spawns`;
+      assert.deepStrictEqual(charged, []);
+    }).pipe(Effect.provide(layer([parent], []))),
   );
 });

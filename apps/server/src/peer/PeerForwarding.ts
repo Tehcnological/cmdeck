@@ -205,7 +205,12 @@ const make = Effect.gen(function* () {
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
-      hop: yield* AgentBrakes.beforeForwarding(scope, toolName),
+      hop: yield* AgentBrakes.beforeForwarding(
+        scope,
+        toolName,
+        environmentId,
+        args.clientRequestId,
+      ),
       success: success as Schema.Decoder<A>,
     });
   });

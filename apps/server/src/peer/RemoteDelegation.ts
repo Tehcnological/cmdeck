@@ -390,9 +390,7 @@ const make = Effect.gen(function* () {
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
       );
-      const commandId = CommandId.make(
-        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
-      );
+      const commandId = remoteDelegateCommandId(scope.requestNamespace, key);
       const remoteChild: OrchestrationV2RemoteTaskChild = {
         environmentId: target.environmentId,
         threadId: launched.threadId,
@@ -1100,6 +1098,12 @@ const failOnDefect = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.logWarning("A remote task's follower hit a defect", Cause.die(defect)).pipe(
       Effect.andThen(Effect.fail(new Cause.UnknownError(defect, "A follower hit a defect."))),
     ),
+  );
+
+/** The parent's record of a remote task; a receipt for it marks a retry of an accepted delegation. */
+export const remoteDelegateCommandId = (requestNamespace: string, key: string) =>
+  CommandId.make(
+    `command:mcp:${encodeURIComponent(requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
   );
 
 const isTerminal = (status: string) =>

@@ -50,6 +50,8 @@ export interface AdmitInput {
   readonly address?: string;
   /** A retry of work already accepted: nothing is charged or refused again. */
   readonly replay?: boolean;
+  /** A forwarded spawn's request id: the spawn is charged once, so its retries are not charged again. */
+  readonly requestKey?: string;
   /** The refusal for a target the caller may not see, so it reads exactly like a missing one. */
   readonly notFound?: (threadId: ThreadId) => Effect.Effect<never, OrchestratorMcpFailure>;
 }
@@ -166,18 +168,38 @@ const make = Effect.gen(function* () {
     return Math.max(1, Number(last?.woke_at ?? now) + cooldownMs - now);
   });
 
-  /** Charges one spawn in one statement; none is charged past the budget. */
-  const chargeSpawn = Effect.fn("AgentBrakes.chargeSpawn")(function* (budget: number) {
-    const day = utcDay(yield* Clock.currentTimeMillis);
+  /**
+   * Charges one spawn; none is charged past the budget. A request key already charged passes
+   * free, and one refused is forgotten, all in one transaction so concurrent retries cannot slip past.
+   */
+  const chargeSpawn = Effect.fn("AgentBrakes.chargeSpawn")(function* (
+    budget: number,
+    requestKey: string | undefined,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    const day = utcDay(now);
+    if (requestKey !== undefined) {
+      const claimed = yield* sql`
+          INSERT INTO agent_brake_forwarded (request_key, charged_at) VALUES (${requestKey}, ${now})
+          ON CONFLICT (request_key) DO NOTHING
+          RETURNING request_key`;
+      if (claimed.length === 0) return true;
+    }
     const charged = yield* sql<{ readonly count: number }>`
         INSERT INTO agent_brake_spawns (day, count) VALUES (${day}, 1)
         ON CONFLICT (day) DO UPDATE SET count = count + 1 WHERE count < ${budget}
         RETURNING count`;
-    if (charged.length > 0 && Number(charged[0]!.count) === 1) {
-      yield* sql`DELETE FROM agent_brake_spawns WHERE day <> ${day}`;
+    if (charged.length === 0) {
+      if (requestKey !== undefined)
+        yield* sql`DELETE FROM agent_brake_forwarded WHERE request_key = ${requestKey}`;
+      return false;
     }
-    return charged.length > 0;
-  });
+    if (Number(charged[0]!.count) === 1) {
+      yield* sql`DELETE FROM agent_brake_spawns WHERE day <> ${day}`;
+      yield* sql`DELETE FROM agent_brake_forwarded WHERE charged_at < ${now - RETENTION_MS}`;
+    }
+    return true;
+  }, sql.withTransaction);
 
   const admit: AgentBrakes["Service"]["admit"] = Effect.fn("AgentBrakes.admit")(function* (input) {
     const settings = yield* settingsNow;
@@ -294,7 +316,7 @@ const make = Effect.gen(function* () {
     }
 
     if (input.action === "spawn") {
-      const charged = yield* chargeSpawn(settings.dailySpawnBudget).pipe(
+      const charged = yield* chargeSpawn(settings.dailySpawnBudget, input.requestKey).pipe(
         Effect.orElseSucceed(() => true),
       );
       if (!charged) {
@@ -363,6 +385,8 @@ const FORWARDED_ACTIONS: Readonly<Record<string, BrakeAction>> = {
 export const beforeForwarding = Effect.fn("AgentBrakes.beforeForwarding")(function* (
   scope: McpInvocationScope,
   tool: string,
+  environmentId?: string,
+  clientRequestId?: unknown,
 ) {
   const brakes = yield* lookup;
   const sender = senderOf(scope);
@@ -372,6 +396,10 @@ export const beforeForwarding = Effect.fn("AgentBrakes.beforeForwarding")(functi
     action,
     operation: `${tool} (linked environment)`,
     sender,
+    // The other environment replays a retry from its receipt, so this side must not refuse it.
+    ...(typeof clientRequestId === "string"
+      ? { requestKey: `${environmentId}:${tool}:${clientRequestId}` }
+      : {}),
   });
   return hop - 1;
 });
