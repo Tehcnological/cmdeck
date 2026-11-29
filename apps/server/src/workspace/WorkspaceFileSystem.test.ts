@@ -401,6 +401,28 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
       }),
     );
 
+    it.effect.skipIf(!symlinksSupported)(
+      "does not read the secrets key through a symlinked keys folder",
+      () =>
+        Effect.gen(function* () {
+          const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const config = yield* ServerConfig.ServerConfig;
+          const path = yield* Path.Path;
+          const keysTarget = yield* makeTempDir;
+          yield* writeTextFile(keysTarget, "secrets.key", "key\n");
+          yield* fileSystem.symlink(keysTarget, path.join(config.baseDir, "keys"));
+
+          for (const input of [
+            { cwd: keysTarget, relativePath: "secrets.key" },
+            { cwd: keysTarget, relativePath: path.join(config.baseDir, "keys", "secrets.key") },
+          ]) {
+            const error = yield* workspaceFileSystem.readFile(input).pipe(Effect.flip);
+            expect(error).toBeInstanceOf(WorkspacePaths.WorkspacePathOutsideRootError);
+          }
+        }),
+    );
+
     it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
       "rejects a FIFO without blocking on open",
       () =>
