@@ -45,6 +45,23 @@ const harness = Effect.gen(function* () {
   const fake = yield* makeFakeRunner;
   const sent = yield* Ref.make<ReadonlyArray<Sent>>([]);
   const launches = yield* Ref.make(0);
+  /** The status of each thread's latest run; a thread not listed has none. */
+  const statuses = new Map<string, string>();
+  const threads = Layer.mock(ThreadManagementService.ThreadManagementService)({
+    sendToThread: (input) =>
+      Ref.update(sent, (current) => [
+        ...current,
+        { threadId: input.threadId, text: input.text },
+      ]).pipe(Effect.as({} as never)),
+    getThreadShell: (threadId) =>
+      Effect.succeed({
+        id: threadId,
+        projectId: PROJECT,
+        deletedAt: null,
+        archivedAt: null,
+        status: statuses.get(threadId) ?? "idle",
+      } as never),
+  });
   const scheduler = ScheduledTaskService.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -75,28 +92,16 @@ const harness = Effect.gen(function* () {
             ),
           isNonGitProject: () => Effect.succeed(false),
         }),
-        Layer.mock(ThreadManagementService.ThreadManagementService)({
-          sendToThread: (input) =>
-            Ref.update(sent, (current) => [
-              ...current,
-              { threadId: input.threadId, text: input.text },
-            ]).pipe(Effect.as({} as never)),
-          getThreadShell: (threadId) =>
-            Effect.succeed({
-              id: threadId,
-              projectId: PROJECT,
-              deletedAt: null,
-              archivedAt: null,
-            } as never),
-        }),
+        threads,
       ),
     ),
   );
   const layer = EventTriggers.layer.pipe(
     Layer.provideMerge(scheduler.pipe(Layer.provideMerge(layerChecks(fake.runner)))),
     Layer.provideMerge(MilestoneHub.layer),
+    Layer.provide(threads),
   );
-  return { fake, sent, layer };
+  return { fake, sent, statuses, layer };
 });
 
 const decodeInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
@@ -141,6 +146,7 @@ const run = <A, E>(
   body: (
     sent: Ref.Ref<ReadonlyArray<Sent>>,
     fake: Effect.Success<typeof makeFakeRunner>,
+    statuses: Map<string, string>,
   ) => Effect.Effect<
     A,
     E,
@@ -150,8 +156,8 @@ const run = <A, E>(
   >,
 ) =>
   Effect.gen(function* () {
-    const { fake, sent, layer } = yield* harness;
-    return yield* body(sent, fake).pipe(Effect.provide(layer));
+    const { fake, sent, statuses, layer } = yield* harness;
+    return yield* body(sent, fake, statuses).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory));
 
 describe("event triggers", () => {
@@ -260,6 +266,47 @@ describe("event triggers", () => {
         });
         expect(yield* triggers.handle(failedIn("thread:own"))).toEqual([]);
         expect(yield* triggers.handle(failedIn("thread:elsewhere"))).toEqual([bound.id]);
+        yield* triggers.flush(bound.id);
+        expect((yield* Ref.get(sent)).map((entry) => entry.threadId)).toEqual(["thread:own"]);
+      }),
+    ),
+  );
+
+  it.effect("events wait while the task's agent is still at work, then run together", () =>
+    run((sent, _fake, statuses) =>
+      Effect.gen(function* () {
+        const triggers = yield* EventTriggers.EventTriggers;
+        const task = yield* eventTask("Triage");
+        yield* triggers.handle(failedIn("thread:a"));
+        yield* triggers.flush(task.id);
+        const [first] = yield* Ref.get(sent);
+        // Dispatched, so the task reads as succeeded, but its agent is still working.
+        statuses.set(first!.threadId, "running");
+        yield* triggers.handle(failedIn("thread:b"));
+        yield* triggers.handle(failedIn("thread:c"));
+        yield* triggers.flush(task.id);
+        expect(yield* Ref.get(sent)).toHaveLength(1);
+
+        statuses.set(first!.threadId, "completed");
+        yield* triggers.flush(task.id);
+        const runs = yield* Ref.get(sent);
+        expect(runs).toHaveLength(2);
+        expect(runs[1]?.text).toContain("These 2 events started this run");
+      }),
+    ),
+  );
+
+  it.effect("a bound task's prompt does not queue behind its own unfinished turn", () =>
+    run((sent, _fake, statuses) =>
+      Effect.gen(function* () {
+        const triggers = yield* EventTriggers.EventTriggers;
+        const bound = yield* eventTask("Bound", { threadId: "thread:own", threadMode: "continue" });
+        statuses.set("thread:own", "queued");
+        yield* triggers.handle(failedIn("thread:elsewhere"));
+        yield* triggers.flush(bound.id);
+        expect(yield* Ref.get(sent)).toEqual([]);
+
+        statuses.set("thread:own", "completed");
         yield* triggers.flush(bound.id);
         expect((yield* Ref.get(sent)).map((entry) => entry.threadId)).toEqual(["thread:own"]);
       }),

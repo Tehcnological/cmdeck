@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
+import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
 import { CurrentEvents } from "./currentEvents.ts";
 import {
@@ -58,6 +59,7 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const hub = yield* MilestoneHub.MilestoneHub;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
   const scope = yield* Effect.scope;
   const pending = new Map<ScheduledTaskId, Batch>();
 
@@ -125,6 +127,21 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  // A run is recorded as succeeded once dispatched, so follow the agent's latest turn in the
+  // thread the task last ran in: a new thread's own run, or a bound thread's queued prompt.
+  const agentBusy = (threadId: string | null) =>
+    threadId === null
+      ? Effect.succeed(false)
+      : threads.getThreadShell(ThreadId.make(threadId)).pipe(
+          Effect.map(
+            (shell) =>
+              shell != null &&
+              shell.status !== "idle" &&
+              !ThreadManagementService.isTerminalRunStatus(shell.status),
+          ),
+          Effect.orElseSucceed(() => false),
+        );
+
   const flush: EventTriggers["Service"]["flush"] = Effect.fn("EventTriggers.flush")(
     function* (taskId) {
       const batch = pending.get(taskId);
@@ -134,11 +151,16 @@ const make = Effect.gen(function* () {
         readonly enabled: number;
         readonly last_run_status: string;
         readonly type: string | null;
-      }>`SELECT enabled, last_run_status, json_extract(schedule_json, '$.type') AS type
+        readonly thread_id: string | null;
+      }>`SELECT enabled, last_run_status, json_extract(schedule_json, '$.type') AS type,
+          COALESCE(thread_id, (SELECT thread_id FROM event_trigger_threads WHERE task_id = ${taskId}
+            ORDER BY created_at DESC, rowid DESC LIMIT 1)) AS thread_id
         FROM scheduled_tasks WHERE task_id = ${taskId}`;
       // Paused, deleted or switched to another trigger while it waited: the events lapse.
       if (row === undefined || row.enabled !== 1 || row.type !== "event") return;
-      if (row.last_run_status === "running") return yield* queue(taskId, batch);
+      if (row.last_run_status === "running" || (yield* agentBusy(row.thread_id))) {
+        return yield* queue(taskId, batch);
+      }
       const { threadId } = yield* scheduledTasks
         .runNow({ id: taskId })
         .pipe(Effect.provideService(CurrentEvents, batch));

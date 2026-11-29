@@ -746,6 +746,7 @@ it.effect("event triggers with no event task run nothing when a milestone happen
       Effect.provide(
         EventTriggers.layer.pipe(
           Layer.provideMerge(scheduler),
+          Layer.provide(Layer.mock(ThreadManagementService.ThreadManagementService)({})),
           Layer.provideMerge(MilestoneHub.layer),
           Layer.provideMerge(SqlitePersistence.layerMemory),
         ),
