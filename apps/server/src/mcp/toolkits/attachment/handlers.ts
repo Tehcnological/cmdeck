@@ -7,13 +7,20 @@ import {
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
+import * as AgentBrakes from "../../../fork/agentBrakes/AgentBrakes.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as Upload from "../../../assets/AttachmentUpload.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { isThreadManagementError, threadManagementFailure } from "../../OrchestratorMcpService.ts";
-import { dispatchFailure, newCommandId, readThread, unavailable } from "../../threadAccess.ts";
+import {
+  dispatchFailure,
+  newCommandId,
+  readThread,
+  threadNotFound,
+  unavailable,
+} from "../../threadAccess.ts";
 import { AttachmentToolkit } from "./tools.ts";
 
 export function resolveAttachmentReferences(
@@ -89,12 +96,21 @@ export const layer = McpToolAccess.toLayer(
         (input) => [input.threadId],
         (input) =>
           Effect.gen(function* () {
-            const { caller, projection } = yield* readThread(input.threadId, ["messages"]);
+            const { caller, projection, scope, threads } = yield* readThread(input.threadId, [
+              "messages",
+            ]);
             if (projection.thread.archivedAt !== null)
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",
                 message: "Unarchive the target thread before sending attachments.",
               });
+            const brakes = yield* AgentBrakes.admit({
+              action: "message",
+              operation: "t3_thread_send_attachments",
+              sender: AgentBrakes.senderOf(scope),
+              targets: [projection.thread.id],
+              notFound: (id) => threadNotFound(threads, scope, id, "The thread was not found."),
+            });
             const attachments = yield* resolveAttachmentReferences(
               input.attachments,
               projection.messages.flatMap((message) => message.attachments),
@@ -124,6 +140,11 @@ export const layer = McpToolAccess.toLayer(
                     : dispatchFailure(error),
               ),
             );
+            yield* AgentBrakes.recordRun({
+              threadId: projection.thread.id,
+              runId: result.run.id,
+              hop: brakes.hop,
+            });
             return {
               threadId: projection.thread.id,
               messageId,

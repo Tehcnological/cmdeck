@@ -21,6 +21,7 @@ import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import { assertTargetWithinLimits } from "../../mcp/threadAccess.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import * as AgentBrakes from "../agentBrakes/AgentBrakes.ts";
 import { Bots, type BotActor } from "./Bots.ts";
 
 const shared = {
@@ -213,7 +214,7 @@ export const layer = McpToolAccess.toLayer(
           Effect.flatMap(({ threadId, modes }) =>
             Effect.forEach(modes, (mode) =>
               assertTargetWithinLimits(limits, { id: threadId, ...mode }),
-            ),
+            ).pipe(Effect.as(threadId)),
           ),
         );
     const refused = { refused: "change bots in this environment" };
@@ -280,7 +281,14 @@ export const layer = McpToolAccess.toLayer(
         ({ id, prompt, schedule }, limits) =>
           withBots((service) =>
             Effect.gen(function* () {
-              yield* requireWithinLimits(service, id, limits);
+              const threadId = yield* requireWithinLimits(service, id, limits);
+              // Each run wakes the bot's thread, so scheduling one is addressing it.
+              yield* AgentBrakes.admit({
+                action: "schedule",
+                operation: "bot_schedule",
+                sender: AgentBrakes.senderOf(yield* McpInvocationContext.McpInvocationContext),
+                targets: [threadId],
+              });
               if (prompt.trim() === "") {
                 return yield* new OrchestratorMcpFailure({
                   code: "invalid_request",

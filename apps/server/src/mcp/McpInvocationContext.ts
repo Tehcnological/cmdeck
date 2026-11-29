@@ -54,6 +54,8 @@ export interface McpClientCaller {
   readonly narrowedTo?: ClientModes | undefined;
   /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
+  /** The hop that agent is at (`T3-Agent-Hop`), so the agent brakes count across machines. */
+  readonly agentHop?: number | undefined;
   /** Present for a CLI token. Completes when its grant disappears or can no longer be read. */
   readonly tokenRevoked?: Effect.Effect<void> | undefined;
 }
