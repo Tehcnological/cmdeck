@@ -51,4 +51,5 @@ full text. An answer to a turn that ends while CMDeck is not running is not forw
 ## Close a room
 
 **Close room** removes every specialist, clears the room's messages and stops forwarding. The
-threads themselves stay. Archiving the room thread also stops forwarding.
+threads themselves stay. Archiving or deleting the room thread closes the room the same way, so its
+specialists can dispatch and control threads again.

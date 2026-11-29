@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
@@ -147,6 +148,7 @@ const layer = ForkMcpToolkits.layer(McpHttpServer.toolkitRegistration).pipe(
       observe: () => Effect.void,
       list: Effect.succeed([pausedOn(otherThread), pausedOn(narrowCaller)]),
       clear: (input) => Effect.sync(() => void cleared.push(input)),
+      changes: Effect.succeed(Stream.empty),
     }),
   ),
 );

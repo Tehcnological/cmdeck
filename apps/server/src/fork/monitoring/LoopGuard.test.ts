@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
@@ -20,6 +21,7 @@ import { itemEvents, LoopGuard, make } from "./LoopGuard.ts";
 const PROJECT = ProjectId.make("project:test");
 const THREAD = ThreadId.make("thread:loop");
 const TASK = "task:nightly";
+const CHILD = ThreadId.make("thread:child");
 
 interface Prompt {
   readonly scheduledTaskId?: string;
@@ -32,10 +34,25 @@ const harness = Effect.gen(function* () {
   const alerts = yield* Ref.make<ReadonlyArray<Notifications.AlertInput>>([]);
   const ended = yield* Ref.make(false);
   const threads = Layer.mock(ThreadManagementService.ThreadManagementService)({
-    getThreadShell: () => Effect.succeed({ projectId: PROJECT, title: "Nightly check" } as never),
+    // CHILD is a provider-native subagent of THREAD, whose active run is run:1.
+    getThreadShell: (threadId) =>
+      Effect.succeed({
+        projectId: PROJECT,
+        title: "Nightly check",
+        activeRunId: threadId === THREAD ? "run:1" : null,
+        lineage:
+          threadId === CHILD
+            ? { parentThreadId: THREAD, relationshipToParent: "subagent" }
+            : { parentThreadId: null, relationshipToParent: null },
+      } as never),
     getThreadRecords: (_threadId, _fields, filter) =>
       Effect.succeed({
-        runs: (filter?.runIds ?? []).map((id) => ({ id, userMessageId: `prompt:${id}` })),
+        // `cont:<run>` is a restart continuation of `<run>`.
+        runs: (filter?.runIds ?? []).map((id) => ({
+          id,
+          userMessageId: `prompt:${id}`,
+          ...(id.startsWith("cont:") ? { restartContinuationOfRunId: id.slice(5) } : {}),
+        })),
       } as never),
     getMessagesById: (_threadId, ids) =>
       Ref.get(prompts).pipe(
@@ -104,14 +121,17 @@ const command = (runId: string, input: string, output: string, exitCode = 0) =>
 const steer = (runId: string, createdBy: Prompt["createdBy"]) =>
   event(runId, { type: "user_message", createdBy, inputIntent: "steer" });
 
-const seedTask = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`INSERT INTO scheduled_tasks (task_id, title, prompt, enabled, schedule_json,
+/** An enabled task; `nextRunAt` null is a one-time task that already ran. */
+const seedTaskWith = (nextRunAt: string | null) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`INSERT INTO scheduled_tasks (task_id, title, prompt, enabled, schedule_json,
       project_id, workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode,
-      created_by, creation_source, created_at, updated_at, last_run_status, run_count)
+      created_by, creation_source, created_at, updated_at, last_run_status, run_count, next_run_at)
     VALUES (${TASK}, 'Nightly', 'check', 1, '{}', ${PROJECT}, '{}', '{}', 'full-access', 'default',
-      'user', 'web', '', '', 'never', 0)`;
-});
+      'user', 'web', '', '', 'never', 0, ${nextRunAt})`;
+  });
+const seedTask = seedTaskWith("2026-11-30T02:00:00.000Z");
 
 const taskEnabled = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -162,6 +182,90 @@ describe("LoopGuard", () => {
         const again = yield* guard.clear({ threadId: THREAD, resume: false }).pipe(Effect.flip);
         expect(again.reason).toBe("This thread has no paused loop.");
       }).pipe(Effect.provide(h.layer));
+    }),
+  );
+
+  it.effect(
+    "a one-time task that already ran is not paused, so resume has nothing to fail on",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness;
+        yield* Ref.set(
+          h.prompts,
+          new Map([["run:1", { scheduledTaskId: TASK, createdBy: "user" }]]),
+        );
+        yield* Effect.gen(function* () {
+          yield* seedTaskWith(null);
+          const guard = yield* LoopGuard;
+          for (let i = 0; i < 4; i++) yield* guard.observe(command("run:1", "ls", "same"));
+          expect(yield* Ref.get(h.interrupts)).toHaveLength(1);
+          expect((yield* guard.list)[0]?.scheduledTaskId).toBeNull();
+          expect((yield* Ref.get(h.alerts))[0]?.body).not.toContain("scheduled task");
+          yield* guard.clear({ threadId: THREAD, resume: true });
+          expect(yield* taskEnabled).toBe(1);
+        }).pipe(Effect.provide(h.layer));
+      }),
+  );
+
+  it.effect("a restart continuation of a scheduled run pauses that run's task", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* Ref.set(
+        h.prompts,
+        new Map<string, Prompt>([
+          ["run:1", { scheduledTaskId: TASK, createdBy: "user" }],
+          ["cont:run:1", { createdBy: "agent" }],
+          ["cont:cont:run:1", { createdBy: "agent" }],
+        ]),
+      );
+      yield* Effect.gen(function* () {
+        yield* seedTask;
+        const guard = yield* LoopGuard;
+        for (let i = 0; i < 4; i++) yield* guard.observe(command("cont:cont:run:1", "ls", "same"));
+        expect(yield* taskEnabled).toBe(0);
+        expect((yield* guard.list)[0]?.scheduledTaskId).toBe(TASK);
+      }).pipe(Effect.provide(h.layer));
+    }),
+  );
+
+  it.effect("follows a subagent's child thread as part of its parent's run", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* Ref.set(h.prompts, new Map([["run:1", { scheduledTaskId: TASK, createdBy: "user" }]]));
+      yield* Effect.gen(function* () {
+        yield* seedTask;
+        const guard = yield* LoopGuard;
+        const childCommand = (output: string) =>
+          ({
+            ...command("ignored", "ls", output),
+            threadId: CHILD,
+            payload: { ...(command("ignored", "ls", output).payload as object), runId: null },
+          }) as unknown as OrchestrationV2DomainEvent;
+        // The parent's own calls and the child's are separate windows.
+        for (let i = 0; i < 3; i++) {
+          yield* guard.observe(childCommand("same"));
+          yield* guard.observe(command("run:1", "ls", "same"));
+        }
+        expect(yield* Ref.get(h.interrupts)).toEqual([]);
+        yield* guard.observe(childCommand("same"));
+        expect(yield* Ref.get(h.interrupts)).toHaveLength(1);
+        expect((yield* guard.list)[0]).toMatchObject({ threadId: THREAD, runId: "run:1" });
+        expect(yield* taskEnabled).toBe(0);
+      }).pipe(Effect.provide(h.layer));
+    }),
+  );
+
+  it.effect("tells every client when a pause is recorded or cleared", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* Ref.set(h.prompts, new Map([["run:1", { createdBy: "agent" }]]));
+      yield* Effect.gen(function* () {
+        const guard = yield* LoopGuard;
+        const changes = yield* guard.changes;
+        for (let i = 0; i < 4; i++) yield* guard.observe(command("run:1", "ls", "same"));
+        yield* guard.clear({ threadId: THREAD, resume: false });
+        expect(yield* changes.pipe(Stream.take(2), Stream.runCollect)).toEqual([1, 2]);
+      }).pipe(Effect.provide(h.layer), Effect.scoped);
     }),
   );
 
