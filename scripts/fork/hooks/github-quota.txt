@@ -1,0 +1,8 @@
+# WI-4.10: agents' MCP calls may spend the GitHub quota reserve; workflow reads stay background polls.
+apps/server/src/mcp/McpHttpServer.ts:import \{ asAgentCall \} from "\.\./fork/githubQuota/githubQuota\.ts";
+apps/server/src/mcp/McpHttpServer.ts:McpInvocationContext\.McpInvocationContext, admitted\), +asAgentCall,
+apps/server/src/workflows/WorkflowForge.ts:import \{ asBackgroundRead \} from "\.\./fork/githubQuota/githubQuota\.ts";
+apps/server/src/workflows/WorkflowForge.ts:asBackgroundRead, Effect\.mapError\(failed\("Could not list issues"\)\)
+apps/server/src/workflows/WorkflowForge.ts:asBackgroundRead, Effect\.mapError\(failed\("Could not read the issue"\)\)
+apps/server/src/workflows/WorkflowForge.ts:asBackgroundRead, Effect\.mapError\(failed\("Could not list pull requests"\)\)
+apps/server/src/workflows/WorkflowForge.ts:asBackgroundRead, Effect\.mapError\(failed\("Could not read the pull request"\)\)
