@@ -1,27 +1,117 @@
-import { assert, it } from "@effect/vitest";
-import { IssueTrackerKind, ProjectId } from "@t3tools/contracts";
+import { assert, expect, it } from "@effect/vitest";
+import { NodeHttpServer } from "@effect/platform-node";
+import {
+  EnvironmentId,
+  IssueTrackerKind,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import { Tool, Toolkit } from "effect/ai";
+import { HttpBody, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 
 import * as IssueService from "../../issue/IssueService.ts";
+import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
+import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
+import * as McpSessionRegistry from "../../mcp/McpSessionRegistry.ts";
+import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as WorkflowForge from "../../workflows/WorkflowForge.ts";
-import { asAgentCall, asBackgroundRead } from "./githubQuota.ts";
+import { asAgentCall } from "./githubQuota.ts";
 
-// A fake client in the reserve (499 of 5,000 left), admitting requests the way GitHubQuota does.
-const fakeGitHubRead = Effect.gen(function* () {
-  const interactive = yield* SourceControlRateLimit.Interactive;
-  return interactive || 499 >= 5_000 * 0.1 ? ("sent" as const) : ("held" as const);
-});
-
-it.effect("an agent's tool call spends the reserve that background polls leave alone", () =>
-  Effect.gen(function* () {
-    assert.strictEqual(yield* fakeGitHubRead, "held");
-    assert.strictEqual(yield* asAgentCall(fakeGitHubRead), "sent");
-    assert.strictEqual(yield* asAgentCall(asBackgroundRead(fakeGitHubRead)), "held");
-  }),
+// Through the real MCP HTTP transport: a tool handler runs as an interactive GitHub call, the one
+// the reserve is kept for. Quota arithmetic itself is covered by GitHubQuota.test.ts.
+it.effect("an MCP tool call runs as an interactive call that may spend the reserve", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const token = "providerTokenWithoutDots";
+      const scope: McpInvocationContext.McpInvocationScope = {
+        environmentId: EnvironmentId.make("environment-quota-test"),
+        requestNamespace: "provider-session",
+        thread: {
+          threadId: ThreadId.make("thread-provider"),
+          providerSessionId: "provider-session",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+        },
+        client: undefined,
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 1,
+      };
+      const ProbeToolkit = Toolkit.make(
+        Tool.make("quota_probe", {
+          description: "Reports whether this call counts as interactive.",
+          success: Schema.Struct({ interactive: Schema.Boolean }),
+        }),
+      );
+      const layerServer = McpHttpServer.layerMcpTransport(
+        McpHttpServer.toolkitRegistration(
+          ProbeToolkit,
+          McpToolAccess.toLayer(ProbeToolkit, {
+            quota_probe: McpToolAccess.reads(() =>
+              SourceControlRateLimit.Interactive.pipe(
+                Effect.map((interactive) => ({ interactive })),
+              ),
+            ),
+          }),
+        ),
+      ).pipe(
+        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(
+          Layer.mock(McpSessionRegistry.McpSessionRegistry)({
+            resolve: (presented) =>
+              Effect.succeed(
+                presented === token
+                  ? (scope as McpInvocationContext.McpThreadInvocationScope)
+                  : undefined,
+              ),
+          }),
+        ),
+      );
+      yield* HttpRouter.serve(layerServer, { disableListenLog: true, disableLogger: true }).pipe(
+        Layer.build,
+      );
+      const httpClient = (yield* HttpClient.HttpClient).pipe(
+        HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
+      );
+      const result = yield* httpClient
+        .post("/mcp", {
+          headers: {
+            accept: "application/json, text/event-stream",
+            "mcp-method": "tools/call",
+            "mcp-name": "quota_probe",
+            "mcp-protocol-version": "2026-07-28",
+          },
+          body: HttpBody.text(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/call",
+              params: {
+                name: "quota_probe",
+                arguments: {},
+                _meta: {
+                  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                  "io.modelcontextprotocol/clientCapabilities": {},
+                  "io.modelcontextprotocol/clientInfo": { name: "mcp-test", version: "1.0.0" },
+                },
+              },
+            }),
+            "application/json",
+          ),
+        })
+        .pipe(
+          Effect.flatMap((response) => response.json),
+          Effect.map((body) => (body as { readonly result: Record<string, unknown> }).result),
+        );
+      expect(result).toMatchObject({ structuredContent: { interactive: true } });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect("workflow reads stay background polls in a run an agent started; writes do not", () => {
