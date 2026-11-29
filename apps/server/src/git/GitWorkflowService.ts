@@ -34,6 +34,7 @@ import * as GitManager from "./GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
+import { copyWorktreeIncludesQuietly } from "../fork/worktreeHygiene/worktreeInclude.ts";
 
 export class GitWorkflowService extends Context.Service<
   GitWorkflowService,
@@ -463,6 +464,7 @@ export const make = Effect.gen(function* () {
     createWorktree: Effect.fn("GitWorkflowService.createWorktree")(function (input, options) {
       return ensureGitCommand("GitWorkflowService.createWorktree", input.cwd).pipe(
         Effect.andThen(gitManager.createWorktree(input, options)),
+        Effect.tap((created) => copyWorktreeIncludesQuietly(input.cwd, created.worktree.path)),
       );
     }),
     listLocalBranchNames: Effect.fn("GitWorkflowService.listLocalBranchNames")(function (cwd) {

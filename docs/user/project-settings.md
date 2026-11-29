@@ -33,6 +33,22 @@ Configure worktrees in **Settings → Worktrees** (environment default or projec
 - **Worktree location** (per machine): Set an absolute path (e.g. `D:\worktrees` or `~/worktrees`) to store new worktrees elsewhere. Existing worktrees stay where they are; cleanup covers both folders.
 - **Fast worktree checkout (macOS beta)**: Enable **Settings → Labs → Fast worktree checkout** (Git 2.42+) to clone new worktrees via APFS copy-on-write from a local cache. Falls back to normal checkout for cross-drive paths, sparse checkouts, or Git LFS/filter repos.
 
+### Copy ignored files into new worktrees
+
+A new worktree starts without the ignored files your checkout has, such as `.env`. List the ones to bring along in a `.worktreeinclude` file at the repository root, in `.gitignore` syntax:
+
+```gitignore
+.env
+.env.local
+config/*.local.json
+```
+
+When CMDeck creates a worktree, it copies each file that matches a pattern **and** is ignored by Git from the project checkout. Tracked files are never touched, and nothing is overwritten. Symlinks, anything under `.git`, anything that resolves outside the repository, and files over 10 MB are skipped.
+
+### Archive threads after their pull request merges
+
+Turn on **Settings → Worktrees → Archive merged worktree threads** (off by default). When a worktree thread's linked pull request merges, CMDeck archives the thread if its worktree has no uncommitted or untracked changes, is still on the pull request's branch, and every commit is pushed. Otherwise the thread gets a note saying why it was kept. Archiving is reversible: unarchive the thread to continue. The worktree stays on disk; the **Cleanup** rules below decide when it is removed.
+
 ### Storage cleanup
 
 Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by default; runs on startup, on change, and hourly). Projects can set **Automatic worktree cleanup** to **Inherit**, **Off**, or **Custom**.
