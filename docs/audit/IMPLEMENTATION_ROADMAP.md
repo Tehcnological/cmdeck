@@ -120,12 +120,20 @@ Total: 59 WIs. Approvals A1–A15 were answered on 2026-11-26 ([RESEARCH_LEDGER.
 | WI-3.09 | PWA behind Cloudflare Access                              | PWA and mobile compatibility            | M      | 2.05, 2.15             |
 | WI-3.10 | AWS credential environment scoping                        | Optional AWS                            | S      | 0.05                   |
 | WI-3.11 | Web Push for the PWA (NEW-A09, approved A14)              | PWA and mobile compatibility            | M      | 1.04, 3.09             |
-| WI-4.01 | Agent Channels room thread                                | Autonomous execution                    | M      | 2.02, A13              |
-| WI-4.02 | Microsoft Teams adapter                                   | Optional messaging                      | M      | 3.01, A7               |
+| WI-4.01 | Agent Channels room thread                                | Autonomous execution                    | M      | 2.02, 4.07             |
+| WI-4.02 | Microsoft Teams adapter (parked, A7)                      | Optional messaging                      | M      | 3.01, A7               |
 | WI-4.03 | Local engine manager (M3-09)                              | M3 functionality                        | L      | 1.01                   |
 | WI-4.04 | Element picker for streamed browser tabs                  | Developer tools                         | M      | —                      |
 | WI-4.05 | Honest context breakdown                                  | Small usability                         | M      | 1.07                   |
-| WI-4.06 | Windows Sandbox backend                                   | Security and recovery                   | L      | 2.18, 2.19 go          |
+| WI-4.06 | Windows Sandbox backend (parked, 2.19 no-go)              | Security and recovery                   | L      | 2.18, 2.19 go          |
+| WI-4.07 | Agent-messaging brakes (NEW-A02)                          | Autonomous execution                    | S–M    | —                      |
+| WI-4.08 | Stuck-loop detector (NEW-B03)                             | Autonomous execution                    | S–M    | 2.12                   |
+| WI-4.09 | Forget memory by source thread (NEW-B01)                  | Memory and intelligence                 | S      | 1.07                   |
+| WI-4.10 | GitHub API quota reserve (NEW-A06)                        | Automation and monitoring               | S      | —                      |
+| WI-4.11 | Cross-run review comment dedup (NEW-B04)                  | Developer tools                         | S      | 2.20                   |
+| WI-4.12 | Worktree hygiene (NEW-A05)                                | Developer tools                         | S      | —                      |
+| WI-4.13 | Update installed presets (#111)                           | Small usability                         | M      | —                      |
+| WI-4.14 | Trust boundary for repo config and content (NEW-A01)      | Security and recovery                   | M–L    | —                      |
 
 ---
 
@@ -992,16 +1000,17 @@ Total: 59 WIs. Approvals A1–A15 were answered on 2026-11-26 ([RESEARCH_LEDGER.
 
 ### WI-4.01 Agent Channels room thread
 
-- **Category:** Autonomous execution. **Features:** AGT-09. **Effort:** M. **Depends on:** WI-2.02, **A13**.
+- **Category:** Autonomous execution. **Features:** AGT-09. **Effort:** M. **Depends on:** WI-2.02, WI-4.07
+  (A13: build after Conductor; approved 2026-11-29).
 - **Behaviour:** a room thread whose unmentioned messages go to an orchestrator thread and `@name` messages to
   bound specialist threads; specialists cannot dispatch or control sessions; messages are forwarded with
-  `t3_thread_send`. Brakes and addressing limits are NEW-A02 (pending approval); a hop limit is included as a
-  minimum safety rule.
+  `t3_thread_send`. Every forward goes through the WI-4.07 brakes (hop limit, cooldown, target gate).
 - **Acceptance:** routing table holds; a forwarding loop stops at the hop limit.
 - **Tests:** routing table. **Conflicts:** none.
 
 ### WI-4.02 Microsoft Teams adapter
 
+- **Status:** parked. A7 re-confirmed 2026-11-29: no Teams yet.
 - **Category:** Optional messaging. **Features:** MSG-03. **Effort:** M. **Depends on:** WI-3.01, **A7**.
 - **Behaviour:** Bot Framework inbound webhook on the tunnel hostname with JWT validation, outbound to the
   conversation service URL, card approvals.
@@ -1016,7 +1025,8 @@ Total: 59 WIs. Approvals A1–A15 were answered on 2026-11-26 ([RESEARCH_LEDGER.
   Ollama, llama.cpp, LM Studio, MLX only; `HostProcess` instead of raw spawn; `providers:manage` scope for
   config; RPCs in the fork group. Scope (A9, decided 2026-11-26): a management panel (status, start/stop,
   pull/remove models, logs) plus per-engine install instructions with links. CMDeck never runs an installer or
-  package manager itself.
+  package manager itself. Confirmed 2026-11-29; LM Studio is the engine the user runs, so it is the
+  first-class, real-tested path.
 - **Acceptance:** start/stop/pull for each engine; the started engine auto-registers; manager tests exist (M3
   tested only parsers).
 - **Tests:** manager tests with a fake process runner. **Conflicts:** none after WI-1.01.
@@ -1040,10 +1050,70 @@ Total: 59 WIs. Approvals A1–A15 were answered on 2026-11-26 ([RESEARCH_LEDGER.
 
 ### WI-4.06 Windows Sandbox backend
 
+- **Status:** parked. The WI-2.19 spike was a no-go (decision 2026-11-28, issue #143): Windows users run the
+  container sandbox on Docker Desktop. Revisit if `wsb exec` gains stdio or a one-at-a-time quarantine thread
+  is wanted.
 - **Category:** Security and recovery. **Features:** CMD-10. **Effort:** L. **Depends on:** WI-2.18, WI-2.19 (go).
 - **Behaviour:** a Windows Sandbox implementation behind the same runner interface, within the limits the spike
   measured.
 - **Acceptance:** set by the spike. **Conflicts:** sandbox module.
+
+### Approved proposals (2026-11-29)
+
+Each WI below is the matching [NEW_FEATURE_PROPOSALS.md](NEW_FEATURE_PROPOSALS.md) section; that section is
+the spec. Only the scope decisions are repeated here.
+
+### WI-4.07 Agent-messaging brakes (NEW-A02)
+
+- **Behaviour:** one deny-by-default gate on every agent-to-agent path (thread send, delegation, conductor
+  dispatch, bot wakes, peer-link variants): wake cooldown per sender and target, daily spawn budget, hop limit
+  carried across forwards, refusal of self, incognito/temporary and ambiguous targets, refusals shown as "not
+  found" and audited. Hardens `t3_thread_send`, `delegate_task` and `mcp/delegatedTaskModes.ts`; replaces none.
+- **Acceptance:** a two-agent reply loop stops at the limit; defaults do not change single-agent use or presets.
+- **Tests:** gate decision table, concurrent spawn budget.
+
+### WI-4.08 Stuck-loop detector (NEW-B03)
+
+- **Behaviour:** deterministic detection of repeated action/observation pairs, repeated errors, monologues and
+  alternating loops in autonomous runs (scheduled tasks, bots, monitor loops, presets); pause the run with a
+  "Paused: looping" status and notify. Plugs into the extension point WI-2.12 left.
+- **Tests:** detector cases ported from the OpenHands source.
+
+### WI-4.09 Forget memory by source thread (NEW-B01)
+
+- **Behaviour:** "Forget memories from this thread" in the thread menu and Memory settings: dry-run preview,
+  delete, and stop re-ingestion from that thread.
+- **Tests:** preview equals deletion set; re-ingestion blocked.
+
+### WI-4.10 GitHub API quota reserve (NEW-A06)
+
+- **Behaviour:** PR and CI watchers keep a reserve of the REST and GraphQL budgets for the agents' own `gh`
+  calls; conditional requests; several PRs per GraphQL query where the watcher polls more than one.
+- **Tests:** reserve arithmetic and back-off with a fake client.
+
+### WI-4.11 Cross-run review comment dedup (NEW-B04)
+
+- **Behaviour:** fingerprint each inline review finding (hidden marker) and skip findings already posted on
+  earlier runs of the Code Review preset.
+- **Tests:** fingerprint stability across line shifts; repeat run posts nothing new.
+
+### WI-4.12 Worktree hygiene (NEW-A05)
+
+- **Behaviour:** verify the existing worktree setup stage first; then `.worktreeinclude` copying of ignored files
+  into new worktrees and an opt-in auto-archive of a worktree after its PR merges and the tree is clean.
+  Reclaiming build output is not in scope.
+- **Tests:** include-pattern matching; archive refuses dirty or unpushed trees.
+
+### WI-4.13 Update installed presets (#111)
+
+- **Behaviour:** when an installed preset file differs from the bundled version, offer "Update preset": show the
+  diff, ask first, keep a backup of the replaced file. Never overwrite silently.
+- **Tests:** unmodified, modified and missing install states.
+
+### WI-4.14 Trust boundary for repo config and external content (NEW-A01)
+
+- **Behaviour:** per the proposal (repo config trust, untrusted-content envelopes for web pages, issues and
+  other outside text, skill trust); uses the extension point WI-1.07 left. Scheduled last in Phase 4.
 
 ---
 
@@ -1083,10 +1153,9 @@ Total: 59 WIs. Approvals A1–A15 were answered on 2026-11-26 ([RESEARCH_LEDGER.
 Pending approval, not scheduled: NEW-A01..A13 and NEW-B01..B06 from competitive research (NEW-B02 merged into
 NEW-A01), and NEW-C01..C06 from unselected Kiro features (NEW-C01 "merge a fork back as a note", a variant of the
 existing KCX-05 merge-back; C02 = KCX-17; C03 = KCX-14 bot goals; C04 = KCX-15; C05 = KCX-T06; C06 = KCX-T10;
-KCX-T07 is folded into NEW-B06). See [NEW_FEATURE_PROPOSALS.md](NEW_FEATURE_PROPOSALS.md). Where a
-scheduled WI would host one (NEW-A09 Web Push is now approved as WI-3.11; NEW-A02 brakes in WI-4.01, NEW-B03 stuck detector in
-WI-2.12, NEW-A01 content envelopes (ex NEW-B02) in WI-1.07), the WI leaves a clean extension point and does not
-build it. WI-4.01's hop limit is a minimum safety rule, not NEW-A02.
+KCX-T07 is folded into NEW-B06). See [NEW_FEATURE_PROPOSALS.md](NEW_FEATURE_PROPOSALS.md). Approved and
+scheduled: NEW-A09 as WI-3.11 (2026-11-26); NEW-A02, NEW-B03, NEW-B01, NEW-A06, NEW-B04, NEW-A05 and NEW-A01 as
+WI-4.07 to WI-4.12 and WI-4.14 (2026-11-29). The Consider, Defer and Reject proposals stay unscheduled.
 
 ## Parallelization plan
 
