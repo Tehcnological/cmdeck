@@ -3,7 +3,7 @@
 // commit, medians over seeded runs, no canary, one draft PR after approval (third-party-licenses).
 import { PRESET_FENCE, PRESET_GLOB } from "./code-review.ts";
 import type { WorkflowPreset } from "./manifest.ts";
-import { PRESET_STEPS } from "./steps.ts";
+import { presetSteps } from "./steps.ts";
 
 /**
  * The pure part of the preset: metric parsing, the noise band, the keep rule, the allowlist and
@@ -531,5 +531,5 @@ export const AUTO_IMPROVEMENT: WorkflowPreset = {
   id: "auto-improvement",
   name: "auto-improvement.ts",
   title: "Auto-Improvement",
-  source: PRESET_STEPS + AUTO_IMPROVEMENT_LIB + BODY,
+  source: presetSteps("check") + AUTO_IMPROVEMENT_LIB + BODY,
 };
