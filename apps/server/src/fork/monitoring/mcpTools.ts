@@ -1,7 +1,7 @@
 // nothing_to_report's description follows Kiro Crew's nothing_to_do tool
 // (KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/mcp_tools/control_parts/schemas.py,
 // Apache-2.0), shortened and limited to automated turns.
-import { OrchestratorMcpFailure, ScheduledTaskId } from "@t3tools/contracts";
+import { OrchestratorMcpFailure, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -16,6 +16,7 @@ import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { SENTINEL_PATTERN } from "./decide.ts";
+import { LoopGuard } from "./LoopGuard.ts";
 import { MonitorLoops } from "./MonitorLoops.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -102,7 +103,28 @@ const NothingToReportTool = Tool.make("nothing_to_report", {
   .annotate(Tool.OpenWorld, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-export const toolkit = Toolkit.make(MonitorStartTool, MonitorStopTool, NothingToReportTool);
+const LoopPauseClearTool = Tool.make("loop_pause_clear", {
+  ...shared,
+  description:
+    'Clear a thread\'s "Paused: looping" status, set when CMDeck stopped one of its automated runs for repeating itself. resume=true also turns back on the scheduled task that was paused with it; resume=false only dismisses the status. Use it only when the user asks.',
+  parameters: Schema.Struct({
+    threadId: Schema.String.check(Schema.isMinLength(1)),
+    resume: Schema.Boolean,
+  }),
+  success: Schema.Struct({ message: Schema.String }),
+})
+  .annotate(Tool.Title, "Clear a looping pause")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false);
+
+export const toolkit = Toolkit.make(
+  MonitorStartTool,
+  MonitorStopTool,
+  NothingToReportTool,
+  LoopPauseClearTool,
+);
 
 const failure = (code: OrchestratorMcpFailure["code"], message: string) =>
   new OrchestratorMcpFailure({ code, message });
@@ -117,6 +139,7 @@ export const layer = McpToolAccess.toLayer(
   toolkit,
   Effect.gen(function* () {
     const service = yield* Effect.serviceOption(MonitorLoops);
+    const guard = yield* Effect.serviceOption(LoopGuard);
     const withLoops = <A, R>(
       use: (loops: MonitorLoops["Service"]) => Effect.Effect<A, OrchestratorMcpFailure, R>,
     ) =>
@@ -125,6 +148,38 @@ export const layer = McpToolAccess.toLayer(
           Effect.fail(failure("capability_denied", "Monitor loops are not available here.")),
         onSome: use,
       });
+
+    // The thread write needs the caller's limits; turning its task back on, what editing it needs.
+    const clearLoopPause = Effect.fn("loop_pause_clear")(function* (
+      loopGuard: LoopGuard["Service"],
+      threadId: ThreadId,
+      resume: boolean,
+    ) {
+      const paused = (yield* loopGuard.list.pipe(
+        Effect.mapError((error) => failure("orchestration_error", error.message)),
+      )).filter((pause) => pause.threadId === threadId);
+      if (paused.length === 0) {
+        return yield* failure("invalid_request", "This thread has no paused loop.");
+      }
+      if (resume) {
+        const scope = yield* McpInvocationContext.McpInvocationContext;
+        const orchestrator = yield* OrchestratorMcpService.OrchestratorMcpService;
+        for (const { scheduledTaskId } of paused) {
+          if (scheduledTaskId === null) continue;
+          // A task deleted since has nothing to resume; the service skips it too.
+          yield* orchestrator.authorizeScheduledTaskChange(scope, scheduledTaskId).pipe(
+            Effect.catchIf(
+              (error) => error.code === "task_not_found",
+              () => Effect.void,
+            ),
+          );
+        }
+      }
+      yield* loopGuard
+        .clear({ threadId, resume })
+        .pipe(Effect.mapError((error) => failure("invalid_request", error.message)));
+      return { message: resume ? "Resumed." : "Dismissed." };
+    });
 
     return {
       monitor_start: McpToolAccess.actsAsCaller((input) =>
@@ -246,6 +301,15 @@ export const layer = McpToolAccess.toLayer(
             };
           }),
         ),
+      ),
+      loop_pause_clear: McpToolAccess.writesThreads(
+        ({ threadId }) => [ThreadId.make(threadId)],
+        ({ threadId, resume }) =>
+          Option.match(guard, {
+            onNone: () =>
+              Effect.fail(failure("capability_denied", "The loop detector is not available here.")),
+            onSome: (loopGuard) => clearLoopPause(loopGuard, ThreadId.make(threadId), resume),
+          }),
       ),
     };
   }),

@@ -15,7 +15,10 @@ const state = vi.hoisted(() => ({
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
 vi.mock("@t3tools/client-runtime/state/runtime", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
+  const loopPauses = Atom.make(AsyncResult.initial<ReadonlyArray<never>>());
   return {
+    createEnvironmentRpcQueryAtomFamily: () => () => loopPauses,
+    createEnvironmentRpcCommand: () => ({}),
     createEnvironmentRpcSubscriptionAtomFamily:
       () =>
       ({ environmentId }: { environmentId: string }) => {

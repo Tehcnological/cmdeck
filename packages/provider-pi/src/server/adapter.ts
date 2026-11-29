@@ -431,8 +431,11 @@ interface PiCustomAnswerRoute {
   readonly followUpTitlePrefix: string;
 }
 
+/** The tool CMDeck's Pi extension names in its approval title. */
+const piConfirmToolName = (title: string) => /^Allow (\S+)\?$/.exec(title)?.[1];
+
 function piApprovalRequestKind(title: string): "command" | "file-change" {
-  const toolName = /^Allow (\S+)\?$/.exec(title)?.[1];
+  const toolName = piConfirmToolName(title);
   return toolName !== undefined &&
     (PI_FILE_CHANGE_TOOLS as ReadonlyArray<string>).includes(toolName)
     ? "file-change"
@@ -1979,6 +1982,9 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 requestId,
                 requestKind: piApprovalRequestKind(title),
                 prompt: recordString(event, "message") ?? title,
+                ...(piConfirmToolName(title) === undefined
+                  ? {}
+                  : { appName: piConfirmToolName(title) }),
               }
             : {
                 ...itemBase,

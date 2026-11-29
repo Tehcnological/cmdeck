@@ -774,9 +774,16 @@ const make = Effect.gen(function* () {
     ),
     restrictThreadMode: Effect.fn("MemoryStore.restrictThreadMode")(function* (threadId, mode) {
       const current = yield* threadMode(threadId);
-      const next = stricterMemoryMode(current, mode);
-      if (next !== current) yield* writeMode(threadId, next);
-      return next;
+      if (stricterMemoryMode(current, mode) === current) return current;
+      // Only ever tightens, in one statement, so a stricter mode set meanwhile is never undone.
+      // A mode this build cannot read ranks strictest, as `storedMode` treats it.
+      const at = yield* now;
+      yield* sql`INSERT INTO thread_memory_mode (thread_id, mode, updated_at)
+        VALUES (${threadId}, ${mode}, ${at})
+        ON CONFLICT (thread_id) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at
+        WHERE (CASE thread_memory_mode.mode WHEN 'persistent' THEN 0 WHEN 'incognito' THEN 1 ELSE 2 END)
+          < (CASE excluded.mode WHEN 'persistent' THEN 0 WHEN 'incognito' THEN 1 ELSE 2 END)`;
+      return yield* threadMode(threadId);
     }, failsTo("set the thread's memory mode")),
     injections,
     recordInjections: Effect.fn("MemoryStore.recordInjections")(function* (input) {

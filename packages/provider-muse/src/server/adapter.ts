@@ -1259,7 +1259,14 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
           id: nodeId,
           threadId,
           runId: turn?.input.runId ?? null,
-          parentNodeId: turn?.input.rootNodeId ?? null,
+          // Under its tool call so the approval policy reads what it would change.
+          parentNodeId:
+            turn && native.type === "approval" && native.value.itemId
+              ? idAllocator.derive.nodeFromProviderItem({
+                  driver: MUSE_PROVIDER,
+                  nativeItemId: itemIdentity(turn, native.value.itemId),
+                })
+              : (turn?.input.rootNodeId ?? null),
           rootNodeId: turn?.input.rootNodeId ?? nodeId,
           kind: native.type === "approval" ? "approval_request" : "user_input_request",
           status: "waiting",
@@ -1307,6 +1314,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                   native.value.subject.target ??
                   native.value.toolName ??
                   "Muse requests permission",
+                ...(native.value.toolName ? { appName: native.value.toolName } : {}),
                 options: museApprovalOptions(native.value),
               }
             : {

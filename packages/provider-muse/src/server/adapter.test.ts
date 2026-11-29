@@ -1130,6 +1130,49 @@ describe("MuseAdapterV2", () => {
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
+  it.effect("names the tool on an approval and puts it under its tool call", () =>
+    Effect.gen(function* () {
+      const fake = yield* makeFakeMuse();
+      const harness = yield* makeHarness(fake);
+      const { nativeId } = yield* startConversation(harness, fake);
+      yield* fake.emit("item/started", {
+        turnId: nativeId,
+        item: {
+          itemId: "write-1",
+          turnId: nativeId,
+          kind: "toolCall",
+          tool: "write_file",
+          args: JSON.stringify({ path: "/outside/b.ts", content: "x" }),
+          revision: 1,
+          status: "inProgress",
+        },
+      });
+      const tool = yield* harness.takeEvent(
+        "turn_item.updated",
+        (event) => event.turnItem.type === "file_change",
+      );
+      yield* fake.emit("approval/requested", {
+        ...approval(nativeId),
+        itemId: "write-1",
+        toolName: "write_file",
+        subject: { kind: "fileAccess", access: "write", path: "/outside/b.ts" },
+      });
+      const node = yield* harness.takeEvent(
+        "node.updated",
+        (event) => event.node.kind === "approval_request",
+      );
+      assert.strictEqual(node.node.parentNodeId, tool.turnItem.nodeId);
+      const card = yield* harness.takeEvent(
+        "turn_item.updated",
+        (event) => event.turnItem.type === "approval_request",
+      );
+      assert.strictEqual(
+        card.turnItem.type === "approval_request" ? card.turnItem.appName : undefined,
+        "write_file",
+      );
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
   it.effect("keeps the user's decision when Muse settles before acknowledging it", () =>
     Effect.gen(function* () {
       const fake = yield* makeFakeMuse();

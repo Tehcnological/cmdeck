@@ -5,3 +5,11 @@ apps/server/src/orchestration-v2/Orchestrator.ts:command = yield\* forkApprovalG
 # The policy reads the tool an approval belongs to: Claude names it on the card, ACP links its tool call.
 apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:prompt, +appName: toolName, +presentation: claudeApprovalPresentation
 packages/provider-acp/src/server/adapter.ts:parentNodeId: providerNodeId\(`\$\{params\.sessionId\}:tool:\$\{nativeRequestId\}`\)
+# #170: OpenCode (v1, v2) and Muse name the tool and link its call; Pi names the tool its extension asks about.
+packages/provider-opencode/src/server/adapter.ts:parentNodeId: toolNodeId \?\? subagent\?\.nodeId \?\? turn\.rootNodeId,
+packages/provider-opencode/src/server/adapter.ts:\.\.\.\(pending\.toolName === undefined \? \{\} : \{ appName: pending\.toolName \}\),
+packages/provider-opencode/src/server/v2/adapter.ts:toolId: data\.source\?\.id,
+packages/provider-opencode/src/server/v2/adapter.ts:\.\.\.\(tool === undefined \? \{\} : \{ appName: tool\.name \}\),
+packages/provider-muse/src/server/adapter.ts:nativeItemId: itemIdentity\(turn, native\.value\.itemId\),
+packages/provider-muse/src/server/adapter.ts:\.\.\.\(native\.value\.toolName \? \{ appName: native\.value\.toolName \} : \{\}\),
+packages/provider-pi/src/server/adapter.ts:: \{ appName: piConfirmToolName\(title\) \}\),
