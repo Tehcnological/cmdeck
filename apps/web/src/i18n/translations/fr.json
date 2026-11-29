@@ -13986,5 +13986,9 @@
   "8c589d7db6833b01": "Les souvenirs de ce fil ont été oubliés, il n'enregistre donc rien de nouveau.",
   "ad3d0d76ea2d4ab7": "Autoriser à nouveau l'apprentissage",
   "a4246b15973c2963": "Oublier les souvenirs…",
-  "0c157371d2d95c43": "Aucun fil n'est bloqué."
+  "0c157371d2d95c43": "Aucun fil n'est bloqué.",
+  "2819389e8a78beaf": "Archiver les fils au worktree fusionné",
+  "dfe2f1a3ccd42e17": "worktree archiver fusionné pull request propre poussé nettoyage après fusion",
+  "1c99961516cc8ed5": "Après la fusion",
+  "2b37d3ecf29793d2": "Quand la pull request d'un fil est fusionnée, le fil est archivé si son worktree n'a aucune modification non validée ou non suivie et que chaque commit est poussé. Sinon, le fil indique pourquoi il a été conservé. Désarchivez-le pour reprendre là où vous en étiez."
 }

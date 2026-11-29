@@ -13986,5 +13986,9 @@
   "8c589d7db6833b01": "Erinnerungen aus diesem Thread wurden vergessen, daher speichert er nichts Neues.",
   "ad3d0d76ea2d4ab7": "Lernen wieder erlauben",
   "a4246b15973c2963": "Erinnerungen vergessen…",
-  "0c157371d2d95c43": "Kein Thread ist blockiert."
+  "0c157371d2d95c43": "Kein Thread ist blockiert.",
+  "2819389e8a78beaf": "Threads mit gemergtem Worktree archivieren",
+  "dfe2f1a3ccd42e17": "worktree archivieren gemergt pull request sauber gepusht aufräumen nach dem merge",
+  "1c99961516cc8ed5": "Nach dem Merge",
+  "2b37d3ecf29793d2": "Wenn der Pull Request eines Threads gemergt wird, wird der Thread archiviert, sofern sein Worktree keine nicht committeten oder nicht verfolgten Änderungen hat und jeder Commit gepusht ist. Sonst steht im Thread, warum er behalten wurde. Hol ihn aus dem Archiv, um dort weiterzumachen, wo du aufgehört hast."
 }

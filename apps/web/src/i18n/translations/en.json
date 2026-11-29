@@ -13995,5 +13995,9 @@
   "8c589d7db6833b01": "Memories from this thread were forgotten, so it saves nothing new.",
   "ad3d0d76ea2d4ab7": "Allow learning again",
   "a4246b15973c2963": "Forget memories…",
-  "0c157371d2d95c43": "No thread is blocked."
+  "0c157371d2d95c43": "No thread is blocked.",
+  "2819389e8a78beaf": "Archive merged worktree threads",
+  "dfe2f1a3ccd42e17": "worktree archive merged pull request clean pushed cleanup after merge",
+  "1c99961516cc8ed5": "After merge",
+  "2b37d3ecf29793d2": "When a thread's pull request merges, archive the thread if its worktree has no uncommitted or untracked changes and every commit is pushed. Otherwise the thread says why it was kept. Unarchive it to pick up where you left off."
 }

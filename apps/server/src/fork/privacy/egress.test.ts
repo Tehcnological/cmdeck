@@ -99,6 +99,7 @@ import { LatexCompiler } from "../latex/LatexCompiler.ts";
 import { LocalEngineManager } from "../localEngines/LocalEngineManager.ts";
 import { makeWorld as makeEngineWorld } from "../localEngines/localEngines.testkit.ts";
 import { layerLanFallbackTest } from "../lanFallback/lanFallback.testkit.ts";
+import * as WorktreeAutoArchive from "../worktreeHygiene/autoArchive.testkit.ts";
 import * as CloudflareAccess from "../cloudflareAccess/CloudflareAccess.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
@@ -1267,5 +1268,13 @@ it.effect("Cloudflare Access checking, off, fetches no signing keys for tunnel r
         ),
       ),
     );
+  }),
+);
+
+it.effect("worktree auto-archive, off, reads no thread and runs no Git on a merge", () =>
+  Effect.gen(function* () {
+    const { calls, onEvent } = WorktreeAutoArchive.harness({ enabled: false, keep: null });
+    yield* onEvent(WorktreeAutoArchive.mergedEvent(WorktreeAutoArchive.recent));
+    expect(calls).toEqual([]);
   }),
 );

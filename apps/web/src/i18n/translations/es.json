@@ -13981,5 +13981,9 @@
   "8c589d7db6833b01": "Se olvidaron los recuerdos de este hilo, así que no guarda nada nuevo.",
   "ad3d0d76ea2d4ab7": "Permitir aprender de nuevo",
   "a4246b15973c2963": "Olvidar recuerdos…",
-  "0c157371d2d95c43": "Ningún hilo está bloqueado."
+  "0c157371d2d95c43": "Ningún hilo está bloqueado.",
+  "2819389e8a78beaf": "Archivar hilos con worktree fusionado",
+  "dfe2f1a3ccd42e17": "worktree archivar fusionado pull request limpio subido limpieza después de fusionar",
+  "1c99961516cc8ed5": "Después de fusionar",
+  "2b37d3ecf29793d2": "Cuando se fusiona el pull request de un hilo, se archiva el hilo si su worktree no tiene cambios sin confirmar ni sin seguimiento y todos los commits están subidos. Si no, el hilo indica por qué se conservó. Desarchívalo para seguir donde lo dejaste."
 }

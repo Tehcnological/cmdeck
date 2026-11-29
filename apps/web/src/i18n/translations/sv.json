@@ -13993,5 +13993,9 @@
   "8c589d7db6833b01": "Minnen från den här tråden har glömts, så den sparar inget nytt.",
   "ad3d0d76ea2d4ab7": "Tillåt inlärning igen",
   "a4246b15973c2963": "Glöm minnen…",
-  "0c157371d2d95c43": "Ingen tråd är blockerad."
+  "0c157371d2d95c43": "Ingen tråd är blockerad.",
+  "2819389e8a78beaf": "Arkivera trådar med mergade worktrees",
+  "dfe2f1a3ccd42e17": "worktree arkivera mergad pull request ren pushad städning efter merge",
+  "1c99961516cc8ed5": "Efter merge",
+  "2b37d3ecf29793d2": "När en tråds pull request mergas arkiveras tråden om dess worktree saknar ocommittade eller ospårade ändringar och varje commit är pushad. Annars skriver tråden varför den behölls. Avarkivera den för att fortsätta där du slutade."
 }

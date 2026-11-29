@@ -13986,5 +13986,9 @@
   "8c589d7db6833b01": "As memórias desta conversa foram esquecidas, então ela não salva nada novo.",
   "ad3d0d76ea2d4ab7": "Permitir aprender de novo",
   "a4246b15973c2963": "Esquecer memórias…",
-  "0c157371d2d95c43": "Nenhuma conversa está bloqueada."
+  "0c157371d2d95c43": "Nenhuma conversa está bloqueada.",
+  "2819389e8a78beaf": "Arquivar threads com worktree mesclado",
+  "dfe2f1a3ccd42e17": "worktree arquivar mesclado pull request limpo enviado limpeza depois do merge",
+  "1c99961516cc8ed5": "Depois do merge",
+  "2b37d3ecf29793d2": "Quando o pull request de uma thread é mesclado, a thread é arquivada se o worktree não tiver alterações sem commit nem não rastreadas e todos os commits tiverem sido enviados. Caso contrário, a thread informa por que foi mantida. Desarquive-a para continuar de onde parou."
 }

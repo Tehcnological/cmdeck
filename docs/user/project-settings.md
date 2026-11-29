@@ -33,6 +33,22 @@ Configure worktrees in **Settings → Worktrees** (environment default or projec
 - **Worktree location** (per machine): Set an absolute path (e.g. `D:\worktrees` or `~/worktrees`) to store new worktrees elsewhere. Existing worktrees stay where they are; cleanup covers both folders.
 - **Fast worktree checkout (macOS beta)**: Enable **Settings → Labs → Fast worktree checkout** (Git 2.42+) to clone new worktrees via APFS copy-on-write from a local cache. Falls back to normal checkout for cross-drive paths, sparse checkouts, or Git LFS/filter repos.
 
+### Copy ignored files into new worktrees
+
+A new worktree starts without the ignored files your checkout has, such as `.env`. List the ones to bring along in a `.worktreeinclude` file at the repository root, in `.gitignore` syntax:
+
+```gitignore
+.env
+.env.local
+config/*.local.json
+```
+
+When CMDeck creates a worktree, it copies each file that matches a pattern **and** is ignored by Git from the project checkout. Tracked files are never touched, and nothing is overwritten. Symlinks, anything under `.git`, anything that resolves outside the repository, and files over 10 MB are skipped.
+
+### Archive threads after their pull request merges
+
+Turn on **Settings → Worktrees → Archive merged worktree threads** (off by default). When a worktree thread's linked pull request merges, CMDeck archives the thread if its worktree has no uncommitted or untracked changes, is still on the pull request's branch, and every commit is pushed. Otherwise the thread gets a note saying why it was kept. Archiving is reversible: unarchive the thread to continue. The worktree stays on disk; the **Cleanup** rules below decide when it is removed.
+
 ### Storage cleanup
 
 Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by default; runs on startup, on change, and hourly). Projects can set **Automatic worktree cleanup** to **Inherit**, **Off**, or **Custom**.
@@ -63,7 +79,7 @@ Create and manage scheduled tasks in **Settings → Scheduled tasks** (web, desk
 
 A check script lets a task run only when there is work, without spending a model call to find out. Click the terminal button on a task's row (web and desktop) and choose an interpreter: `bash` (Git Bash on Windows), `node`, or `pwsh`. The script runs before each run, in the project folder, and its exit code decides:
 
-- **Exit 0**: the run starts, with the script's output added to the prompt as data. Put `{{check_output}}` in the prompt to choose where it goes.
+- **Exit 0**: the run starts, with the script's output added to the prompt as [untrusted data](./untrusted-content.md). Put `{{check_output}}` in the prompt to choose where it goes.
 - **Exit 10**: the run is skipped. No thread, no turn, no model call.
 - **Anything else**, or the timeout (default 120 seconds): the run fails and you get a notification. It counts toward the three-failures pause.
 
@@ -79,7 +95,7 @@ Choose **On event** as a task's schedule (web and desktop) to run it when someth
 - **Only with outcome**: limit it to turns or runs that ended a certain way, such as **Failed**. Events without an outcome, such as an agent needing input, are not filtered.
 - **From**: this task's project or any project. Workflows belong to no project, so their events always pass.
 
-Each event runs the task once, with the event's details (thread, run, outcome) added after the prompt as data. Events that arrive within about ten seconds share one run, and events that come in while the task is still running wait for it to finish. A check script on the task runs first, as for any other run.
+Each event runs the task once, with the event's details (thread, run, outcome) added after the prompt as [untrusted data](./untrusted-content.md). Events that arrive within about ten seconds share one run, and events that come in while the task is still running wait for it to finish. A check script on the task runs first, as for any other run.
 
 What happens in a thread an event task ran in, or is bound to, never triggers an event task, so a task cannot set itself off, directly or through another event task. Events from subagents do not count. **Run now** runs the task without an event. The official T3 Code mobile app and older CMDeck apps do not list event tasks.
 

@@ -280,7 +280,13 @@ describe("monitor loops", () => {
           prompt: "Check CI on acme/app.",
           trigger: "scheduled" as const,
         };
-        const wake = (output: string) => ({ _tag: "Wake" as const, prompt: `Check CI\n${output}` });
+        let nonce = 0;
+        // Each wake's prompt carries a fresh envelope nonce; only the output decides "same".
+        const wake = (output: string) => ({
+          _tag: "Wake" as const,
+          prompt: `Check CI ${(nonce += 1)}\n${output}`,
+          output,
+        });
         expect(yield* gate.gate(input, wake("red"))).toMatchObject({ _tag: "Wake" });
         expect(yield* gate.gate(input, wake("red"))).toEqual({ _tag: "Done" });
         expect(yield* gate.gate(input, wake("green"))).toMatchObject({ _tag: "Wake" });

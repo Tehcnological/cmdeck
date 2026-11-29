@@ -55,6 +55,10 @@ export const CmdeckSettings = Schema.Struct({
   lanFallback: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Checks Cloudflare Access assertions on the tunnel address; off makes no request. */
   cloudflareAccess: CloudflareAccessSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  /** Archives a worktree thread once its pull request merges and nothing on it is unpushed. */
+  autoArchiveMergedWorktrees: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
 });
 
 export const CmdeckSettingsPatch = Schema.Struct({
@@ -69,4 +73,5 @@ export const CmdeckSettingsPatch = Schema.Struct({
   heartbeat: Schema.optionalKey(HeartbeatSettingsPatch),
   lanFallback: Schema.optionalKey(Schema.Boolean),
   cloudflareAccess: Schema.optionalKey(CloudflareAccessSettingsPatch),
+  autoArchiveMergedWorktrees: Schema.optionalKey(Schema.Boolean),
 });
