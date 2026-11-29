@@ -1,0 +1,20 @@
+# Issue #232: Claude project trust (port of pingdotgg/t3code#43157). CMDeck: Full access follows trust, and trust is tied to a hash of what the settings would run.
+apps/server/src/fork/schemas.ts:export \{ ensureClaudeProjectTrustSchema \}
+apps/server/src/provider/ClaudeProjectTrust.ts:import \* as TrustedSettings from "\.\./fork/claudeProjectTrust/TrustedSettings\.ts";
+apps/server/src/provider/ClaudeProjectTrust.ts:Effect\.flatMap\(TrustedSettings\.recheck\(sql, projectId, fingerprint\)\),
+apps/server/src/provider/ClaudeProjectTrust.ts:// cmdeck: Full access follows trust like every other mode
+apps/server/src/provider/ClaudeProjectTrust.ts:\} \$\{TrustedSettings\.leftOutList\(folder\.commands\)\}`,
+apps/server/src/provider/ClaudeProjectTrustWrites.ts:Effect\.andThen\(TrustedSettings\.record\(sql, projectId, null\)\),
+apps/server/src/provider/ClaudeProjectTrustWrites.ts:Effect\.andThen\(TrustedSettings\.record\(sql, projectId, current\)\)
+apps/server/src/provider/ClaudeProjectTrustWrites.ts:yield\* TrustedSettings\.requireReviewed\(reviewed, current\);
+apps/server/src/ws.ts:reviewed: input\.fingerprint,
+packages/contracts/src/workspaceFolders.ts:threadId: Schema\.optional\(ThreadId\),
+packages/contracts/src/workspaceFolders.ts:fingerprint: Schema\.optional\(Schema\.String\),
+packages/contracts/src/workspaceFolders.ts:fingerprint: Schema\.String,
+packages/contracts/src/workspaceFolders.ts:"unreadable"\]\),
+apps/web/src/components/ClaudeProjectTrust.tsx:fingerprint: query\.data\?\.fingerprint,
+apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:CMDeck asks in every mode, Full access included
+apps/web/src/components/ChatView.tsx:enabled: selectedProvider === "claudeAgent",
+apps/server/src/provider/ClaudeProjectTrust.ts:fromLenientJson\(Schema\.Record\(Schema\.String, Schema\.Unknown\)\),
+apps/server/src/provider/ClaudeProjectTrust.ts:// cmdeck: a file there that cannot be read as settings is not taken for absent
+apps/server/src/provider/ClaudeProjectTrust.ts:fingerprint: TrustedSettings\.fingerprint\(HELPER_KEYS, \[project, worktreeLocal, local\], mcp\),
