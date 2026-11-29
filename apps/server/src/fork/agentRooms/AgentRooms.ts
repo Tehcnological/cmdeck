@@ -37,6 +37,7 @@ import { assertTargetWithinLimits } from "../../mcp/threadAccess.ts";
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { MENTION } from "../../scheduledTasks/webhookTemplate.ts";
+import { untrustedBlock } from "../trustBoundary/envelope.ts";
 import * as AgentBrakes from "../agentBrakes/AgentBrakes.ts";
 import * as AuditLog from "../audit/AuditLog.ts";
 import { type RoomAuthor, route } from "./routing.ts";
@@ -97,16 +98,26 @@ const decodeNames = Schema.decodeUnknownOption(NamesJson);
 const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-/** An agent's words entering another agent's prompt: capped, mentions broken, capped again whole. */
+/**
+ * An agent's words entering another agent's prompt: capped, mentions broken, capped again whole.
+ * The orchestrator's are requests; a specialist's are a report, so they arrive as untrusted data.
+ */
 const forwardText = (from: RoomAuthor, text: string) =>
   from === "user"
     ? text
-    : clip(
-        `Room message from @${from}:
+    : from !== ORCHESTRATOR
+      ? `Room message from @⁠${from}:\n\n${untrustedBlock({
+          label: "ROOM_MESSAGE",
+          origin: "another agent in this room",
+          text: text.trim(),
+          maxChars: AGENT_ROOM_POST_MAX_CHARS + 600,
+        })}`
+      : clip(
+          `Room message from @${from}:
 
 ${clip(text.trim(), AGENT_ROOM_POST_MAX_CHARS)}`.replace(MENTION, "$&⁠"),
-        AGENT_ROOM_POST_MAX_CHARS + 200,
-      );
+          AGENT_ROOM_POST_MAX_CHARS + 200,
+        );
 
 const isLive = (shell: OrchestrationV2ThreadShell | null): shell is OrchestrationV2ThreadShell =>
   shell !== null && shell.deletedAt === null && shell.archivedAt === null;

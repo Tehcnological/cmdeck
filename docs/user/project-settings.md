@@ -63,7 +63,7 @@ Create and manage scheduled tasks in **Settings → Scheduled tasks** (web, desk
 
 A check script lets a task run only when there is work, without spending a model call to find out. Click the terminal button on a task's row (web and desktop) and choose an interpreter: `bash` (Git Bash on Windows), `node`, or `pwsh`. The script runs before each run, in the project folder, and its exit code decides:
 
-- **Exit 0**: the run starts, with the script's output added to the prompt as data. Put `{{check_output}}` in the prompt to choose where it goes.
+- **Exit 0**: the run starts, with the script's output added to the prompt as [untrusted data](./untrusted-content.md). Put `{{check_output}}` in the prompt to choose where it goes.
 - **Exit 10**: the run is skipped. No thread, no turn, no model call.
 - **Anything else**, or the timeout (default 120 seconds): the run fails and you get a notification. It counts toward the three-failures pause.
 
@@ -79,7 +79,7 @@ Choose **On event** as a task's schedule (web and desktop) to run it when someth
 - **Only with outcome**: limit it to turns or runs that ended a certain way, such as **Failed**. Events without an outcome, such as an agent needing input, are not filtered.
 - **From**: this task's project or any project. Workflows belong to no project, so their events always pass.
 
-Each event runs the task once, with the event's details (thread, run, outcome) added after the prompt as data. Events that arrive within about ten seconds share one run, and events that come in while the task is still running wait for it to finish. A check script on the task runs first, as for any other run.
+Each event runs the task once, with the event's details (thread, run, outcome) added after the prompt as [untrusted data](./untrusted-content.md). Events that arrive within about ten seconds share one run, and events that come in while the task is still running wait for it to finish. A check script on the task runs first, as for any other run.
 
 What happens in a thread an event task ran in, or is bound to, never triggers an event task, so a task cannot set itself off, directly or through another event task. Events from subagents do not count. **Run now** runs the task without an event. The official T3 Code mobile app and older CMDeck apps do not list event tasks.
 

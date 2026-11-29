@@ -46,7 +46,8 @@ import {
 
 /** What a scheduled run does after its check. `null` from `gate`: the task has no check. */
 export type GateResult =
-  | { readonly _tag: "Wake"; readonly prompt: string }
+  /** `output` is the raw check output: `prompt` wraps it with a fresh nonce on every wake. */
+  | { readonly _tag: "Wake"; readonly prompt: string; readonly output: string }
   | { readonly _tag: "Done" }
   | { readonly _tag: "Failed"; readonly error: string; readonly counts: boolean };
 
@@ -283,6 +284,7 @@ const make = Effect.gen(function* () {
       return {
         _tag: "Wake",
         prompt: promptWithCheckOutput(prompt, result.stdout, PROVIDER_SEND_TURN_MAX_INPUT_CHARS),
+        output: result.stdout,
       } satisfies GateResult;
     },
     Effect.provideService(FileSystem.FileSystem, fileSystem),
