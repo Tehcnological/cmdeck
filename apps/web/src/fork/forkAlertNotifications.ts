@@ -18,6 +18,7 @@ import {
   playNotificationSound,
   threadNotificationTag,
 } from "../threadNotifications";
+import { isLoopPauseAlert, loopPauseList } from "./monitoring/loopPauses";
 
 const forkAlerts = createEnvironmentRpcSubscriptionAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:alerts",
@@ -35,6 +36,8 @@ export function startForkAlertNotifications(): () => void {
     const key = `${environmentId}:${alert.id}`;
     if (shown.has(key)) return;
     shown.add(key);
+    if (isLoopPauseAlert(alert.id))
+      appAtomRegistry.refresh(loopPauseList({ environmentId, input: {} }));
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     if (hasNotificationSound(mode)) {
       void playNotificationSound("input", () =>
