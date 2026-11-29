@@ -6012,7 +6012,7 @@ describe("PiAdapterV2", () => {
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
-  it.effect("raises bridge edit confirmations as file-change approvals", () =>
+  it.effect("raises bridge edit confirmations as file-change approvals naming their tool", () =>
     Effect.gen(function* () {
       const fake = yield* makeFakePi;
       const { runtime, takeEvent } = yield* openRuntime(fake);
@@ -6023,10 +6023,10 @@ describe("PiAdapterV2", () => {
       });
       yield* startTurn(runtime, providerThread);
       yield* fake.takeRequest("prompt");
-      for (const [id, title, requestKind] of [
-        ["ui-edit", "Allow edit?", "file-change"],
-        ["ui-bash", "Allow bash?", "command"],
-        ["ui-ext", "Deploy to staging?", "command"],
+      for (const [id, title, requestKind, appName] of [
+        ["ui-edit", "Allow edit?", "file-change", "edit"],
+        ["ui-bash", "Allow bash?", "command", "bash"],
+        ["ui-ext", "Deploy to staging?", "command", undefined],
       ] as const) {
         yield* fake.emit({ type: "extension_ui_request", id, method: "confirm", title });
         const item = yield* takeEvent(
@@ -6038,6 +6038,13 @@ describe("PiAdapterV2", () => {
             item.turnItem.type === "approval_request" &&
             item.turnItem.requestKind === requestKind,
           `${title} should be ${requestKind}`,
+        );
+        // The approval policy matches `denyTools` against the tool named here.
+        assert.equal(
+          item.type === "turn_item.updated" && item.turnItem.type === "approval_request"
+            ? item.turnItem.appName
+            : null,
+          appName,
         );
       }
     }).pipe(Effect.scoped, Effect.provide(layerTest)),

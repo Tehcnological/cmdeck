@@ -57,6 +57,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
 - [Subagents and delegation](./subagents.md) — Parallel T3-delegated and provider-native subagents.
 - [Agent discipline](./agent-discipline.md) — Default done-check loop, subagent budget and review round cap.
+- [Agent brakes](./agent-brakes.md) — Limits on agents messaging, waking and starting threads for each other.
 - [Conductor and work ledger](./conductor.md) — A thread that splits a goal into work items and checks what its workers report.
 - [Context in portable handoffs](./portable-handoffs.md) — How conversation context transfers across provider switches and forks.
 - [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
@@ -111,6 +112,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Muse Code](./providers-muse.md) — Muse CLI, `META_API_KEY`, and limitations.
 - [fx](./providers-fx.md) — fx backends, effort, skills, and permissions.
 - [ACP providers](./providers-acp.md) — ACP Registry agents and local ACP commands.
+- [Local engines](./local-engines.md) — Start and stop LM Studio, Ollama, llama.cpp and MLX, and pull or remove their models.
 
 ### Remote, mobile & integrations
 

@@ -436,7 +436,7 @@ describe("MemoryStore: a person's edits and thread modes", () => {
   });
 });
 
-describe("MemoryStore: a privacy choice made while a fork's mode is first read", () => {
+describe("MemoryStore: a privacy choice another client makes mid-read", () => {
   let race: (threadId: ThreadId) => Effect.Effect<void> = () => Effect.void;
   it.layer(
     layerMemoryTest({
@@ -462,6 +462,20 @@ describe("MemoryStore: a privacy choice made while a fork's mode is first read",
         };
         expect((yield* store.threadContext(threads.fork)).mode).toBe("temporary");
         expect(yield* contentsForTurn(threads.fork, "pnpm")).toEqual([]);
+      }),
+    );
+
+    it.effect("an agent's restriction never undoes a stricter mode set meanwhile", () =>
+      Effect.gen(function* () {
+        const store = yield* MemoryStore.MemoryStore;
+        // Another client makes the thread temporary between the agent's read and its write.
+        race = (id) => {
+          if (id !== threads.other.id) return Effect.void;
+          race = () => Effect.void;
+          return store.setThreadMode(id, "temporary").pipe(Effect.orDie);
+        };
+        expect(yield* store.restrictThreadMode(threads.other.id, "incognito")).toBe("temporary");
+        expect(yield* store.threadMode(threads.other.id)).toBe("temporary");
       }),
     );
   });

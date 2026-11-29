@@ -122,6 +122,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as AgentBrakes from "../fork/agentBrakes/AgentBrakes.ts";
 import * as AgentDiscipline from "../fork/agentDiscipline/AgentDiscipline.ts";
 import {
   clientModeCeiling,
@@ -1376,6 +1377,7 @@ const make = Effect.gen(function* () {
   const agentDiscipline = Option.getOrUndefined(
     yield* Effect.serviceOption(AgentDiscipline.AgentDiscipline),
   );
+  const agentBrakes = yield* AgentBrakes.lookup;
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -2596,6 +2598,13 @@ const make = Effect.gen(function* () {
             : input.bindToCurrentThread && parent !== undefined
               ? parent.thread.id
               : null;
+        if (threadId !== null)
+          yield* agentBrakes.admit({
+            action: "schedule",
+            operation: "update_scheduled_task",
+            sender: AgentBrakes.senderOf(scope),
+            targets: [threadId],
+          });
         // Reset the workspace only when the binding flips, so unbinding cannot leave runs in the shared checkout.
         const workspaceStrategy =
           (threadId === null) === (existing.threadId === null)
@@ -2994,6 +3003,12 @@ const make = Effect.gen(function* () {
               task: input.task,
             });
       if (budgetRefusal !== undefined) return yield* failure("capability_denied", budgetRefusal);
+      const brakes = yield* agentBrakes.admit({
+        action: "spawn",
+        operation: "delegate_task",
+        sender: AgentBrakes.senderOf(scope),
+        replay: isRetryOfAcceptedDelegation,
+      });
       const target = yield* resolveTargetRechecking({
         parent,
         target: input.target,
@@ -3129,6 +3144,12 @@ const make = Effect.gen(function* () {
               runId: childRunEvent.event.payload.id,
             });
           }
+          if (childThreadId !== null && childRunEvent?.event.type === "run.created")
+            yield* agentBrakes.recordRun({
+              threadId: childThreadId,
+              runId: childRunEvent.event.payload.id,
+              hop: brakes.hop,
+            });
           return yield* input.mode === "wait"
             ? awaitTask(scope, taskId, key, input.timeoutMs, restore)
             : restore(readTask(scope, taskId, false, true));
@@ -3386,6 +3407,12 @@ const make = Effect.gen(function* () {
                 index,
               });
               const isRetryOfAcceptedCreation = yield* threadManagement.hasReceipt(commandId);
+              const brakes = yield* agentBrakes.admit({
+                action: "spawn",
+                operation: "create_threads",
+                sender: AgentBrakes.senderOf(scope),
+                replay: isRetryOfAcceptedCreation,
+              });
               const committedThread = isRetryOfAcceptedCreation
                 ? yield* threadManagement
                     .getThreadShell(threadId)
@@ -3521,6 +3548,8 @@ const make = Effect.gen(function* () {
               }
               const projection = yield* loadThreadRecords(threadId, ["runs"]);
               const run = projection.runs.at(-1);
+              if (run !== undefined)
+                yield* agentBrakes.recordRun({ threadId, runId: run.id, hop: brakes.hop });
               yield* threadManagement
                 .dispatch({
                   type: "thread.created.record",
@@ -3787,6 +3816,14 @@ const make = Effect.gen(function* () {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread);
+      const brakes = yield* agentBrakes.admit({
+        action: "message",
+        operation: "t3_thread_send",
+        sender: AgentBrakes.senderOf(scope),
+        targets: [input.threadId],
+        notFound: (id) =>
+          threadNotFound(threadManagement, scope, id, `Thread ${id} was not found.`),
+      });
 
       const mode = input.mode ?? "auto";
       const key = yield* requestKey(input.clientRequestId);
@@ -3828,6 +3865,11 @@ const make = Effect.gen(function* () {
                 ),
           ),
         );
+      yield* agentBrakes.recordRun({
+        threadId: input.threadId,
+        runId: result.run.id,
+        hop: brakes.hop,
+      });
       return {
         threadId: input.threadId,
         link: threadLinkFor(scope, input.threadId, target.thread.title),

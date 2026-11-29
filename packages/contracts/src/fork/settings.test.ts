@@ -32,6 +32,7 @@ describe("cmdeck settings key", () => {
         checkpointMinutes: 20,
         stallLimit: 3,
       },
+      agentBrakes: { maxHops: 4, wakeCooldownSeconds: 30, dailySpawnBudget: 200 },
       heartbeat: { enabled: false, environments: false, sessionStallMinutes: 15, probes: [] },
       lanFallback: false,
       cloudflareAccess: { enabled: false, teamDomain: "", audience: "" },

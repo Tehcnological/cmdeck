@@ -1,0 +1,269 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { describe, expect, it } from "@effect/vitest";
+import type { InferenceServerId, LocalEngineKind } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as ServerSettings from "../../serverSettings.ts";
+import { LocalEngineManager } from "./LocalEngineManager.ts";
+import { makeWorld, type World } from "./localEngines.testkit.ts";
+
+const withWorld = <A, E>(
+  body: (
+    world: World,
+  ) => Effect.Effect<A, E, LocalEngineManager | ServerSettings.ServerSettingsService>,
+) =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld;
+    return yield* body(world).pipe(Effect.provide(world.layer));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const serverStarts = (world: World) =>
+  world.spawned.filter((entry) => !entry.args.includes("--version") && entry.args[0] !== "version");
+
+/** Advances virtual time until `done`: forked work (startup grace, background pulls) runs on it. */
+const until = (done: () => boolean) =>
+  Effect.gen(function* () {
+    for (let step = 0; step < 200 && !done(); step++) yield* TestClock.adjust("100 millis");
+    expect(done()).toBe(true);
+  });
+
+/** `control` waits out the startup grace for an early exit, so it runs on virtual time. */
+const control = (kind: LocalEngineKind, action: "start" | "stop" | "restart") =>
+  Effect.gen(function* () {
+    const engines = yield* LocalEngineManager;
+    const fiber = yield* Effect.forkChild(Effect.result(engines.control({ kind, action })));
+    yield* until(() => fiber.pollUnsafe() !== undefined);
+    return yield* Fiber.join(fiber);
+  });
+
+const engine = (kind: LocalEngineKind) =>
+  Effect.gen(function* () {
+    const list = yield* (yield* LocalEngineManager).list;
+    return list.engines.find((entry) => entry.kind === kind)!;
+  });
+
+describe("LocalEngineManager", () => {
+  it.effect("lists installed engines from probes on loopback only, starting nothing", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const list = yield* (yield* LocalEngineManager).list;
+        const byKind = Object.fromEntries(list.engines.map((entry) => [entry.kind, entry]));
+        expect(byKind["lm-studio"]).toMatchObject({
+          installed: true,
+          running: false,
+          version: "43d4b26",
+        });
+        expect(byKind.ollama).toMatchObject({ installed: true, running: false, managed: false });
+        expect(byKind["llama-cpp"]).toMatchObject({ installed: true, version: "5123" });
+        const platform = yield* HostProcess.Platform;
+        const arch = yield* HostProcess.Architecture;
+        expect(byKind.mlx!.supported).toBe(platform === "darwin" && arch === "arm64");
+        expect(serverStarts(world)).toEqual([]);
+        expect(world.requests.length).toBeGreaterThan(0);
+        expect(world.requests.every((url) => url.startsWith("http://127.0.0.1:"))).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect(
+    "starts llama.cpp with saved settings, registers it, keeps secrets out of logs, and stops it",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const engines = yield* LocalEngineManager;
+          yield* engines.saveConfig({
+            kind: "llama-cpp",
+            launchConfig: {
+              port: 8099,
+              model: "C:\\models\\q.gguf",
+              extraArgs: "--api-key hunter2-secret",
+            },
+          });
+          world.setReply(() => ({ output: "server listening --api-key hunter2-secret" }));
+          const started = yield* control("llama-cpp", "start");
+          expect(started._tag).toBe("Success");
+          expect(serverStarts(world)).toEqual([
+            {
+              name: "llama-server",
+              args: [
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8099",
+                "-m",
+                "C:\\models\\q.gguf",
+                "--api-key",
+                "hunter2-secret",
+              ],
+              env: undefined,
+            },
+          ]);
+          const status = yield* engine("llama-cpp");
+          expect(status).toMatchObject({
+            managed: true,
+            pid: 4242,
+            registeredServerId: "local-llama-cpp",
+          });
+          expect(status.logs.join("\n")).not.toContain("hunter2");
+          const servers = (yield* (yield* ServerSettings.ServerSettingsService).getSettings)
+            .inferenceServers;
+          expect(servers["local-llama-cpp" as InferenceServerId]).toMatchObject({
+            baseUrl: "http://127.0.0.1:8099/v1",
+            enabled: true,
+          });
+          expect(world.refreshed).toEqual(["local-llama-cpp"]);
+
+          const stopped = yield* control("llama-cpp", "stop");
+          expect(stopped._tag).toBe("Success");
+          expect(world.killed).toEqual(["llama-server"]);
+          expect((yield* engine("llama-cpp")).managed).toBe(false);
+        }),
+      ),
+  );
+
+  it.effect("reports a server that exits during startup and registers nothing", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        world.setReply((name) =>
+          name === "ollama"
+            ? {
+                exitCode: 1,
+                output: "Error: listen tcp 127.0.0.1:11434: bind: address already in use",
+              }
+            : { exitCode: 0 },
+        );
+        const result = yield* control("ollama", "start");
+        expect(result._tag).toBe("Failure");
+        if (result._tag === "Failure")
+          expect(result.failure.detail).toContain("address already in use");
+        const status = yield* engine("ollama");
+        expect(status).toMatchObject({ managed: false, lastError: "Exited with code 1" });
+        expect(world.refreshed).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("starts and stops LM Studio through lms and loads the saved model", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const engines = yield* LocalEngineManager;
+        yield* engines.saveConfig({
+          kind: "lm-studio",
+          launchConfig: { port: 1235, model: "qwen/qwen3-8b", contextLength: 8192 },
+        });
+        expect((yield* control("lm-studio", "start"))._tag).toBe("Success");
+        expect((yield* control("lm-studio", "stop"))._tag).toBe("Success");
+        expect(serverStarts(world).map((entry) => [entry.name, ...entry.args].join(" "))).toEqual([
+          "lms server start --port 1235 --bind 127.0.0.1",
+          "lms load qwen/qwen3-8b --yes -c 8192",
+          "lms server stop",
+        ]);
+        expect(world.refreshed).toEqual(["local-lm-studio"]);
+        // lms leaves the server to LM Studio's own daemon: CMDeck holds no process for it.
+        expect(world.killed).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("adopts an engine already running elsewhere, reusing its disabled registration", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        world.serving.set(
+          "http://127.0.0.1:11434/v1/models",
+          JSON.stringify({ data: [{ id: "qwen3:8b" }] }),
+        );
+        world.serving.set(
+          "http://127.0.0.1:11434/api/tags",
+          JSON.stringify({ models: [{ name: "qwen3:8b" }, { name: "llama3:8b" }] }),
+        );
+        world.serving.set(
+          "http://127.0.0.1:11434/api/ps",
+          JSON.stringify({ models: [{ name: "qwen3:8b" }] }),
+        );
+        const settings = yield* ServerSettings.ServerSettingsService;
+        yield* settings.updateSettings({
+          inferenceServers: {
+            ["my-ollama" as InferenceServerId]: {
+              baseUrl: "http://localhost:11434/v1",
+              apiKey: "",
+              enabled: false,
+            },
+          },
+        });
+
+        expect((yield* control("ollama", "start"))._tag).toBe("Success");
+        expect(serverStarts(world)).toEqual([]);
+        const servers = (yield* settings.getSettings).inferenceServers;
+        expect(Object.keys(servers)).toEqual(["my-ollama"]);
+        expect(servers["my-ollama" as InferenceServerId]!.enabled).toBe(true);
+        const status = yield* engine("ollama");
+        expect(status).toMatchObject({
+          running: true,
+          managed: false,
+          registeredServerId: "my-ollama",
+        });
+        expect(status.models).toEqual([
+          { id: "qwen3:8b", loaded: true },
+          { id: "llama3:8b", loaded: false },
+        ]);
+
+        const stop = yield* control("ollama", "stop");
+        expect(stop._tag).toBe("Failure");
+        if (stop._tag === "Failure") expect(stop.failure.detail).toContain("outside CMDeck");
+      }),
+    ),
+  );
+
+  it.effect("pulls an Ollama model in the background on its configured port", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const engines = yield* LocalEngineManager;
+        yield* engines.saveConfig({ kind: "ollama", launchConfig: { port: 11500 } });
+        const release = yield* Deferred.make<number>();
+        world.setReply((_name, args) => (args[0] === "pull" ? { release } : { exitCode: 0 }));
+
+        const pulled = yield* engines.model({ kind: "ollama", action: "pull", model: "qwen3:8b" });
+        expect(pulled.engine.pulling).toEqual(["qwen3:8b"]);
+        const pullStarted = () => serverStarts(world).find((entry) => entry.args[0] === "pull");
+        yield* until(() => pullStarted() !== undefined);
+        const pull = pullStarted()!;
+        expect(pull.args).toEqual(["pull", "qwen3:8b"]);
+        expect(pull.env?.OLLAMA_HOST).toBe("127.0.0.1:11500");
+        const again = yield* Effect.flip(
+          engines.model({ kind: "ollama", action: "pull", model: "qwen3:8b" }),
+        );
+        expect(again.detail).toContain("already downloading");
+
+        yield* Deferred.succeed(release, 0);
+        let status = yield* engine("ollama");
+        for (let step = 0; step < 50 && status.pulling.length > 0; step++) {
+          yield* TestClock.adjust("100 millis");
+          status = yield* engine("ollama");
+        }
+        expect(status.pulling).toEqual([]);
+        expect(status.logs.at(-1)).toBe("[cmdeck] pulled qwen3:8b");
+      }),
+    ),
+  );
+
+  it.effect("refuses model actions an engine does not offer, before running anything", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const engines = yield* LocalEngineManager;
+        const remove = yield* Effect.flip(
+          engines.model({ kind: "lm-studio", action: "remove", model: "qwen/qwen3-8b" }),
+        );
+        expect(remove.detail).toContain("LM Studio removes models in its own app");
+        const pull = yield* Effect.flip(
+          engines.model({ kind: "llama-cpp", action: "pull", model: "x/y" }),
+        );
+        expect(pull.detail).toContain("launch settings");
+        expect(serverStarts(world)).toEqual([]);
+      }),
+    ),
+  );
+});

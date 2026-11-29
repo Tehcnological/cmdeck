@@ -300,6 +300,20 @@
     },
     {
       "license": "MIT",
+      "name": "m3code local engine manager (engine adapters, launch arguments, inference server auto-registration)",
+      "sourceUrl": "https://github.com/MiaAI-Lab/m3code/tree/6a8f1b0741164252b843da9fad908e30713a6170/apps/server/src/inference",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": [
+            "Copyright (c) 2026 T3 Tools Inc.",
+            "Copyright (c) 2026 MiaAI-Lab (changes in this fork)"
+          ]
+        }
+      ]
+    },
+    {
+      "license": "MIT",
       "name": "LiteLLM complexity router heuristic",
       "sourceUrl": "https://github.com/BerriAI/litellm/tree/7351177434c7b9d19e0a53cd3e9bc63706af2ab2/litellm/router_strategy/complexity_router",
       "generatedNotices": [
@@ -374,6 +388,51 @@
         {
           "licenseId": "MIT",
           "copyrights": ["Copyright (c) 2015-present Drifty Co."]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
+      "name": "Podium delivery brakes and human ceiling (agent brakes)",
+      "sourceUrl": "https://github.com/madeinorbit/podium/tree/1c7091593027056811168bbc5c7b86f001ea0d7c",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright 2026 Michael Wirth, Till Felippi and Podium contributors"],
+          "preamble": [
+            "NOTICE: Podium. Copyright 2026 Michael Wirth, Till Felippi and Podium contributors. Licensed under the Apache License, Version 2.0.\n\nCMDeck's agent brakes (apps/server/src/fork/agentBrakes/) adapt the wake cooldown per sender and target, recorded before the wake, and the daily spawn budget from apps/server/src/modules/messages/brakes.ts, and the rule that a target beyond the user's ceiling is refused exactly like a missing one from packages/commands/src/mail/ceiling.ts.\n\nChanges: rewritten as an Effect service over SQLite with atomic claims; the spawn budget is per environment per UTC day instead of per issue; a short cooldown is waited out inside the call and a long one refused, instead of queued; the ceiling hides incognito, temporary and side chat threads."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
+      "name": "Jean delegation hop counter (agent brakes)",
+      "sourceUrl": "https://github.com/coollabsio/jean/blob/aeee6b5996d92fa9fc46abc5a24e8cfc7ab72748/jean-core/src/chat/delegation.rs",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright 2025 Andras Bacsai"],
+          "preamble": [
+            "CMDeck's agent brakes adapt the delegation depth rule from jean-core/src/chat/delegation.rs: a sender working for another session extends that chain, one working for its user starts a new chain at hop 1, and a send past the limit is refused.\n\nChanges: rewritten in TypeScript; the hop is recorded on the run a message or delegated task started, so it ends with that run; it travels to linked environments in a T3-Agent-Hop header; the limit is a setting."
+          ]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "web"],
+      "license": "Apache-2.0",
+      "name": "Kiro Crew session control target gate (agent brakes)",
+      "sourceUrl": "https://github.com/kirodotdev/KiroCrew/blob/b75544f0dbef43b7340800819b36ae6cf9fbc2bd/src/kiro_crew/dashboard/session_control_parts/target_authorization.py",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved."],
+          "preamble": [
+            "CMDeck's agent brakes adapt authorize_target from target_authorization.py: one deny-by-default gate, caller refusals before the target is resolved, refusals for an incognito or temporary caller, an ambiguous address, the caller itself and an incognito or temporary target, and an audit entry written once at each refusal.\n\nChanges: translated from Python to TypeScript for T3 threads; an incognito, temporary or side chat target is answered as not found; the audit goes to CMDeck's hash-chained audit log."
+          ]
         }
       ]
     },
