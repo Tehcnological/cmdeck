@@ -143,12 +143,11 @@ export type WorkspaceApproveLayoutCommandsInput = typeof WorkspaceApproveLayoutC
  */
 export const ClaudeProjectCommand = Schema.Struct({
   /**
-   * - `hook`: a hook; `event` is the Claude Code event, such as `SessionStart`.
-   * - `helper`: a helper command such as `apiKeyHelper`; `event` is its settings key.
-   * - `mcp`: a server Claude Code starts; `event` is its name.
-   * - `env`: an environment variable for the session and its commands; `event` is its name.
+   * - `hook` / `helper`: `event` is the Claude Code event (`SessionStart`) or the settings key.
+   * - `mcp` / `env`: a server Claude Code starts, or a session variable; `event` is its name.
+   * - `unreadable` (CMDeck): a file that is not JSON; `event` is its path, `detail` its start.
    */
-  kind: Schema.Literals(["hook", "helper", "mcp", "env"]),
+  kind: Schema.Literals(["hook", "helper", "mcp", "env", "unreadable"]),
   /** `.claude/settings.json`, `.claude/settings.local.json`, or `.mcp.json`. */
   source: Schema.Literals(["project", "local", "mcp"]),
   event: Schema.String,
@@ -175,6 +174,8 @@ export const WorkspaceClaudeProjectTrustResult = Schema.Struct({
   status: Schema.Literals(["trusted", "untrusted", "off"]),
   /** What the folder would run. Empty when there is nothing to trust it with. */
   commands: Schema.Array(ClaudeProjectCommand),
+  /** CMDeck: identifies what `commands` was read from; trusting sends it back. */
+  fingerprint: Schema.String,
 });
 export type WorkspaceClaudeProjectTrustResult = typeof WorkspaceClaudeProjectTrustResult.Type;
 
@@ -183,6 +184,8 @@ export const WorkspaceSetClaudeProjectTrustInput = Schema.Struct({
   trusted: Schema.Boolean,
   /** CMDeck: trust what this thread's folder would run, as `WorkspaceClaudeProjectTrustInput`. */
   threadId: Schema.optional(ThreadId),
+  /** CMDeck: the `fingerprint` of the listing the person reviewed; trust is refused if it changed. */
+  fingerprint: Schema.optional(Schema.String),
 });
 export type WorkspaceSetClaudeProjectTrustInput = typeof WorkspaceSetClaudeProjectTrustInput.Type;
 

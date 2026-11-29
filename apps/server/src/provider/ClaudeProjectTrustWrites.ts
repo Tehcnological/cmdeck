@@ -1,5 +1,4 @@
 import {
-  type ClaudeProjectCommand,
   ClaudeProjectTrustError,
   managedPolicyDeniedMessage,
   type ProjectId,
@@ -25,8 +24,9 @@ export class ClaudeProjectTrustWrites extends Context.Service<
     readonly set: (input: {
       readonly projectId: ProjectId;
       readonly trusted: boolean;
-      /** What the folder would run as the person saw it: CMDeck asks again when it changes. */
-      readonly commands: ReadonlyArray<ClaudeProjectCommand>;
+      /** CMDeck: the fingerprint of the listing the person reviewed, and of the folder now. */
+      readonly reviewed?: string | undefined;
+      readonly current: string;
     }) => Effect.Effect<void, ClaudeProjectTrustError>;
   }
 >()("t3/provider/ClaudeProjectTrustWrites") {}
@@ -37,7 +37,12 @@ const make = Effect.gen(function* () {
   const unrecorded = failed("Could not record whether the project is trusted.");
 
   return ClaudeProjectTrustWrites.of({
-    set: Effect.fn("ClaudeProjectTrustWrites.set")(function* ({ projectId, trusted, commands }) {
+    set: Effect.fn("ClaudeProjectTrustWrites.set")(function* ({
+      projectId,
+      trusted,
+      reviewed,
+      current,
+    }) {
       if (!trusted) {
         return yield* sql`DELETE FROM claude_trusted_projects WHERE project_id = ${projectId}`.pipe(
           Effect.andThen(TrustedSettings.record(sql, projectId, null)),
@@ -50,13 +55,14 @@ const make = Effect.gen(function* () {
           detail: managedPolicyDeniedMessage(offBy, "trusting a project's Claude Code settings"),
         });
       }
+      yield* TrustedSettings.requireReviewed(reviewed, current);
       const trustedAt = DateTime.formatIso(yield* DateTime.now);
       yield* sql`
         INSERT INTO claude_trusted_projects (project_id, trusted_at)
         VALUES (${projectId}, ${trustedAt})
         ON CONFLICT (project_id) DO NOTHING
       `.pipe(
-        Effect.andThen(TrustedSettings.record(sql, projectId, commands)),
+        Effect.andThen(TrustedSettings.record(sql, projectId, current)),
         Effect.mapError(unrecorded),
       );
     }),

@@ -5,6 +5,7 @@ import {
   ProjectId,
   type WorkspaceClaudeProjectTrustResult,
 } from "@t3tools/contracts";
+import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -79,7 +80,7 @@ const UNTRUSTED_NOTICE = `This project's Claude Code settings are not trusted. $
 type Settings = Readonly<Record<string, unknown>>;
 
 const decodeSettings = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+  fromLenientJson(Schema.Record(Schema.String, Schema.Unknown)),
 );
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const text = (value: unknown) => (typeof value === "string" ? value : encodeJson(value));
@@ -201,12 +202,12 @@ const make = Effect.gen(function* () {
       WHERE project_id = ${projectId}
     `,
   });
-  const statusOf = (projectId: ProjectId, commands: ReadonlyArray<ClaudeProjectCommand>) =>
+  const statusOf = (projectId: ProjectId, fingerprint: string) =>
     offBy !== undefined
       ? Effect.succeed("off" as const)
       : findTrust(projectId).pipe(
           Effect.map((row) => (Option.isSome(row) ? ("trusted" as const) : ("untrusted" as const))),
-          Effect.flatMap(TrustedSettings.recheck(sql, projectId, commands)),
+          Effect.flatMap(TrustedSettings.recheck(sql, projectId, fingerprint)),
           Effect.mapError(failed("Could not read whether the project is trusted.")),
         );
 
@@ -231,7 +232,7 @@ const make = Effect.gen(function* () {
   const folderIsTrusted = Effect.fn("ClaudeProjectTrust.folderIsTrusted")(function* (
     cwd: string,
     projectId: ProjectId | null | undefined,
-    commands: ReadonlyArray<ClaudeProjectCommand>,
+    fingerprint: string,
   ) {
     if (offBy !== undefined) return false;
     const projects =
@@ -241,14 +242,21 @@ const make = Effect.gen(function* () {
           )).map((row) => row.projectId)
         : [projectId];
     if (projects.length === 0) return false;
-    const statuses = yield* Effect.forEach(projects, (project) => statusOf(project, commands));
+    const statuses = yield* Effect.forEach(projects, (project) => statusOf(project, fingerprint));
     return statuses.every((status) => status === "trusted");
   });
 
-  // A file Claude Code cannot read as settings gives it nothing to run either, so it counts as absent.
+  // cmdeck: a file there that cannot be read as settings is not taken for absent (fork/claudeProjectTrust).
   const readJson = (file: string) =>
     fileSystem.readFileString(file).pipe(
-      Effect.map((contents) => Option.getOrUndefined(decodeSettings(contents))),
+      Effect.map((contents) =>
+        contents.trim() === ""
+          ? undefined
+          : Option.getOrElse(
+              decodeSettings(contents),
+              () => new TrustedSettings.Unreadable(file, contents),
+            ),
+      ),
       Effect.orElseSucceed(() => undefined),
     );
 
@@ -264,14 +272,21 @@ const make = Effect.gen(function* () {
     // In a worktree Claude Code reads the main checkout's local file, and one left in cwd under it.
     const worktreeLocal = localDirectory === cwd ? undefined : yield* readLocal(cwd);
     const local = yield* readLocal(localDirectory);
+    const mcp = yield* readJson(path.join(cwd, ".mcp.json"));
+    const files = [project, worktreeLocal, local].map(TrustedSettings.readable);
     return {
-      settings: [project, worktreeLocal, local].filter((file) => file !== undefined),
+      settings: files.filter((file) => file !== undefined),
       commands: [
-        ...listSettings("project", project),
-        ...listSettings("local", worktreeLocal),
-        ...listSettings("local", local),
-        ...listMcpServers(yield* readJson(path.join(cwd, ".mcp.json"))),
+        ...listSettings("project", files[0]),
+        ...listSettings("local", files[1]),
+        ...listSettings("local", files[2]),
+        ...listMcpServers(TrustedSettings.readable(mcp)),
+        ...TrustedSettings.listUnreadable("project", project),
+        ...TrustedSettings.listUnreadable("local", worktreeLocal),
+        ...TrustedSettings.listUnreadable("local", local),
+        ...TrustedSettings.listUnreadable("mcp", mcp),
       ],
+      fingerprint: TrustedSettings.fingerprint(HELPER_KEYS, [project, worktreeLocal, local], mcp),
     };
   });
 
@@ -341,13 +356,13 @@ const make = Effect.gen(function* () {
 
   return ClaudeProjectTrust.of({
     read: Effect.fn("ClaudeProjectTrust.read")(function* ({ projectId, cwd }) {
-      const { commands } = yield* readFolder(cwd);
-      return { status: yield* statusOf(projectId, commands), commands };
+      const { commands, fingerprint } = yield* readFolder(cwd);
+      return { status: yield* statusOf(projectId, fingerprint), commands, fingerprint };
     }),
     forSession: Effect.fn("ClaudeProjectTrust.forSession")(function* ({ projectId, cwd, session }) {
       // cmdeck: Full access follows trust like every other mode (fork/claudeProjectTrust).
       const folder = yield* readFolder(cwd);
-      if ((yield* statusOf(projectId, folder.commands)) === "trusted") return null;
+      if ((yield* statusOf(projectId, folder.fingerprint)) === "trusted") return null;
       // A folder with nothing to leave out is opened as it is, so the user's own hooks run in it.
       if (folder.commands.length === 0) return null;
       // One folder per start, so no process reads what another wrote there. An earlier start of
@@ -384,7 +399,7 @@ const make = Effect.gen(function* () {
     forFolder: Effect.fn("ClaudeProjectTrust.forFolder")(function* ({ cwd, projectId }) {
       const folder = yield* readFolder(cwd);
       if (folder.commands.length === 0) return null;
-      if (yield* folderIsTrusted(cwd, projectId, folder.commands)) return null;
+      if (yield* folderIsTrusted(cwd, projectId, folder.fingerprint)) return null;
       return yield* writeConfigRoot(cwd, yield* scopedConfigRoot("folder-"), folder.settings);
     }),
   });

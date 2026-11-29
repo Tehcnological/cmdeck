@@ -62,7 +62,7 @@ export function ClaudeProjectTrustCard({
     setError(null);
     const result = await setTrust({
       environmentId,
-      input: { projectId: thread.projectId, trusted: true },
+      input: { ...input, trusted: true, fingerprint: shown?.fingerprint },
     });
     setSaving(false);
     query.refresh();

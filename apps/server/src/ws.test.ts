@@ -2600,7 +2600,7 @@ it.effect(
           }),
           // CMDeck records what the folder would run with the trust.
           Layer.mock(ClaudeProjectTrust.ClaudeProjectTrust)({
-            read: () => Effect.succeed({ status: "untrusted", commands: [] }),
+            read: () => Effect.succeed({ status: "untrusted", commands: [], fingerprint: "now" }),
           }),
           Layer.mock(ClaudeProjectTrustWrites.ClaudeProjectTrustWrites)({
             set: (input) => Effect.sync(() => void recorded.push(input)),
@@ -2639,7 +2639,7 @@ it.effect(
           _tag: "Request",
           id: RpcMessage.RequestId("trust"),
           tag: WS_METHODS.workspaceSetClaudeProjectTrust,
-          payload: { projectId, trusted: true },
+          payload: { projectId, trusted: true, fingerprint: "seen" },
           headers: Headers.empty,
         });
         return { exit: yield* Queue.take(exits), recorded };
@@ -2658,7 +2658,10 @@ it.effect(
       );
       assert.deepEqual(yield* requested([AuthTerminalOperateScope]), {
         exit: "Success",
-        recorded: [{ projectId, trusted: true, commands: [] }],
+        // The listing the person saw, and the folder's as the server reads it now, for the writes to compare.
+        recorded: [
+          { projectId, trusted: true, fingerprint: "seen", reviewed: "seen", current: "now" },
+        ],
       });
     }).pipe(
       Effect.provide(

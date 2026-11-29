@@ -26,6 +26,9 @@ const KIND_LABELS: Record<ClaudeProjectCommand["kind"], string> = {
   helper: msg("Helper command"),
   mcp: msg("MCP server"),
   env: msg("Environment variable"),
+  unreadable: msg("Unreadable file", {
+    $context: "a settings file that is not valid JSON, so what it would run is unknown",
+  }),
 };
 
 /** Everything a folder's Claude Code configuration would run, as the files hold it, grouped by file. */
@@ -106,7 +109,12 @@ export function useClaudeProjectTrust(
     setSaving(true);
     const result = await setTrust({
       environmentId: target.environmentId,
-      input: { projectId: target.projectId, trusted, threadId: target.threadId },
+      input: {
+        projectId: target.projectId,
+        trusted,
+        threadId: target.threadId,
+        fingerprint: query.data?.fingerprint,
+      },
     });
     setSaving(false);
     query.refresh();

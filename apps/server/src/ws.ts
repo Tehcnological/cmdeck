@@ -3224,7 +3224,13 @@ export const layerWsRpc = (
         [WS_METHODS.workspaceSetClaudeProjectTrust]: (input) =>
           claudeProjectFolder(input).pipe(
             Effect.flatMap((cwd) => claudeProjectTrust.read({ projectId: input.projectId, cwd })),
-            Effect.flatMap(({ commands }) => claudeProjectTrustWrites.set({ ...input, commands })),
+            Effect.flatMap(({ fingerprint }) =>
+              claudeProjectTrustWrites.set({
+                ...input,
+                reviewed: input.fingerprint,
+                current: fingerprint,
+              }),
+            ),
           ),
         [WS_METHODS.attachmentsCreateUploadUrl]: (input) => issueAttachmentUploadUrl(input),
         [WS_METHODS.attachmentsDelete]: (input) => deletePendingAttachment(input.attachmentId),

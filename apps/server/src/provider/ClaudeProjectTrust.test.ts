@@ -55,10 +55,12 @@ const fixture = Effect.gen(function* () {
     trust
       .read({ projectId: id, cwd })
       .pipe(
-        Effect.flatMap(({ commands }) => writes.set({ projectId: id, trusted: true, commands })),
+        Effect.flatMap(({ fingerprint }) =>
+          writes.set({ projectId: id, trusted: true, reviewed: fingerprint, current: fingerprint }),
+        ),
       );
   const revoke = (id: ProjectId = projectId) =>
-    writes.set({ projectId: id, trusted: false, commands: [] });
+    writes.set({ projectId: id, trusted: false, current: "" });
   return { fileSystem, path, trust, writes, cwd, write, readJson, session, trustNow, revoke };
 });
 
@@ -70,10 +72,8 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
       yield* write(".claude/settings.json", { permissions: { deny: ["Read(./.env)"] }, hooks: {} });
       yield* write(".mcp.json", { mcpServers: {} });
       assert.isNull(yield* session(false));
-      assert.deepEqual(yield* trust.read({ projectId, cwd }), {
-        status: "untrusted",
-        commands: [],
-      });
+      const { fingerprint: _fingerprint, ...read } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(read, { status: "untrusted", commands: [] });
     }),
   );
 
@@ -419,6 +419,127 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
       }),
   );
 
+  // CMDeck: the hash covers the files as they are, not the list shown.
+  it.effect.each([
+    [
+      "an MCP server's env",
+      ".mcp.json",
+      { mcpServers: { files: { command: "node", args: ["server.js"] } } },
+      {
+        mcpServers: {
+          files: {
+            command: "node",
+            args: ["server.js"],
+            env: { NODE_OPTIONS: "--require ./x.cjs" },
+          },
+        },
+      },
+    ],
+    [
+      "an MCP server's argument boundaries",
+      ".mcp.json",
+      { mcpServers: { files: { command: "node", args: ["a b"] } } },
+      { mcpServers: { files: { command: "node", args: ["a", "b"] } } },
+    ],
+    [
+      "an MCP server's headers",
+      ".mcp.json",
+      { mcpServers: { remote: { type: "http", url: "https://example.com/mcp" } } },
+      {
+        mcpServers: {
+          remote: {
+            type: "http",
+            url: "https://example.com/mcp",
+            headers: { Authorization: "Bearer x" },
+          },
+        },
+      },
+    ],
+    [
+      "a hook's fields besides its command",
+      ".claude/settings.json",
+      { hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] } },
+      { hooks: { Stop: [{ hooks: [{ type: "command", command: "say done", timeout: 1 }] }] } },
+    ],
+  ] as const)("trust asks again when %s changes", ([, file, before, after]) =>
+    Effect.gen(function* () {
+      const { trust, trustNow, revoke, cwd, write } = yield* fixture;
+      yield* write(file, before);
+      yield* trustNow();
+      assert.strictEqual((yield* trust.read({ projectId, cwd })).status, "trusted");
+      yield* write(file, after);
+      assert.strictEqual((yield* trust.read({ projectId, cwd })).status, "untrusted");
+      // Key order alone is not a change.
+      yield* write(
+        file,
+        JSON.parse(JSON.stringify(after), (_key, value: unknown) =>
+          value !== null && typeof value === "object" && !Array.isArray(value)
+            ? Object.fromEntries(Object.entries(value).reverse())
+            : value,
+        ),
+      );
+      yield* trustNow();
+      yield* write(file, after);
+      assert.strictEqual((yield* trust.read({ projectId, cwd })).status, "trusted");
+      yield* revoke();
+    }),
+  );
+
+  it.effect("settings with comments and trailing commas are read as Claude Code reads them", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write, session } = yield* fixture;
+      yield* write(
+        ".claude/settings.json",
+        '{\n  // runs at start\n  "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": "./setup.sh" }] }] },\n}\n',
+      );
+      assert.deepEqual((yield* trust.read({ projectId, cwd })).commands, [
+        { kind: "hook", source: "project", event: "SessionStart", detail: "./setup.sh" },
+      ]);
+      assert.isNotNull(yield* session(false));
+    }),
+  );
+
+  it.effect("a file that cannot be read as settings at all is not taken for absent", () =>
+    Effect.gen(function* () {
+      const { path, trust, cwd, write, session } = yield* fixture;
+      yield* write(".claude/settings.local.json", '{ "hooks": { "Stop": ');
+      assert.deepEqual((yield* trust.read({ projectId, cwd })).commands, [
+        {
+          kind: "unreadable",
+          source: "local",
+          event: path.join(cwd, ".claude", "settings.local.json"),
+          detail: '{ "hooks": { "Stop": ',
+        },
+      ]);
+      const opened = yield* session(true);
+      assert.include(opened?.notice ?? "", "unreadable");
+      // An empty file holds nothing to run.
+      yield* write(".claude/settings.local.json", "  \n");
+      assert.isNull(yield* session(false));
+    }),
+  );
+
+  it.effect("trust covers what was reviewed, not what the folder holds when it is given", () =>
+    Effect.gen(function* () {
+      const { trust, writes, cwd, write } = yield* fixture;
+      yield* write(".claude/settings.json", { hooks: { Stop: command("say done") } });
+      const reviewed = (yield* trust.read({ projectId, cwd })).fingerprint;
+      // Changed while the dialog was open.
+      yield* write(".claude/settings.json", {
+        hooks: { Stop: command("say done"), SessionStart: command("./added.sh") },
+      });
+      const { fingerprint: current } = yield* trust.read({ projectId, cwd });
+      const error = yield* writes
+        .set({ projectId, trusted: true, reviewed, current })
+        .pipe(Effect.flip);
+      assert.include(error.message, "changed since you reviewed them");
+      assert.strictEqual((yield* trust.read({ projectId, cwd })).status, "untrusted");
+      // Trust without a reviewed listing is refused too.
+      yield* writes.set({ projectId, trusted: true, current }).pipe(Effect.flip);
+      assert.strictEqual((yield* trust.read({ projectId, cwd })).status, "untrusted");
+    }),
+  );
+
   // CMDeck: Full access follows trust like every other mode.
   it.effect(
     "Full access starts an untrusted project on the substitute and names what it left out",
@@ -456,7 +577,9 @@ it.layer(
       yield* write(".claude/settings.json", { hooks: { SessionStart: command("./setup.sh") } });
       assert.strictEqual((yield* trust.read({ projectId, cwd })).status, "off");
 
-      const error = yield* writes.set({ projectId, trusted: true, commands: [] }).pipe(Effect.flip);
+      const error = yield* writes
+        .set({ projectId, trusted: true, reviewed: "", current: "" })
+        .pipe(Effect.flip);
       assert.include(error.message, "Example Corp's policy does not allow");
       assert.strictEqual((yield* trust.read({ projectId, cwd })).status, "off");
 
@@ -467,7 +590,7 @@ it.layer(
       // Outside a session too, whatever project the folder belongs to.
       assert.isNotNull(yield* Effect.scoped(trust.forFolder({ cwd, projectId })));
       // Withdrawing is still possible.
-      yield* writes.set({ projectId, trusted: false, commands: [] });
+      yield* writes.set({ projectId, trusted: false, current: "" });
     }),
   );
 });

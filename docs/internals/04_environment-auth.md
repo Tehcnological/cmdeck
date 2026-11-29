@@ -155,7 +155,10 @@ model.
   ([`fork/claudeProjectTrust`](../../apps/server/src/fork/claudeProjectTrust/TrustedSettings.ts)):
   Full access gets no pass, because unattended runs (scheduled tasks, bots, delegated threads) are
   where nobody reviews what a pulled branch added, and trust holds only while a hash of the four
-  items matches the one recorded with it. Otherwise, when the folder names any of the four, the session gets
+  items matches the one recorded with it. The hash covers the complete entries as the files hold
+  them (a server's `env` and headers too), not the list shown, and is the one the person reviewed:
+  the client sends it back and the server refuses trust when the folder no longer matches. A file
+  that is there but not JSON, even read leniently as Claude Code does, counts as something to trust. Otherwise, when the folder names any of the four, the session gets
   Claude Code's `projectConfigRoot`: a folder under the state directory, made anew at each start
   and removed when the provider session closes, that holds only the deny and ask rules and links
   to the rest of `.claude` and to the project's files. A folder that names none of the four is opened as it is
