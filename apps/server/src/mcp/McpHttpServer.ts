@@ -107,6 +107,7 @@ import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolki
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@t3tools/shared/observability";
+import { asAgentCall } from "../fork/githubQuota/githubQuota.ts";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -421,6 +422,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
           );
     return yield* responseEffect.pipe(
       Effect.provideService(McpInvocationContext.McpInvocationContext, admitted),
+      asAgentCall,
       Effect.map(normalizeMcpHttpResponse),
       Effect.map((response) => endOnRevocation(response, request, admitted.client)),
       Effect.map((response) =>

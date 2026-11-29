@@ -35,6 +35,7 @@ import {
 import { issueReference, noteReference, pullRequestReference } from "./runReferences.ts";
 import { isProjectPath } from "./WorkflowAgents.ts";
 import type { ReferenceInput } from "./WorkflowStore.ts";
+import { asBackgroundRead } from "../fork/githubQuota/githubQuota.ts";
 
 export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()(
   "WorkflowForgeError",
@@ -440,7 +441,7 @@ export const layer = Layer.effect(
               ...(query.sort === undefined ? {} : { sort: query.sort }),
               ...(query.limit === undefined ? {} : { limit: query.limit }),
             })
-            .pipe(Effect.mapError(failed("Could not list issues")));
+            .pipe(asBackgroundRead, Effect.mapError(failed("Could not list issues")));
           // A listing answers with what it could read. One that read nothing is a failure.
           const problem = result.errors[0];
           if (result.entries.length === 0 && problem !== undefined) {
@@ -454,7 +455,7 @@ export const layer = Layer.effect(
           const ref = yield* issueRef(issue);
           const detail = yield* issues
             .detail(ref)
-            .pipe(Effect.mapError(failed("Could not read the issue")));
+            .pipe(asBackgroundRead, Effect.mapError(failed("Could not read the issue")));
           yield* noteReference(issueReference(ref, detail));
           return detail;
         }),
@@ -506,7 +507,7 @@ export const layer = Layer.effect(
               ...(query.query === undefined ? {} : { query: query.query }),
               ...(query.limit === undefined ? {} : { limit: query.limit }),
             })
-            .pipe(Effect.mapError(failed("Could not list pull requests")));
+            .pipe(asBackgroundRead, Effect.mapError(failed("Could not list pull requests")));
           const problem = result.errors[0];
           if (result.entries.length === 0 && problem !== undefined) {
             return yield* new WorkflowForgeError({
@@ -520,7 +521,7 @@ export const layer = Layer.effect(
           // Fresh, not a held copy: checks that passed before a push must not end a wait after it.
           const detail = yield* pullRequests
             .detail({ ...ref, allowStale: false })
-            .pipe(Effect.mapError(failed("Could not read the pull request")));
+            .pipe(asBackgroundRead, Effect.mapError(failed("Could not read the pull request")));
           yield* pullRequestTouched(ref, detail);
           return detail;
         }),
