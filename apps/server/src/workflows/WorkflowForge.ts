@@ -24,6 +24,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { pullRequestComments, type ReadComments } from "../fork/reviewDedup/comments.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -312,6 +313,7 @@ export class WorkflowForge extends Context.Service<
         pullRequest: PullRequestAddress,
         body: string,
       ) => Effect.Effect<void, WorkflowForgeError>;
+      readonly comments: ReadComments<PullRequestAddress, WorkflowForgeError>;
       readonly act: (
         pullRequest: PullRequestAddress,
         action: PullRequestAction,
@@ -347,6 +349,7 @@ export const unavailable = WorkflowForge.of({
     list: missing("Pull requests"),
     read: missing("Pull requests"),
     comment: missing("Pull requests"),
+    comments: missing("Pull requests"),
     act: missing("Pull requests"),
   },
 });
@@ -531,6 +534,7 @@ export const layer = Layer.effect(
             .pipe(Effect.mapError(failed("Could not comment on the pull request")));
           yield* pullRequestTouched(ref, seenOf(pullRequest));
         }),
+        comments: pullRequestComments(pullRequests, pullRequestRef, failed),
         act: Effect.fn("WorkflowForge.pullRequests.act")(function* (pullRequest, action, options) {
           const ref = yield* pullRequestRef(pullRequest);
           yield* pullRequests

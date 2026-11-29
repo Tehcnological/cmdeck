@@ -1,6 +1,17 @@
 {
   "customNotices": [
     {
+      "license": "MIT",
+      "name": "PR-Agent cross-run inline comment dedup (SHA-256 fingerprint in an HTML-comment marker)",
+      "sourceUrl": "https://github.com/The-PR-Agent/pr-agent/blob/4111f603179195be6cc829c1a9990e2b422b71e3/pr_agent/algo/inline_comment_dedup.py",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2026 The PR Agent"]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "web"],
       "license": "Apache-2.0",
       "name": "Kiro Crew Slack Enterprise Grid gate",
