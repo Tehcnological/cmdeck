@@ -24,7 +24,12 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { blockedByParent, forgetAction } from "./forgetThreadMemory.logic";
 import { clearForgetRequest, useForgetRequested } from "./forgetThreadRequest";
-import { forgetThreadMemory, threadForgetPreview, unblockThreadLearning } from "./memoryRpc";
+import {
+  forgetThreadMemory,
+  refreshForgottenThread,
+  threadForgetPreview,
+  unblockThreadLearning,
+} from "./memoryRpc";
 
 const failureText = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
@@ -73,6 +78,7 @@ export function ForgetThreadMemoryDialog(props: {
       query.refresh();
       return;
     }
+    refreshForgottenThread(environmentId, threadId);
     props.onClose(true);
   };
 
