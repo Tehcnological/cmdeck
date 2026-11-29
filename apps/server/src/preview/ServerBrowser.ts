@@ -91,6 +91,7 @@ import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as PreviewManager from "./Manager.ts";
+import { pickServerElement } from "../fork/elementPick/ServerElementPick.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
@@ -359,6 +360,7 @@ export type ServerBrowserViewerOutput =
       readonly fileName: string;
       readonly sizeBytes: number;
     }
+  | Awaited<ReturnType<typeof pickServerElement>>
   | { readonly _tag: "gone" }
   | { readonly _tag: "reconnect" };
 
@@ -3429,6 +3431,10 @@ const make = Effect.gen(function* () {
         releaseSelectHandle(viewer, session, offer.objectId);
         return;
       }
+      case "pickElement":
+        return void viewer.push(
+          await pickServerElement(session, message, (run) => withCaptureLock(tab, run)),
+        );
       case "probe": {
         const x = num(message.x);
         const y = num(message.y);

@@ -97,6 +97,7 @@ import {
   useRendersServerTabNatively,
 } from "~/browser/previewRuntime";
 import { ServerBrowserSurface, type ServerBrowserHandle } from "~/browser/ServerBrowserSurface";
+import { useServerElementPick } from "~/fork/useServerElementPick";
 import { cn } from "~/lib/utils";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
 import { usePreviewSession } from "./usePreviewSession";
@@ -252,6 +253,11 @@ export function PreviewView({
   }, [serverToolbarShown]);
   const [serverControlledTabId, setServerControlledTabId] = useState<string | null>(null);
   const serverInputDisabled = isServerTab && serverControlledTabId !== runtimeTabId;
+  const serverPick = useServerElementPick({
+    threadRef,
+    tabKey: isServerTab ? runtimeTabId : null,
+    controlled: !serverInputDisabled,
+  });
   const [serverStreamSettledTabId, setServerStreamSettledTabId] = useState<string | null>(null);
   // A desktop page that mounted before its tab went headless leaves its stale state here.
   const desktopOverlay =
@@ -1062,13 +1068,15 @@ export function PreviewView({
         pictureInPictureDisabled={
           isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
         }
-        onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
-        pickActive={pickActive}
-        pickDisabled={!tabId || isUnreachable}
+        onPickElement={
+          previewBridge && tabId && !isServerTab ? handlePickElement : serverPick.onPick
+        }
+        pickActive={pickActive || serverPick.active}
+        pickDisabled={!tabId || isUnreachable || serverPick.disabled}
         pickDisabledReason={
           isUnreachable
             ? gt("Page didn't load. Pick is unavailable until the page renders")
-            : undefined
+            : serverPick.disabledReason
         }
         leadingActions={
           activeProfileId !== browserDefaults.profileId ? (
@@ -1156,6 +1164,7 @@ export function PreviewView({
                   setServerControlledTabId(control?.controller === "you" ? runtimeTabId : null)
                 }
                 onPopup={(popupTabId) => showPreviewPopup(threadRef, popupTabId, "panel")}
+                elementPick={serverPick.surface}
                 // Stays connected under the empty state so a URL picked there reaches the page.
                 className="absolute inset-0 h-full w-full"
               />

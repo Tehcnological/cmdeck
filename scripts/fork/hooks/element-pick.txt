@@ -1,0 +1,22 @@
+# WI-4.04: pick an element in a server tab streamed to web, through the viewer socket and its
+# human control queue, into the same element annotation the desktop picker makes.
+apps/server/src/preview/ServerBrowser.ts:import \{ pickServerElement \} from "\.\./fork/elementPick/ServerElementPick\.ts";
+apps/server/src/preview/ServerBrowser.ts:\| Awaited<ReturnType<typeof pickServerElement>>
+apps/server/src/preview/ServerBrowser.ts:case "pickElement": +return void viewer\.push\( +await pickServerElement\(session, message, \(run\) => withCaptureLock\(tab, run\)\)
+apps/server/src/preview/ServerBrowserStream.ts:case "elementPicked":
+packages/client-runtime/src/preview/serverBrowserStream.ts:\| \{ readonly type: "pickElement"; readonly x: number; readonly y: number \}
+packages/client-runtime/src/preview/serverBrowserStream.ts:readonly onElementPicked\?: \(message: unknown\) => void;
+packages/client-runtime/src/preview/serverBrowserStream.ts:if \(type === "elementPicked"\) return events\.onElementPicked\?\.\(message\);
+apps/web/src/browser/ServerBrowserSurface.tsx:import \{ interceptElementPick, type ServerElementPickBinding \} from "~/fork/elementPick\.logic";
+apps/web/src/browser/ServerBrowserSurface.tsx:readonly elementPick\?: ServerElementPickBinding \| undefined;
+apps/web/src/browser/ServerBrowserSurface.tsx:const elementPicked = useEffectEvent\(\(message: unknown\) => props\.elementPick\?\.onResult\(message\)\);
+apps/web/src/browser/ServerBrowserSurface.tsx:onElementPicked: elementPicked,
+apps/web/src/browser/ServerBrowserSurface.tsx:interceptElementPick\(event, props\.elementPick, canvasRef\.current, viewportRef\.current, send\)
+apps/web/src/browser/ServerBrowserSurface.tsx:props\.elementPick\?\.active && "cursor-crosshair"
+apps/web/src/components/preview/PreviewView.tsx:import \{ useServerElementPick \} from "~/fork/useServerElementPick";
+apps/web/src/components/preview/PreviewView.tsx:const serverPick = useServerElementPick\(\{
+apps/web/src/components/preview/PreviewView.tsx:previewBridge && tabId && !isServerTab \? handlePickElement : serverPick\.onPick
+apps/web/src/components/preview/PreviewView.tsx:pickActive=\{pickActive \|\| serverPick\.active\}
+apps/web/src/components/preview/PreviewView.tsx:pickDisabled=\{!tabId \|\| isUnreachable \|\| serverPick\.disabled\}
+apps/web/src/components/preview/PreviewView.tsx:: serverPick\.disabledReason
+apps/web/src/components/preview/PreviewView.tsx:elementPick=\{serverPick\.surface\}
