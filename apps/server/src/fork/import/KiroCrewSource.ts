@@ -22,7 +22,7 @@ import {
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type RuntimeMode,
-  type ScheduledTaskSchedule,
+  ScheduledTaskSchedule,
 } from "@t3tools/contracts";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { redactSecrets } from "@t3tools/shared/redaction";
@@ -375,6 +375,8 @@ const readBots = (root: string, config: unknown): Array<KiroRecord | Skip> => {
   });
 };
 
+const isStorableSchedule = Schema.is(ScheduledTaskSchedule);
+
 const scheduleOf = (job: Record<string, unknown>): ScheduledTaskSchedule | string => {
   const schedule = isRecord(job.schedule) ? job.schedule : {};
   const kind = str(schedule.kind);
@@ -384,8 +386,14 @@ const scheduleOf = (job: Record<string, unknown>): ScheduledTaskSchedule | strin
       ? { type: "interval", everyMs }
       : `interval of ${schedule.every_secs} seconds is not a whole number of milliseconds`;
   }
-  if (kind === "at" && typeof schedule.at_ts === "number" && Number.isFinite(schedule.at_ts)) {
-    return { type: "once", runAt: DateTime.formatIso(DateTime.makeUnsafe(schedule.at_ts * 1000)) };
+  if (kind === "at" && typeof schedule.at_ts === "number") {
+    const once = Option.map(DateTime.make(schedule.at_ts * 1000), (at) => ({
+      type: "once" as const,
+      runAt: DateTime.formatIso(at),
+    }));
+    return Option.isSome(once) && isStorableSchedule(once.value)
+      ? once.value
+      : `run time ${schedule.at_ts} is not a date CMDeck can store`;
   }
   if (kind === "cron") {
     const expression = str(schedule.cron_expr);

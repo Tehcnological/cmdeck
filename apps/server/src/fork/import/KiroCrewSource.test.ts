@@ -496,6 +496,30 @@ it.layer(
     }).pipe(Effect.scoped),
   );
 
+  it.effect("skips a one-off run time CMDeck cannot store instead of failing the read", () =>
+    Effect.gen(function* () {
+      const { root, target, workspace, dbPath } = yield* setup;
+      const job = (name: string, atTs: string) =>
+        `{"id":"${name}","name":"${name}","message":"m","schedule":{"kind":"at","at_ts":${atTs}}}`;
+      const source = liveHome(root, {
+        "crons.json": `{"jobs":[${job("Past range", "1e300")},${job("Year 10000", "253402300800")},${job("Soon", "1800000000")}]}`,
+      });
+      const kiro = yield* (yield* Importer.Importer).source("kiro");
+      const result = yield* kiro.run({ source, target, project: workspace, force: false });
+      const byName = new Map(result.plan.items.map((item) => [item.name, item]));
+      for (const name of ["schedule Past range", "schedule Year 10000"]) {
+        assert.equal(byName.get(name)?.action, "skip", name);
+        assert.include(byName.get(name)?.reason ?? "", "run time", name);
+      }
+      const rows = query(dbPath, "SELECT title, schedule_json FROM scheduled_tasks");
+      assert.deepEqual(
+        rows.map((row) => row.title),
+        ["Soon"],
+      );
+      for (const row of rows) decodeSchedule(String(row.schedule_json));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("leaves hidden files in a skill folder behind", () =>
     Effect.gen(function* () {
       const { root, target, workspace } = yield* setup;
