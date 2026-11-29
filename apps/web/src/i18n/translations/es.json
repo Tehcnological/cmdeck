@@ -13968,5 +13968,20 @@
   "2819389e8a78beaf": "Archivar hilos con worktree fusionado",
   "dfe2f1a3ccd42e17": "worktree archivar fusionado pull request limpio subido limpieza después de fusionar",
   "1c99961516cc8ed5": "Después de fusionar",
-  "2b37d3ecf29793d2": "Cuando se fusiona el pull request de un hilo, se archiva el hilo si su worktree no tiene cambios sin confirmar ni sin seguimiento y todos los commits están subidos. Si no, el hilo indica por qué se conservó. Desarchívalo para seguir donde lo dejaste."
+  "2b37d3ecf29793d2": "Cuando se fusiona el pull request de un hilo, se archiva el hilo si su worktree no tiene cambios sin confirmar ni sin seguimiento y todos los commits están subidos. Si no, el hilo indica por qué se conservó. Desarchívalo para seguir donde lo dejaste.",
+  "96a42f7189dcccbb": "Revisar la actualización de {name}",
+  "95aaefcdb9a5a714": "Se conservó tu {name}. CMDeck ofrecerá su próxima versión cuando salga.",
+  "3064ede5a22cafe1": "Se actualizó {name}. Tu archivo anterior está guardado en {backup}.",
+  "42df68ac2e5de2ef": "Las plantillas de flujo de trabajo están al día",
+  "ec41588bb64cb18e": "{count, plural, one {{count} plantilla de flujo de trabajo tiene una versión más reciente} other {{count} plantillas de flujo de trabajo tienen versiones más recientes}}",
+  "7ebbfa28bb4b962a": "Sin cambios desde que CMDeck la añadió.",
+  "19f8ea6556112865": "Modificada desde que CMDeck la añadió. Actualizar reemplaza tus cambios.",
+  "36928ef3cc4c7fa0": "Difiere de la versión que incluye CMDeck y puede contener tus propios cambios.",
+  "265cda8f12debf69": "CMDeck incluye versiones más recientes de plantillas que añadiste. Revisa los cambios antes de actualizar: primero se copia tu archivo actual a la carpeta preset-backups.",
+  "2d108ddaabdbfa34": "Actualizar requiere acceso al terminal de este servidor.",
+  "bc4a982366396d53": "Revisar",
+  "3c74c511ee9ac4ef": "Cargando los cambios…",
+  "e8fb1197bf825041": "Las líneas que empiezan con - están en tu archivo; las que empiezan con + están en la nueva versión.",
+  "4e79516d3f2a046c": "Conservar la mía",
+  "2ed3fecc2b5d0f6d": "Actualizar plantilla"
 }

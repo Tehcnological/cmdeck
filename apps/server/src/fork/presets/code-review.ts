@@ -1,7 +1,7 @@
-// Ported from KiroCrew@b75544f0 src/kiro_crew/apps/builtins/code_review_sage/ (Apache-2.0):
-// sage_lib/blast_radius.py, sage_lib/store.py and skills/sage-review/SKILL.md. Changes: translated
-// to workflow JavaScript, lockfile/CI/binary/large-file flags added, the rules condensed into one
-// brief, and findings drafted as a workflow question (see third-party-licenses.config.json).
+// Ported from KiroCrew@b75544f0 src/kiro_crew/apps/builtins/code_review_sage/ (Apache-2.0): its
+// blast_radius.py, store.py and sage-review SKILL.md, translated to workflow JavaScript with more
+// risk flags, one brief and findings asked as a workflow question. Cross-run dedup ported from
+// PR-Agent@4111f603 pr_agent/algo/inline_comment_dedup.py (MIT); see third-party-licenses.config.json
 import type { WorkflowPreset } from "./manifest.ts";
 
 /** Matches a path to a glob, with ** crossing folders. Shared by presets; no backticks or `${` inside. */
@@ -50,6 +50,8 @@ const capText = (text, limit) => {
  */
 export const CODE_REVIEW_LIB =
   String.raw`
+import { createHash } from "node:crypto";
+
 // --- Risk signals: deterministic, from the diff alone. ---
 
 const RISK = {
@@ -287,7 +289,9 @@ const SEVERITIES = [
   ["should-fix", "Should fix"],
   ["nit", "Nits"],
 ];
-const unping = (text) => String(text).replace(/@(?=[\w-])/g, "@⁠");
+// Agent text cannot hide a marker (an HTML comment) in what is posted, nor ping anyone.
+const unmark = (text) => String(text).replace(/<!--/g, "&lt;!--");
+const unping = (text) => unmark(String(text).replace(/@(?=[\w-])/g, "@⁠"));
 
 const formatReview = (pr, change, risk, review) => {
   const kinds = {};
@@ -309,17 +313,62 @@ const formatReview = (pr, change, risk, review) => {
     if (found.length === 0) continue;
     lines.push("", "### " + label, "");
     for (const finding of found) {
-      const where = finding.path + (finding.line === null ? "" : ":" + finding.line);
+      const where = unmark(finding.path + (finding.line === null ? "" : ":" + finding.line));
+      const marker = finding.fingerprint === undefined ? "" : " " + findingMarker(finding.fingerprint);
       lines.push(
-        "- **" + unping(finding.title) + "** (" + TICK + where.split(TICK).join("") + TICK + ")",
+        "- **" + unping(finding.title) + "** (" + TICK + where.split(TICK).join("") + TICK + ")" + marker,
         "  " + unping(finding.detail).split("\n").join("\n  "),
       );
     }
+  }
+  if ((review.repeated ?? 0) > 0) {
+    lines.push("", "(" + review.repeated + (review.repeated === 1 ? " finding" : " findings") + " posted on an earlier review left out.)");
   }
   const text = lines.join("\n");
   return text.length <= MAX_COMMENT
     ? text
     : text.slice(0, MAX_COMMENT - 60) + "\n\n(The review was cut to fit one comment.)";
+};
+
+// --- Cross-run dedup: a finding an earlier run posted is not posted again. ---
+// Ported from PR-Agent inline_comment_dedup.py. Changes: one fingerprint of path, anchor and title;
+// the anchor is the text of the finding's line, not its number, so lines moving above it keep it;
+// markers count only in comments the reviewing account wrote, so nobody else can silence a finding.
+
+const FINDING_MARKER = /<!-- cmdeck-review-finding: ([a-f0-9]{12}) -->/g;
+const findingMarker = (fingerprint) => "<!-- cmdeck-review-finding: " + fingerprint + " -->";
+const squash = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+
+/** SHA-256 of the path, the anchored line's text and the title, whitespace and title case aside. */
+const fingerprintOf = (finding, anchor) =>
+  createHash("sha256")
+    .update(finding.path + "|" + squash(anchor) + "|" + squash(finding.title).toLowerCase())
+    .digest("hex")
+    .slice(0, 12);
+
+/** The fingerprints in comments by viewer, the account that posts reviews; none when unknown. */
+const postedFingerprints = (comments, viewer) => {
+  const own = String(viewer ?? "").toLowerCase();
+  const found = new Set();
+  if (own === "") return [];
+  for (const comment of comments) {
+    if (String(comment.author ?? "").toLowerCase() !== own) continue;
+    for (const match of String(comment.body).matchAll(FINDING_MARKER)) found.add(match[1]);
+  }
+  return [...found];
+};
+
+/** The findings not posted before (each with its fingerprint), and how many were. */
+const freshFindings = (findings, fingerprints, posted) => {
+  const seen = new Set(posted);
+  const fresh = [];
+  for (const [index, finding] of findings.entries()) {
+    const fingerprint = fingerprints[index];
+    if (seen.has(fingerprint)) continue;
+    seen.add(fingerprint);
+    fresh.push({ ...finding, fingerprint });
+  }
+  return { fresh, repeated: findings.length - fresh.length };
 };
 `;
 
@@ -357,6 +406,8 @@ const Facts = Schema.Struct({
   headBranch: Schema.String,
   baseBranch: Schema.String,
   author: Schema.NullOr(Schema.String),
+  /** The account reviews are posted as, when the host names it. */
+  viewer: Schema.optional(Schema.NullOr(Schema.String)),
   root: Schema.String,
   failing: Schema.Array(Schema.String),
 });
@@ -483,6 +534,21 @@ const changeOf = async (pr, last) => {
   };
 };
 
+/** Each finding's fingerprint, anchored on its line's text in the head commit. */
+const fingerprintsOf = async (pr, findings) => {
+  const files = new Map();
+  const fingerprints = [];
+  for (const finding of findings) {
+    if (finding.line !== null && !files.has(finding.path)) {
+      const text = await git(pr.root, ["show", pr.headSha + ":" + finding.path]).catch(() => "");
+      files.set(finding.path, text.split("\n"));
+    }
+    const anchor = finding.line === null ? "" : (files.get(finding.path)[finding.line - 1] ?? "");
+    fingerprints.push(fingerprintOf(finding, anchor));
+  }
+  return fingerprints;
+};
+
 const factsOf = (detail) => ({
   number: detail.number,
   title: detail.title,
@@ -493,6 +559,7 @@ const factsOf = (detail) => ({
   headBranch: detail.headBranch,
   baseBranch: detail.baseBranch,
   author: detail.author?.login ?? null,
+  viewer: detail.viewer ?? null,
   root: detail.workspaceRoot,
   failing: detail.checks
     .filter(
@@ -592,22 +659,41 @@ const codeReview = workflow(
       reviewer: reviewed.reviewer,
     };
     if (review.findings.length === 0) return { ...result, posted: false };
-    const body = formatReview(pr, change, risk, review);
+    const fingerprints = yield* step(
+      "fingerprints",
+      { returns: Schema.Array(Schema.String) },
+      Effect.tryPromise(() => fingerprintsOf(pr, review.findings)),
+    );
+    // One read of the host per review, only when it names the account a marker must come from.
+    const posted = pr.viewer
+      ? yield* step(
+          "posted-before",
+          { returns: Schema.Array(Schema.String) },
+          pullRequests.comments(address).pipe(
+            Effect.map((comments) => postedFingerprints(comments, pr.viewer)),
+            // A host that cannot list comments costs the dedup, not the review.
+            Effect.orElseSucceed(() => []),
+          ),
+        )
+      : [];
+    const { fresh, repeated } = freshFindings(review.findings, fingerprints, posted);
+    if (fresh.length === 0) return { ...result, posted: false, repeated };
+    const body = formatReview(pr, change, risk, { summary: review.summary, findings: fresh, repeated });
     if (!autoPost) {
       const answer = yield* ask("approve", {
         kind: "post",
         title:
-          "Post this review on #" + pr.number + "? " + review.findings.length +
-          (review.findings.length === 1 ? " finding" : " findings") + ", risk " + risk.rating.toLowerCase() + ".",
+          "Post this review on #" + pr.number + "? " + fresh.length +
+          (fresh.length === 1 ? " finding" : " findings") + ", risk " + risk.rating.toLowerCase() + ".",
         links: [{ label: "#" + pr.number + " " + pr.title, url: pr.url }],
         choices: ["post", "discard"],
         // Clients render only data.body, so what would be posted must be in it.
-        data: { body, findings: review.findings },
+        data: { body, findings: fresh },
       });
-      if (Option.isNone(answer) || answer.value.choice !== "post") return { ...result, posted: false };
+      if (Option.isNone(answer) || answer.value.choice !== "post") return { ...result, posted: false, repeated };
     }
     yield* step("post", { returns: Schema.Boolean }, Effect.as(pullRequests.comment(address, body), true));
-    return { ...result, posted: true };
+    return { ...result, posted: true, repeated };
   }),
 );
 

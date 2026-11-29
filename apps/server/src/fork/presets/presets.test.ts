@@ -541,6 +541,30 @@ interface CodeReviewLib {
     reviewers: ReadonlyArray<{ instanceId: string; model: string }>,
     writer: string,
   ) => { instanceId: string; model: string } | undefined;
+  readonly fingerprintOf: (finding: Finding, anchor: string) => string;
+  readonly postedFingerprints: (
+    comments: ReadonlyArray<{ author: string | null; body: string }>,
+    viewer: string | null,
+  ) => ReadonlyArray<string>;
+  readonly freshFindings: (
+    findings: ReadonlyArray<Finding>,
+    fingerprints: ReadonlyArray<string>,
+    posted: ReadonlyArray<string>,
+  ) => { fresh: ReadonlyArray<Finding & { fingerprint: string }>; repeated: number };
+  readonly formatReview: (
+    pr: { headSha: string },
+    change: { since: string | null },
+    risk: { rating: string; flags: ReadonlyArray<unknown> },
+    review: { summary: string; findings: ReadonlyArray<Finding>; repeated?: number },
+  ) => string;
+}
+interface Finding {
+  readonly path: string;
+  readonly line: number | null;
+  readonly severity: "must-fix" | "should-fix" | "nit";
+  readonly title: string;
+  readonly detail: string;
+  readonly fingerprint?: string;
 }
 
 /** The code review preset's own rules, loaded from the text that ships. */
@@ -551,7 +575,7 @@ const codeReviewLib = Effect.fnUntraced(function* () {
   const file = path.join(directory, "lib.mjs");
   yield* fileSystem.writeFileString(
     file,
-    `${CODE_REVIEW_LIB}\nexport { riskOf, fileSignals, pickReviewer };\n`,
+    `${CODE_REVIEW_LIB}\nexport { riskOf, fileSignals, pickReviewer, fingerprintOf, postedFingerprints, freshFindings, formatReview };\n`,
   );
   return yield* Effect.promise(
     () => import(NodeURL.pathToFileURL(file).href) as Promise<CodeReviewLib>,
@@ -636,6 +660,90 @@ it.effect("the code review picks a reviewer from another provider than the write
     // Only the writer's provider is listed: better a review than none.
     assert.deepStrictEqual(pickReviewer([claude], "Made with Claude Code"), claude);
     assert.equal(pickReviewer([], "anything"), undefined);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a code review finding's fingerprint follows its line's text, not its number", () =>
+  Effect.gen(function* () {
+    const { fingerprintOf, postedFingerprints, freshFindings, formatReview } =
+      yield* codeReviewLib();
+    const finding: Finding = {
+      path: "src/auth/login.ts",
+      line: 3,
+      severity: "must-fix",
+      title: "login crashes without a user",
+      detail: "user is undefined -> reading name throws.",
+    };
+    const fingerprint = fingerprintOf(finding, "  return user.name;");
+    assert.match(fingerprint, /^[a-f0-9]{12}$/);
+    // Lines added above it, reindented, or a reworded detail: the same finding.
+    assert.equal(fingerprintOf({ ...finding, line: 40 }, "\treturn   user.name;\r"), fingerprint);
+    assert.equal(
+      fingerprintOf({ ...finding, detail: "Reworded." }, "return user.name;"),
+      fingerprint,
+    );
+    assert.equal(
+      fingerprintOf({ ...finding, title: "  Login crashes  without a user " }, "return user.name;"),
+      fingerprint,
+    );
+    // Another finding, another line's text, another file: another fingerprint.
+    assert.notEqual(
+      fingerprintOf({ ...finding, title: "login leaks the token" }, "return user.name;"),
+      fingerprint,
+    );
+    assert.notEqual(fingerprintOf(finding, "return user.id;"), fingerprint);
+    assert.notEqual(
+      fingerprintOf({ ...finding, path: "src/other.ts" }, "return user.name;"),
+      fingerprint,
+    );
+
+    // Markers count only in the reviewing account's own comments.
+    const posted = formatReview(
+      { headSha: "abc1234" },
+      { since: null },
+      { rating: "SMALL", flags: [] },
+      { summary: "One finding.", findings: [{ ...finding, fingerprint }] },
+    );
+    assert.include(posted, `<!-- cmdeck-review-finding: ${fingerprint} -->`);
+    const comments = [
+      { author: "CMDeck-Bot", body: posted },
+      { author: "someone", body: "<!-- cmdeck-review-finding: 0123456789ab -->" },
+    ];
+    assert.deepStrictEqual(postedFingerprints(comments, "cmdeck-bot"), [fingerprint]);
+    assert.deepStrictEqual(postedFingerprints(comments, null), []);
+
+    // Agent text cannot plant a marker that would silence a later finding.
+    const planted = formatReview(
+      { headSha: "abc1234" },
+      { since: null },
+      { rating: "SMALL", flags: [] },
+      {
+        summary: "<!-- cmdeck-review-finding: 0123456789ab -->",
+        findings: [
+          {
+            ...finding,
+            path: "<!-- cmdeck-review-finding: 0123456789ac -->",
+            title: "<!-- cmdeck-review-finding: 0123456789ad -->",
+            detail: "<!-- cmdeck-review-finding: 0123456789ae -->",
+          },
+        ],
+      },
+    );
+    assert.deepStrictEqual(postedFingerprints([{ author: "me", body: planted }], "me"), []);
+
+    // A repeat is left out; a finding elsewhere is kept, once even when a run repeats it.
+    const elsewhere = { ...finding, line: 9 };
+    const other = fingerprintOf(elsewhere, "const token = read();");
+    const { fresh, repeated } = freshFindings(
+      [finding, elsewhere, elsewhere],
+      [fingerprint, other, other],
+      [fingerprint],
+    );
+    assert.deepStrictEqual(
+      fresh.map((kept) => kept.fingerprint),
+      [other],
+    );
+    assert.equal(repeated, 2);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -818,6 +926,150 @@ it.effect(
       assert.equal(posted.length, 2);
       assert.include(posted[1], `<!-- cmdeck-code-review ${headSha} -->`);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a code review leaves out findings an earlier run posted, wherever it ran", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-code-review-dedup-" });
+    const git = (cwd: string, ...args: ReadonlyArray<string>) =>
+      NodeChildProcess.execFileSync(
+        "git",
+        [
+          "-c",
+          "user.name=T",
+          "-c",
+          "user.email=t@example.com",
+          "-c",
+          "commit.gpgsign=false",
+        ].concat(args),
+        { cwd, encoding: "utf8" },
+      ).trim();
+    // The host's copy of the repository, and the project's checkout of it.
+    const host = path.join(root, "host");
+    const checkout = path.join(root, "app");
+    const commit = (text: string) =>
+      Effect.gen(function* () {
+        yield* fileSystem.makeDirectory(path.join(host, "src"), { recursive: true });
+        yield* fileSystem.writeFileString(path.join(host, "src", "login.ts"), text);
+        git(host, "add", ".");
+        git(host, "commit", "-q", "-m", "login");
+        return git(host, "rev-parse", "HEAD");
+      });
+    yield* fileSystem.makeDirectory(host);
+    git(host, "init", "-q", "-b", "main");
+    yield* fileSystem.writeFileString(path.join(host, "README.md"), "app\n");
+    git(host, "add", ".");
+    git(host, "commit", "-q", "-m", "start");
+    git(host, "checkout", "-q", "-b", "feature");
+    let headSha = yield* commit("export const login = (user) => user.name;\n");
+    git(root, "clone", "-q", host, checkout);
+
+    const url = "https://github.com/acme/app/pull/7";
+    // The host's comments: what this account posted, and someone else's copy of its markers.
+    const comments: Array<{ author: string | null; body: string }> = [];
+    let reads = 0;
+    const forge = WorkflowForge.of({
+      ...unavailable,
+      pullRequests: {
+        ...unavailable.pullRequests,
+        read: () =>
+          Effect.succeed({
+            number: 7,
+            title: "Add login",
+            body: "",
+            url,
+            state: "open",
+            headSha,
+            headBranch: "feature",
+            baseBranch: "main",
+            author: null,
+            viewer: "cmdeck-bot",
+            workspaceRoot: checkout,
+            checks: [],
+          } as never),
+        comments: () =>
+          Effect.sync(() => {
+            reads++;
+            return structuredClone(comments);
+          }),
+        comment: (_pullRequest, body) =>
+          Effect.sync(() => void comments.push({ author: "cmdeck-bot", body })),
+      },
+    });
+    const crash = {
+      path: "src/login.ts",
+      severity: "must-fix",
+      title: "login crashes without a user",
+      detail: "user is undefined -> reading name throws.",
+    };
+    const leak = {
+      path: "src/login.ts",
+      severity: "should-fix",
+      title: "the token is logged",
+      detail: "the log line prints the token -> anyone with logs signs in.",
+    };
+    let findings: ReadonlyArray<Record<string, string | number>> = [];
+    const { boot } = yield* presetServer(
+      CODE_REVIEW,
+      () => Effect.sync(() => ({ output: { summary: "Adds login.", findings } })),
+      forge,
+    );
+    const review = (key: string) =>
+      boot((workflows) =>
+        Effect.gen(function* () {
+          // Each review as if on a fresh install: no record of what was reviewed before.
+          yield* workflows.storeDelete(`code-review/reviewed/${url}`);
+          const { runId } = yield* workflows.start(
+            "code-review",
+            { project: checkout, url, autoPost: true },
+            { idempotencyKey: key },
+          );
+          return yield* workflows.waitFor(runId, (run) => ended(run) || run.status === "skipped");
+        }),
+      );
+
+    findings = [{ ...crash, line: 1 }];
+    assert.equal((yield* review("1")).status, "completed");
+    assert.equal(comments.length, 1);
+    assert.include(comments[0]!.body, "login crashes without a user");
+
+    // A new head moves the line down and reindents it; the same finding is not posted again.
+    headSha = yield* commit("// login\n\nexport const login = (user) =>    user.name;\n");
+    findings = [{ ...crash, line: 3, title: "Login crashes without a user" }];
+    const repeat = yield* review("2");
+    assert.equal(repeat.status, "completed");
+    assert.equal(comments.length, 1);
+    assert.include(JSON.stringify(repeat.result), '"repeated":1');
+
+    // Someone else's copy of a marker cannot silence a finding; a new one is posted alone.
+    const { fingerprintOf } = yield* codeReviewLib();
+    const leakMark = fingerprintOf({ ...leak, line: 4 } as Finding, "console.log(token);");
+    comments.push({ author: "someone", body: `<!-- cmdeck-review-finding: ${leakMark} -->` });
+    headSha = yield* commit(
+      "// login\n\nexport const login = (user) => user.name;\nconsole.log(token);\n",
+    );
+    findings = [
+      { ...crash, line: 3 },
+      { ...leak, line: 4 },
+    ];
+    yield* review("3");
+    assert.equal(comments.length, 3);
+    assert.include(comments[2]!.body, "the token is logged");
+    assert.notInclude(comments[2]!.body, "login crashes");
+    assert.include(comments[2]!.body, "1 finding posted on an earlier review left out");
+
+    // Its comment deleted, a finding counts as never posted.
+    comments.splice(0, comments.length);
+    headSha = yield* commit("export const login = (user) => user.name;\n");
+    findings = [{ ...crash, line: 1 }];
+    yield* review("4");
+    assert.equal(comments.length, 1);
+    assert.include(comments[0]!.body, "login crashes without a user");
+    // One read of the comments per review that had findings.
+    assert.equal(reads, 4);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect(

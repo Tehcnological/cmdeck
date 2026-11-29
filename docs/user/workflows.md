@@ -24,6 +24,15 @@ Add these from the command palette:
 - The [Auto-Improvement](./auto-improvement.md) improves a number your project prints, one checked change at a time, and drafts a pull request you approve.
 - The [Ops Mission Control](./ops-mission-control.md) opens one incident thread per alert, counts repeats into it, and runs a fix only after you approve the exact command.
 
+### Update a ready-made workflow
+
+New CMDeck versions can ship improved versions of these files. CMDeck never replaces a file you already added on its own. When yours differs from the version CMDeck ships, the Workflows page lists it under **newer versions**, and the command palette offers **Review the update to** that file. Choose **Review** to see the changes, then:
+
+- **Update preset** replaces your file with the new version. Your file is first copied to the `preset-backups` folder inside your workflows folder, and CMDeck shows where.
+- **Keep mine** leaves your file alone and stops offering this version. CMDeck offers again when a later version ships.
+
+CMDeck says whether your file is unchanged since it was added or was edited since. Files added before this check existed show as possibly holding your own changes until they match a shipped version once. Updating needs terminal access to the server.
+
 ## Create a workflow
 
 Place `.ts` files in `~/.cmdeck/workflows/` (or the path in `T3CODE_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.

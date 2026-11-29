@@ -13980,5 +13980,20 @@
   "2819389e8a78beaf": "Arkivera trådar med mergade worktrees",
   "dfe2f1a3ccd42e17": "worktree arkivera mergad pull request ren pushad städning efter merge",
   "1c99961516cc8ed5": "Efter merge",
-  "2b37d3ecf29793d2": "När en tråds pull request mergas arkiveras tråden om dess worktree saknar ocommittade eller ospårade ändringar och varje commit är pushad. Annars skriver tråden varför den behölls. Avarkivera den för att fortsätta där du slutade."
+  "2b37d3ecf29793d2": "När en tråds pull request mergas arkiveras tråden om dess worktree saknar ocommittade eller ospårade ändringar och varje commit är pushad. Annars skriver tråden varför den behölls. Avarkivera den för att fortsätta där du slutade.",
+  "96a42f7189dcccbb": "Granska uppdateringen av {name}",
+  "95aaefcdb9a5a714": "Din {name} behölls. CMDeck erbjuder nästa version när den kommer.",
+  "3064ede5a22cafe1": "{name} uppdaterades. Din tidigare fil finns sparad i {backup}.",
+  "42df68ac2e5de2ef": "Arbetsflödesmallarna är uppdaterade",
+  "ec41588bb64cb18e": "{count, plural, one {{count} arbetsflödesmall har en nyare version} other {{count} arbetsflödesmallar har nyare versioner}}",
+  "7ebbfa28bb4b962a": "Oförändrad sedan CMDeck lade till den.",
+  "19f8ea6556112865": "Ändrad sedan CMDeck lade till den. Uppdateringen ersätter dina ändringar.",
+  "36928ef3cc4c7fa0": "Skiljer sig från versionen som följer med CMDeck och kan innehålla egna ändringar.",
+  "265cda8f12debf69": "CMDeck har nyare versioner av mallar du har lagt till. Granska ändringarna innan du uppdaterar: din nuvarande fil kopieras först till mappen preset-backups.",
+  "2d108ddaabdbfa34": "Uppdatering kräver terminalåtkomst till den här servern.",
+  "bc4a982366396d53": "Granska",
+  "3c74c511ee9ac4ef": "Läser in ändringarna…",
+  "e8fb1197bf825041": "Rader som börjar med - finns i din fil; rader som börjar med + finns i den nya versionen.",
+  "4e79516d3f2a046c": "Behåll min",
+  "2ed3fecc2b5d0f6d": "Uppdatera mall"
 }

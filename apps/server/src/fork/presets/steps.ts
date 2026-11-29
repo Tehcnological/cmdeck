@@ -1,14 +1,8 @@
-/**
- * Building blocks shared by preset workflow files, as source text: a workflow file imports nothing
- * from the server, so each preset carries its own copy at the top of its file. They use `T3.*` in
- * full so a preset's own `const { … } = T3;` line never clashes with them.
- *
- * Written without backticks or `${`, since they live inside a template string.
- */
-export const PRESET_STEPS = String.raw`import { exec } from "node:child_process";
-
-// --- CMDeck preset steps: shared by CMDeck's presets. ---
-
+// Steps shared by presets, as source text: a workflow file imports nothing from the server, so each
+// preset copies only the blocks it uses (editing one changes only those presets' bytes). `T3.*` in
+// full never clashes with a preset's own `const { … } = T3;`. No backticks or `${`: template text.
+const BLOCKS = {
+  check: String.raw`
 const PresetCheck = Schema.Struct({ passed: Schema.Boolean, output: Schema.String });
 
 /** Runs a shell command in a folder as the server's user. Never fails: says whether it passed, with the end of its output. */
@@ -33,7 +27,8 @@ const presetCheck = (name, command, cwd) =>
         }),
     ),
   );
-
+`,
+  approvedPlan: String.raw`
 /**
  * Plans until a person approves. plan(n, revision) makes plan n, where revision is
  * { thread, reason } after a person asked for changes. ask(plan) gives the question's title and
@@ -60,7 +55,8 @@ const presetApprovedPlan = (plan, ask) =>
       revision = { thread: made.thread, reason: answer.value.reason };
     }
   });
-
+`,
+  untilChecked: String.raw`
 /**
  * Runs work, then check(stepName, done), and while the check fails runs
  * fix(stepName, done, output, tries) and checks again. After every attempts tries it asks a person to
@@ -87,7 +83,8 @@ const presetUntilChecked = (name, options) =>
       done = yield* options.fix(name + "-fix-" + tries, done, checked.output, tries);
     }
   });
-
+`,
+  lines: String.raw`
 /** The items of a list a person typed, one per line, without list markers or repeats. */
 const presetLines = (text) => {
   const seen = new Set();
@@ -101,11 +98,24 @@ const presetLines = (text) => {
       return true;
     });
 };
-
+`,
+  review: String.raw`
 const PresetReview = Schema.Struct({ approved: Schema.Boolean, notes: Schema.String });
 
 /** A review by an agent on the model a person picked, usually another provider's. */
 const presetReview = (name, options) => T3.agent(name, { ...options, returns: PresetReview });
+`,
+};
 
-// --- End of CMDeck preset steps. ---
-`;
+export type PresetStep = keyof typeof BLOCKS;
+
+/** The shared steps `names` need, in a fixed order, to put before a preset's own text. */
+export const presetSteps = (...names: ReadonlyArray<PresetStep>) => {
+  const used = (Object.keys(BLOCKS) as Array<PresetStep>).filter((name) => names.includes(name));
+  return [
+    used.includes("check") ? 'import { exec } from "node:child_process";\n\n' : "",
+    "// --- CMDeck preset steps: shared by CMDeck's presets. ---\n",
+    ...used.map((name) => BLOCKS[name]),
+    "\n// --- End of CMDeck preset steps. ---\n",
+  ].join("");
+};

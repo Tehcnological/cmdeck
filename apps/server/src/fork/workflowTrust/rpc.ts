@@ -4,15 +4,27 @@ import {
   WorkflowTrustError,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { WorkflowDefinitions } from "../../workflows/WorkflowRuntime.ts";
-import { installPreset } from "../presets/install.ts";
+import { makeWorkflowPresets } from "../presets/install.ts";
 import { WorkflowTrust } from "./WorkflowTrust.ts";
 
 export const handlers = Effect.gen(function* () {
   const trust = yield* Effect.serviceOption(WorkflowTrust);
-  const definitions = yield* Effect.serviceOption(WorkflowDefinitions);
+  const presets = Option.map(
+    Option.all({
+      trust,
+      definitions: yield* Effect.serviceOption(WorkflowDefinitions),
+      sql: yield* Effect.serviceOption(SqlClient.SqlClient),
+      fileSystem: yield* Effect.serviceOption(FileSystem.FileSystem),
+      path: yield* Effect.serviceOption(Path.Path),
+    }),
+    (deps) => makeWorkflowPresets(deps),
+  );
   const noTrust = Effect.fail(new WorkflowTrustError({ reason: "Workflows are not available." }));
   return {
     [CMDECK_WS_METHODS.workflowTrustPending]: () =>
@@ -20,8 +32,10 @@ export const handlers = Effect.gen(function* () {
     [CMDECK_WS_METHODS.workflowTrustApprove]: (input) =>
       Option.isSome(trust) ? Effect.as(trust.value.approve(input.path, input.sha256), {}) : noTrust,
     [CMDECK_WS_METHODS.workflowPresetInstall]: (input) =>
-      Option.isSome(trust) && Option.isSome(definitions)
-        ? installPreset(trust.value, definitions.value, input.id)
-        : noTrust,
+      Option.isSome(presets) ? presets.value.install(input.id) : noTrust,
+    [CMDECK_WS_METHODS.workflowPresetStatus]: (input) =>
+      Option.isSome(presets) ? presets.value.status(input.review) : noTrust,
+    [CMDECK_WS_METHODS.workflowPresetUpdate]: (input) =>
+      Option.isSome(presets) ? presets.value.update(input.id, input.sha256, input.choice) : noTrust,
   } satisfies ForkRpcModuleHandlers<"workflowTrust">;
 });

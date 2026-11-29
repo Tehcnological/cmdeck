@@ -64,6 +64,8 @@ export const pullRequests = {
   read: (pullRequest: PullRequestAddress) => forge((all) => all.pullRequests.read(pullRequest)),
   comment: (pullRequest: PullRequestAddress, body: string) =>
     forge((all) => all.pullRequests.comment(pullRequest, body)),
+  /** Every comment's author and text, review comments included: one read of the host. */
+  comments: (pr: PullRequestAddress) => forge((all) => all.pullRequests.comments(pr)),
   /** `merge`, `close`, `ready`, `update-branch` and the host's other actions on a pull request. */
   act: (
     pullRequest: PullRequestAddress,

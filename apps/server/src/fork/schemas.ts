@@ -15,6 +15,7 @@ export { ensureMessagePinsSchema } from "./messagePins/schema.ts";
 export { ensureMessagingSchema } from "./messaging/schema.ts";
 export { ensureMonitoringSchema } from "./monitoring/schema.ts";
 export { ensureNotificationsSchema } from "./notifications/schema.ts";
+export { ensureWorkflowPresetsSchema } from "./presets/schema.ts";
 export { ensureSandboxSchema } from "./sandbox/schema.ts";
 export { ensureSessionStateSchema } from "./sessionState/schema.ts";
 export { ensureSkillProposalsSchema } from "./skillProposals/schema.ts";

@@ -13973,5 +13973,20 @@
   "2819389e8a78beaf": "Threads mit gemergtem Worktree archivieren",
   "dfe2f1a3ccd42e17": "worktree archivieren gemergt pull request sauber gepusht aufräumen nach dem merge",
   "1c99961516cc8ed5": "Nach dem Merge",
-  "2b37d3ecf29793d2": "Wenn der Pull Request eines Threads gemergt wird, wird der Thread archiviert, sofern sein Worktree keine nicht committeten oder nicht verfolgten Änderungen hat und jeder Commit gepusht ist. Sonst steht im Thread, warum er behalten wurde. Hol ihn aus dem Archiv, um dort weiterzumachen, wo du aufgehört hast."
+  "2b37d3ecf29793d2": "Wenn der Pull Request eines Threads gemergt wird, wird der Thread archiviert, sofern sein Worktree keine nicht committeten oder nicht verfolgten Änderungen hat und jeder Commit gepusht ist. Sonst steht im Thread, warum er behalten wurde. Hol ihn aus dem Archiv, um dort weiterzumachen, wo du aufgehört hast.",
+  "96a42f7189dcccbb": "Update für {name} prüfen",
+  "95aaefcdb9a5a714": "Deine Version von {name} bleibt erhalten. CMDeck bietet die nächste Version an, sobald sie erscheint.",
+  "3064ede5a22cafe1": "{name} wurde aktualisiert. Deine vorherige Datei liegt unter {backup}.",
+  "42df68ac2e5de2ef": "Workflow-Vorlagen sind aktuell",
+  "ec41588bb64cb18e": "{count, plural, one {{count} Workflow-Vorlage hat eine neuere Version} other {{count} Workflow-Vorlagen haben neuere Versionen}}",
+  "7ebbfa28bb4b962a": "Unverändert, seit CMDeck sie hinzugefügt hat.",
+  "19f8ea6556112865": "Seit CMDeck sie hinzugefügt hat, geändert. Das Update ersetzt deine Änderungen.",
+  "36928ef3cc4c7fa0": "Weicht von der Version ab, die CMDeck mitliefert, und enthält vielleicht eigene Änderungen.",
+  "265cda8f12debf69": "CMDeck liefert neuere Versionen von Vorlagen mit, die du hinzugefügt hast. Prüfe die Änderungen vor dem Update: Deine aktuelle Datei wird vorher in den Ordner preset-backups kopiert.",
+  "2d108ddaabdbfa34": "Für das Update ist Terminalzugriff auf diesen Server nötig.",
+  "bc4a982366396d53": "Prüfen",
+  "3c74c511ee9ac4ef": "Änderungen werden geladen…",
+  "e8fb1197bf825041": "Zeilen mit - stehen in deiner Datei, Zeilen mit + in der neuen Version.",
+  "4e79516d3f2a046c": "Meine behalten",
+  "2ed3fecc2b5d0f6d": "Vorlage aktualisieren"
 }

@@ -16,6 +16,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
+import { WorkflowPresetUpdates } from "./WorkflowPresetUpdates";
 
 const pendingFiles = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:workflow-trust-pending",
@@ -27,8 +28,18 @@ const approveFile = createEnvironmentRpcCommand(connectionAtomRuntime, {
   tag: CMDECK_WS_METHODS.workflowTrustApprove,
 });
 
-/** The workflows page's "Needs approval" state (WI-1.06): files the server holds back until approved. */
+/** The workflows page's banners: files waiting for approval, then newer versions of installed presets. */
 export function WorkflowApprovals({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  return (
+    <>
+      <TrustApprovals environmentId={environmentId} />
+      <WorkflowPresetUpdates environmentId={environmentId} />
+    </>
+  );
+}
+
+/** The "Needs approval" state (WI-1.06): files the server holds back until approved. */
+function TrustApprovals({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const definitions = useEnvironmentQuery(
     serverEnvironment.workflowDefinition({ environmentId, input: {} }),

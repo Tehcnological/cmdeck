@@ -17,7 +17,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { installPreset } from "../fork/presets/install.ts";
+import * as WorkflowPresetsTestkit from "../fork/presets/install.testkit.ts";
 import * as WorkflowTrust from "../fork/workflowTrust/WorkflowTrust.ts";
 import * as WorkflowTrustTestkit from "../fork/workflowTrust/WorkflowTrust.testkit.ts";
 import WorkflowsMigration from "../persistence/Migrations/110_Workflows.ts";
@@ -631,9 +631,10 @@ it.effect(
         assert.equal(yield* Queue.take(imported), "v2");
 
         // A preset is copied in with its bytes approved, so it runs at once.
-        const installed = yield* installPreset(trust, definitions, "marker", [
+        const { presets } = yield* WorkflowPresetsTestkit.make(trust, definitions, [
           { id: "marker", name: "preset.ts", title: "Marker", source: marked("preset") },
         ]);
+        const installed = yield* presets.install("marker");
         assert.isTrue(installed.changed);
         assert.equal(yield* Queue.take(imported), "preset");
         assert.equal(yield* fileSystem.readFileString(at("preset.ts")), marked("preset"));

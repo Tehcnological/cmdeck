@@ -4,7 +4,7 @@
 // approval-gated remediation (see third-party-licenses.config.json).
 import { PRESET_FENCE } from "./code-review.ts";
 import type { WorkflowPreset } from "./manifest.ts";
-import { PRESET_STEPS } from "./steps.ts";
+import { presetSteps } from "./steps.ts";
 
 /**
  * The pure part of the preset: reading signals, the incident key, the coalescing rule, the briefs
@@ -693,5 +693,5 @@ export const OPS_MISSION_CONTROL: WorkflowPreset = {
   id: "ops-mission-control",
   name: "ops-mission-control.ts",
   title: "Ops Mission Control",
-  source: PRESET_STEPS + OPS_LIB + BODY,
+  source: presetSteps("check") + OPS_LIB + BODY,
 };

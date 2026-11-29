@@ -13973,5 +13973,20 @@
   "2819389e8a78beaf": "Arquivar threads com worktree mesclado",
   "dfe2f1a3ccd42e17": "worktree arquivar mesclado pull request limpo enviado limpeza depois do merge",
   "1c99961516cc8ed5": "Depois do merge",
-  "2b37d3ecf29793d2": "Quando o pull request de uma thread é mesclado, a thread é arquivada se o worktree não tiver alterações sem commit nem não rastreadas e todos os commits tiverem sido enviados. Caso contrário, a thread informa por que foi mantida. Desarquive-a para continuar de onde parou."
+  "2b37d3ecf29793d2": "Quando o pull request de uma thread é mesclado, a thread é arquivada se o worktree não tiver alterações sem commit nem não rastreadas e todos os commits tiverem sido enviados. Caso contrário, a thread informa por que foi mantida. Desarquive-a para continuar de onde parou.",
+  "96a42f7189dcccbb": "Revisar a atualização de {name}",
+  "95aaefcdb9a5a714": "Seu {name} foi mantido. O CMDeck oferecerá a próxima versão quando ela sair.",
+  "3064ede5a22cafe1": "{name} foi atualizado. Seu arquivo anterior está salvo em {backup}.",
+  "42df68ac2e5de2ef": "As predefinições de fluxo de trabalho estão atualizadas",
+  "ec41588bb64cb18e": "{count, plural, one {{count} predefinição de fluxo de trabalho tem uma versão mais recente} other {{count} predefinições de fluxo de trabalho têm versões mais recentes}}",
+  "7ebbfa28bb4b962a": "Sem alterações desde que o CMDeck a adicionou.",
+  "19f8ea6556112865": "Alterada desde que o CMDeck a adicionou. Atualizar substitui suas alterações.",
+  "36928ef3cc4c7fa0": "Difere da versão incluída no CMDeck e pode conter suas próprias alterações.",
+  "265cda8f12debf69": "O CMDeck inclui versões mais recentes de predefinições que você adicionou. Revise as alterações antes de atualizar: seu arquivo atual é copiado antes para a pasta preset-backups.",
+  "2d108ddaabdbfa34": "Atualizar requer acesso ao terminal deste servidor.",
+  "bc4a982366396d53": "Revisar",
+  "3c74c511ee9ac4ef": "Carregando as alterações…",
+  "e8fb1197bf825041": "Linhas que começam com - estão no seu arquivo; linhas que começam com + estão na nova versão.",
+  "4e79516d3f2a046c": "Manter a minha",
+  "2ed3fecc2b5d0f6d": "Atualizar predefinição"
 }

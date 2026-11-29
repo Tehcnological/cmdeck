@@ -13982,5 +13982,20 @@
   "2819389e8a78beaf": "Archive merged worktree threads",
   "dfe2f1a3ccd42e17": "worktree archive merged pull request clean pushed cleanup after merge",
   "1c99961516cc8ed5": "After merge",
-  "2b37d3ecf29793d2": "When a thread's pull request merges, archive the thread if its worktree has no uncommitted or untracked changes and every commit is pushed. Otherwise the thread says why it was kept. Unarchive it to pick up where you left off."
+  "2b37d3ecf29793d2": "When a thread's pull request merges, archive the thread if its worktree has no uncommitted or untracked changes and every commit is pushed. Otherwise the thread says why it was kept. Unarchive it to pick up where you left off.",
+  "96a42f7189dcccbb": "Review the update to {name}",
+  "95aaefcdb9a5a714": "Kept your {name}. CMDeck offers its next version when one ships.",
+  "3064ede5a22cafe1": "Updated {name}. Your previous file is saved at {backup}.",
+  "42df68ac2e5de2ef": "Workflow presets are up to date",
+  "ec41588bb64cb18e": "{count, plural, one {{count} workflow preset has a newer version} other {{count} workflow presets have newer versions}}",
+  "7ebbfa28bb4b962a": "Unchanged since CMDeck added it.",
+  "19f8ea6556112865": "Changed since CMDeck added it. Updating replaces your changes.",
+  "36928ef3cc4c7fa0": "Differs from the version CMDeck ships and may hold your own changes.",
+  "265cda8f12debf69": "CMDeck ships newer versions of presets you added. Review the changes before updating: the file you have now is copied to the preset-backups folder first.",
+  "2d108ddaabdbfa34": "Updating needs terminal access to this server.",
+  "bc4a982366396d53": "Review",
+  "3c74c511ee9ac4ef": "Loading the changes…",
+  "e8fb1197bf825041": "Lines starting with - are in your file; lines starting with + are in the new version.",
+  "4e79516d3f2a046c": "Keep mine",
+  "2ed3fecc2b5d0f6d": "Update preset"
 }

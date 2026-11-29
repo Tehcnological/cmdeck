@@ -13973,5 +13973,20 @@
   "2819389e8a78beaf": "Archiver les fils au worktree fusionné",
   "dfe2f1a3ccd42e17": "worktree archiver fusionné pull request propre poussé nettoyage après fusion",
   "1c99961516cc8ed5": "Après la fusion",
-  "2b37d3ecf29793d2": "Quand la pull request d'un fil est fusionnée, le fil est archivé si son worktree n'a aucune modification non validée ou non suivie et que chaque commit est poussé. Sinon, le fil indique pourquoi il a été conservé. Désarchivez-le pour reprendre là où vous en étiez."
+  "2b37d3ecf29793d2": "Quand la pull request d'un fil est fusionnée, le fil est archivé si son worktree n'a aucune modification non validée ou non suivie et que chaque commit est poussé. Sinon, le fil indique pourquoi il a été conservé. Désarchivez-le pour reprendre là où vous en étiez.",
+  "96a42f7189dcccbb": "Examiner la mise à jour de {name}",
+  "95aaefcdb9a5a714": "Votre {name} est conservé. CMDeck proposera sa prochaine version dès sa sortie.",
+  "3064ede5a22cafe1": "{name} a été mis à jour. Votre fichier précédent est enregistré dans {backup}.",
+  "42df68ac2e5de2ef": "Les modèles de workflow sont à jour",
+  "ec41588bb64cb18e": "{count, plural, one {{count} modèle de workflow a une version plus récente} other {{count} modèles de workflow ont des versions plus récentes}}",
+  "7ebbfa28bb4b962a": "Inchangé depuis que CMDeck l’a ajouté.",
+  "19f8ea6556112865": "Modifié depuis que CMDeck l’a ajouté. La mise à jour remplace vos modifications.",
+  "36928ef3cc4c7fa0": "Diffère de la version fournie par CMDeck et peut contenir vos propres modifications.",
+  "265cda8f12debf69": "CMDeck fournit des versions plus récentes de modèles que vous avez ajoutés. Examinez les changements avant la mise à jour : votre fichier actuel est d’abord copié dans le dossier preset-backups.",
+  "2d108ddaabdbfa34": "La mise à jour nécessite l’accès au terminal de ce serveur.",
+  "bc4a982366396d53": "Examiner",
+  "3c74c511ee9ac4ef": "Chargement des modifications…",
+  "e8fb1197bf825041": "Les lignes commençant par - sont dans votre fichier ; celles commençant par + sont dans la nouvelle version.",
+  "4e79516d3f2a046c": "Garder la mienne",
+  "2ed3fecc2b5d0f6d": "Mettre à jour le modèle"
 }
