@@ -274,6 +274,42 @@ describe("SkillProposals", () => {
     );
   });
 
+  it.effect("replacing a skill CMDeck installed archives its row instead of adding one", () => {
+    const world = makeWorld();
+    return withWorld(world, (home) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const skills = yield* SkillProposals.SkillProposals;
+        yield* skills.setProject({ projectId: project, source: "local" });
+        yield* skills.propose(thread.id);
+        const [older] = yield* pendingIds;
+        yield* skills.reject(older!);
+        yield* TestClock.adjust("31 days");
+        world.state.tools = [...world.state.tools, ...world.state.tools];
+        yield* skills.propose(thread.id);
+        const [newer] = yield* pendingIds;
+        yield* skills.approve({ id: newer!, target: "claude" });
+
+        yield* skills.reopen(older!);
+        yield* skills.approve({ id: older!, target: "claude", replace: true });
+        expect(yield* statuses).toEqual([
+          "flaky-test-triage:archived",
+          "flaky-test-triage:installed",
+        ]);
+        const replaced = (yield* skills.list).proposals.find(({ id }) => id === newer);
+        expect(replaced?.status).toBe("archived");
+
+        // Archiving the one installed now moves its folder; the replaced one comes back after.
+        const dir = path.join(home, ".claude", "skills", "flaky-test-triage");
+        expect((yield* skills.archive(older!)).status).toBe("archived");
+        expect(yield* fs.exists(dir)).toBe(false);
+        expect((yield* skills.restore(newer!)).status).toBe("installed");
+        expect(yield* fs.exists(path.join(dir, "SKILL.md"))).toBe(true);
+      }),
+    );
+  });
+
   it.effect("an installed skill no run used for 30 days archives; one a run used stays", () => {
     const world = makeWorld();
     return withWorld(world, () =>

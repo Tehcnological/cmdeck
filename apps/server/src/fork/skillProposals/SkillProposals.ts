@@ -249,11 +249,17 @@ export const make = Effect.gen(function* () {
           // restored. Its SKILL.md is not read: it is not CMDeck's and may be a link.
           const archived = path.join(yield* archiveDirFor(row), "replaced", row.name);
           yield* moveFolder(dir, archived);
-          yield* sql`INSERT INTO skill_proposals (id, project_id, thread_id, name, description,
-            content, status, created_at, target, path, archive_path, replaced)
-            VALUES (${yield* random.uuidV4()}, ${row.projectId}, ${row.threadId}, ${row.name},
-              ${"The skill that was in this folder before a proposal replaced it."}, '',
-              'archived', ${yield* now}, ${input.target}, ${dir}, ${archived}, 1)`;
+          // A skill CMDeck installed there keeps its row, now archived, so no two rows own the folder.
+          const tracked = yield* sql<{ readonly id: string }>`UPDATE skill_proposals
+            SET status = 'archived', archive_path = ${archived}
+            WHERE status = 'installed' AND path = ${dir} RETURNING id`;
+          if (tracked.length === 0) {
+            yield* sql`INSERT INTO skill_proposals (id, project_id, thread_id, name, description,
+              content, status, created_at, target, path, archive_path, replaced)
+              VALUES (${yield* random.uuidV4()}, ${row.projectId}, ${row.threadId}, ${row.name},
+                ${"The skill that was in this folder before a proposal replaced it."}, '',
+                'archived', ${yield* now}, ${input.target}, ${dir}, ${archived}, 1)`;
+          }
         }
         yield* fs.makeDirectory(dir);
         // `wx` creates the file or fails; it never writes through something already there.
