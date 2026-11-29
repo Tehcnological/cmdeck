@@ -218,17 +218,28 @@ const make = Effect.gen(function* () {
     timeout: Duration.Input = "20 seconds",
   ) => runner.run({ command, args, timeout, env: hostEnvironment }).pipe(Effect.option);
 
-  // Windows environment names ignore case, so docker_host is DOCKER_HOST there.
+  // Windows environment names ignore case, so docker_host is DOCKER_HOST there. Which of two
+  // differently cased copies a child sees is unclear, so copies that disagree are null.
   const envValue = (env: NodeJS.ProcessEnv, name: string) => {
     if (platform !== "win32") return env[name];
-    const key = Object.keys(env).find((candidate) => candidate.toUpperCase() === name);
-    return key === undefined ? undefined : env[key];
+    const values = new Set(
+      Object.keys(env)
+        .filter((candidate) => candidate.toUpperCase() === name)
+        .map((key) => env[key]),
+    );
+    return values.size > 1 ? null : values.values().next().value;
   };
+  const DOCKER_ENV = ["DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"];
+  const ambiguousDockerEnv = (env: NodeJS.ProcessEnv) =>
+    DOCKER_ENV.some((name) => envValue(env, name) === null);
 
   const probeDocker = Effect.gen(function* () {
     const unavailable = (reason: string) => ({ reason, ociRuntimes: [], endpoint: null });
+    if (ambiguousDockerEnv(hostEnvironment)) {
+      return unavailable("A Docker setting is in the environment twice with different values.");
+    }
     const envHost = envValue(hostEnvironment, "DOCKER_HOST");
-    if (envHost !== undefined && envHost !== "" && !isLocalDockerEndpoint(envHost)) {
+    if (envHost != null && envHost !== "" && !isLocalDockerEndpoint(envHost)) {
       return unavailable(
         "DOCKER_HOST points away from this machine. CMDeck only uses the local Docker engine.",
       );
@@ -458,7 +469,8 @@ const make = Effect.gen(function* () {
     const envHost = envValue(env, "DOCKER_HOST");
     const differs = (name: string) => envValue(env, name) !== envValue(hostEnvironment, name);
     if (
-      (envHost !== undefined && envHost !== "" && !isLocalDockerEndpoint(envHost)) ||
+      ambiguousDockerEnv(env) ||
+      (envHost != null && envHost !== "" && !isLocalDockerEndpoint(envHost)) ||
       differs("DOCKER_CONTEXT") ||
       differs("DOCKER_CONFIG")
     ) {
@@ -730,6 +742,31 @@ export const sandboxedThreadCheck = Effect.map(
  */
 export const isContained = (sandboxed: boolean, unit: string | undefined) =>
   sandboxed || unit?.startsWith(CONTAINER_PREFIX) === true;
+
+export type SandboxRefusal = SandboxError;
+
+const isSandboxError = Schema.is(SandboxError);
+
+/**
+ * `wrap` dies when a sandboxed thread's container cannot start (Docker stopped), so it never falls
+ * back to the host. A terminal turns that into a failure, to show the reason instead of "starting".
+ */
+export const refusalAsFailure = <A, E, R>(launch: Effect.Effect<A, E, R>) =>
+  launch.pipe(
+    Effect.catchDefect((defect) =>
+      isSandboxError(defect) ? Effect.fail(defect) : Effect.die(defect),
+    ),
+  );
+
+/** Removes a terminal's container once its shell exits, so closing or restarting it leaks none. */
+export const stopContainerOnExit = (
+  process: { readonly onExit: (listener: () => void) => unknown },
+  unit: string | undefined,
+  scope: AgentScopeShape,
+  run: (stop: Effect.Effect<void>) => unknown,
+) => {
+  if (unit?.startsWith(CONTAINER_PREFIX) === true) process.onExit(() => run(scope.stop(unit)));
+};
 
 /** The service and the AgentScope it wraps, without the stores it reads (tests provide fakes). */
 export const layerCore = Layer.effectContext(

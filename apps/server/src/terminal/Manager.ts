@@ -76,6 +76,7 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
+import * as ForkSandbox from "../fork/sandbox/ContainerSandbox.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
 import { makeClaudeEnvironment } from "../provider/Drivers/ClaudeHome.ts";
@@ -2881,7 +2882,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     lastError: PtyAdapter.PtySpawnError | Cause.TimeoutError | null = null,
   ): Effect.fn.Return<
     { process: PtyAdapter.PtyProcess; shell: string; shellLabel: string },
-    PtyAdapter.PtySpawnError | Cause.TimeoutError
+    PtyAdapter.PtySpawnError | Cause.TimeoutError | ForkSandbox.SandboxRefusal
   > {
     const candidate = shellCandidates[index];
     if (!candidate) {
@@ -2946,7 +2947,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         env: spawnEnv,
         survivesRestart: true,
       })
-      .pipe(withShellPreparationTimeout);
+      .pipe(withShellPreparationTimeout, ForkSandbox.refusalAsFailure);
 
     const attempt = yield* Effect.result(
       options.ptyAdapter.spawn({
@@ -2960,6 +2961,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     );
 
     if (attempt._tag === "Success") {
+      ForkSandbox.stopContainerOnExit(attempt.success, launch.unit, agentScope, runFork);
       return {
         process: attempt.success,
         shell: candidate.shell,

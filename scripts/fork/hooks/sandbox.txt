@@ -18,3 +18,10 @@ apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:const sandboxedQuer
 apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:const mcpSession = sandboxedQuery +\? undefined +: yield\* mcpSessions\.read\(turnInput\.threadId\);
 # Host git never runs the fsmonitor of a repository a container wrote into the worktree.
 apps/server/src/vcs/VcsProcess.ts:\["core\.fsmonitor", "false"\], // Fork \(WI-2\.18\)
+# Windows Claude sessions and terminals remove their container once the process exits (#116, #131).
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:if \(stopScope !== undefined\) child\.once\("exit", stopScope\);
+apps/server/src/terminal/Manager.ts:import \* as ForkSandbox from "\.\./fork/sandbox/ContainerSandbox\.ts";
+apps/server/src/terminal/Manager.ts:ForkSandbox\.stopContainerOnExit\(attempt\.success, launch\.unit, agentScope, runFork\);
+# A terminal whose container cannot start (Docker stopped) shows the reason instead of staying "starting".
+apps/server/src/terminal/Manager.ts:PtyAdapter\.PtySpawnError \| Cause\.TimeoutError \| ForkSandbox\.SandboxRefusal
+apps/server/src/terminal/Manager.ts:\.pipe\(withShellPreparationTimeout, ForkSandbox\.refusalAsFailure\);
