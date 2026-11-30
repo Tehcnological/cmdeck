@@ -1,7 +1,8 @@
-import { ThreadId, type SandboxRecipe, type SandboxStatus } from "@t3tools/contracts";
+import { ProjectId, ThreadId, type SandboxRecipe, type SandboxStatus } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  formAfterSave,
   formFromRecipe,
   optionalOciRuntimes,
   parseEnvNames,
@@ -58,6 +59,15 @@ describe("recipe form", () => {
 
   it("offers only runtimes beyond Docker's default", () => {
     expect(optionalOciRuntimes(status())).toEqual(["runsc"]);
+  });
+});
+
+describe("formAfterSave", () => {
+  it("keeps unsaved recipe edits through a project switch, and drops them once the recipe saves", () => {
+    const edited = { ...formFromRecipe(recipe), image: "acme/agent:2" };
+    const project = { projectId: ProjectId.make("project-1"), mode: "on" as const };
+    expect(formAfterSave(edited, { project })).toBe(edited);
+    expect(formAfterSave(edited, { recipe: recipeFromForm(edited) })).toBeNull();
   });
 });
 

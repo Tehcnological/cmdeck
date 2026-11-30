@@ -1,4 +1,9 @@
-import type { SandboxMount, SandboxRecipe, SandboxStatus } from "@t3tools/contracts";
+import type {
+  SandboxConfigureInput,
+  SandboxMount,
+  SandboxRecipe,
+  SandboxStatus,
+} from "@t3tools/contracts";
 
 const READ_ONLY_SUFFIX = ":ro";
 
@@ -63,6 +68,14 @@ export function recipeFromForm(form: RecipeForm): SandboxRecipe {
     mounts: parseMounts(form.mounts),
     env: parseEnvNames(form.env),
   };
+}
+
+/** The form after a save: only a saved recipe replaces it, so a project switch keeps unsaved edits. */
+export function formAfterSave(
+  form: RecipeForm | null,
+  input: SandboxConfigureInput,
+): RecipeForm | null {
+  return input.recipe === undefined ? form : null;
 }
 
 /** Runtimes other than Docker's default, which the recipe can pick (gVisor shows as `runsc`). */
