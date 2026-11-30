@@ -1,16 +1,24 @@
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import { CMDECK_WS_METHODS } from "@t3tools/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+
+/** Ticks when any client or agent changes a bot. */
+const botChanges = createEnvironmentRpcSubscriptionAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:bot-changes",
+  tag: CMDECK_WS_METHODS.botsChanges,
+});
 
 /** One list per environment, shared by the settings section and every sidebar badge. */
 export const botList = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:bots",
   tag: CMDECK_WS_METHODS.botsList,
   staleTimeMs: 60_000,
+  refreshTrigger: ({ environmentId }) => botChanges({ environmentId, input: {} }),
 });
 
 export const createBot = createEnvironmentRpcCommand(connectionAtomRuntime, {

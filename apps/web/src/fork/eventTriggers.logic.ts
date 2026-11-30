@@ -35,7 +35,7 @@ export const EVENT_KIND_LABELS: ReadonlyArray<readonly [MilestoneEventType, stri
   ["workflow.run_ended", msg("A workflow run ends")],
 ];
 
-export const EVENT_OUTCOME_LABELS: ReadonlyArray<readonly [string, string]> = [
+const EVENT_OUTCOME_LABELS: ReadonlyArray<readonly [string, string]> = [
   ["completed", msg("Completed")],
   ["failed", msg("Failed")],
   ["interrupted", msg("Interrupted")],
@@ -95,6 +95,17 @@ export function eventScheduleFromDraft(
 export function eventKindLabel(kind: MilestoneEventType, resolve: MessageResolver = m): string {
   const label = EVENT_KIND_LABELS.find(([value]) => value === kind)?.[1];
   return label === undefined ? kind : resolve(label);
+}
+
+/** The offered outcomes, then any others an agent saved, so every active filter can be removed. */
+export function eventOutcomeChoices(saved: ReadonlyArray<string>): ReadonlyArray<string> {
+  const offered = EVENT_OUTCOME_LABELS.map(([outcome]) => outcome);
+  return [...offered, ...saved.filter((outcome) => !offered.includes(outcome))];
+}
+
+export function eventOutcomeLabel(outcome: string, resolve: MessageResolver = m): string {
+  const label = EVENT_OUTCOME_LABELS.find(([value]) => value === outcome)?.[1];
+  return label === undefined ? outcome : resolve(label);
 }
 
 export function eventScheduleLabel(

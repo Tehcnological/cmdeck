@@ -6,6 +6,7 @@ import {
   type BotUpdateInput,
   type BotWakeResult,
   botNameProblem,
+  clampManagedRuntimeMode,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
@@ -28,11 +29,16 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import { nextScheduledRunAt } from "../../scheduledTasks/Schedule.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as MemoryStore from "../memory/MemoryStore.ts";
@@ -132,6 +138,8 @@ export class Bots extends Context.Service<
       },
       BotsError
     >;
+    /** Ticks after any bot changes, so every client reads the list again. */
+    readonly changes: Effect.Effect<Stream.Stream<number>, never, Scope.Scope>;
   }
 >()("t3/fork/bots/Bots") {}
 
@@ -143,6 +151,15 @@ const make = Effect.gen(function* () {
   const memory = yield* MemoryStore.MemoryStore;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const settings = yield* ServerSettings.ServerSettingsService;
+  // Delete and restore read state, then change it in several steps; one at a time keeps the snapshot.
+  const lifecycle = yield* Semaphore.make(1);
+  const changed = yield* PubSub.unbounded<void>();
+  const changeCount = { value: 0 };
+  const announce = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.tap(effect, () => {
+      changeCount.value += 1;
+      return PubSub.publish(changed, undefined);
+    });
 
   const failsTo =
     (action: string) =>
@@ -201,7 +218,10 @@ const make = Effect.gen(function* () {
   const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input, actor) {
     yield* checkName(input.name);
     const modelSelection = input.modelSelection ?? (yield* defaultModel(input.projectId));
-    const runtimeMode = input.runtimeMode ?? DEFAULT_RUNTIME_MODE;
+    const runtimeMode =
+      input.runtimeMode ??
+      clampManagedRuntimeMode(settings.managedPolicy, DEFAULT_RUNTIME_MODE) ??
+      DEFAULT_RUNTIME_MODE;
     const interactionMode = input.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE;
     const id = yield* uuid;
     const threadId = ThreadId.make(yield* uuid);
@@ -233,7 +253,7 @@ const make = Effect.gen(function* () {
         ${encodeModelSelection(modelSelection)}, ${runtimeMode}, ${interactionMode}, 'active',
         ${at}, ${at})`.pipe(failsTo("save the bot"));
     return yield* profileOf(id);
-  });
+  }, announce);
 
   const requireActive = (id: string) =>
     requireRow(id).pipe(
@@ -262,85 +282,110 @@ const make = Effect.gen(function* () {
     yield* sql`UPDATE bot_profiles SET name = ${name}, instructions = ${instructions},
       updated_at = ${yield* now} WHERE id = ${row.id}`.pipe(failsTo("save the bot"));
     return yield* profileOf(row.id);
-  });
+  }, announce);
 
-  // The thread may already be archived or unarchived by hand; the bot changes state regardless.
-  const setArchived = Effect.fn("Bots.setArchived")(
-    function* (threadId: ThreadId, archived: boolean) {
-      yield* threads.dispatch({
+  // The thread may already be archived, unarchived or gone by hand; any other refusal fails.
+  const setArchived = Effect.fn("Bots.setArchived")(function* (
+    threadId: ThreadId,
+    archived: boolean,
+  ) {
+    const shell = yield* threads.getThreadShell(threadId).pipe(failsTo("read the bot's thread"));
+    if (shell === null || (shell.archivedAt !== null) === archived) return;
+    yield* dispatch(
+      {
         type: archived ? "thread.archive" : "thread.unarchive",
         commandId: yield* commandId(archived ? "archive" : "unarchive"),
         threadId,
-      });
-    },
-    Effect.catchCause((cause) =>
-      Effect.logWarning("The bot's thread did not change its archived state.", cause),
-    ),
-  );
+      },
+      archived ? "archive the bot's thread" : "unarchive the bot's thread",
+    );
+  });
 
-  const remove: Bots["Service"]["delete"] = Effect.fn("Bots.delete")(function* (id) {
-    const row = yield* requireRow(id);
-    if (row.status === "deleted") return yield* profileOf(id);
-    const running = (yield* tasks).filter((task) => task.threadId === row.threadId && task.enabled);
-    for (const task of running) {
-      yield* scheduledTasks
-        .setEnabled({ id: task.id, enabled: false })
-        .pipe(failsTo("pause the bot's schedule"));
-    }
-    const memoryItemIds = yield* memory
-      .retireScope(botMemoryScope(id))
-      .pipe(failsTo("retire the bot's memory"));
-    yield* setArchived(ThreadId.make(row.threadId), true);
-    const state = encodeDeletedState({ taskIds: running.map((task) => task.id), memoryItemIds });
-    yield* sql`UPDATE bot_profiles SET status = 'deleted', deleted_state_json = ${state},
+  const remove: Bots["Service"]["delete"] = Effect.fn("Bots.delete")(
+    function* (id) {
+      const row = yield* requireRow(id);
+      if (row.status === "deleted") return yield* profileOf(id);
+      // First, so a thread the orchestrator won't archive (running delegated work) stops the delete.
+      yield* setArchived(ThreadId.make(row.threadId), true);
+      const running = (yield* tasks).filter(
+        (task) => task.threadId === row.threadId && task.enabled,
+      );
+      for (const task of running) {
+        yield* scheduledTasks
+          .setEnabled({ id: task.id, enabled: false })
+          .pipe(failsTo("pause the bot's schedule"));
+      }
+      const memoryItemIds = yield* memory
+        .retireScope(botMemoryScope(id))
+        .pipe(failsTo("retire the bot's memory"));
+      const state = encodeDeletedState({ taskIds: running.map((task) => task.id), memoryItemIds });
+      yield* sql`UPDATE bot_profiles SET status = 'deleted', deleted_state_json = ${state},
       updated_at = ${yield* now} WHERE id = ${id}`.pipe(failsTo("delete the bot"));
-    return yield* profileOf(id);
-  });
-
-  const restore: Bots["Service"]["restore"] = Effect.fn("Bots.restore")(function* (id) {
-    const row = yield* requireRow(id);
-    if (row.status === "active") return yield* profileOf(id);
-    const state =
-      row.deletedStateJson === null
-        ? { taskIds: [], memoryItemIds: [] }
-        : decodeDeletedState(row.deletedStateJson);
-    yield* setArchived(ThreadId.make(row.threadId), false);
-    yield* memory.restoreRetired(state.memoryItemIds).pipe(failsTo("restore the bot's memory"));
-    const existing = new Set((yield* tasks).map((task) => task.id));
-    for (const taskId of state.taskIds) {
-      if (!existing.has(ScheduledTaskId.make(taskId))) continue;
-      yield* scheduledTasks
-        .setEnabled({ id: ScheduledTaskId.make(taskId), enabled: true })
-        .pipe(failsTo("resume the bot's schedule"));
-    }
-    yield* sql`UPDATE bot_profiles SET status = 'active', deleted_state_json = NULL,
-      updated_at = ${yield* now} WHERE id = ${id}`.pipe(failsTo("restore the bot"));
-    return yield* profileOf(id);
-  });
-
-  const schedule: Bots["Service"]["schedule"] = Effect.fn("Bots.schedule")(
-    function* (input, actor) {
-      const row = yield* requireActive(input.id);
-      yield* scheduledTasks
-        .upsert({
-          title: row.name,
-          prompt: input.prompt,
-          enabled: true,
-          schedule: input.schedule,
-          projectId: ProjectId.make(row.projectId),
-          threadId: ThreadId.make(row.threadId),
-          threadMode: "continue",
-          workspaceStrategy: { type: "root" },
-          modelSelection: decodeModelSelection(row.modelSelectionJson),
-          runtimeMode: decodeRuntimeMode(row.runtimeMode),
-          interactionMode: decodeInteractionMode(row.interactionMode),
-          createdBy: actor.createdBy,
-          creationSource: actor.creationSource,
-        })
-        .pipe(failsTo("schedule the bot"));
-      return yield* profileOf(row.id);
+      return yield* profileOf(id);
     },
+    lifecycle.withPermits(1),
+    announce,
   );
+
+  const restore: Bots["Service"]["restore"] = Effect.fn("Bots.restore")(
+    function* (id) {
+      const row = yield* requireRow(id);
+      if (row.status === "active") return yield* profileOf(id);
+      const state =
+        row.deletedStateJson === null
+          ? { taskIds: [], memoryItemIds: [] }
+          : decodeDeletedState(row.deletedStateJson);
+      yield* setArchived(ThreadId.make(row.threadId), false);
+      yield* memory.restoreRetired(state.memoryItemIds).pipe(failsTo("restore the bot's memory"));
+      const existing = new Map((yield* tasks).map((task) => [task.id, task]));
+      const at = yield* DateTime.now;
+      for (const taskId of state.taskIds) {
+        const task = existing.get(ScheduledTaskId.make(taskId));
+        if (task === undefined) continue;
+        // A one-time run whose time passed while the bot was deleted cannot resume; it stays paused.
+        if (task.schedule.type === "once" && nextScheduledRunAt(task.schedule, at) === null) {
+          yield* Effect.logWarning("A bot's one-time schedule passed while deleted; left paused.", {
+            botId: id,
+            taskId,
+          });
+          continue;
+        }
+        yield* scheduledTasks
+          .setEnabled({ id: ScheduledTaskId.make(taskId), enabled: true })
+          .pipe(failsTo("resume the bot's schedule"));
+      }
+      yield* sql`UPDATE bot_profiles SET status = 'active', deleted_state_json = NULL,
+      updated_at = ${yield* now} WHERE id = ${id}`.pipe(failsTo("restore the bot"));
+      return yield* profileOf(id);
+    },
+    lifecycle.withPermits(1),
+    announce,
+  );
+
+  const schedule: Bots["Service"]["schedule"] = Effect.fn("Bots.schedule")(function* (
+    input,
+    actor,
+  ) {
+    const row = yield* requireActive(input.id);
+    yield* scheduledTasks
+      .upsert({
+        title: row.name,
+        prompt: input.prompt,
+        enabled: true,
+        schedule: input.schedule,
+        projectId: ProjectId.make(row.projectId),
+        threadId: ThreadId.make(row.threadId),
+        threadMode: "continue",
+        workspaceStrategy: { type: "root" },
+        modelSelection: decodeModelSelection(row.modelSelectionJson),
+        runtimeMode: decodeRuntimeMode(row.runtimeMode),
+        interactionMode: decodeInteractionMode(row.interactionMode),
+        createdBy: actor.createdBy,
+        creationSource: actor.creationSource,
+      })
+      .pipe(failsTo("schedule the bot"));
+    return yield* profileOf(row.id);
+  }, announce);
 
   const wake: Bots["Service"]["wake"] = Effect.fn("Bots.wake")(function* (id) {
     const row = yield* requireActive(id);
@@ -386,6 +431,11 @@ const make = Effect.gen(function* () {
     schedule,
     wake,
     runModes,
+    changes: PubSub.subscribe(changed).pipe(
+      Effect.map((subscription) =>
+        Stream.fromSubscription(subscription).pipe(Stream.map(() => changeCount.value)),
+      ),
+    ),
   });
 });
 
