@@ -6,6 +6,7 @@ import * as NodeURL from "node:url";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -21,7 +22,11 @@ import WorkflowRunTagsMigration from "../../persistence/Migrations/115_WorkflowR
 import WorkflowMailSenderMigration from "../../persistence/Migrations/117_WorkflowMailSender.ts";
 import WorkflowPoolsMigration from "../../persistence/Migrations/118_WorkflowPools.ts";
 import WorkflowRunSubjectMigration from "../../persistence/Migrations/119_WorkflowRunSubject.ts";
-import { type AgentResult, WorkflowAgents } from "../../workflows/WorkflowAgents.ts";
+import {
+  type AgentResult,
+  WorkflowAgentError,
+  WorkflowAgents,
+} from "../../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge } from "../../workflows/WorkflowForge.ts";
 import * as WorkflowEngine from "../../workflows/WorkflowEngine.ts";
 import { loadDefinitions } from "../../workflows/WorkflowRuntime.ts";
@@ -80,6 +85,11 @@ const presetServer = Effect.fnUntraced(function* (
         ...result,
       })),
     interrupt: () => Effect.succeed("ended" as const),
+    // A folder is its own project; anything under an unregistered folder is not one.
+    project: (project) =>
+      project.includes("unregistered")
+        ? Effect.fail(new WorkflowAgentError({ reason: `No project is registered at ${project}.` }))
+        : Effect.succeed({ id: "project", folder: project === "project-id" ? directory : project }),
   });
   const boot = <A, E>(use: (workflows: Workflows.Workflows["Service"]) => Effect.Effect<A, E>) =>
     loadDefinitions(file, ++loads).pipe(
@@ -1230,6 +1240,8 @@ interface AutoImprovementLib {
   readonly changedPaths: (nameStatusZ: string) => ReadonlyArray<string>;
   readonly metricOf: (output: string, pattern?: string) => number | null;
   readonly noiseBand: (samples: ReadonlyArray<number>, floor: number) => number;
+  readonly bandAt: (band: number, baseline: number, value: number, floor: number) => number;
+  readonly median: (values: ReadonlyArray<number>) => number;
   readonly verdict: (input: {
     testsPassed: boolean;
     value: number | null;
@@ -1247,7 +1259,7 @@ const autoImprovementLib = Effect.fnUntraced(function* () {
   const file = path.join(directory, "lib.mjs");
   yield* fileSystem.writeFileString(
     file,
-    `${AUTO_IMPROVEMENT_LIB}\nexport { outsideAllowlist, changedPaths, metricOf, noiseBand, verdict };\n`,
+    `${AUTO_IMPROVEMENT_LIB}\nexport { outsideAllowlist, changedPaths, metricOf, noiseBand, bandAt, median, verdict };\n`,
   );
   return yield* Effect.promise(
     () => import(NodeURL.pathToFileURL(file).href) as Promise<AutoImprovementLib>,
@@ -1351,6 +1363,31 @@ it.effect("the auto-improvement keeps only a tested change that clears the noise
       assert.include(decided.reason, reason, name);
     }
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "the auto-improvement's band scales with the best so far, and its medians print clean",
+  () =>
+    Effect.gen(function* () {
+      const { bandAt, median, verdict } = yield* autoImprovementLib();
+      // From a click-through: baseline 9.82 with band 0.62, then 0.465 kept, then 0.02 measured.
+      const band = bandAt(0.62, 9.82, 0.465, 0);
+      assert.closeTo(band, 0.02936, 0.00001);
+      const decided = verdict({
+        testsPassed: true,
+        value: 0.02,
+        best: 0.465,
+        band,
+        direction: "lower",
+      });
+      assert.isTrue(decided.keep, decided.reason);
+      // Higher is better: the band grows with the number, and never drops under the floor.
+      assert.closeTo(bandAt(1, 10, 20, 0), 2, 1e-9);
+      assert.equal(bandAt(1, 10, 1, 0.5), 0.5);
+      assert.equal(bandAt(1, 0, 5, 0), 1);
+      assert.equal(median([0.46, 0.47]), 0.465);
+      assert.equal(median([0.1, 0.2, 0.3, 0.4]), 0.25);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 /**
@@ -1594,6 +1631,83 @@ it.effect(
         yield* fileSystem.readFileString(path.join(project, "README.md")),
         "uncommitted work\n",
       );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the auto-improvement checks its project before asking anyone to approve", () =>
+  Effect.gen(function* () {
+    const { root } = yield* metricRepository();
+    const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, () =>
+      Effect.die("no agent starts here"),
+    );
+    const done = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "auto-improvement",
+          { ...IMPROVE, project: `${root}/unregistered` },
+          { idempotencyKey: "u" },
+        );
+        return yield* workflows.waitFor(runId, (run) => ended(run) || askedAt("confirm")(run));
+      }),
+    );
+    assert.equal(done.status, "stopped");
+    assert.include(done.detail, "No project is registered at");
+    assert.deepStrictEqual(turns, []);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
+  "the auto-improvement removes a checkout its agent's session held once the session lets go",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const { repo, git, checkout } = yield* metricRepository();
+      const folders = new Map<string, string>();
+      // A session that keeps the checkout as its folder, as an agent's does after its turn.
+      let holder:
+        | { readonly child: NodeChildProcess.ChildProcess; readonly gone: Promise<unknown> }
+        | undefined;
+      yield* Effect.addFinalizer(() => Effect.sync(() => holder?.child.kill()));
+      const { boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
+        Effect.gen(function* () {
+          const step = stepOf(turn);
+          const held = holder;
+          if (step === "iteration-2" && held !== undefined) {
+            held.child.kill();
+            yield* Effect.promise(() => held.gone);
+          }
+          const folder = yield* checkout(turn);
+          folders.set(step, folder);
+          if (step === "iteration-1") {
+            const child = NodeChildProcess.spawn(
+              process.execPath,
+              ["-e", "setInterval(() => {}, 1000)"],
+              { cwd: folder, stdio: "ignore" },
+            );
+            holder = { child, gone: new Promise((resolve) => child.once("exit", resolve)) };
+          }
+          return { output: { summary: "nothing to do", folder } };
+        }),
+      );
+      const done = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          const { runId } = yield* workflows.start(
+            "auto-improvement",
+            { ...IMPROVE, project: repo, maxIterations: 2 },
+            { idempotencyKey: "held" },
+          );
+          yield* workflows.waitFor(runId, askedAt("confirm"));
+          yield* workflows.answer(runId, "confirm", { choice: "approve" });
+          return yield* workflows.waitFor(runId, ended);
+        }),
+      );
+      assert.equal(done.status, "completed");
+      assert.equal(folders.size, 3);
+      for (const [step, folder] of folders) {
+        assert.isFalse(yield* fileSystem.exists(folder), step);
+      }
+      assert.equal(git(repo, "worktree", "list").split("\n").length, 1);
+      assert.deepStrictEqual((done.result as { readonly leftovers: unknown }).leftovers, []);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -2080,6 +2194,80 @@ it.effect("ops mission control opens a new incident after a person cancels the l
       }),
     );
     assert.equal(turns.filter((turn) => stepOf(turn) === "investigate").length, 2);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "ops mission control stops an investigation under way when its source reports it resolved",
+  () =>
+    Effect.gen(function* () {
+      const investigating = yield* Deferred.make<void>();
+      // The agent waits on a command approval nobody gives.
+      const { directory, boot } = yield* presetServer(OPS_MISSION_CONTROL, (turn) =>
+        stepOf(turn) === "investigate"
+          ? Effect.andThen(Deferred.succeed(investigating, undefined), Effect.never)
+          : Effect.die("no other turn runs here"),
+      );
+      const signal = { source: "grafana", title: "Disk 91% full on db-1" };
+      yield* boot((workflows) =>
+        Effect.gen(function* () {
+          yield* workflows.storeSet(OPS_CONFIG, { project: directory });
+          const first = yield* workflows.start("ops-mission-control", signal, {
+            idempotencyKey: "s1",
+          });
+          yield* workflows.waitFor(first.runId, over);
+          const incidentRun = yield* openedIncident(workflows, first.runId);
+          yield* Deferred.await(investigating);
+
+          const ok = yield* workflows.start(
+            "ops-mission-control",
+            { ...signal, status: "resolved" },
+            { idempotencyKey: "s2" },
+          );
+          assert.equal((yield* workflows.waitFor(ok.runId, over)).status, "skipped");
+          const { run } = yield* workflows.get(incidentRun);
+          assert.equal(run.status, "cancelled");
+          assert.equal(run.detail, "The source reported it resolved.");
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("ops mission control investigates in the folder of a project set by its id", () =>
+  Effect.gen(function* () {
+    const { directory, turns, boot } = yield* presetServer(OPS_MISSION_CONTROL, () =>
+      Effect.succeed({ output: { summary: "Disk is full on db-1.", remediation: null } }),
+    );
+    const signal = { source: "grafana", title: "Disk 91% full on db-1" };
+    const unregistered = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        yield* workflows.storeSet(OPS_CONFIG, { project: "project-id", autonomy: "propose" });
+        const first = yield* workflows.start("ops-mission-control", signal, {
+          idempotencyKey: "s1",
+        });
+        yield* workflows.waitFor(first.runId, over);
+        yield* workflows.waitFor(
+          yield* openedIncident(workflows, first.runId),
+          askedAt("incident-1"),
+        );
+
+        yield* workflows.storeSet(OPS_CONFIG, { project: `${directory}/unregistered` });
+        const second = yield* workflows.start(
+          "ops-mission-control",
+          { source: "grafana", title: "Queue backed up" },
+          { idempotencyKey: "s2" },
+        );
+        return yield* workflows.waitFor(second.runId, over);
+      }),
+    );
+    const [investigate] = turns.filter((turn) => stepOf(turn) === "investigate");
+    assert.equal(investigate?.project, directory);
+    assert.include(investigate?.prompt, `runs it in ${directory} as the server's user`);
+    assert.notInclude(investigate?.prompt, "project-id");
+    // An unregistered project stops at once, before any incident or agent.
+    assert.equal(unregistered.status, "stopped");
+    assert.include(unregistered.detail, "No project is registered at");
+    assert.equal(turns.length, 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

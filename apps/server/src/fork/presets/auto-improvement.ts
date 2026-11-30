@@ -27,10 +27,11 @@ const metricOf = (output, pattern) => {
   return Number.isFinite(value) ? value : null;
 };
 
+/** Twelve significant digits: the mean of 0.46 and 0.47 is 0.465, not 0.46499999999999997. */
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return Number((sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2).toPrecision(12));
 };
 
 /** max(2 sigma, floor) over the unmodified tree's runs: a change inside it is no change. */
@@ -39,6 +40,13 @@ const noiseBand = (samples, floor) => {
   const sigma = Math.sqrt(samples.reduce((sum, x) => sum + (x - mean) ** 2, 0) / samples.length);
   return Math.max(2 * sigma, Math.max(0, floor ?? 0));
 };
+
+/**
+ * The band at value: the baseline's band scaled by value / baseline, since a number's noise grows
+ * with it (a run 20 times faster jitters 20 times less), and never under floor.
+ */
+const bandAt = (band, baseline, value, floor) =>
+  baseline === 0 ? band : Math.max(band * Math.abs(value / baseline), Math.max(0, floor ?? 0));
 
 /** The metric command for one seed: {seed} in it becomes the seed. */
 const withSeed = (command, seed) => String(command).split("{seed}").join(String(seed));
@@ -104,7 +112,7 @@ const resultsTable = (run) => {
     "",
     "Metric: " + (run.direction === "lower" ? "lower" : "higher") + " is better, read as " +
       (run.pattern ? "the last match of /" + cell(run.pattern) + "/" : "the last number in the output") +
-      ". Noise band " + round(run.band) + " (2 standard deviations of the baseline runs, at least " + run.floor + ").",
+      ". Noise band " + round(run.band) + " at the baseline (2 standard deviations of its runs, at least " + run.floor + "), scaled to the best so far for each iteration.",
     "Base commit: " + run.base + ". Each iteration starts from the best commit so far.",
     "",
     "Commands, run in the checkout of the commit shown:",
@@ -121,7 +129,7 @@ const resultsTable = (run) => {
 // The workflow file's text. No backticks or `${` inside: it is a template string.
 const BODY = String.raw`
 import { execFile } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -192,6 +200,32 @@ const inspect = async (root, folder, base, existing) => {
   } catch (error) {
     return { ok: false, error: String(error?.message ?? error), top: "", paths: [] };
   }
+};
+
+/**
+ * Removes a checkout inspect accepted, while the project still lists it. git worktree remove
+ * unregisters a folder it fails to delete (on Windows, one the agent's session still has open),
+ * leaving an orphan. There Node deletes it first and refuses a folder in use, which stays
+ * registered for the sweep at the end of the run. True once it is gone.
+ */
+const discard = async (root, top) => {
+  const listed = (await worktrees(root)).slice(1).some((path) => samePath(path, top));
+  if (!listed || samePath(top, root)) return false;
+  if (process.platform === "win32") {
+    const gitFile = join(top, ".git");
+    let pointer;
+    try {
+      pointer = readFileSync(gitFile, "utf8");
+      rmSync(top, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // A delete stopped partway: .git back keeps it a worktree the sweep can remove.
+      try {
+        if (pointer !== undefined && !existsSync(gitFile)) writeFileSync(gitFile, pointer);
+      } catch {}
+      return false;
+    }
+  }
+  return gitOk(root, ["worktree", "remove", "--force", top]);
 };
 
 /**
@@ -324,7 +358,8 @@ workflow(
     }
     yield* title("Improve: " + input.objective);
     const seeds = Array.from({ length: input.runs }, (_, i) => i + 1);
-    const root = input.project;
+    // Checked before anyone is asked: every agent below starts in this project.
+    const root = yield* presetFolder(input.project);
 
     const confirmed = yield* ask("confirm", {
       kind: "approval",
@@ -385,9 +420,12 @@ workflow(
       Effect.promise(() => inspect(root, prepared.value.folder, base, calibrationCheckouts)),
     );
     const unmodified = calibration.ok && calibration.paths.length === 0;
+    // Checkouts that could not be removed yet, tried again once the run is done.
+    const leftovers = [];
     const baseline = unmodified ? yield* measure("calibration", input, calibration.top, seeds) : [];
     if (calibration.ok) {
-      yield* step("calibration-cleanup", { returns: Schema.Boolean }, Effect.promise(() => gitOk(root, ["worktree", "remove", "--force", calibration.top])));
+      const removed = yield* step("calibration-cleanup", { returns: Schema.Boolean }, Effect.promise(() => discard(root, calibration.top)));
+      if (!removed) leftovers.push(calibration.top);
     }
     if (!unmodified) {
       return yield* stop(
@@ -434,7 +472,7 @@ workflow(
         title: "Improve " + n + ": " + input.objective,
         ...(input.model === undefined ? {} : { model: input.model }),
         workspace: { type: "worktree", baseRef: best.commit },
-        brief: iterationBrief(input, n, best.value, band, history),
+        brief: iterationBrief(input, n, best.value, bandAt(band, rows[0].median, best.value, input.floor), history),
         returns: Done,
         timeout: Duration.millis(left),
       });
@@ -452,7 +490,13 @@ workflow(
           row.values = runs.map(({ seed, value }) => ({ seed, value }));
           const value = runs.length > 0 && runs.every((run) => run.value !== null) ? median(runs.map((run) => run.value)) : null;
           row.median = value;
-          let decided = verdict({ testsPassed: tests.passed, value, best: best.value, band, direction: input.direction });
+          let decided = verdict({
+            testsPassed: tests.passed,
+            value,
+            best: best.value,
+            band: bandAt(band, rows[0].median, best.value, input.floor),
+            direction: input.direction,
+          });
           if (decided.keep) {
             const changed = yield* step(name + "-measured", { returns: Schema.Array(Schema.String) }, Effect.tryPromise(() => changedSince(checkout.top)));
             if (changed.length > 0) {
@@ -476,7 +520,8 @@ workflow(
           }
         }
         if (row.outcome !== "kept" && checkout.ok) {
-          yield* step(name + "-discard", { returns: Schema.Boolean }, Effect.promise(() => gitOk(root, ["worktree", "remove", "--force", checkout.top])));
+          const removed = yield* step(name + "-discard", { returns: Schema.Boolean }, Effect.promise(() => discard(root, checkout.top)));
+          if (!removed) leftovers.push(checkout.top);
         }
       }
       rows.push(row);
@@ -486,10 +531,23 @@ workflow(
         (output === "" ? "" : "\n  Test output ended with:\n" + output) + "\n";
     }
 
+    // By now the sessions that held earlier checkouts have usually let go of them.
+    const stillThere =
+      leftovers.length === 0
+        ? []
+        : yield* step(
+            "sweep",
+            { returns: Schema.Array(Schema.String) },
+            Effect.promise(async () => {
+              const left = [];
+              for (const top of leftovers) if (!(await discard(root, top))) left.push(top);
+              return left;
+            }),
+          );
     const run = { rows, base, band, floor: input.floor, direction: input.direction, pattern: input.pattern, metric: input.metric, test: input.test, seeds };
     const table = resultsTable(run);
     const kept = rows.filter((row) => row.outcome === "kept");
-    const result = { stoppedBecause, base, band, baseline: rows[0].median, best: best.value, bestCommit: best.commit, rows, table };
+    const result = { stoppedBecause, base, band, baseline: rows[0].median, best: best.value, bestCommit: best.commit, rows, table, leftovers: stillThere };
     if (kept.length === 0) return { ...result, pullRequest: null };
 
     const prTitle = "Auto-improvement: " + capText(input.objective, 80).split("\n")[0];
@@ -531,5 +589,5 @@ export const AUTO_IMPROVEMENT: WorkflowPreset = {
   id: "auto-improvement",
   name: "auto-improvement.ts",
   title: "Auto-Improvement",
-  source: presetSteps("check") + AUTO_IMPROVEMENT_LIB + BODY,
+  source: presetSteps("check", "folder") + AUTO_IMPROVEMENT_LIB + BODY,
 };

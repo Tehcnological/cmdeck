@@ -690,6 +690,7 @@ const fakeAgents = () => {
               : false;
           return ended ? ("ended" as const) : ("stopped" as const);
         }),
+      project: (folder) => Effect.succeed({ id: "project", folder }),
     }),
     interrupted,
     /** The next read of a turn with this key fails. */

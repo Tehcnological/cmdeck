@@ -24,4 +24,4 @@ export {
   within,
   workflow,
 } from "./workflow.ts";
-export { agent, ask } from "./workflowAgent.ts";
+export { agent, ask, project } from "./workflowAgent.ts";

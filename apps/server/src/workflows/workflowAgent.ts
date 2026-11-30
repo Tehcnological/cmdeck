@@ -581,6 +581,10 @@ const readLink = (name: string, link: unknown): AskLink => {
   throw new Error(`ask("${name}")'s links are \`{ label, url }\`, each with an http or https url.`);
 };
 
+/** A registered project's id and folder, by either one, as `agent`'s `project` takes it. Inside `step` only. */
+export const project = (project: string) =>
+  Effect.flatMap(WorkflowAgents, (agents) => agents.project(project));
+
 /**
  * A question a person answers with one of `choices`; `None` when the timeout passes first. `data`
  * is the same facts as the title, for whatever lays the question out. `kind` is one of the

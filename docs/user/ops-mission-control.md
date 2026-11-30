@@ -6,7 +6,7 @@ Ops Mission Control is a ready-made [workflow](./workflows.md) that turns alerts
 2. If no incident with the same key is open, it opens one: a new run with its own agent thread, which investigates and writes a summary. Signals with the same key while it is open are counted into it, with no new thread.
 3. You get a question under **Needs you** with the summary and the latest evidence. Choose **investigate** to have the agent look again with the signals that came in since, or **resolve** when it is fixed.
 4. In `propose` mode the agent may suggest one shell command as a fix. The question shows exactly the command that would run. It runs only if you choose **approve**, then the agent checks whether it worked. **deny** keeps the incident open without running anything.
-5. When the source reports the alert resolved, or you choose **resolve**, the incident closes.
+5. When the source reports the alert resolved, or you choose **resolve**, the incident closes. A resolved signal also stops an investigation still under way, for example one waiting on a command approval.
 
 ## Add it
 
@@ -23,7 +23,7 @@ t3 workflow store set ops-mission-control/config '{
 
 | Setting           | Meaning                                                                                                                                       |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project`         | The project the incident threads run in. Required.                                                                                            |
+| `project`         | The project the incident threads run in, by folder or id. Required, and it must be a registered project.                                      |
 | `autonomy`        | `observe` (default): investigate and summarize, never propose a command. `propose`: the agent may propose one fix, which needs your approval. |
 | `runtimeMode`     | The incident threads' [permission mode](./permission-modes.md). `approval-required` by default, so even read-only commands ask you first.     |
 | `interactionMode` | `default` or `plan`. `default` by default.                                                                                                    |

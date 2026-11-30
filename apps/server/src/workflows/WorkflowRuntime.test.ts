@@ -490,6 +490,7 @@ it.effect(
           }),
         result: () => Deferred.await(ended),
         interrupt: () => Effect.succeed("stopped" as const),
+        project: (folder) => Effect.succeed({ id: "project", folder }),
       });
       yield* fileSystem.writeFileString(
         at("helper.ts"),
