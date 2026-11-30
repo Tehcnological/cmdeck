@@ -45,6 +45,7 @@ import { DesktopTraySettings } from "./DesktopTraySettings";
 import { DesktopLinuxSpellcheckSetting } from "./DesktopLinuxSpellcheckSetting";
 import { getDesktopTrayBridge } from "~/state/desktopTraySettings";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
+import { NATIVE_MOBILE_APP } from "~/fork/nativeMobile";
 import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
@@ -2629,7 +2630,7 @@ export function AboutSettingsPanel() {
             />
           </>
         )}
-        <MobileAppSettingsRow />
+        {NATIVE_MOBILE_APP ? <MobileAppSettingsRow /> : null}
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}

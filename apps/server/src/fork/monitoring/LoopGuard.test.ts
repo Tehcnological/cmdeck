@@ -285,6 +285,47 @@ describe("LoopGuard", () => {
     }),
   );
 
+  it.effect("a later run that completes clears the pause, unless its task is still paused", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* Ref.set(
+        h.prompts,
+        new Map([
+          ["run:1", { createdBy: "agent" }],
+          ["run:3", { scheduledTaskId: TASK, createdBy: "user" }],
+        ]),
+      );
+      yield* Effect.gen(function* () {
+        yield* seedTask;
+        const guard = yield* LoopGuard;
+        const runEnded = (id: string, status: string) =>
+          guard.observe({
+            type: "run.updated",
+            threadId: THREAD,
+            payload: { id: RunId.make(id), status },
+          } as unknown as OrchestrationV2DomainEvent);
+        for (let i = 0; i < 4; i++) yield* guard.observe(command("run:1", "ls", "same"));
+        // The paused run's own end is its interrupt, not a run that finished normally.
+        yield* runEnded("run:1", "interrupted");
+        expect(yield* guard.list).toHaveLength(1);
+        yield* runEnded("run:2", "failed");
+        expect(yield* guard.list).toHaveLength(1);
+        yield* runEnded("run:2", "completed");
+        expect(yield* guard.list).toEqual([]);
+
+        // A pause that also paused a task keeps its Resume until the task is on again.
+        for (let i = 0; i < 4; i++) yield* guard.observe(command("run:3", "ls", "same"));
+        expect(yield* taskEnabled).toBe(0);
+        yield* runEnded("run:4", "completed");
+        expect(yield* guard.list).toHaveLength(1);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE scheduled_tasks SET enabled = 1 WHERE task_id = ${TASK}`;
+        yield* runEnded("run:5", "completed");
+        expect(yield* guard.list).toEqual([]);
+      }).pipe(Effect.provide(h.layer));
+    }),
+  );
+
   it.effect("never judges a run the user started or took over", () =>
     Effect.gen(function* () {
       const h = yield* harness;

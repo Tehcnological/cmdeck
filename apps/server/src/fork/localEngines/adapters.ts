@@ -114,7 +114,11 @@ export function parseVersionOutput(output: string): string | undefined {
   const text = stripAnsi(output).trim();
   if (text.length === 0) return undefined;
   const json = decodeVersionJson(text);
-  if (Option.isSome(json)) return json.value.version.slice(0, 64);
+  // `lms version --json` reports the CLI's commit hash, which is no version a person can use.
+  if (Option.isSome(json)) {
+    const version = json.value.version.trim();
+    return /^[0-9a-f]{7,40}$/i.test(version) ? undefined : version.slice(0, 64);
+  }
   const semver = text.match(/\bv?(\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9._-]+)?)\b/);
   if (semver?.[1]) return semver[1];
   const build = text.match(/version:\s*([^\s(]+)/i);

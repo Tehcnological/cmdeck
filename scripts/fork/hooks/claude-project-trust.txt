@@ -18,3 +18,6 @@ apps/web/src/components/ChatView.tsx:enabled: selectedProvider === "claudeAgent"
 apps/server/src/provider/ClaudeProjectTrust.ts:fromLenientJson\(Schema\.Record\(Schema\.String, Schema\.Unknown\)\),
 apps/server/src/provider/ClaudeProjectTrust.ts:// cmdeck: a file there that cannot be read as settings is not taken for absent
 apps/server/src/provider/ClaudeProjectTrust.ts:fingerprint: TrustedSettings\.fingerprint\(HELPER_KEYS, \[project, worktreeLocal, local\], mcp\),
+apps/server/src/provider/ClaudeProjectTrust.ts:TrustedSettings\.withServerEnv\(server, server\.url\)
+apps/web/src/components/ClaudeProjectTrust.tsx:const message = trustFailureMessage\(error\);
+apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:\{trust\.failure\}

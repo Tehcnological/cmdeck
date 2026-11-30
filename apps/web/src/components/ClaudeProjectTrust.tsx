@@ -13,6 +13,7 @@ import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesys
 import { useEnvironmentQuery } from "../state/query";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
+import { trustFailureMessage } from "../fork/claudeProjectTrust.logic";
 import { toastManager } from "./ui/toast";
 
 const SOURCE_FILES: Record<ClaudeProjectCommand["source"], string> = {
@@ -103,10 +104,12 @@ export function useClaudeProjectTrust(
     reportFailure: false,
   });
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const save = async (trusted: boolean) => {
     if (target === null) return false;
     setSaving(true);
+    setFailure(null);
     const result = await setTrust({
       environmentId: target.environmentId,
       input: {
@@ -120,15 +123,18 @@ export function useClaudeProjectTrust(
     query.refresh();
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
+      const title = trusted ? gt("Could not trust the project") : gt("Could not revoke the trust");
+      const message = trustFailureMessage(error);
+      setFailure(message ?? title);
       toastManager.add({
         type: "error",
-        title: trusted ? gt("Could not trust the project") : gt("Could not revoke the trust"),
-        ...(error instanceof Error ? { description: error.message } : {}),
+        title,
+        ...(message === null ? {} : { description: message }),
       });
       return false;
     }
     return true;
   };
 
-  return { query, canTrust, saving, save };
+  return { query, canTrust, saving, save, failure, clearFailure: () => setFailure(null) };
 }

@@ -81,7 +81,9 @@ describe("local engine adapters", () => {
       ),
     ).toBe("0.9.1");
     expect(parseVersionOutput("version: 5123 (abc1234)\nbuilt with clang")).toBe("5123");
-    expect(parseVersionOutput('{"version":"43d4b26"}')).toBe("43d4b26");
+    // `lms version --json` names the CLI's commit, not LM Studio's version: shown as none.
+    expect(parseVersionOutput('{"version":"138dcff"}')).toBeUndefined();
+    expect(parseVersionOutput('{"version":"0.3.15"}')).toBe("0.3.15");
     expect(parseVersionOutput("\u001b[38;5;166m 1.2.3\u001b[0m")).toBe("1.2.3");
     expect(parseVersionOutput("   \n")).toBeUndefined();
   });
