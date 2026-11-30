@@ -794,6 +794,8 @@ function DiagnosticsSettingsBody() {
               ? gt("Checking diagnostics access…")
               : diagnosticsAccess.error}
         </p>
+        {/* The audit log needs access:read, not diagnostics:read, and checks it itself. */}
+        <AuditLogSection environmentId={environmentId} />
       </SettingsPageContainer>
     );
   }
