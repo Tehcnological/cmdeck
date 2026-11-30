@@ -8,7 +8,9 @@ import {
   MessagePin,
   type MessagePinInput,
   MessagePinsError,
+  type MessageId,
   type MessageUnpinInput,
+  type OrchestrationV2ConversationMessage,
   type ThreadId,
 } from "@t3tools/contracts";
 import { redactSecrets } from "@t3tools/shared/redaction";
@@ -67,10 +69,41 @@ const make = Effect.gen(function* () {
     return yield* select(threadId);
   });
 
+  /**
+   * The message as the thread's timeline shows it: its own, or one a run fork inherits from its
+   * source up to the fork point, walking up through forks of forks. A deleted thread shows none.
+   */
+  const visibleMessage = Effect.fn("MessagePins.visibleMessage")(function* (
+    threadId: ThreadId,
+    messageId: MessageId,
+  ) {
+    let holder = yield* projection.findThread(threadId);
+    if (holder === null || holder.deletedAt !== null) return undefined;
+    let inheritedRuns: ReadonlySet<string> | null = null;
+    const seen = new Set<ThreadId>();
+    while (holder !== null && !seen.has(holder.id)) {
+      seen.add(holder.id);
+      const found: OrchestrationV2ConversationMessage | undefined =
+        (yield* projection.getMessagesById(holder.id, [messageId])).get(messageId);
+      if (found !== undefined) {
+        if (inheritedRuns === null) return found;
+        // A run-less message is shown only from imported history, as the timeline does.
+        const shown =
+          found.runId === null
+            ? holder.historyOrigin === "v1_import"
+            : inheritedRuns.has(found.runId);
+        return shown ? found : undefined;
+      }
+      // Side chats show only their own rows.
+      if (holder.forkedFrom?.type !== "run" || holder.lineage.sideChat === true) return undefined;
+      inheritedRuns = new Set(yield* projection.getForkSourceRunIds(holder.id));
+      holder = yield* projection.findThread(holder.forkedFrom.threadId);
+    }
+    return undefined;
+  });
+
   const pin = Effect.fn("MessagePins.pin")(function* (input: MessagePinInput) {
-    const message = (yield* projection
-      .getMessagesById(input.threadId, [input.messageId])
-      .pipe(unavailable)).get(input.messageId);
+    const message = yield* visibleMessage(input.threadId, input.messageId).pipe(unavailable);
     if (
       message === undefined ||
       message.streaming ||
@@ -79,14 +112,21 @@ const make = Effect.gen(function* () {
       return yield* new MessagePinsError({ reason: "not-found" });
     }
     const pinnedAt = yield* Clock.currentTimeMillis;
-    // One statement, so two clients pinning at once cannot pass the cap together.
-    yield* sql`INSERT INTO message_pins (thread_id, message_id, role, preview, pinned_at)
-      SELECT ${input.threadId}, ${input.messageId}, ${message.role}, ${pinPreview(message.text)},
-        ${pinnedAt}
-      WHERE (SELECT COUNT(*) FROM message_pins WHERE thread_id = ${input.threadId})
-        < ${MESSAGE_PINS_PER_THREAD}
-      ON CONFLICT (thread_id, message_id) DO NOTHING`.pipe(unavailable);
-    const [pinned] = yield* select(input.threadId, input.messageId);
+    // One statement, so two clients pinning at once cannot pass the cap together. The read-back
+    // shares its transaction: an unpin landing between them would read as the cap.
+    const [pinned] = yield* sql
+      .withTransaction(
+        Effect.andThen(
+          sql`INSERT INTO message_pins (thread_id, message_id, role, preview, pinned_at)
+          SELECT ${input.threadId}, ${input.messageId}, ${message.role},
+            ${pinPreview(message.text)}, ${pinnedAt}
+          WHERE (SELECT COUNT(*) FROM message_pins WHERE thread_id = ${input.threadId})
+            < ${MESSAGE_PINS_PER_THREAD}
+          ON CONFLICT (thread_id, message_id) DO NOTHING`.pipe(unavailable),
+          select(input.threadId, input.messageId),
+        ),
+      )
+      .pipe(unavailable);
     if (pinned === undefined) return yield* new MessagePinsError({ reason: "limit" });
     return pinned;
   });
@@ -95,6 +135,15 @@ const make = Effect.gen(function* () {
     yield* sql`DELETE FROM message_pins
       WHERE thread_id = ${input.threadId} AND message_id = ${input.messageId}`.pipe(unavailable);
   });
+
+  // Deleting a thread is final, so its pins can never be shown again.
+  yield* sql`DELETE FROM message_pins WHERE thread_id IN (
+      SELECT thread_id FROM orchestration_v2_projection_threads WHERE deleted_at IS NOT NULL
+    )`.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Could not drop the pins of deleted threads", { cause }),
+    ),
+  );
 
   return MessagePins.of({ list, pin, unpin });
 });
