@@ -2026,6 +2026,46 @@ export const invokedSkillPrompt = (name: string, skillFile: string, args: string
     ...(args.trim() === "" ? [] : [`ARGUMENTS: ${args}`]),
   ].join("\n\n");
 
+/**
+ * `/<skill> <args>`: SKILL.md's body becomes the prompt, and the skill's other files join the world
+ * at the base directory the prompt advertises, so the simulator shows them instead of inventing them.
+ */
+export const invokeSkill = Effect.fn("invokeSkill")(function* (testCase: McpToolUseCase) {
+  const { skill, world = {} } = testCase.setup;
+  if (skill === undefined) return testCase;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dir = path.resolve(import.meta.dirname, "../../skills", skill);
+  const companions = yield* Effect.forEach(
+    yield* fs.readDirectory(dir, { recursive: true }),
+    (name) =>
+      Effect.gen(function* () {
+        const file = path.join(dir, name);
+        if (name === "SKILL.md" || (yield* fs.stat(file)).type !== "File") return [];
+        const key = `~/.claude/skills/${skill}/${name.replaceAll("\\", "/")}`;
+        return [[key, yield* fs.readFileString(file)] as const];
+      }),
+  );
+  return {
+    ...testCase,
+    prompt: invokedSkillPrompt(
+      skill,
+      yield* fs.readFileString(path.join(dir, "SKILL.md")),
+      testCase.prompt,
+    ),
+    setup: {
+      ...testCase.setup,
+      world: {
+        ...world,
+        files: {
+          ...(isRecord(world.files) ? world.files : {}),
+          ...Object.fromEntries(companions.flat()),
+        },
+      },
+    },
+  };
+});
+
 /** Result for a native tool the case does not mock, other than shell, file, and web tools. */
 const nativeResult = (name: string, input: Readonly<Record<string, unknown>>) => {
   const skill = valueText(input.skill);
@@ -2065,7 +2105,7 @@ export const namedPathsLine = ({ setup }: McpToolUseCase) => {
     path ? [path] : [],
   );
   const fromFiles = Object.keys(isRecord(setup.world?.files) ? setup.world.files : {}).filter(
-    (path) => path.startsWith("/"),
+    (path) => path.startsWith("/") || path.startsWith("~/"),
   );
   const paths = [
     ...new Set([...fromContext, ...fromFiles].map((path) => path.replace(/[.]+$/, ""))),
@@ -3377,23 +3417,12 @@ const main = Effect.gen(function* () {
           return { ...turn, toolCalls };
         }),
       );
-      const { skill } = testCase.setup;
-      const prompt =
-        skill === undefined
-          ? testCase.prompt
-          : invokedSkillPrompt(
-              skill,
-              yield* fs.readFileString(
-                path.resolve(import.meta.dirname, "../../skills", skill, "SKILL.md"),
-              ),
-              testCase.prompt,
-            );
+      const invoked = yield* invokeSkill(testCase);
       return {
-        ...testCase,
-        prompt,
+        ...invoked,
         expect: flags.arm === "raw" ? (testCase.expectRaw ?? testCase.expect) : testCase.expect,
         setup: {
-          ...testCase.setup,
+          ...invoked.setup,
           priorTurns,
         },
       };
