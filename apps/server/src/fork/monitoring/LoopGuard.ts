@@ -209,10 +209,11 @@ export const make = Effect.gen(function* () {
     if (stopped.type !== "interrupt_requested") return;
     let pausedTask: string | null = null;
     if (entry.scheduledTaskId !== null) {
-      // Only a task that would run again is paused: a one-time task that already ran could not
-      // be turned back on, so Resume would always fail.
+      // A one-time task that already ran could not be turned back on, so Resume would always
+      // fail. Webhook and event tasks have no next time either but run again on the next trigger.
       const [task] = yield* sql<{ readonly enabled: number }>`SELECT enabled FROM scheduled_tasks
-        WHERE task_id = ${entry.scheduledTaskId} AND next_run_at IS NOT NULL`;
+        WHERE task_id = ${entry.scheduledTaskId}
+          AND (next_run_at IS NOT NULL OR json_extract(schedule_json, '$.type') IS NOT 'once')`;
       if (task?.enabled === 1) {
         yield* scheduledTasks.setEnabled({
           id: ScheduledTaskId.make(entry.scheduledTaskId),

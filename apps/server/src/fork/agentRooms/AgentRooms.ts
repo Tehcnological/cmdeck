@@ -397,7 +397,9 @@ const make = Effect.gen(function* () {
     const rooms = yield* sql<{ readonly thread_id: string }>`SELECT thread_id FROM agent_rooms`;
     for (const room of rooms) {
       const roomThreadId = ThreadId.make(room.thread_id);
-      if (!isLive(yield* shellOf(roomThreadId))) yield* dropRoom(roomThreadId);
+      // A thread that could not be read is not gone: keep its room for a later sweep.
+      const shell = yield* Effect.option(threads.getThreadShell(roomThreadId));
+      if (Option.isSome(shell) && !isLive(shell.value)) yield* dropRoom(roomThreadId);
     }
   });
   yield* Effect.andThen(sweep, removals).pipe(
