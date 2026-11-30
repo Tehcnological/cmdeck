@@ -7,6 +7,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -1115,7 +1116,8 @@ it.effect(
   "the code review sweep starts reviews for new pull requests and ones reviewed before, once per head",
   () =>
     Effect.gen(function* () {
-      // After any sweep this test runs, so the pull request counts as opened after the setup.
+      // The server's clock starts at 1970 here: before it predates the setup, later does not.
+      const before = "1969-06-01T00:00:00Z";
       const later = "2999-01-01T00:00:00Z";
       const row = (number: number, createdAt: string, isDraft = false) => ({
         projectId: "project-1",
@@ -1128,12 +1130,7 @@ it.effect(
         createdAt,
         updatedAt: createdAt,
       });
-      const rows = [
-        row(1, "2020-01-01T00:00:00Z"),
-        row(2, "2020-01-01T00:00:00Z"),
-        row(3, later, true),
-        row(4, later),
-      ];
+      const rows = [row(1, before), row(2, before), row(3, later, true), row(4, later)];
       const reads: Array<number> = [];
       const forge = WorkflowForge.of({
         ...unavailable,
@@ -1184,6 +1181,9 @@ it.effect(
             sha: "old",
             at: "2020-01-02T00:00:00Z",
           });
+          // Opened after the project was added, before the first sweep ran.
+          const addedAt = DateTime.add(yield* DateTime.now, { milliseconds: 1 });
+          rows.push(row(5, DateTime.formatIso(addedAt)));
         }),
       );
       const first = yield* sweep("first");
@@ -1192,11 +1192,11 @@ it.effect(
         readonly started: ReadonlyArray<string>;
         readonly failed: ReadonlyArray<string>;
       };
-      // #1 predates the setup, #3 is a draft; #2 was reviewed before and #4 is new.
-      assert.deepStrictEqual(swept.started, [rows[1]!.url, rows[3]!.url]);
+      // #1 predates the setup, #3 is a draft; #2 was reviewed before, #4 and #5 are new.
+      assert.deepStrictEqual(swept.started, [rows[1]!.url, rows[3]!.url, rows[4]!.url]);
       assert.equal(swept.failed.length, 1);
       assert.include(swept.failed[0], "code-review/project/typo");
-      assert.deepStrictEqual(reads.toSorted(), [2, 4]);
+      assert.deepStrictEqual(reads.toSorted(), [2, 4, 5]);
 
       // Nothing moved: the host is listed, but no pull request is read again.
       const second = yield* boot((workflows) =>
@@ -1215,10 +1215,174 @@ it.effect(
         }),
       );
       assert.equal(second.run.status, "skipped");
-      assert.deepStrictEqual(reads.toSorted(), [2, 4]);
-      assert.equal(second.reviews.length, 2);
+      assert.deepStrictEqual(reads.toSorted(), [2, 4, 5]);
+      assert.equal(second.reviews.length, 3);
       const autoPosted = second.reviews.every((run) => JSON.stringify(run).includes("auto-post"));
       assert.isTrue(autoPosted);
+
+      // Drafts turned on: the draft skipped before is reviewed, though it has not changed.
+      yield* boot((workflows) =>
+        workflows.storeSet("code-review/project/app", {
+          project: "/home/user/app",
+          autoPost: true,
+          drafts: true,
+        }),
+      );
+      const drafts = yield* sweep("drafts");
+      assert.deepStrictEqual((drafts.result as typeof swept).started, [rows[2]!.url]);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** A host repository with a `feature` branch off `main`, and the project's clone of it. */
+const reviewRepository = Effect.fnUntraced(function* (prefix: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fileSystem.makeTempDirectoryScoped({ prefix });
+  const git = (cwd: string, ...args: ReadonlyArray<string>) =>
+    NodeChildProcess.execFileSync(
+      "git",
+      ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"].concat(
+        args,
+      ),
+      { cwd, encoding: "utf8" },
+    ).trim();
+  const host = path.join(root, "host");
+  const checkout = path.join(root, "app");
+  const write = (name: string, data: string | Uint8Array) => {
+    NodeFS.mkdirSync(path.dirname(path.join(host, name)), { recursive: true });
+    NodeFS.writeFileSync(path.join(host, name), data);
+  };
+  const commit = (message: string) => {
+    git(host, "add", ".");
+    git(host, "commit", "-q", "-m", message);
+    return git(host, "rev-parse", "HEAD");
+  };
+  yield* fileSystem.makeDirectory(host);
+  git(host, "init", "-q", "-b", "main");
+  return { git, host, checkout, write, commit };
+});
+
+const openPullRequest = (url: string, checkout: string, headSha: () => string) =>
+  WorkflowForge.of({
+    ...unavailable,
+    pullRequests: {
+      ...unavailable.pullRequests,
+      read: () =>
+        Effect.sync(
+          () =>
+            ({
+              number: 7,
+              title: "Change",
+              body: "",
+              url,
+              state: "open",
+              headSha: headSha(),
+              headBranch: "feature",
+              baseBranch: "main",
+              author: null,
+              workspaceRoot: checkout,
+              checks: [],
+            }) as never,
+        ),
+    },
+  });
+
+it.effect("the code review shows binary and mode-only changes, whatever diff.noprefix says", () =>
+  Effect.gen(function* () {
+    const { git, host, checkout, write, commit } = yield* reviewRepository("t3-code-review-diff-");
+    write("src/a.ts", "export const a = (x) => {\n  if (!x) x = 0;\n  const y = x;\n};\n");
+    write("assets/logo.png", new Uint8Array([0, 1, 2, 3]));
+    write("run.sh", "echo run\n");
+    write("package-lock.json", '{ "lockfileVersion": 3 }\n');
+    commit("start");
+    git(host, "checkout", "-q", "-b", "feature");
+    write("src/a.ts", "export const a = (x) => {\n  const y = x * 2;\n};\n");
+    write("assets/logo.png", new Uint8Array([0, 9, 2, 3]));
+    write("package-lock.json", '{ "lockfileVersion": 3, "packages": { "left-pad": {} } }\n');
+    git(host, "add", ".");
+    git(host, "update-index", "--chmod=+x", "run.sh");
+    const headSha = commit("change");
+    git(host, "clone", "-q", host, checkout);
+    git(checkout, "config", "diff.noprefix", "true");
+
+    const url = "https://github.com/acme/app/pull/7";
+    const { turns, boot } = yield* presetServer(
+      CODE_REVIEW,
+      () => Effect.succeed({ output: { summary: "Fine.", findings: [] } }),
+      openPullRequest(url, checkout, () => headSha),
+    );
+    const run = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "code-review",
+          { project: checkout, url },
+          { idempotencyKey: "1" },
+        );
+        return yield* workflows.waitFor(runId, (done) => ended(done) || done.status === "skipped");
+      }),
+    );
+    assert.equal(run.status, "completed");
+    const prompt = turns[0]?.prompt ?? "";
+    // A binary and a mode-only change still reach the reviewer, under their own headers.
+    assert.include(prompt, "Binary files a/assets/logo.png and b/assets/logo.png differ");
+    assert.include(prompt, "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755");
+    // The text diff is parsed as usual: its guard counted, the lockfile left out.
+    assert.include(prompt, "+  const y = x * 2;");
+    assert.include(prompt, "1 removed guards");
+    assert.include(prompt, "(lockfile diff left out)");
+    assert.notInclude(prompt, "left-pad");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "a resumed code review does not put back an older head than a later review recorded",
+  () =>
+    Effect.gen(function* () {
+      const { git, host, checkout, write, commit } =
+        yield* reviewRepository("t3-code-review-resume-");
+      write("README.md", "app\n");
+      commit("start");
+      git(host, "checkout", "-q", "-b", "feature");
+      write("src/a.ts", "export const a = 1;\n");
+      let headSha = commit("first");
+      const first = headSha;
+      git(host, "clone", "-q", host, checkout);
+
+      const url = "https://github.com/acme/app/pull/7";
+      let failing = true;
+      const { boot } = yield* presetServer(
+        CODE_REVIEW,
+        () =>
+          Effect.succeed(
+            failing
+              ? { ending: "failed" as const, detail: "provider error" }
+              : { output: { summary: "Fine.", findings: [] } },
+          ),
+        openPullRequest(url, checkout, () => headSha),
+      );
+      const input = { project: checkout, url, autoPost: true };
+      const stored = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          // The first review pauses on its agent, which frees its place in the pool.
+          const paused = yield* workflows.start("code-review", input, { idempotencyKey: "1" });
+          yield* workflows.waitFor(paused.runId, (run) => run.status === "paused");
+          // A newer head is pushed and reviewed meanwhile.
+          failing = false;
+          write("src/a.ts", "export const a = 2;\n");
+          headSha = commit("second");
+          const later = yield* workflows.start("code-review", input, { idempotencyKey: "2" });
+          assert.equal((yield* workflows.waitFor(later.runId, ended)).status, "completed");
+          // The first one resumes with the head it read before the pause.
+          yield* workflows.resume(paused.runId);
+          const resumed = yield* workflows.waitFor(paused.runId, (run) =>
+            ["completed", "stopped"].includes(run.status),
+          );
+          assert.equal(resumed.status, "completed");
+          return yield* workflows.stored(`code-review/reviewed/${url}`);
+        }),
+      );
+      assert.notEqual(headSha, first);
+      assert.equal((stored[0]?.value as { sha?: string } | undefined)?.sha, headSha);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
