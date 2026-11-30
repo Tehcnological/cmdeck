@@ -8581,6 +8581,9 @@
   "6d8afa770f773281": "Direkte Route hinzufügen",
   "90aadd4da681521f": "Aktiviere den Netzwerkzugriff, um Tailscale zu erkennen.",
   "2ed13ae3a2e16654": "Starte Tailscale, um HTTPS-Zugriff über MagicDNS einzurichten.",
+  "c7ec948ed034f7fa": "Tailscale-HTTPS-Zertifikate sind für dieses Tailnet deaktiviert. Aktiviere HTTPS Certificates auf der DNS-Seite der Tailscale-Adminkonsole. CMDeck versucht es danach selbst erneut.",
+  "9c34f66268884949": "Eine andere App nutzt Tailscale-HTTPS-Port {port} auf diesem Gerät bereits. Schalte dies aus und wähle einen anderen Port, oder entferne die Route dieser App (siehe {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve ist aktiv, antwortet aber noch nicht. Das erste HTTPS-Zertifikat kann eine Minute dauern. Falls das so bleibt, führe {command} auf diesem Gerät aus.",
   "bfd23dab48cdc7a8": "Update {version} wird heruntergeladen",
   "aa3172300d041a08": "Update {version} heruntergeladen",
   "32ed25345c0b469c": "Update {version} verfügbar",
@@ -8698,6 +8701,7 @@
     }
   ],
   "2b382086196fdd96": "Standard-Distribution",
+  "3ab3f3bca71c83d6": "Tailscale-Adminkonsole öffnen",
   "dd2ebe5b11195240": "Änderungen an der Netzwerkfreigabe starten das Backend neu und müssen dort gesteuert werden, wo der Serverprozess gestartet wird.",
   "5efa21c55ba2ac54": "Diese Verbindung kann Zugriffslinks erstellen, aber keine autorisierten Clients anzeigen.",
   "40335d08877bc746": "Wird angewendet…",

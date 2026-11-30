@@ -8,6 +8,7 @@ import {
   resolveAccessEnvironmentId,
   resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
+  resolveTailscaleHttpsRow,
   resolveTailscaleServeBaseUrl,
   selectQrEndpointOption,
   togglePairingScopeSelection,
@@ -272,5 +273,46 @@ describe("isServerNetworkAccessible", () => {
     { authPolicy: null, directEndpoints: served, expected: false },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
+  });
+});
+
+describe("resolveTailscaleHttpsRow", () => {
+  const serveOn = { tailscaleServeEnabled: true, tailscaleServePort: 443 };
+
+  it("stays on and says why when Serve was turned on but does not answer", () => {
+    const row = resolveTailscaleHttpsRow(
+      { status: "unavailable", issue: "tailscale-https-disabled" },
+      serveOn,
+    );
+    expect(row.checked).toBe(true);
+    expect(row.issue).toContain("Turn on HTTPS Certificates");
+    expect(row.adminConsoleUrl).toBe("https://login.tailscale.com/admin/dns");
+  });
+
+  it("names the held port", () => {
+    expect(
+      resolveTailscaleHttpsRow(
+        { status: "unavailable", issue: "tailscale-serve-port-in-use" },
+        { tailscaleServeEnabled: true, tailscaleServePort: 8443 },
+      ).issue,
+    ).toContain("port 8443");
+  });
+
+  it("stays on so it can be turned off when Tailscale reports no MagicDNS name", () => {
+    expect(resolveTailscaleHttpsRow(null, serveOn)).toEqual({
+      checked: true,
+      issue: null,
+      adminConsoleUrl: null,
+    });
+  });
+
+  it("shows no issue while serving or while off", () => {
+    expect(resolveTailscaleHttpsRow({ status: "available" }, serveOn).issue).toBeNull();
+    expect(
+      resolveTailscaleHttpsRow(
+        { status: "unavailable" },
+        { tailscaleServeEnabled: false, tailscaleServePort: 443 },
+      ),
+    ).toEqual({ checked: false, issue: null, adminConsoleUrl: null });
   });
 });
