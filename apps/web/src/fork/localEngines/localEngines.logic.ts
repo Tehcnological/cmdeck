@@ -138,6 +138,21 @@ export function formatBytes(bytes: number | undefined): string | null {
 }
 
 /**
+ * Whether the card offers to add a running engine as an inference server, e.g. an Ollama started
+ * outside CMDeck. `start` on a running engine only registers it, and it skips that when the user
+ * turned auto-register off.
+ */
+export function offerRegister(engine: LocalEngineStatus): boolean {
+  return (
+    engine.running &&
+    engine.installed &&
+    engine.registeredServerId === undefined &&
+    engine.portIssue === undefined &&
+    engine.launchConfig.autoRegister !== false
+  );
+}
+
+/**
  * Whether "Use a local model" offers to start LM Studio: its `lms` CLI is here and its port does
  * not answer. Other engines are left out: Ollama runs as its own app or service, and llama.cpp
  * and MLX need a model chosen first.

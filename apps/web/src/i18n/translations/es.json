@@ -13646,6 +13646,7 @@
   "7dac32cc3efb0034": "No se pudieron leer los motores locales.",
   "b190a8a798441e97": "Puerto {port}",
   "bcc9a4b1c42d2680": "Iniciar",
+  "7b82e33e3135289f": "Añadir como servidor de inferencia",
   "8e49509c1c41252e": "{engine} rechazó la clave de API. Configura la clave en el servidor de inferencia correspondiente.",
   "85067876d74ddcdd": "Otro servicio está usando el puerto {port}. Elige otro puerto en la configuración de inicio.",
   "ec6ee190b7e3596b": "Descargar de memoria",

@@ -40,6 +40,7 @@ import {
   INSTALL_LINKS,
   LAUNCH_FIELDS,
   type LaunchForm,
+  offerRegister,
   refreshIntervalMs,
 } from "./localEngines.logic";
 
@@ -212,6 +213,11 @@ function EngineCard(props: {
           ) : null}
           {live ? (
             <>
+              {offerRegister(engine) ? (
+                <Button size="xs" disabled={busy !== null} onClick={() => void act("start")}>
+                  {busy === `${engine.kind}:start` ? gt("Adding…") : gt("Add as inference server")}
+                </Button>
+              ) : null}
               <Button
                 size="xs"
                 variant="outline"

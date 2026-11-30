@@ -13651,6 +13651,7 @@
   "7dac32cc3efb0034": "Impossible de lire les moteurs locaux.",
   "b190a8a798441e97": "Port {port}",
   "bcc9a4b1c42d2680": "Démarrer",
+  "7b82e33e3135289f": "Ajouter comme serveur d’inférence",
   "8e49509c1c41252e": "{engine} a refusé la clé d’API. Définissez sa clé sur le serveur d’inférence correspondant.",
   "85067876d74ddcdd": "Un autre service utilise le port {port}. Choisissez un autre port dans les paramètres de lancement.",
   "ec6ee190b7e3596b": "Décharger",

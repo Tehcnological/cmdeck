@@ -13651,6 +13651,7 @@
   "7dac32cc3efb0034": "Não foi possível ler os motores locais.",
   "b190a8a798441e97": "Porta {port}",
   "bcc9a4b1c42d2680": "Iniciar",
+  "7b82e33e3135289f": "Adicionar como servidor de inferência",
   "8e49509c1c41252e": "{engine} recusou a chave de API. Defina a chave no servidor de inferência correspondente.",
   "85067876d74ddcdd": "Outro serviço está usando a porta {port}. Escolha outra porta nas configurações de inicialização.",
   "ec6ee190b7e3596b": "Descarregar",
