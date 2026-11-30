@@ -1,0 +1,2 @@
+# Issue #257: a linked thread's "From <origin>" chip shrinks with the title at phone width.
+apps/web/src/components/chat/ChatHeader.tsx:render=\{<Badge variant="info" size="sm" className="min-w-0 shrink" />\}

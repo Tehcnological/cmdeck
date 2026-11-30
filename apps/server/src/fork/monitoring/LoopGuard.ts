@@ -209,10 +209,11 @@ export const make = Effect.gen(function* () {
     if (stopped.type !== "interrupt_requested") return;
     let pausedTask: string | null = null;
     if (entry.scheduledTaskId !== null) {
-      // Only a task that would run again is paused: a one-time task that already ran could not
-      // be turned back on, so Resume would always fail.
+      // A one-time task that already ran could not be turned back on, so Resume would always
+      // fail. Webhook and event tasks have no next time either but run again on the next trigger.
       const [task] = yield* sql<{ readonly enabled: number }>`SELECT enabled FROM scheduled_tasks
-        WHERE task_id = ${entry.scheduledTaskId} AND next_run_at IS NOT NULL`;
+        WHERE task_id = ${entry.scheduledTaskId}
+          AND (next_run_at IS NOT NULL OR json_extract(schedule_json, '$.type') IS NOT 'once')`;
       if (task?.enabled === 1) {
         yield* scheduledTasks.setEnabled({
           id: ScheduledTaskId.make(entry.scheduledTaskId),
@@ -295,10 +296,33 @@ export const make = Effect.gen(function* () {
     yield* onItem(owner.threadId, owner.runId, item, `child:${childThreadId}`);
   });
 
+  /**
+   * A later run that completed shows the thread works again, so its pause is stale. A pause whose
+   * scheduled task is still off stays, since its Resume is what turns the task back on.
+   */
+  const clearAfterCompleted = Effect.fn("LoopGuard.clearAfterCompleted")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    const cleared = yield* sql`UPDATE loop_pauses SET cleared_at = ${now}
+      WHERE thread_id = ${threadId} AND run_id <> ${runId} AND cleared_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM scheduled_tasks
+          WHERE task_id = loop_pauses.scheduled_task_id AND enabled = 0)
+      RETURNING run_id`;
+    if (cleared.length > 0) yield* PubSub.publish(changed, undefined);
+  });
+
   const observe: LoopGuard["Service"]["observe"] = (event) => {
     if (event.type === "run.updated" && ENDED_RUN.has(event.payload.status)) {
       runs.delete(event.payload.id);
-      return Effect.void;
+      return event.payload.status === "completed"
+        ? clearAfterCompleted(event.threadId, event.payload.id).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("The loop detector could not clear a stale pause", { cause }),
+            ),
+          )
+        : Effect.void;
     }
     if (event.type !== "turn-item.updated") return Effect.void;
     const item = event.payload;

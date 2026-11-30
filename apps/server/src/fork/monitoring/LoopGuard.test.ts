@@ -121,14 +121,15 @@ const command = (runId: string, input: string, output: string, exitCode = 0) =>
 const steer = (runId: string, createdBy: Prompt["createdBy"]) =>
   event(runId, { type: "user_message", createdBy, inputIntent: "steer" });
 
-/** An enabled task; `nextRunAt` null is a one-time task that already ran. */
-const seedTaskWith = (nextRunAt: string | null) =>
+/** An enabled task; a `once` schedule with `nextRunAt` null is one that already ran. */
+const seedTaskWith = (nextRunAt: string | null, scheduleType = "once") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`INSERT INTO scheduled_tasks (task_id, title, prompt, enabled, schedule_json,
       project_id, workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode,
       created_by, creation_source, created_at, updated_at, last_run_status, run_count, next_run_at)
-    VALUES (${TASK}, 'Nightly', 'check', 1, '{}', ${PROJECT}, '{}', '{}', 'full-access', 'default',
+    VALUES (${TASK}, 'Nightly', 'check', 1, ${JSON.stringify({ type: scheduleType })}, ${PROJECT},
+      '{}', '{}', 'full-access', 'default',
       'user', 'web', '', '', 'never', 0, ${nextRunAt})`;
   });
 const seedTask = seedTaskWith("2026-11-30T02:00:00.000Z");
@@ -207,6 +208,22 @@ describe("LoopGuard", () => {
       }),
   );
 
+  it.effect("a webhook task, which has no next time but runs on every delivery, is paused", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* Ref.set(h.prompts, new Map([["run:1", { scheduledTaskId: TASK, createdBy: "user" }]]));
+      yield* Effect.gen(function* () {
+        yield* seedTaskWith(null, "webhook");
+        const guard = yield* LoopGuard;
+        for (let i = 0; i < 4; i++) yield* guard.observe(command("run:1", "ls", "same"));
+        expect(yield* taskEnabled).toBe(0);
+        expect((yield* guard.list)[0]?.scheduledTaskId).toBe(TASK);
+        yield* guard.clear({ threadId: THREAD, resume: true });
+        expect(yield* taskEnabled).toBe(1);
+      }).pipe(Effect.provide(h.layer));
+    }),
+  );
+
   it.effect("a restart continuation of a scheduled run pauses that run's task", () =>
     Effect.gen(function* () {
       const h = yield* harness;
@@ -280,6 +297,47 @@ describe("LoopGuard", () => {
         expect((yield* guard.list)[0]?.pattern).toBe("action_observation");
         yield* guard.clear({ threadId: THREAD, resume: false });
         expect(yield* taskEnabled).toBe(0);
+        expect(yield* guard.list).toEqual([]);
+      }).pipe(Effect.provide(h.layer));
+    }),
+  );
+
+  it.effect("a later run that completes clears the pause, unless its task is still paused", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* Ref.set(
+        h.prompts,
+        new Map([
+          ["run:1", { createdBy: "agent" }],
+          ["run:3", { scheduledTaskId: TASK, createdBy: "user" }],
+        ]),
+      );
+      yield* Effect.gen(function* () {
+        yield* seedTask;
+        const guard = yield* LoopGuard;
+        const runEnded = (id: string, status: string) =>
+          guard.observe({
+            type: "run.updated",
+            threadId: THREAD,
+            payload: { id: RunId.make(id), status },
+          } as unknown as OrchestrationV2DomainEvent);
+        for (let i = 0; i < 4; i++) yield* guard.observe(command("run:1", "ls", "same"));
+        // The paused run's own end is its interrupt, not a run that finished normally.
+        yield* runEnded("run:1", "interrupted");
+        expect(yield* guard.list).toHaveLength(1);
+        yield* runEnded("run:2", "failed");
+        expect(yield* guard.list).toHaveLength(1);
+        yield* runEnded("run:2", "completed");
+        expect(yield* guard.list).toEqual([]);
+
+        // A pause that also paused a task keeps its Resume until the task is on again.
+        for (let i = 0; i < 4; i++) yield* guard.observe(command("run:3", "ls", "same"));
+        expect(yield* taskEnabled).toBe(0);
+        yield* runEnded("run:4", "completed");
+        expect(yield* guard.list).toHaveLength(1);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE scheduled_tasks SET enabled = 1 WHERE task_id = ${TASK}`;
+        yield* runEnded("run:5", "completed");
         expect(yield* guard.list).toEqual([]);
       }).pipe(Effect.provide(h.layer));
     }),

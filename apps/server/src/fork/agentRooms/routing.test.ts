@@ -34,6 +34,16 @@ const cases: ReadonlyArray<
   ],
   ["an email is not a mention", { from: "user", text: "mail ops@coder.dev" }, ["orchestrator"]],
   [
+    "user names a specialist mid-sentence: the orchestrator decides",
+    { from: "user", text: "Ask @coder to fix the build" },
+    ["orchestrator"],
+  ],
+  [
+    "user leads with names, then mentions another: only the leading ones",
+    { from: "user", text: "@coder, @reviewer & tell @orchestrator when done" },
+    ["coder", "reviewer"],
+  ],
+  [
     "orchestrator names a specialist",
     { from: "orchestrator", text: "@coder take this" },
     ["coder"],
