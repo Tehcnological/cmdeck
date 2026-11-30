@@ -1,13 +1,20 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { readComposerImageBytes } from "~/components/chat/composerAttachmentFiles";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { dataUrlToFile } from "~/lib/imageCompression";
 import { randomUUID } from "~/lib/utils";
-import { annotationFromServerPick, type ServerElementPickBinding } from "./elementPick.logic";
+import {
+  annotationFromServerPick,
+  answersPendingPick,
+  IDLE_SERVER_PICK,
+  type ServerElementPickBinding,
+  type ServerPickState,
+  toggleServerPick,
+} from "./elementPick.logic";
 
 // The server bounds each page step to 5 s; past this the reply was dropped with a stalled stream.
 const PICK_REPLY_TIMEOUT_MS = 15_000;
@@ -25,34 +32,43 @@ export function useServerElementPick(input: {
   const gt = useGT();
   const addPreviewAnnotation = useComposerDraftStore((store) => store.addPreviewAnnotation);
   const addImage = useComposerDraftStore((store) => store.addImage);
-  const [armedTab, setArmedTab] = useState<string | null>(null);
-  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const [pick, setPick] = useState<ServerPickState>(IDLE_SERVER_PICK);
+  // Replies and timers read the latest pick before React re-renders.
+  const pickRef = useRef(pick);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isServerTab = tabKey !== null;
-  const active = isServerTab && controlled && armedTab === tabKey;
-  const pending = isServerTab && pendingTab === tabKey;
+  const active = isServerTab && controlled && pick.armedTab === tabKey;
+  const pending = isServerTab && pick.pending?.tabKey === tabKey;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Esc cancels an armed pick, as the pick button's tooltip promises
+  const update = (next: ServerPickState) => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    pickRef.current = next;
+    setPick(next);
+  };
+  const cancel = useEffectEvent(() => update(IDLE_SERVER_PICK));
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Esc cancels an armed or pending pick, as the pick button's tooltip promises
   useEffect(() => {
-    if (!active) return;
+    if (!active && !pending) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      setArmedTab(null);
+      cancel();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [active]);
+  }, [active, pending]);
 
-  const settle = () => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = null;
-    setPendingTab(null);
-  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pick belongs to its tab: switching tabs or closing the preview drops it and its reply timer
+  useEffect(() => {
+    if (tabKey === null) return;
+    return () => cancel();
+  }, [tabKey]);
 
   const onResult = async (message: unknown) => {
-    if (pendingTab === null) return;
-    settle();
+    if (!answersPendingPick(pickRef.current, message)) return;
+    update(IDLE_SERVER_PICK);
     const annotation = annotationFromServerPick(message, randomUUID());
     if (!annotation) {
       toastManager.add(
@@ -94,30 +110,36 @@ export function useServerElementPick(input: {
     }
   };
 
-  const binding: ServerElementPickBinding = {
-    active,
-    pending,
-    onPicking: () => {
-      setArmedTab(null);
-      setPendingTab(tabKey);
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        setPendingTab(null);
-        toastManager.add(
-          stackedThreadToast({ type: "error", title: gt("The page did not answer the pick") }),
-        );
-      }, PICK_REPLY_TIMEOUT_MS);
-    },
-    onResult: (message) => void onResult(message),
-  };
+  const surface: ServerElementPickBinding | undefined =
+    tabKey === null
+      ? undefined
+      : {
+          active,
+          pending,
+          onPicking: () => {
+            const requestId = randomUUID();
+            update({ armedTab: null, pending: { tabKey, requestId } });
+            timerRef.current = setTimeout(() => {
+              if (pickRef.current.pending?.requestId !== requestId) return;
+              update(IDLE_SERVER_PICK);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt("The page did not answer the pick"),
+                }),
+              );
+            }, PICK_REPLY_TIMEOUT_MS);
+            return requestId;
+          },
+          onResult: (message) => void onResult(message),
+        };
 
   return {
     active: active || pending,
     disabled: isServerTab && !controlled,
     disabledReason:
       isServerTab && !controlled ? gt("Take control of this tab to pick an element") : undefined,
-    onPick: isServerTab ? () => setArmedTab(active ? null : tabKey) : undefined,
-    surface: isServerTab ? binding : undefined,
+    onPick: tabKey === null ? undefined : () => update(toggleServerPick(pickRef.current, tabKey)),
+    surface,
   };
 }
