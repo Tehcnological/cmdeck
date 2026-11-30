@@ -1,10 +1,16 @@
 import { request } from "@t3tools/client-runtime/rpc";
-import { CMDECK_WS_METHODS, type ScopedThreadRef, type ThreadId } from "@t3tools/contracts";
+import {
+  CMDECK_WS_METHODS,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type ThreadId,
+} from "@t3tools/contracts";
 import {
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
+import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -18,6 +24,18 @@ const listWorkLedger = createEnvironmentRpcCommand(connectionAtomRuntime, {
   tag: CMDECK_WS_METHODS.workLedgerList,
 });
 
+const conductorChangeFamily = Atom.family((_key: string) => Atom.make(0));
+
+/** Ticks when this client starts or stops a thread's conductor role. */
+export const conductorChanges = (environmentId: EnvironmentId, threadId: ThreadId) =>
+  conductorChangeFamily(JSON.stringify([environmentId, threadId]));
+
+/** An open ledger reads the thread again, wherever the role was changed from. */
+export function noteConductorChanged(threadRef: ScopedThreadRef): void {
+  const changes = conductorChanges(threadRef.environmentId, threadRef.threadId);
+  appAtomRegistry.set(changes, appAtomRegistry.get(changes) + 1);
+}
+
 /**
  * The thread's ledger. `revision` names the conductor's run state, so the ledger is read again
  * whenever the conductor wakes, which is when its workers report back.
@@ -27,6 +45,7 @@ export const workLedgerQuery = createEnvironmentQueryAtomFamily(connectionAtomRu
   staleTimeMs: 0,
   execute: (input: { readonly threadId: ThreadId; readonly revision: string }) =>
     request(CMDECK_WS_METHODS.workLedgerList, { threadId: input.threadId }),
+  refreshTrigger: ({ environmentId, input }) => conductorChanges(environmentId, input.threadId),
 });
 
 export const setConductor = createEnvironmentRpcCommand(connectionAtomRuntime, {

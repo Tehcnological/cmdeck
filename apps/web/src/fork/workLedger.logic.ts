@@ -1,4 +1,11 @@
-import type { ThreadId, WorkItem, WorkItemState, WorkerStatus } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  isDelegatedAppThread,
+  type ThreadId,
+  type WorkItem,
+  type WorkItemState,
+  type WorkerStatus,
+} from "@t3tools/contracts";
 
 export type BadgeTone = "secondary" | "info" | "success" | "warning" | "error" | "outline";
 
@@ -55,14 +62,30 @@ export function artifactEntries(
 
 export type WorkLedgerCommandRow = "start-conductor" | "open-work-ledger";
 
+/** A delegated worker, which the server refuses as a conductor. */
+export function isDelegatedShell(
+  shell: Pick<EnvironmentThreadShell, "lineage" | "delegatedFrom"> | null,
+): boolean {
+  if (shell === null) return false;
+  // The palette renders before a thread's shell has loaded in full; a partial one has no lineage.
+  const lineage = shell.lineage as EnvironmentThreadShell["lineage"] | undefined;
+  return lineage === undefined
+    ? shell.delegatedFrom != null
+    : isDelegatedAppThread({ lineage, delegatedFrom: shell.delegatedFrom ?? undefined });
+}
+
 /**
  * Palette rows for the open thread. Starting a conductor needs the environment's operate
- * permission, as the panel's button does; reading the ledger does not.
+ * permission, as the panel's button does; reading the ledger does not. A delegated worker cannot
+ * conduct: the server refuses it.
  */
 export function workLedgerCommandRows(input: {
   readonly hasThread: boolean;
   readonly canChangeConductor: boolean;
+  readonly delegated: boolean;
 }): ReadonlyArray<WorkLedgerCommandRow> {
   if (!input.hasThread) return [];
-  return input.canChangeConductor ? ["start-conductor", "open-work-ledger"] : ["open-work-ledger"];
+  return input.canChangeConductor && !input.delegated
+    ? ["start-conductor", "open-work-ledger"]
+    : ["open-work-ledger"];
 }

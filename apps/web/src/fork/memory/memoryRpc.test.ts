@@ -1,7 +1,12 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
-import { latestRunKey, refreshThreadMemory, threadMemoryInjections } from "./memoryRpc";
+import {
+  latestRunKey,
+  refreshThreadMemory,
+  threadMemoryInjections,
+  threadMemoryMode,
+} from "./memoryRpc";
 
 const refreshed = vi.hoisted(() => [] as Array<unknown>);
 
@@ -31,11 +36,12 @@ it("refreshes the memory a thread's turns were given, not only its preview", () 
   ]);
 });
 
-it("reads the memory panel again when a run starts or ends, not while it streams", () => {
-  expect(
-    (threadMemoryInjections as unknown as { options: { refreshTrigger?: unknown } }).options
-      .refreshTrigger,
-  ).toBeTypeOf("function");
+it("reads the memory panel and mode chip again when a run starts or ends, not while it streams", () => {
+  for (const query of [threadMemoryInjections, threadMemoryMode]) {
+    expect(
+      (query as unknown as { options: { refreshTrigger?: unknown } }).options.refreshTrigger,
+    ).toBeTypeOf("function");
+  }
   const shell = (runId: string, status: string) =>
     ({ latestRun: { runId, status, startedAt: "t" } }) as never;
   expect(latestRunKey(null)).toBeNull();

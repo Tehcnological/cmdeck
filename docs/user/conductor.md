@@ -22,7 +22,7 @@ A worker that ends its turn wakes the conductor, as any delegated task does. The
 
 ## Archiving a conductor
 
-When you archive a conductor that still has workers on open items, CMDeck offers to stop them first. A conductor with delegated workers still running cannot be archived until they stop.
+When you archive a conductor that still has workers on open items, CMDeck offers to stop them first and archives once they have stopped. A conductor with delegated workers still running cannot be archived until they stop; if they take too long, CMDeck says so and you can archive again in a moment.
 
 ## Limits
 
