@@ -8,12 +8,14 @@ import {
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import { OrchestratorProjectionError } from "../../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -49,6 +51,8 @@ const makeWorld = () => {
   };
   const sent: Array<Sent> = [];
   const replies: Record<string, string> = {};
+  /** Threads whose shell read fails, as a busy or broken projection would. */
+  const unreadable = new Set<string>();
   const shell = (id: string) => {
     const thread = threads[id];
     if (thread === undefined) return null;
@@ -65,7 +69,10 @@ const makeWorld = () => {
     } as unknown as OrchestrationV2ThreadShell;
   };
   const threadManagement = Layer.mock(ThreadManagement.ThreadManagementService)({
-    getThreadShell: (threadId) => Effect.succeed(shell(threadId)),
+    getThreadShell: (threadId) =>
+      unreadable.has(threadId)
+        ? Effect.fail(new OrchestratorProjectionError({ threadId }))
+        : Effect.succeed(shell(threadId)),
     sendToThread: (input) =>
       Effect.sync(() => {
         const thread = threads[input.threadId]!;
@@ -84,13 +91,16 @@ const makeWorld = () => {
         ),
       } as never),
   });
-  return { threads, sent, replies, threadManagement };
+  return { threads, sent, replies, unreadable, threadManagement };
 };
 
 type World = ReturnType<typeof makeWorld>;
 
-/** The room over a fresh database and the real brakes: hop limit 2, no cooldown. */
-const layerFor = (world: World) =>
+/**
+ * The room over the real brakes (hop limit 2, no cooldown); `swept` completes once the startup
+ * sweep is done, since removals are followed only after it.
+ */
+const roomsLayer = (world: World, swept?: Deferred.Deferred<void>) =>
   AgentRooms.layer.pipe(
     Layer.provide(AgentBrakes.layer),
     Layer.provide(
@@ -100,7 +110,19 @@ const layerFor = (world: World) =>
     Layer.provide(
       Layer.mock(MilestoneHub.MilestoneHub)({ subscribe: () => Effect.succeed(Stream.never) }),
     ),
-    Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({ streamDomainEvents: Stream.never })),
+    Layer.provide(
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        streamDomainEvents:
+          swept === undefined
+            ? Stream.never
+            : Stream.unwrap(Effect.as(Deferred.succeed(swept, undefined), Stream.never)),
+      }),
+    ),
+  );
+
+/** The room over a fresh database. */
+const layerFor = (world: World) =>
+  roomsLayer(world).pipe(
     Layer.provideMerge(Sqlite.layerMemory),
     Layer.provideMerge(NodeCrypto.layer),
   );
@@ -286,6 +308,30 @@ describe("AgentRooms", () => {
         expect((yield* rooms.read(ROOM)).room).toBe(false);
       }),
     );
+  });
+
+  it.effect("the startup sweep closes rooms of removed threads, not of unreadable ones", () => {
+    const world = makeWorld();
+    return Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        const rooms = yield* setUp;
+        yield* rooms.create(ROOM2);
+      }).pipe(Effect.provide(roomsLayer(world)));
+      // While the server was down ROOM2's thread was archived; at the restart ROOM's read fails.
+      world.threads[ROOM2]!.archived = true;
+      world.unreadable.add(ROOM);
+      const swept = yield* Deferred.make<void>();
+      yield* Effect.gen(function* () {
+        const rooms = yield* AgentRooms.AgentRooms;
+        yield* Deferred.await(swept);
+        expect((yield* rooms.read(ROOM2)).room).toBe(false);
+        expect((yield* rooms.read(ROOM)).specialists.map((s) => s.name)).toEqual([
+          "coder",
+          "reviewer",
+        ]);
+        expect(yield* rooms.isSpecialist(CODER)).toBe(true);
+      }).pipe(Effect.provide(roomsLayer(world, swept)));
+    }).pipe(Effect.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer)));
   });
 
   it.effect("ticks the room's change stream after its log is written", () => {
