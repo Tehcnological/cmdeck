@@ -280,9 +280,10 @@ export const make = Effect.gen(function* () {
       "connection.environment.id": target.environmentId,
       "connection.target.kind": target._tag,
     });
-    const authorized: PreparedConnection & {
-      readonly descriptor?: ExecutionEnvironmentDescriptor;
-    } = yield* (() => {
+    const brokered: Effect.Effect<
+      PreparedConnection & { readonly descriptor?: ExecutionEnvironmentDescriptor },
+      ConnectionAttemptError
+    > = (() => {
       switch (target._tag) {
         case "PrimaryConnectionTarget":
           return primary(target);
@@ -294,6 +295,16 @@ export const make = Effect.gen(function* () {
           return ssh({ ...entry, target });
       }
     })();
+    // Direct routes read the descriptor inside the broker, so an expired Access sign-in fails there.
+    const directHttpBaseUrl =
+      target._tag === "PrimaryConnectionTarget"
+        ? target.httpBaseUrl
+        : Option.getOrUndefined(Option.filter(entry.profile, isBearerProfile))?.httpBaseUrl;
+    const authorized = yield* directHttpBaseUrl === undefined
+      ? brokered
+      : Effect.catch(brokered, orAccessLoginRequired(directHttpBaseUrl)).pipe(
+          Effect.provideService(HttpClient.HttpClient, httpClient),
+        );
     const { descriptor: authorizedDescriptor, ...prepared } = authorized;
     const descriptor =
       authorizedDescriptor ??
