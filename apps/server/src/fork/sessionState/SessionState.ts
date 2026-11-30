@@ -79,6 +79,11 @@ export class SessionState extends Context.Service<
     }) => Effect.Effect<SessionStateCard | undefined, SessionStateError>;
     /** Marks this version of the card shown; a card recorded since stays as it was. */
     readonly markInjected: (card: SessionStateCard) => Effect.Effect<void, SessionStateError>;
+    /** Makes the card due again when the provider dropped a prompt that marked it shown since. */
+    readonly unmarkInjected: (input: {
+      readonly threadId: ThreadId;
+      readonly since: DateTime.Utc;
+    }) => Effect.Effect<void, SessionStateError>;
   }
 >()("t3/fork/sessionState/SessionState") {}
 
@@ -193,7 +198,17 @@ export const make = Effect.gen(function* () {
       WHERE thread_id = ${card.threadId} AND updated_at = ${card.updatedAt}`.pipe(unavailable);
   });
 
-  return SessionState.of({ get, record, clear, dueForTurn, markInjected });
+  const unmarkInjected = Effect.fn("SessionState.unmarkInjected")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly since: DateTime.Utc;
+  }) {
+    yield* sql`UPDATE session_state_cards SET injected_at = NULL
+      WHERE thread_id = ${input.threadId} AND injected_at >= ${DateTime.formatIso(input.since)}`.pipe(
+      unavailable,
+    );
+  });
+
+  return SessionState.of({ get, record, clear, dueForTurn, markInjected, unmarkInjected });
 });
 
 export const layer = Layer.effect(SessionState, make);

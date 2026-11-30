@@ -190,6 +190,32 @@ describe("the state card in the turn context", () => {
       }).pipe(Effect.provide(SessionState.layer)),
     );
 
+    it.effect("is due again once the provider drops a prompt it accepted", () =>
+      Effect.gen(function* () {
+        const state = yield* SessionState.SessionState;
+        const turnContext = yield* TurnContext.TurnContext;
+        const dropped = { id: ThreadId.make("thread-dropped"), projectId: threads.main.projectId };
+        const droppedTurn = { ...turn(), thread: dropped };
+        yield* state.record(dropped.id, { goal: "Ship the fix" });
+        yield* TestClock.adjust("1 second");
+        yield* compact(DateTime.formatIso(yield* DateTime.now), dropped.id);
+        yield* TestClock.adjust("1 second");
+        const attemptStartedAt = yield* DateTime.now;
+        expect(yield* sent(droppedTurn)).toContain("Ship the fix");
+        expect(yield* sent(droppedTurn)).toBe("");
+
+        // A prompt dropped from an attempt that started after the mark leaves the card shown.
+        const later = DateTime.add(attemptStartedAt, { seconds: 1 });
+        yield* turnContext.promptDropped({ threadId: dropped.id, since: later });
+        expect(yield* sent(droppedTurn)).toBe("");
+
+        yield* turnContext.promptDropped({ threadId: dropped.id, since: attemptStartedAt });
+        expect((yield* state.get(dropped.id))?.injectedAt).toBeNull();
+        expect(yield* sent(droppedTurn)).toContain("Ship the fix");
+        expect(yield* sent(droppedTurn)).toBe("");
+      }).pipe(Effect.provide(SessionState.layer)),
+    );
+
     it.effect("caps the assembled section and keeps agent text inert", () =>
       Effect.gen(function* () {
         const state = yield* SessionState.SessionState;

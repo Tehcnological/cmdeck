@@ -9,6 +9,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -18,6 +19,7 @@ import * as ContextBreakdown from "../contextBreakdown/ContextBreakdown.ts";
 import { roomContributor } from "../agentRooms/brief.ts";
 import { conductorContributor } from "../workLedger/conductorBrief.ts";
 import { botInstructionsContributor } from "../bots/instructions.ts";
+import * as SessionState from "../sessionState/SessionState.ts";
 import { sessionStateContributor } from "../sessionState/turnContext.ts";
 import * as MemoryStore from "./MemoryStore.ts";
 import { factNarrowing } from "./retrieval.ts";
@@ -182,6 +184,14 @@ export class TurnContext extends Context.Service<
     readonly contribute: (
       input: TurnContextInput,
     ) => Effect.Effect<{ readonly text: string; readonly accepted: Effect.Effect<void> }>;
+    /**
+     * The provider dropped a prompt it had accepted: what was recorded as shown since `since` is
+     * due again. Memory injection rows only describe past turns, so they stay. Never fails.
+     */
+    readonly promptDropped: (input: {
+      readonly threadId: ThreadId;
+      readonly since: DateTime.Utc;
+    }) => Effect.Effect<void>;
   }
 >()("t3/fork/memory/TurnContext") {}
 
@@ -199,7 +209,14 @@ const make = Effect.gen(function* () {
     yield* memoryContributor,
   ];
   const breakdown = yield* ContextBreakdown.make;
+  const sessionState = yield* SessionState.make;
   return TurnContext.of({
+    promptDropped: Effect.fn("TurnContext.promptDropped")(
+      (input) => sessionState.unmarkInjected(input),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Dropped prompt's session state not restored", cause),
+      ),
+    ),
     contribute: Effect.fn("TurnContext.contribute")(function* (input) {
       const sections = yield* Effect.forEach(contributors, (contribute) =>
         skipOnFailure(contribute(input)),
@@ -247,5 +264,15 @@ export const forProviderTurnStart = Effect.serviceOption(TurnContext).pipe(
         Effect.succeed({ text: "", accepted: Effect.void }),
       onSome: (turnContext) => turnContext.contribute,
     }),
+  ),
+);
+
+/** A dropped prompt's hook; `since` is when its attempt started, if known. */
+export const forPromptDropped = Effect.serviceOption(TurnContext).pipe(
+  Effect.map(
+    (turnContext) => (threadId: ThreadId, since: DateTime.Utc | null) =>
+      Option.isNone(turnContext) || since === null
+        ? Effect.void
+        : turnContext.value.promptDropped({ threadId, since }),
   ),
 );

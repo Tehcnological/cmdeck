@@ -1,2 +1,6 @@
 # WI-2.06: the session state card's table.
 apps/server/src/fork/schemas.ts:export \{ ensureSessionStateSchema \}
+# #341: a prompt the provider dropped after accepting it makes the card due again.
+apps/server/src/orchestration-v2/ProviderTurnStartService.ts:const forkPromptDropped = yield\* TurnContext\.forPromptDropped;
+apps/server/src/orchestration-v2/ProviderTurnStartService.ts:yield\* forkPromptDropped\(projection\.thread\.id, cutStartedAt\);
+apps/server/src/orchestration-v2/ProviderTurnStartService.ts:Effect\.tap\(forkPromptDropped\(projection\.thread\.id, runningAttempt\.startedAt\)\)

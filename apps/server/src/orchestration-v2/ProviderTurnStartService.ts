@@ -375,6 +375,7 @@ export const layer: Layer.Layer<
       InferenceServerRegistry.InferenceServerRegistry,
     );
     const forkTurnContext = yield* TurnContext.forProviderTurnStart;
+    const forkPromptDropped = yield* TurnContext.forPromptDropped;
 
     const linkedServerModelWindow = Effect.fn("ProviderTurnStartService.linkedServerModelWindow")(
       function* (selection: ModelSelection) {
@@ -1208,6 +1209,7 @@ export const layer: Layer.Layer<
           ],
         });
         if (!settled.committed) return;
+        yield* forkPromptDropped(projection.thread.id, cutStartedAt);
         // The restarted start captures the same baseline; never let the two write at once.
         yield* baseline;
         return CUT_TURN_SETTLED;
@@ -2518,7 +2520,7 @@ export const layer: Layer.Layer<
             Effect.sync(() => {
               promptDroppedOnTerminal = true;
               return inlineDeliveredHandoffs;
-            }),
+            }).pipe(Effect.tap(forkPromptDropped(projection.thread.id, runningAttempt.startedAt))),
           ),
         loadUnsettledWork: runControls.loadUnsettledWork,
         message: {
