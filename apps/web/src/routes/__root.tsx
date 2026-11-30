@@ -51,7 +51,10 @@ import {
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useUiStateStore } from "../uiStateStore";
-import { resolveInitialServerAuthGateState } from "../environments/primary";
+import {
+  isPrimaryEnvironmentTransportNotAllowedError,
+  resolveInitialServerAuthGateState,
+} from "../environments/primary";
 import { GUEST_PAGE_PATH } from "../guestPage";
 import { hasHostedPairingRequest } from "../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
@@ -243,7 +246,14 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
 
   return (
     <StandalonePage>
-      <StandalonePageHeader title={gt("Something went wrong.")} description={message} />
+      <StandalonePageHeader
+        title={
+          isPrimaryEnvironmentTransportNotAllowedError(error)
+            ? gt("This connection is not allowed")
+            : gt("Something went wrong.")
+        }
+        description={message}
+      />
 
       <div className="mt-5 flex flex-wrap gap-2">
         <Button

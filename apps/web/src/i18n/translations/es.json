@@ -517,6 +517,7 @@
   "7283ebfd16d09677": "La credencial del entorno no concede el acceso necesario.",
   "d3e9a9cb543b4b7b": "El entorno rechazó la solicitud de autenticación.",
   "0bf42b196261df62": "No se encontró el endpoint del entorno.",
+  "cfee7db2021147c3": "Este host solo acepta conexiones por Tailscale, SSH o desde el propio host. Conéctate por una de esas vías o desactiva «Solo transportes privados» en Ajustes → Compartir y acceso en el host.",
   "f5bf314f4bd18441": "Este dispositivo está esperando aprobación en el host.",
   "94c2caab0a9d17a6": "El entorno no pudo autorizar la conexión.",
   "d084f7f88e5bf041": "{host} se bloqueó durante {seconds} s",
@@ -1341,6 +1342,24 @@
   "d2becdc27390c92c": "Otros modelos",
   "3abbefc7732635ff": "Asignación de uso para modelos de terceros como Claude, GPT y Gemini.",
   "7d72af75b2812d60": "{provider} en {environment}",
+  "db5b89cdac07db95": "Claude Code no terminó su comprobación de estado, así que no se leyeron sus límites.",
+  "edd809750d8f036d": "Claude Code no informó del uso en {seconds} s.",
+  "2500f4685a289888": "Claude Code no pudo informar del uso: {error}",
+  "8249af693dd840a6": "Claude Code no pudo informar del uso.",
+  "a8b69c0c46f3640e": "Actualiza Claude Code para ver sus límites.",
+  "9e3f7b1516998799": "Claude Code no pudo obtener el uso de Anthropic. Lo reintentará en la próxima actualización.",
+  "ae0d609fe77fe385": "Codex no terminó su comprobación de estado, así que no se leyeron sus límites.",
+  "27e2fdbafae29a8d": "Codex usa un endpoint personalizado. Consulta sus límites en tu proxy o proveedor.",
+  "009c286d992fb43f": "Codex usa un endpoint personalizado. Consulta sus límites en tu proxy o proveedor. Para ver los límites de tu cuenta de Codex en ChatGPT, inicia sesión con la misma cuenta que usas en Codex.",
+  "198d98b58c09d56e": "Codex inicia sesión con una clave de API, que no tiene límites de suscripción.",
+  "879d4442e3c899ca": "Codex no devolvió su configuración, así que no se leyeron sus límites.",
+  "62c652bd70c51f79": "Codex no usa un proveedor de modelos de OpenAI, así que no tiene límites de ChatGPT.",
+  "d9284287cf7c6480": "Codex no pudo leer el uso (JSON-RPC {code}).",
+  "a01b27f9dc22a08b": "No se pudo iniciar Codex para leer el uso.",
+  "0ee485709cb291f2": "Codex se cerró antes de poder informar del uso.",
+  "71b891c869cda6cf": "Codex no respondió a la solicitud de uso.",
+  "d600c50493e087e7": "Codex CLI no ha iniciado sesión. Ejecuta `codex login` y vuelve a intentarlo.",
+  "a8f866315d04aaba": "Codex CLI no ha iniciado sesión. Ejecuta `codex login` con CODEX_HOME en {path} y vuelve a intentarlo.",
   "bb34eaf6ddc55a72": "Esta cuenta no tiene límites de suscripción.",
   "42a2622893a6bced": "No se pudieron leer los límites.",
   "4897e228d3185c96": "No se informaron límites.",
@@ -3453,6 +3472,7 @@
   "9c867852bab1ce60": "La API del portapapeles no está disponible al copiar el informe de error.",
   "a270f51c3f95de49": "No se pudo copiar el informe de error al portapapeles.",
   "09675b4ac9f858dc": "Se produjo un error inesperado en el enrutador.",
+  "3e1736fa95e30946": "Esta conexión no está permitida",
   "0dacfa40a5cba9c0": "Algo salió mal.",
   "734e1a4760896054": "Copiar error",
   "f08afb1daf7281d0": "Página no encontrada",
@@ -8085,6 +8105,7 @@
   "94289a28173e294d": "Desactivar",
   "568aae4a722512f5": "Ámbitos concedidos",
   "95e792b0c8b0121a": "Crea un enlace nuevo para compartir desde este cliente.",
+  "a158fa193caf89d3": "Este host solo acepta conexiones por Tailscale o SSH y no tiene ninguna dirección de Tailscale para el enlace. Configura Tailscale en este host o desactiva «Solo transportes privados».",
   "c70997735272aa6c": "Copia el token y empareja desde otro cliente usando el host accesible de este backend.",
   "13488d9b83ff07dc": "Compartir",
   "be77eeb30301c795": "Copiar código",
@@ -8580,9 +8601,6 @@
   "6d8afa770f773281": "Añadir ruta directa",
   "90aadd4da681521f": "Activa el acceso a la red para detectar Tailscale.",
   "2ed13ae3a2e16654": "Inicia Tailscale para configurar el acceso HTTPS mediante MagicDNS.",
-  "c7ec948ed034f7fa": "Los certificados HTTPS de Tailscale están desactivados en esta tailnet. Activa HTTPS Certificates en la página DNS de la consola de administración de Tailscale. CMDeck volverá a intentarlo por sí solo.",
-  "9c34f66268884949": "Otra aplicación ya usa el puerto HTTPS {port} de Tailscale en este equipo. Desactiva esto y elige otro puerto, o quita la ruta de esa aplicación (consulta {command}).",
-  "90dfe96552ca1f30": "Tailscale Serve está activado pero aún no responde. El primer certificado HTTPS puede tardar un minuto. Si sigue así, ejecuta {command} en este equipo.",
   "bfd23dab48cdc7a8": "Descargando la actualización {version}",
   "aa3172300d041a08": "Actualización {version} descargada",
   "32ed25345c0b469c": "Actualización {version} disponible",
@@ -8700,7 +8718,6 @@
     }
   ],
   "2b382086196fdd96": "Distro predeterminada",
-  "3ab3f3bca71c83d6": "Abrir la consola de administración de Tailscale",
   "dd2ebe5b11195240": "Los cambios de exposición de red reinician el backend y deben controlarse donde se inicia el proceso del servidor.",
   "5efa21c55ba2ac54": "Esta conexión puede crear enlaces de acceso, pero no puede ver los clientes autorizados.",
   "40335d08877bc746": "Aplicando…",
@@ -9610,22 +9627,6 @@
   "dc9a0b68d101e904": "Ya está vinculado. Vincularlo de nuevo lo renueva con el acceso que elijas.",
   "4474db19bf5700c9": "Otra dirección…",
   "791d30fae1b05310": "Elige una máquina",
-  "a32b1e20365878bb": "Esta dirección usa http sin cifrar",
-  "3ed305f1e2aaf936": [
-    "Enviaría el código de emparejamiento y las credenciales del vínculo sin cifrar, así que se rechaza vincular ahí. Usa su dirección https, su nombre de Tailscale (",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    "), o su IP de Tailscale (",
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    },
-    ")."
-  ],
   "9cab5bd6475291cf": "Comprobar esta dirección",
   "03ce9bea5f88ddbd": "Esta app no puede confirmar que sea una de tus máquinas. El código de emparejamiento que pegues se envía allí.",
   "30b696434167411f": "Vinculado",
@@ -14057,5 +14058,25 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "c7ec948ed034f7fa": "Los certificados HTTPS de Tailscale están desactivados en esta tailnet. Activa HTTPS Certificates en la página DNS de la consola de administración de Tailscale. CMDeck volverá a intentarlo por sí solo.",
+  "9c34f66268884949": "Otra aplicación ya usa el puerto HTTPS {port} de Tailscale en este equipo. Desactiva esto y elige otro puerto, o quita la ruta de esa aplicación (consulta {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve está activado pero aún no responde. El primer certificado HTTPS puede tardar un minuto. Si sigue así, ejecuta {command} en este equipo.",
+  "3ab3f3bca71c83d6": "Abrir la consola de administración de Tailscale",
+  "a32b1e20365878bb": "Esta dirección usa http sin cifrar",
+  "3ed305f1e2aaf936": [
+    "Enviaría el código de emparejamiento y las credenciales del vínculo sin cifrar, así que se rechaza vincular ahí. Usa su dirección https, su nombre de Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), o su IP de Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ]
 }

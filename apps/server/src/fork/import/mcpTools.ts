@@ -13,7 +13,7 @@ import { Snapshot } from "./Snapshot.ts";
 
 const SnapshotExportTool = Tool.make("snapshot_export", {
   description:
-    "Back up this environment's CMDeck data (threads, projects, memory, bots, settings) to a new folder on the server's machine. Secrets, sign-ins and worktrees are left out; credential-like text is redacted. Use only when the user asks for a backup or export. Restoring is not a tool: the user runs `cmdeck import snapshot --source <folder>` with CMDeck stopped.",
+    "Backup and export of this environment's CMDeck data (threads, projects, memory, bots, settings), to keep or to move to another machine, written to a new folder on the server's machine. Secrets, sign-ins and worktrees are left out; credential-like text is redacted. Never copy, zip or archive the CMDeck home folder by hand instead: it holds secrets and sign-ins. Use only when the user asks for a backup or export. Restoring is not a tool: the user runs `cmdeck import snapshot --source <folder>` with CMDeck stopped.",
   success: Schema.Struct({
     path: Schema.String,
     schema: Schema.Number,

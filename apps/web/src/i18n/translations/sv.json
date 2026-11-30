@@ -517,6 +517,7 @@
   "7283ebfd16d09677": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
   "d3e9a9cb543b4b7b": "Miljön avvisade autentiseringsbegäran.",
   "0bf42b196261df62": "Miljöns slutpunkt hittades inte.",
+  "cfee7db2021147c3": "Den här värden tar bara emot anslutningar via Tailscale, SSH eller från värden själv. Anslut på något av de sätten, eller stäng av ”Endast privata anslutningsvägar” under Inställningar → Delning och åtkomst på värden.",
   "f5bf314f4bd18441": "Den här enheten väntar på godkännande på värden.",
   "94c2caab0a9d17a6": "Miljön kunde inte auktorisera anslutningen.",
   "d084f7f88e5bf041": "{host} frös i {seconds} s",
@@ -1341,6 +1342,24 @@
   "d2becdc27390c92c": "Andra modeller",
   "3abbefc7732635ff": "Användningskvot för tredjepartsmodeller som Claude, GPT och Gemini.",
   "7d72af75b2812d60": "{provider} på {environment}",
+  "db5b89cdac07db95": "Claude Code slutförde inte sin statuskontroll, så gränserna lästes inte.",
+  "edd809750d8f036d": "Claude Code rapporterade inte användningen inom {seconds} s.",
+  "2500f4685a289888": "Claude Code kunde inte rapportera användningen: {error}",
+  "8249af693dd840a6": "Claude Code kunde inte rapportera användningen.",
+  "a8b69c0c46f3640e": "Uppdatera Claude Code för att se gränserna.",
+  "9e3f7b1516998799": "Claude Code kunde inte hämta användningen från Anthropic. Det försöker igen vid nästa uppdatering.",
+  "ae0d609fe77fe385": "Codex slutförde inte sin statuskontroll, så gränserna lästes inte.",
+  "27e2fdbafae29a8d": "Codex använder en anpassad slutpunkt. Kontrollera gränserna hos din proxy eller leverantör.",
+  "009c286d992fb43f": "Codex använder en anpassad slutpunkt. Kontrollera gränserna hos din proxy eller leverantör. Logga in med samma konto som du använder för Codex för att se ditt Codex-kontos gränser i ChatGPT.",
+  "198d98b58c09d56e": "Codex loggar in med en API-nyckel, som saknar prenumerationsgränser.",
+  "879d4442e3c899ca": "Codex returnerade inte sina inställningar, så gränserna lästes inte.",
+  "62c652bd70c51f79": "Codex använder ingen modelleverantör från OpenAI och har därför inga ChatGPT-gränser.",
+  "d9284287cf7c6480": "Codex kunde inte läsa användningen (JSON-RPC {code}).",
+  "a01b27f9dc22a08b": "Codex kunde inte startas för att läsa användningen.",
+  "0ee485709cb291f2": "Codex avslutades innan det kunde rapportera användningen.",
+  "71b891c869cda6cf": "Codex svarade inte på användningsförfrågan.",
+  "d600c50493e087e7": "Codex CLI är inte inloggat. Kör `codex login` och försök igen.",
+  "a8f866315d04aaba": "Codex CLI är inte inloggat. Kör `codex login` med CODEX_HOME satt till {path} och försök igen.",
   "bb34eaf6ddc55a72": "Det här kontot har inga prenumerationsgränser.",
   "42a2622893a6bced": "Kunde inte läsa gränser.",
   "4897e228d3185c96": "Inga gränser rapporterades.",
@@ -3453,6 +3472,7 @@
   "9c867852bab1ce60": "Urklipps-API:t är inte tillgängligt vid kopiering av felrapporten.",
   "a270f51c3f95de49": "Kunde inte kopiera felrapporten till urklipp.",
   "09675b4ac9f858dc": "Ett oväntat routerfel uppstod.",
+  "3e1736fa95e30946": "Den här anslutningen är inte tillåten",
   "0dacfa40a5cba9c0": "Något gick fel.",
   "734e1a4760896054": "Kopiera fel",
   "f08afb1daf7281d0": "Sidan hittades inte",
@@ -8091,6 +8111,7 @@
   "94289a28173e294d": "Inaktivera",
   "568aae4a722512f5": "Beviljade omfång",
   "95e792b0c8b0121a": "Skapa en ny länk att dela från den här klienten.",
+  "a158fa193caf89d3": "Den här värden tar bara emot anslutningar via Tailscale eller SSH och har ingen Tailscale-adress att länka till. Konfigurera Tailscale på den här värden, eller stäng av ”Endast privata anslutningsvägar”.",
   "c70997735272aa6c": "Kopiera token och parkoppla från en annan klient med den här backendens nåbara värd.",
   "13488d9b83ff07dc": "Dela",
   "be77eeb30301c795": "Kopiera kod",
@@ -8586,9 +8607,6 @@
   "6d8afa770f773281": "Lägg till direkt rutt",
   "90aadd4da681521f": "Aktivera Nätverksåtkomst för att identifiera Tailscale.",
   "2ed13ae3a2e16654": "Starta Tailscale för att konfigurera HTTPS-åtkomst via MagicDNS.",
-  "c7ec948ed034f7fa": "Tailscales HTTPS-certifikat är avstängda för det här tailnetet. Slå på HTTPS Certificates på DNS-sidan i Tailscales administratörskonsol. CMDeck försöker igen av sig självt.",
-  "9c34f66268884949": "En annan app använder redan Tailscale HTTPS-port {port} på den här datorn. Stäng av det här och välj en annan port, eller ta bort appens rutt (se {command}).",
-  "90dfe96552ca1f30": "Tailscale Serve är på men svarar inte än. Det första HTTPS-certifikatet kan ta en minut. Om det inte ändras, kör {command} på den här datorn.",
   "bfd23dab48cdc7a8": "Laddar ned uppdateringen {version}",
   "aa3172300d041a08": "Uppdateringen {version} har laddats ned",
   "32ed25345c0b469c": "Uppdateringen {version} är tillgänglig",
@@ -8706,7 +8724,6 @@
     }
   ],
   "2b382086196fdd96": "Standarddistribution",
-  "3ab3f3bca71c83d6": "Öppna Tailscales administratörskonsol",
   "dd2ebe5b11195240": "Ändringar av nätverksexponering startar om backenden och måste styras där serverprocessen startas.",
   "5efa21c55ba2ac54": "Den här anslutningen kan skapa åtkomstlänkar men kan inte visa auktoriserade klienter.",
   "40335d08877bc746": "Tillämpar…",
@@ -9618,22 +9635,6 @@
   "dc9a0b68d101e904": "Redan länkad. Om du länkar igen förnyas den med den åtkomst du väljer.",
   "4474db19bf5700c9": "En annan adress…",
   "791d30fae1b05310": "Välj en dator",
-  "a32b1e20365878bb": "Den här adressen använder okrypterad http",
-  "3ed305f1e2aaf936": [
-    "Parkopplingskoden och länkens inloggningsuppgifter skulle skickas okrypterade, så länkning dit nekas. Använd datorns https-adress, Tailscale-namn (",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ") eller Tailscale-IP (",
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    },
-    ")."
-  ],
   "9cab5bd6475291cf": "Kontrollera den här adressen",
   "03ce9bea5f88ddbd": "Appen kan inte bekräfta att det är en av dina datorer. Parkopplingskoden du klistrar in skickas dit.",
   "30b696434167411f": "Länkad",
@@ -14069,5 +14070,25 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "c7ec948ed034f7fa": "Tailscales HTTPS-certifikat är avstängda för det här tailnetet. Slå på HTTPS Certificates på DNS-sidan i Tailscales administratörskonsol. CMDeck försöker igen av sig självt.",
+  "9c34f66268884949": "En annan app använder redan Tailscale HTTPS-port {port} på den här datorn. Stäng av det här och välj en annan port, eller ta bort appens rutt (se {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve är på men svarar inte än. Det första HTTPS-certifikatet kan ta en minut. Om det inte ändras, kör {command} på den här datorn.",
+  "3ab3f3bca71c83d6": "Öppna Tailscales administratörskonsol",
+  "a32b1e20365878bb": "Den här adressen använder okrypterad http",
+  "3ed305f1e2aaf936": [
+    "Parkopplingskoden och länkens inloggningsuppgifter skulle skickas okrypterade, så länkning dit nekas. Använd datorns https-adress, Tailscale-namn (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") eller Tailscale-IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ]
 }

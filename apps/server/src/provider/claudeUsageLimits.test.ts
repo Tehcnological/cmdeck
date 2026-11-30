@@ -13,6 +13,7 @@ describe("claudeUsageResponseToLimits", () => {
     });
     expect(limits.unavailable).toEqual({
       reason: "probeFailed",
+      code: "claude.fetchFailed",
       message: "Claude Code could not fetch usage from Anthropic. It retries on the next refresh.",
     });
   });

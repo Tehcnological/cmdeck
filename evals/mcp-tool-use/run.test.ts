@@ -28,6 +28,7 @@ import {
   ranCalls,
   McpToolUseCase,
   savesPastedSecrets,
+  searchTools,
   mockOutput,
   normalizeToolInput,
   normalizeToolName,
@@ -732,6 +733,27 @@ it("rebuilds the template from this checkout and sends a child T3's task prompt"
   const prompt = buildMessages(makeSample(childCase, base)).at(-1)?.content.at(-1);
   assert.equal(prompt?.text, taskPrompt({ task: childCase.prompt, role: "implementation" }));
   assert.notEqual(prompt?.text, childCase.prompt);
+});
+
+it("buries T3's names among connector tools and finds deferred tools by description", () => {
+  // The session that missed snapshot_export had 445 deferred tools.
+  const plain = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
+  const crowded = buildBase(template, {
+    model: "claude-sonnet-5-5",
+    keepUserInstructions: false,
+    connectors: true,
+  });
+  assert.notInclude(String(plain.system[2]?.text), "mcp__claude_ai_Notion__backup_workspace");
+  assert.include(String(crowded.system[2]?.text), "mcp__claude_ai_Notion__backup_workspace");
+  assert.include(String(crowded.system[2]?.text), "mcp__t3-code__snapshot_export");
+  assert.isAbove(crowded.deferred.length - plain.deferred.length, 400);
+  // A name hit ranks above a description hit; both load.
+  const found = searchTools(crowded, "backup", 5).map((tool) => tool.name);
+  assert.equal(found[0], "mcp__claude_ai_Notion__backup_workspace");
+  assert.include(found, "mcp__t3-code__snapshot_export");
+  const snapshot = crowded.t3.find((tool) => tool.name === "mcp__t3-code__snapshot_export");
+  assert.include(String(snapshot?.description), "move to another machine");
+  assert.include(String(snapshot?.description), "Never copy, zip or archive the CMDeck home");
 });
 
 it("lists link tools only while a case turns the beta on, and sends chips as T3 projects them", () => {

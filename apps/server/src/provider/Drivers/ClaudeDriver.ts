@@ -32,6 +32,7 @@ import { makeClaudeScopedLimitNames } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
+  claudeCapabilitiesWithoutUsage,
   checkClaudeProviderStatus,
   makePendingClaudeProvider,
   probeClaudeCapabilities,
@@ -72,13 +73,6 @@ const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("claudeAgent");
 const CAPABILITIES_PROBE_TTL = Duration.minutes(5);
-
-const withoutUsage = (capabilities: ClaudeCapabilitiesProbe): ClaudeCapabilitiesProbe => {
-  const result = { ...capabilities };
-  delete result.usage;
-  delete result.usageFailure;
-  return result;
-};
 
 export type ClaudeDriverEnv =
   | ClaudeAdapterV2DriverEnv
@@ -250,7 +244,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
                         workspaceId === capabilities.workspaceId
                           ? Effect.succeed({
                               _tag: "fallback" as const,
-                              capabilities: withoutUsage(capabilities),
+                              capabilities: claudeCapabilitiesWithoutUsage(capabilities),
                             })
                           : Effect.fail(error),
                       ),

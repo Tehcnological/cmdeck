@@ -53,11 +53,16 @@ const layerEnvironmentAuth = EnvironmentAuth.layer.pipe(
   Layer.provide(ServerEnvironment.layerIdentity),
   Layer.provide(layerConfig),
 );
-const makeLayerRoutes = (requireConnectDeviceApproval: boolean) =>
+const makeLayerRoutes = (
+  requireConnectDeviceApproval: boolean,
+  settingsLayer: ReturnType<typeof ServerSettings.layerTest> = ServerSettings.layerTest({
+    requireConnectDeviceApproval,
+  }),
+) =>
   HttpApiBuilder.layer(AuthTestApi).pipe(
     Layer.provide(AuthHttp.layer),
     Layer.provide(AuthHttp.layerAuthenticatedAuth),
-    Layer.provide(ServerSettings.layerTest({ requireConnectDeviceApproval })),
+    Layer.provide(settingsLayer),
     Layer.provideMerge(layerEnvironmentAuth),
     Layer.provide(layerConfig),
     Layer.provideMerge(
@@ -326,6 +331,95 @@ it.live("checks token-endpoint DPoP proofs without writing replay state", () =>
           expect(badProof.status).toBe(401);
           expect(badProof.headers.get("www-authenticate")).toBe("DPoP");
           expect(written).toEqual([]);
+        }),
+      (environment) => Effect.promise(() => environment.dispose()),
+    );
+  }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("refuses a pairing exchange over a disallowed transport without using up the token", () =>
+  Effect.gen(function* () {
+    const random = yield* SecureRandom.SecureRandom;
+    const unusedSecretStore = ServerSecretStore.ServerSecretStore.of({
+      get: () => Effect.succeedNone,
+      set: () => Effect.void,
+      create: () => Effect.void,
+      getOrCreateRandom: () => Effect.die("Not used by these routes."),
+      remove: () => Effect.void,
+    });
+    const requestContext = Context.make(SecureRandom.SecureRandom, random).pipe(
+      Context.add(ServerSecretStore.ServerSecretStore, unusedSecretStore),
+    );
+    const settings = yield* ServerSettings.ServerSettingsService.pipe(
+      Effect.provide(ServerSettings.layerTest({ requireConnectDeviceApproval: false })),
+    );
+    const routes = makeLayerRoutes(
+      false,
+      Layer.succeed(ServerSettings.ServerSettingsService, settings),
+    );
+    return yield* Effect.acquireUseRelease(
+      Effect.sync(() => HttpRouter.toWebHandler(routes, { disableLogger: true })),
+      (environment) =>
+        Effect.gen(function* () {
+          const redeemInBrowser = (credential: string) =>
+            environment.handler(
+              postJson("/api/auth/browser-session", { credential }),
+              requestContext,
+            );
+          const pairing = yield* Effect.promise(async () => {
+            const owner = await redeemInBrowser(DEV_TOKEN);
+            const ownerCookie =
+              owner.headers
+                .getSetCookie()
+                .find((cookie) => cookie.startsWith("t3_dev_session_"))
+                ?.split(";", 1)[0] ?? "";
+            const response = await environment.handler(
+              postJson("/api/auth/pairing-token", {}, { cookie: ownerCookie }),
+              requestContext,
+            );
+            return { ownerCookie, ...((await response.json()) as { credential: string }) };
+          });
+
+          // A web handler request has no peer address, so the policy sees a LAN client.
+          yield* settings.updateSettings({ remoteTransportPolicy: "private-e2ee-only" });
+          yield* Effect.promise(async () => {
+            const refusedBrowser = await redeemInBrowser(pairing.credential);
+            expect(refusedBrowser.status).toBe(403);
+            expect(await refusedBrowser.json()).toMatchObject({
+              _tag: "EnvironmentRemoteTransportNotAllowedError",
+              code: "REMOTE_TRANSPORT_NOT_ALLOWED",
+            });
+            const refusedToken = await environment.handler(
+              new Request("http://127.0.0.1/oauth/token", {
+                method: "POST",
+                body: new URLSearchParams({
+                  grant_type: AuthTokenExchangeGrantType,
+                  subject_token: pairing.credential,
+                  subject_token_type: AuthEnvironmentBootstrapTokenType,
+                  requested_token_type: AuthAccessTokenType,
+                }),
+              }),
+              requestContext,
+            );
+            expect(refusedToken.status).toBe(403);
+            expect(await refusedToken.json()).toMatchObject({
+              code: "REMOTE_TRANSPORT_NOT_ALLOWED",
+            });
+            const refusedSession = await environment.handler(
+              new Request("http://127.0.0.1/api/auth/session", {
+                headers: { cookie: pairing.ownerCookie },
+              }),
+              requestContext,
+            );
+            expect(refusedSession.status).toBe(403);
+            expect(await refusedSession.json()).toMatchObject({
+              code: "REMOTE_TRANSPORT_NOT_ALLOWED",
+            });
+          });
+
+          yield* settings.updateSettings({ remoteTransportPolicy: "any" });
+          const paired = yield* Effect.promise(() => redeemInBrowser(pairing.credential));
+          expect(paired.status).toBe(200);
         }),
       (environment) => Effect.promise(() => environment.dispose()),
     );

@@ -245,7 +245,11 @@ describe("codexRateLimitsFailureMessage", () => {
             "failed to fetch codex rate limits: GET https://chatgpt.com/backend-api/wham/usage failed: 401 Unauthorized",
         }),
       ),
-    ).toBe("Codex could not read usage (JSON-RPC -32603).");
+    ).toEqual({
+      code: "codex.usageRpcError",
+      detail: "-32603",
+      message: "Codex could not read usage (JSON-RPC -32603).",
+    });
   });
 });
 
