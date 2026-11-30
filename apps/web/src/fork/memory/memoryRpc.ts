@@ -46,6 +46,8 @@ export const threadMemoryMode = createEnvironmentRpcQueryAtomFamily(connectionAt
   label: "environment-data:cmdeck:memory-thread-mode",
   tag: CMDECK_WS_METHODS.memoryThreadMode,
   staleTimeMs: 0,
+  // A turn's agent can change it with `memory_mode`.
+  refreshTrigger: onThreadRun,
 });
 
 export const threadMemoryInjections = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
