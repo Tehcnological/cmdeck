@@ -3,6 +3,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Semaphore from "effect/Semaphore";
 
 import * as ServerSettings from "../../serverSettings.ts";
 import { BackgroundModels } from "../backgroundModels/BackgroundModels.ts";
@@ -26,6 +27,8 @@ export const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const engines = yield* Effect.serviceOption(LocalEngineManager);
   const backgroundModels = yield* Effect.serviceOption(BackgroundModels);
+  // One switch change at a time: an on must not finish while an earlier off is still unloading.
+  const transitions = yield* Semaphore.make(1);
 
   const setEnabled = Effect.fn("LocalModels.setEnabled")(function* (enabled: boolean) {
     yield* settings.updateSettings({ cmdeck: { localModelsOff: !enabled } });
@@ -34,7 +37,7 @@ export const make = Effect.gen(function* () {
       ? yield* backgroundModels.value.usedLocalModels
       : [];
     return { enabled, unloaded: yield* engines.value.unloadOwn(used) };
-  });
+  }, transitions.withPermits(1));
 
   return LocalModels.of({ setEnabled });
 });
