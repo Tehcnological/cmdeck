@@ -81,8 +81,12 @@ conflict there. Keep those lists sorted and add nothing to them but the module's
 - **Tables:** the module's own idempotent `ensure*Schema()` in `<module>/schema.ts`, listed in
   `apps/server/src/fork/schemas.ts` and run by `apps/server/src/persistence/ForkSchema.ts`.
 - **RPCs:** methods named `cmdeck.*` in `packages/contracts/src/fork/<module>.rpc.ts`, which exports
-  `methods`, `rpcs`, `readScopes` and `scopes` (every method that is not a read needs a scope, which
-  the server authorizes like any other method). It is listed in `rpcModules.ts`, and `rpc.ts` merges
+  `methods`, `rpcs`, `readScopes` and `scopes`. A read the web makes from a query atom goes in
+  `readScopes`: `rpc.ts` merges these into `FORK_RPC_READ_SCOPES`, which only the server checks
+  (spread into `RPC_REQUIRED_SCOPES`), so the client reads it with `request`. Every other method
+  (commands, and reads made from a command) goes in `scopes`, merged into `FORK_RPC_SCOPES` and
+  spread into `CLIENT_GUARDED_RPC_SCOPES`; a client-guarded read in a query atom is refused on the
+  client. A `readScopes` key that is not one of the module's methods fails the typecheck. The module file is listed in `rpcModules.ts`, and `rpc.ts` merges
   the modules into `CMDECK_WS_METHODS` and `ForkWsRpcGroup` (merged into `WsRpcGroup`). Handlers go in
   `apps/server/src/fork/<module>/rpc.ts`, listed in `apps/server/src/fork/rpc/modules.ts`; a missing
   handler fails the typecheck. Tests for them go beside the module.

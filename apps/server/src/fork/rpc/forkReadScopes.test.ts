@@ -4,13 +4,26 @@ import {
   clientRpcRequiredScopes,
   CMDECK_WS_METHODS,
   FORK_RPC_READ_SCOPES,
+  type ForkRpcScopes,
+  type ForkWsRpcGroup,
+  WS_METHODS,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
 
 import * as RpcAuthorization from "../../auth/RpcAuthorization.ts";
 
 describe("fork read scopes", () => {
   it("are checked by the server", () => {
+    // Pinned by name: iterating the map alone passes if a read moves back to FORK_RPC_SCOPES.
+    expect(Object.keys(FORK_RPC_READ_SCOPES).length).toBeGreaterThan(0);
+    for (const method of [
+      CMDECK_WS_METHODS.status,
+      CMDECK_WS_METHODS.notificationChannelsList,
+      CMDECK_WS_METHODS.decisionsStatus,
+    ]) {
+      expect(FORK_RPC_READ_SCOPES).toHaveProperty([method], AuthOrchestrationReadScope);
+    }
     for (const [method, scope] of Object.entries(FORK_RPC_READ_SCOPES)) {
       expect(RpcAuthorization.RPC_REQUIRED_SCOPES).toHaveProperty([method], scope);
     }
@@ -61,6 +74,17 @@ describe("fork read scopes", () => {
       expect(clientRpcRequiredScopes(method, {})).toEqual([]);
     }
     expect(clientRpcRequiredScopes(CMDECK_WS_METHODS.workLedgerList, {})).toEqual([]);
+  });
+
+  it("refuse a key that is not a fork method", () => {
+    type UpstreamRead = {
+      readonly [CMDECK_WS_METHODS.status]: "orchestration:read";
+      readonly [WS_METHODS.workflowsSaveDefinition]: "orchestration:read";
+    };
+    type ForkRpcs = ReadonlyArray<RpcGroup.Rpcs<typeof ForkWsRpcGroup>>;
+    // @ts-expect-error Spread into RPC_REQUIRED_SCOPES, it would lower the upstream method's scope.
+    type Rejected = ForkRpcScopes<ForkRpcs, UpstreamRead>;
+    expect<Rejected | null>(null).toBeNull();
   });
 
   // Tectonic can read any file the server user can, so compiling is a shell-level action.

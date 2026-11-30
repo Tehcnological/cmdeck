@@ -82,14 +82,20 @@ function MemoryModeMenu(props: {
     temporary: gt("Uses no saved memory and saves nothing from this thread."),
   } satisfies Record<ThreadMemoryMode, string>;
 
+  // The shown mode can be stale (another device), so a choice is always sent.
   const change = async (next: ThreadMemoryMode) => {
-    if (next === mode) return;
     await setMode({ environmentId, input: { threadId, mode: next } });
     query.refresh();
   };
 
   return (
-    <Menu open={open} onOpenChange={setOpen}>
+    <Menu
+      open={open}
+      onOpenChange={(next) => {
+        if (next) query.refresh();
+        setOpen(next);
+      }}
+    >
       <Tooltip>
         <TooltipTrigger
           render={

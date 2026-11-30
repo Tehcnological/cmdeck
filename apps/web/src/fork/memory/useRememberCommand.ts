@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { msg, useGT } from "gt-react";
+import { useRef } from "react";
 
 import type { ComposerCommandItem } from "../../components/chat/ComposerCommandMenu";
 import { toastManager } from "../../components/ui/toast";
@@ -34,8 +35,9 @@ export function useForkSlashCommandItems(environmentId: EnvironmentId) {
 
 /**
  * Takes a `/remember <text>` message instead of sending it: saves the text as the person's own
- * rule for the project and clears the composer once it is saved. Returns whether it took the
- * message. While memory is off, `/remember` is ordinary text.
+ * rule for the project and clears the composer once it is saved, unless the person typed on
+ * meanwhile. One save at a time. Returns whether it took the message. While memory is off,
+ * `/remember` is ordinary text.
  */
 export function useRememberCommand(environmentId: EnvironmentId) {
   const memoryEnabled = useEnvironmentSettings(
@@ -45,15 +47,25 @@ export function useRememberCommand(environmentId: EnvironmentId) {
   const canUndo = useAtomValue(applyMemoryEdit.permissionAtom(environmentId));
   const remember = useAtomCommand(rememberMemory, { reportFailure: false });
   const retire = useAtomCommand(applyMemoryEdit);
+  const saving = useRef(false);
 
   return (
     prompt: string,
     threadId: ThreadId | null,
+    readPrompt: () => string,
     setPrompt: (text: string) => void,
   ): boolean => {
     if (!memoryEnabled) return false;
     const content = parseRememberCommand(prompt);
     if (content === null) return false;
+    if (saving.current) {
+      toastManager.add({
+        type: "info",
+        title: m(msg("Still sending your previous message.")),
+        description: m(msg("Send again once it goes through or fails.")),
+      });
+      return true;
+    }
     if (content === "") {
       toastManager.add({ type: "info", title: m(msg("Type what to remember after /remember.")) });
       return true;
@@ -65,8 +77,10 @@ export function useRememberCommand(environmentId: EnvironmentId) {
       });
       return true;
     }
+    saving.current = true;
     void remember({ environmentId, input: { threadId, content, kind: REMEMBER_KIND } }).then(
       (result) => {
+        saving.current = false;
         if (result._tag === "Failure") {
           const error = squashAtomCommandFailure(result);
           toastManager.add({
@@ -76,7 +90,7 @@ export function useRememberCommand(environmentId: EnvironmentId) {
           });
           return;
         }
-        setPrompt("");
+        if (readPrompt() === prompt) setPrompt("");
         refreshThreadMemory(environmentId, threadId);
         const item = result.value;
         const id = toastManager.add({

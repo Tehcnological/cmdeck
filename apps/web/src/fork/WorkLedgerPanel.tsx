@@ -10,7 +10,13 @@ import { Button } from "../components/ui/button";
 import { useRightPanelStore } from "../rightPanelStore";
 import { useQuietThreadShell } from "../state/entities";
 import { useAtomCommand } from "../state/use-atom-command";
-import { artifactEntries, orderForDisplay, stateTone, statusTone } from "./workLedger.logic";
+import {
+  artifactEntries,
+  isDelegatedShell,
+  orderForDisplay,
+  stateTone,
+  statusTone,
+} from "./workLedger.logic";
 import { setConductor, workLedgerQuery } from "./workLedger";
 
 const STATE_LABELS = {
@@ -37,7 +43,8 @@ export function WorkLedgerPanel({ threadRef }: { readonly threadRef: ScopedThrea
   const { environmentId, threadId } = threadRef;
   const canChange = useAtomValue(setConductor.permissionAtom(environmentId));
   const change = useAtomCommand(setConductor);
-  const runtime = useQuietThreadShell(threadRef)?.runtime;
+  const shell = useQuietThreadShell(threadRef);
+  const runtime = shell?.runtime;
   const query = workLedgerQuery({
     environmentId,
     input: { threadId, revision: `${runtime?.status ?? "idle"}:${runtime?.activeRunId ?? ""}` },
@@ -63,7 +70,7 @@ export function WorkLedgerPanel({ threadRef }: { readonly threadRef: ScopedThrea
         <span className="min-w-0 flex-1 truncate font-medium text-sm">
           {ledger?.conductor ? <T>Conductor</T> : <T>Not a conductor</T>}
         </span>
-        {canChange && ledger !== null ? (
+        {canChange && ledger !== null && (ledger.conductor || !isDelegatedShell(shell)) ? (
           <Button
             size="sm"
             variant="outline"

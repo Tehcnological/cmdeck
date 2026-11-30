@@ -9,10 +9,15 @@ import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../components/Co
 import { toastManager } from "../components/ui/toast";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
+import { useQuietThreadShell } from "../state/entities";
 import { useAtomCommand } from "../state/use-atom-command";
 import { openForkPanel } from "./panels";
-import { setConductor } from "./workLedger";
-import { type WorkLedgerCommandRow, workLedgerCommandRows } from "./workLedger.logic";
+import { noteConductorChanged, setConductor } from "./workLedger";
+import {
+  isDelegatedShell,
+  type WorkLedgerCommandRow,
+  workLedgerCommandRows,
+} from "./workLedger.logic";
 
 const NO_COMMANDS: ReadonlyArray<CommandPaletteActionItem> = [];
 
@@ -36,7 +41,12 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
   const canChangeConductor = useAtomValue(
     setConductor.permissionAtom(threadRef?.environmentId ?? ("" as EnvironmentId)),
   );
-  const rows = workLedgerCommandRows({ hasThread: threadRef !== null, canChangeConductor });
+  const shell = useQuietThreadShell(threadRef);
+  const rows = workLedgerCommandRows({
+    hasThread: threadRef !== null,
+    canChangeConductor,
+    delegated: isDelegatedShell(shell),
+  });
   if (threadRef === null || rows.length === 0) return NO_COMMANDS;
   const openLedger = () => openForkPanel(threadRef, "work-ledger");
   const items: Record<WorkLedgerCommandRow, CommandPaletteActionItem> = {
@@ -55,6 +65,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
           input: { threadId: threadRef.threadId, conductor: true },
         });
         if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+        noteConductorChanged(threadRef);
         openLedger();
         toastManager.add({
           type: "success",
