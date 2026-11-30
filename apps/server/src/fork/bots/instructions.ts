@@ -12,7 +12,10 @@ const instructionEntries = (instructions: string): Array<string> =>
     let rest = line.trim();
     while (rest.length > ENTRY_CHARS) {
       const space = rest.lastIndexOf(" ", ENTRY_CHARS);
-      const cut = space > 0 ? space : ENTRY_CHARS;
+      const last = rest.charCodeAt(ENTRY_CHARS - 1);
+      // A hard cut never splits a surrogate pair (an emoji) across two entries.
+      const hard = last >= 0xd800 && last <= 0xdbff ? ENTRY_CHARS - 1 : ENTRY_CHARS;
+      const cut = space > 0 ? space : hard;
       pieces.push(rest.slice(0, cut).trimEnd());
       rest = rest.slice(cut).trimStart();
     }

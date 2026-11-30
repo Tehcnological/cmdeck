@@ -67,6 +67,7 @@ import {
   GROK_MODEL_SELECTION,
 } from "./fixtures/shared.ts";
 import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
+import * as TurnContext from "../../fork/memory/TurnContext.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
@@ -2927,6 +2928,106 @@ describe("orchestration v2 provider switching", () => {
             },
             registry,
           ),
+        ),
+      );
+    }),
+  );
+
+  it.live("records the fork context as shown only once the provider accepts its prompt", () =>
+    Effect.gen(function* () {
+      const cwd = yield* checkpointWorkspace("fork-context-accepted");
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const refuseStarts = yield* Ref.make(0);
+      const contributed = yield* Ref.make<ReadonlyArray<RunId>>([]);
+      const accepted = yield* Ref.make<ReadonlyArray<RunId>>([]);
+      const turnContext = Layer.succeed(TurnContext.TurnContext, {
+        contribute: (input) =>
+          Ref.update(contributed, (runs) => [...runs, input.runId]).pipe(
+            Effect.as({
+              text: "<cmdeck_context>saved state</cmdeck_context>",
+              accepted: Ref.update(accepted, (runs) => [...runs, input.runId]),
+            }),
+          ),
+      });
+      const registry = ProviderAdapterRegistry.layerFromAdapters([
+        makeTestAdapter({
+          instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+          driver: CLAUDE_DRIVER,
+          capabilities: ClaudeProviderCapabilitiesV2,
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          responseByRunOrdinal: {},
+          capturedTurns,
+          refuseStarts,
+        }),
+      ]);
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const run = Effect.fn("run")(function* (ordinal: number) {
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`fork-context:${ordinal}`),
+            threadId,
+            messageId: MessageId.make(`fork-context:${ordinal}`),
+            createdBy: "user",
+            creationSource: "web",
+            text: `Request ${ordinal}`,
+            attachments: [],
+            modelSelection: CLAUDE_MODEL_SELECTION,
+            dispatchMode: { type: "start_immediately" },
+          });
+          yield* orchestrator.streamStoredEvents.pipe(
+            Stream.filter(
+              ({ event }) =>
+                event.type === "run.updated" &&
+                event.payload.ordinal === ordinal &&
+                (event.payload.status === "completed" || event.payload.status === "failed"),
+            ),
+            Stream.runHead,
+          );
+          yield* worker.drain();
+          return (yield* orchestrator.getThreadProjection(threadId)).runs.at(-1)?.status;
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("fork-context:create"),
+          threadId,
+          projectId,
+          createdBy: "user",
+          creationSource: "web",
+          title: "Fork context",
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        assert.equal(yield* run(1), "completed");
+        yield* Ref.set(refuseStarts, 1);
+        assert.equal(yield* run(2), "failed");
+        assert.equal(yield* run(3), "completed");
+
+        // Run 2's start was refused before its prompt, so only runs 1 and 3 count as shown.
+        const runs = yield* Ref.get(contributed);
+        assert.equal(runs.length, 3);
+        assert.deepEqual(
+          yield* Ref.get(accepted),
+          runs.filter((_, index) => index !== 1),
+        );
+        assert.include((yield* Ref.get(capturedTurns))[1]?.text, "saved state");
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry(
+            {
+              name: "fork-context-accepted",
+              runtimePolicyOverride: {
+                cwd,
+                approvalPolicy: "never",
+                sandboxPolicy: { type: "readOnly" },
+              },
+            },
+            registry,
+          ).pipe(Layer.provide(turnContext)),
         ),
       );
     }),

@@ -108,8 +108,8 @@ const make = Effect.gen(function* () {
           Effect.andThen(fileSystem.chmod(path.join(backupDir, `${name}${SECRET_SUFFIX}`), 0o600)),
         ),
     );
-    yield* Effect.forEach(plaintext, ({ name, bytes }) =>
-      Effect.gen(function* () {
+    yield* Effect.forEach(plaintext, ({ name, bytes }) => {
+      const migrate = Effect.gen(function* () {
         // Another process may have rewritten it since the scan; leave its newer value alone.
         const current = yield* base.get(name);
         if (Option.isNone(current) || !sameBytes(current.value, bytes)) return;
@@ -125,8 +125,18 @@ const make = Effect.gen(function* () {
             cause: "the encrypted copy did not read back",
           });
         }
-      }),
-    );
+      });
+      // A server still using this folder may write the same secret meanwhile. Its writers that
+      // read before they write (RemoteMcpTokens) hold this per-secret lock; the migration does too.
+      return base.directory === undefined
+        ? migrate
+        : migrate.pipe(
+            SecretsKey.withFileLock(
+              path.join(base.directory, `${name}${SECRET_SUFFIX}`),
+              (cause) => new Base.SecretStorePersistError({ resource: `secret ${name}`, cause }),
+            ),
+          );
+    });
     yield* Effect.logInfo(
       "Encrypted the secrets stored in plaintext. The plaintext backup is removed on the next start that opens every secret.",
       { secrets: plaintext.length, backupDir, keySource: source },
