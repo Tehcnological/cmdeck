@@ -28,6 +28,7 @@ export interface LoopRow {
   readonly expires_at: number;
   readonly stop_sentinel: string | null;
   readonly last_output_hash: string | null;
+  readonly pending_output_hash: string | null;
   readonly stopped_reason: string | null;
 }
 
@@ -69,10 +70,12 @@ const make = Effect.gen(function* () {
     }>`SELECT archived_at, deleted_at FROM orchestration_v2_projection_threads
       WHERE thread_id = ${threadId}`;
     const [run] = yield* sql<{
-      readonly status: string;
       readonly completed_at: string | null;
-    }>`SELECT status, completed_at FROM orchestration_v2_projection_runs
+    }>`SELECT completed_at FROM orchestration_v2_projection_runs
       WHERE thread_id = ${threadId} ORDER BY ordinal DESC LIMIT 1`;
+    // Any active run, not just the newest: a cancelled queued message can sit above a running turn.
+    const active = yield* sql`SELECT 1 FROM orchestration_v2_projection_runs
+      WHERE thread_id = ${threadId} AND ${sql.in("status", ACTIVE_RUN)} LIMIT 1`;
     return {
       thread:
         thread === undefined || thread.deleted_at !== null
@@ -80,7 +83,7 @@ const make = Effect.gen(function* () {
           : thread.archived_at !== null
             ? ("archived" as const)
             : ("live" as const),
-      busy: run !== undefined && ACTIVE_RUN.includes(run.status),
+      busy: active.length > 0,
       lastSettledAt: run === undefined ? null : millis(run.completed_at),
     };
   });
@@ -152,9 +155,10 @@ const make = Effect.gen(function* () {
           return { _tag: "Done" } as const;
         }
       }
-      // Conditional on the count read, so two runs racing past the gate spend one wake each.
+      // Conditional on the count read, so two runs racing past the gate spend one wake each. The
+      // output stays pending until the wake's run settles without failing (MonitorLoops.settled).
       const spent = yield* sql`UPDATE monitor_loops SET cycles = cycles + 1,
-          last_output_hash = ${outputHash ?? row.last_output_hash}
+          pending_output_hash = ${outputHash}
         WHERE task_id = ${row.task_id} AND cycles = ${row.cycles} AND stopped_reason IS NULL
         RETURNING cycles`;
       if (spent.length === 0) return { _tag: "Done" } as const;
