@@ -207,7 +207,7 @@ const connectionCode = (cause: unknown) =>
     .find(Predicate.isString);
 
 /** Why `origin` did not answer as CMDeck, short enough for a toast. Never echoes a body. */
-const probeFailure = (
+export const probeFailure = (
   origin: string,
   error: HttpClientError.HttpClientError | Schema.SchemaError | Cause.TimeoutError,
   timeout: Duration.Duration,
@@ -222,13 +222,25 @@ const probeFailure = (
   }
   if (HttpClientError.isHttpClientError(error) && error.reason._tag === "TransportError") {
     const code = connectionCode(error.reason.cause);
-    return unreachable(
-      code === undefined ? `${origin} did not answer.` : `${origin} did not answer (${code}).`,
-    );
+    if (code === undefined) return unreachable(`${origin} did not answer.`);
+    const hostname = new URL(origin).hostname;
+    // Serve listens on the HTTPS address; without its route the machine refuses the connection.
+    const serveHint =
+      code === "ECONNREFUSED" && origin.startsWith("https:") && isTailscaleHost(hostname)
+        ? " If that machine shares CMDeck through Tailscale Serve, its Serve route may be off: turn on Settings → Sharing & access → Tailscale HTTPS there."
+        : "";
+    return unreachable(`${origin} did not answer (${code}).${serveHint}`);
   }
+  const status =
+    HttpClientError.isHttpClientError(error) && "response" in error.reason
+      ? error.reason.response.status
+      : undefined;
   return new PeerLinkError({
     reason: "not_a_t3_environment",
-    message: `${origin} answered, but not as a CMDeck environment this version understands.`,
+    message:
+      status === undefined || (status >= 200 && status < 300)
+        ? `${origin} answered, but not as a CMDeck environment this version understands.`
+        : `${origin} answered with HTTP ${status}, not as a CMDeck environment this version understands.`,
   });
 };
 
@@ -274,9 +286,8 @@ const make = Effect.gen(function* () {
     );
 
   /** The environment answering at `origin`, or why nothing there answers as CMDeck. */
-  const probe = (origin: string) => {
-    const timeout = probeTimeout(origin);
-    return clientFor(origin).pipe(
+  const probe = (origin: string, timeout = probeTimeout(origin)) =>
+    clientFor(origin).pipe(
       Effect.flatMap((client) => client.metadata.descriptor()),
       // A brief network drop must not list a live peer as down; the timeout still bounds both tries.
       Effect.retry({
@@ -288,16 +299,47 @@ const make = Effect.gen(function* () {
       // No cause: a decode error can carry the response body to the client.
       Effect.mapError((error) => probeFailure(origin, error, timeout)),
     );
-  };
 
-  /** Whether `url` answers as `environmentId`, counting any failure as no. */
+  /** The peer answering at `url` as `environmentId`, or why it did not. */
   const answersAs = Effect.fn("PeerLinks.answersAs")(function* (
     url: string,
     environmentId: EnvironmentId,
+    timeout?: Duration.Duration,
   ) {
-    const found = yield* probe(url).pipe(Effect.option);
-    return Option.filter(found, (peer) => peer.environmentId === environmentId);
+    const peer = yield* probe(url, timeout);
+    if (peer.environmentId !== environmentId) {
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        message: `${url} answers as another CMDeck environment now.`,
+      });
+    }
+    return peer;
   });
+
+  /** The first of `urls` to answer as `environmentId`, or every address's reason it did not. */
+  const firstAnswering = (
+    urls: ReadonlyArray<string>,
+    environmentId: EnvironmentId,
+    timeout?: Duration.Duration,
+  ) =>
+    Effect.raceAll(
+      urls.map((url) =>
+        answersAs(url, environmentId, timeout).pipe(Effect.map((peer) => ({ url, peer }))),
+      ),
+    ).pipe(
+      // A race that every address loses fails with all their reasons.
+      Effect.catchCause((cause) => {
+        const reasons = cause.reasons.filter(Cause.isFailReason).map((reason) => reason.error);
+        return reasons.length === 0
+          ? Effect.failCause(cause)
+          : Effect.fail(
+              new PeerLinkError({
+                reason: "unreachable",
+                message: reasons.map((error) => error.message).join(" "),
+              }),
+            );
+      }),
+    );
 
   const toLink = Effect.fn("PeerLinks.toLink")(function* (row: PeerLinkRow) {
     return {
@@ -630,13 +672,14 @@ const make = Effect.gen(function* () {
     if (DateTime.isLessThanOrEqualTo(link.expiresAt, now)) return { ...link, status: "expired" };
     // A race over no addresses never settles.
     if (link.urls.length === 0) return { ...link, status: "unreachable" };
-    const answered = yield* Effect.raceAll(
-      link.urls.map((url) =>
-        answersAs(url, link.environmentId).pipe(Effect.flatMap(Effect.fromOption)),
-      ),
-    ).pipe(Effect.timeoutOption(LIST_PROBE_TIMEOUT), Effect.orElseSucceed(Option.none));
-    if (Option.isNone(answered)) return { ...link, status: "unreachable" };
-    return { ...(yield* withLabel(link, answered.value.label)), status: "reachable" };
+    const answered = yield* firstAnswering(link.urls, link.environmentId, LIST_PROBE_TIMEOUT).pipe(
+      Effect.result,
+    );
+    // This listing's reason, not stored: `lastError` there is the last call's outcome.
+    if (Result.isFailure(answered)) {
+      return { ...link, status: "unreachable", lastError: answered.failure.message };
+    }
+    return { ...(yield* withLabel(link, answered.success.peer.label)), status: "reachable" };
   });
 
   const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
@@ -677,7 +720,6 @@ const make = Effect.gen(function* () {
         urls.map((url) =>
           // An address can change hands after linking; only the linked peer may see the token.
           answersAs(url, environmentId).pipe(
-            Effect.flatMap(Effect.fromOption),
             Effect.andThen(clientFor(url)),
             Effect.flatMap((client) =>
               client.mcpOAuth
@@ -754,24 +796,21 @@ const make = Effect.gen(function* () {
       // The token goes only to an address that still answers as this peer,
       // so one that now answers as another machine never receives it. The
       // addresses race, so a silent one never delays one that answers.
-      const answered =
-        link.urls.length === 0
-          ? Option.none()
-          : yield* Effect.raceAll(
-              link.urls.map((url) =>
-                answersAs(url, environmentId).pipe(
-                  Effect.flatMap(Effect.fromOption),
-                  Effect.map((peer) => ({ url, peer })),
-                ),
-              ),
-            ).pipe(Effect.option);
-      if (Option.isNone(answered)) {
+      if (link.urls.length === 0) {
         return yield* new PeerLinkError({
           reason: "unreachable",
-          message: `${link.label} did not answer at ${link.urls.join(", ")}.`,
+          message: `${link.label} has no address to answer at.`,
         });
       }
-      const { url, peer } = answered.value;
+      const { url, peer } = yield* firstAnswering(link.urls, environmentId).pipe(
+        Effect.mapError(
+          (error) =>
+            new PeerLinkError({
+              reason: "unreachable",
+              message: `${link.label} did not answer. ${error.message}`,
+            }),
+        ),
+      );
       // A link made before the peer had to fence linked work, or a peer moved
       // back to such a version, would carry work past those limits.
       if (!linkLimitsHold(peer)) {
