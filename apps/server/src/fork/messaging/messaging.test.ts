@@ -5,10 +5,12 @@ import {
   MilestoneId,
   type OrchestrationV2StoredEvent,
   ProjectId,
+  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -79,6 +81,9 @@ const makeFake = Effect.gen(function* () {
   }>();
   /** An approval prompt's send that never returns, as when the chat app stops answering. */
   const hung = yield* Queue.unbounded<string>();
+  const edited = yield* Queue.unbounded<string>();
+  /** A `respond` call that has started; it waits for `state.hold` if one is set. */
+  const responding = yield* Queue.unbounded<string>();
   const state = {
     receives: 0,
     tokens: [] as Array<string>,
@@ -87,11 +92,17 @@ const makeFake = Effect.gen(function* () {
     down: false,
     /** Chats whose sends fail, as when a user blocked the bot. */
     failChats: new Set<string>(),
+    /** Chats whose sends never return. */
+    hangChats: new Set<string>(),
     hangPrompts: false,
     /** How many `respond` calls fail before one goes through. */
     respondFailures: 0,
     /** The approval policy turns every accept into a decline. */
     policyDeclines: false,
+    /** The next `respond` waits for this before it dispatches. */
+    hold: null as Deferred.Deferred<void> | null,
+    /** Requests settled in CMDeck, which `respond` can no longer answer. */
+    settled: new Set<string>(),
   };
   let messageIds = 0;
   const adapter: MessagingAdapter = {
@@ -109,29 +120,51 @@ const makeFake = Effect.gen(function* () {
         if (state.failChats.has(message.chatId)) {
           return Effect.fail(new MessagingTransportError({ reason: "Telegram: Forbidden" }));
         }
-        if (state.hangPrompts && message.buttons !== undefined) {
+        if (
+          state.hangChats.has(message.chatId) ||
+          (state.hangPrompts && message.buttons !== undefined)
+        ) {
           return Queue.offer(hung, message.chatId).pipe(Effect.andThen(Effect.never));
         }
         return Queue.offer(sent, message).pipe(Effect.as({ messageId: String(++messageIds) }));
       }),
-    edit: (_chatId, _messageId, body) => Effect.sync(() => void state.edits.push(body)),
+    edit: (_chatId, _messageId, body) =>
+      Effect.sync(() => void state.edits.push(body)).pipe(
+        Effect.andThen(Queue.offer(edited, body)),
+        Effect.asVoid,
+      ),
     acknowledge: (_actionId, body) => Queue.offer(acks, body).pipe(Effect.asVoid),
   };
   const threads: MessagingThreads = {
     send: (threadId, body, key) =>
       Queue.offer(turns, { threadId, text: body, key }).pipe(Effect.asVoid),
     respond: (_threadId, requestId, decision) =>
-      Effect.suspend(() => {
-        if (state.respondFailures > 0) {
-          state.respondFailures -= 1;
-          return Effect.fail(new MessagingError({ reason: "unavailable" }));
+      Effect.gen(function* () {
+        yield* Queue.offer(responding, requestId);
+        const hold = state.hold;
+        state.hold = null;
+        if (hold !== null) yield* Deferred.await(hold);
+        if (state.respondFailures > 0 || state.settled.has(requestId)) {
+          state.respondFailures = Math.max(0, state.respondFailures - 1);
+          return yield* new MessagingError({ reason: "unavailable" });
         }
-        return Queue.offer(responses, { requestId, decision }).pipe(
-          Effect.as(state.policyDeclines ? ("decline" as const) : decision),
-        );
+        yield* Queue.offer(responses, { requestId, decision });
+        return state.policyDeclines ? ("decline" as const) : decision;
       }),
   };
-  return { inbox, sent, acks, turns, responses, hung, state, adapter, threads };
+  return {
+    inbox,
+    sent,
+    acks,
+    turns,
+    responses,
+    responding,
+    hung,
+    edited,
+    state,
+    adapter,
+    threads,
+  };
 });
 type Fake = Effect.Success<typeof makeFake>;
 
@@ -242,6 +275,7 @@ const connectAndBind = (fake: Fake, allowedUserIds: ReadonlyArray<string> = [OWN
     expect(Buffer.byteLength(data[0]!)).toBeLessThanOrEqual(64);
     yield* Queue.offer(fake.inbox, [press(data[0]!)]);
     expect(yield* Queue.take(fake.acks)).toBe("Bound.");
+    expect(yield* Queue.take(fake.edited)).toBe('Bound to "Fix the build".');
     return channelId;
   });
 
@@ -389,15 +423,124 @@ it.effect("an expiry whose decline could not be dispatched declines on the next 
       yield* seedApproval("request-e", "git push --force");
       yield* Queue.take(fake.sent);
 
-      fake.state.respondFailures = 1;
+      fake.state.respondFailures = 2;
       yield* TestClock.adjust("6 minutes");
-      yield* Queue.offer(fake.inbox, []);
-      yield* Queue.offer(fake.inbox, []);
+      yield* Queue.offerAll(fake.inbox, [[], [], []]);
       expect(yield* Queue.take(fake.responses)).toEqual({
         requestId: "request-e",
         decision: "decline",
       });
-      expect(fake.state.edits.at(-1)).toMatch(/No answer in time, so it was denied\.$/);
+      expect(yield* Queue.take(fake.edited)).toMatch(/No answer in time, so it was denied\.$/);
+      // The first failure is audited once; the later retry that went through is audited too.
+      const sql = yield* SqlClient.SqlClient;
+      const expired = yield* sql<{ readonly detail_json: string }>`SELECT detail_json
+          FROM audit_events WHERE kind = 'messaging.approval_expired' ORDER BY seq`;
+      expect(expired.map((row) => JSON.parse(row.detail_json).declined)).toEqual([false, true]);
+    }),
+  ),
+);
+
+const approvalRows = (requestId: string) =>
+  Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) =>
+      sql<{
+        readonly resolved_at: number | null;
+        readonly decision: string | null;
+      }>`SELECT resolved_at, decision FROM messaging_approvals WHERE request_id = ${requestId}`,
+  );
+
+it.effect("disabling the channel while an answer is dispatching releases its claim", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      const notifications = yield* Notifications.Notifications;
+      const channelId = yield* connectAndBind(fake);
+      yield* seedApproval("request-d", "deploy prod");
+      const approve = (yield* Queue.take(fake.sent)).buttons![0]![0]!.data;
+
+      fake.state.hold = yield* Deferred.make<void>();
+      yield* Queue.offer(fake.inbox, [press(approve)]);
+      expect(yield* Queue.take(fake.responding)).toBe("request-d");
+      expect((yield* approvalRows("request-d"))[0]?.resolved_at).not.toBeNull();
+
+      yield* notifications.setChannelEnabled({ channelId, enabled: false });
+      expect(yield* approvalRows("request-d")).toEqual([{ resolved_at: null, decision: null }]);
+    }),
+  ),
+);
+
+it.effect("an answer still dispatching when its claim goes stale is fenced out by expiry", () =>
+  Effect.gen(function* () {
+    const second = yield* makeFake;
+    const secondToken = ["654321", "B".repeat(35)].join(":");
+    let first: MessagingAdapter | undefined;
+    yield* run(
+      (fake) =>
+        Effect.gen(function* () {
+          first = fake.adapter;
+          yield* connectAndBind(fake);
+          // A second channel whose chat is bound to the same thread, so it prompts too.
+          const secondId = yield* Effect.flatMap(MessagingService, (service) =>
+            service.connect({
+              kind: "telegram",
+              name: "Tablet",
+              token: secondToken,
+              allowedUserIds: [OWNER],
+            }),
+          );
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`INSERT INTO messaging_chats (channel_id, chat_id, label, thread_id, updated_at)
+              VALUES (${secondId}, ${OWNER}, 'owner', ${THREAD}, 0)`;
+          yield* seedApproval("request-x", "deploy prod");
+          const approve = (yield* Queue.take(fake.sent)).buttons![0]![0]!.data;
+          yield* Queue.take(second.sent);
+
+          yield* TestClock.adjust("270 seconds");
+          const hold = yield* Deferred.make<void>();
+          fake.state.hold = hold;
+          yield* Queue.offer(fake.inbox, [press(approve)]);
+          yield* Queue.take(fake.responding);
+
+          // The press's claim is stale and the prompt past its window: the other channel expires it.
+          yield* TestClock.adjust("61 seconds");
+          yield* Queue.offer(second.inbox, []);
+          expect(yield* Queue.take(fake.responses)).toEqual({
+            requestId: "request-x",
+            decision: "decline",
+          });
+          expect(yield* Queue.take(second.edited)).toMatch(/denied\.$/);
+
+          yield* Deferred.succeed(hold, undefined);
+          yield* Queue.take(fake.acks);
+          const rows = yield* approvalRows("request-x");
+          expect(rows.map((row) => row.decision)).toEqual(["decline", "decline"]);
+        }),
+      TELEGRAM,
+      (token) => (token === secondToken ? second.adapter : first!),
+    );
+  }),
+);
+
+it.effect("an answer whose request was settled in CMDeck meanwhile reports a failure", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      yield* connectAndBind(fake);
+      yield* seedApproval("request-c", "deploy prod");
+      const [approve, deny] = (yield* Queue.take(fake.sent)).buttons![0]!;
+
+      const hold = yield* Deferred.make<void>();
+      fake.state.hold = hold;
+      yield* Queue.offer(fake.inbox, [press(approve!.data), press(deny!.data)]);
+      yield* Queue.take(fake.responding);
+      fake.state.settled.add("request-c");
+      yield* Deferred.succeed(hold, undefined);
+
+      const failed = "Could not answer it; it may be settled in CMDeck already.";
+      expect(yield* Queue.take(fake.acks)).toBe(failed);
+      // The first claim was released, so the second press tried and failed too.
+      expect(yield* Queue.take(fake.acks)).toBe(failed);
+      expect(yield* Queue.size(fake.responses)).toBe(0);
+      expect(yield* approvalRows("request-c")).toEqual([{ resolved_at: null, decision: null }]);
     }),
   ),
 );
@@ -434,6 +577,56 @@ it.effect("a chat that cannot be reached does not cost the other chats their cop
       const prompt = yield* Queue.take(fake.sent);
       expect(prompt.chatId).toBe(OWNER);
       expect(prompt.buttons).toHaveLength(1);
+    }),
+  ),
+);
+
+it.effect(
+  "a bound chat that missed its prompt fails the send; the retry reaches only that chat",
+  () =>
+    run((fake) =>
+      Effect.gen(function* () {
+        yield* connectAndBind(fake, [OWNER, "41"]);
+        yield* Queue.offer(fake.inbox, [text("41", "/help")]);
+        yield* Queue.take(fake.sent);
+
+        // "41" gets its plain copy; the bound chat's prompt fails, as on a rate limit.
+        fake.state.failChats.add(OWNER);
+        yield* seedApproval("request-b", "deploy prod");
+        const copy = yield* Queue.take(fake.sent);
+        expect(copy.chatId).toBe("41");
+        expect(copy.buttons).toBeUndefined();
+
+        fake.state.failChats.delete(OWNER);
+        yield* TestClock.adjust("1 minute");
+        const prompt = yield* Queue.take(fake.sent);
+        expect(prompt.chatId).toBe(OWNER);
+        expect(prompt.buttons?.[0]?.map((button) => button.label)).toEqual(["Approve", "Deny"]);
+        expect(yield* Queue.size(fake.sent)).toBe(0);
+      }),
+    ),
+);
+
+it.effect("a chat whose send hangs does not hold up the next chat's prompt", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      yield* connectAndBind(fake, [OWNER, "41"]);
+      yield* Queue.offer(fake.inbox, [text("41", "/help")]);
+      yield* Queue.take(fake.sent);
+
+      fake.state.hangChats.add("41");
+      yield* seedApproval("request-g", "deploy prod");
+      expect(yield* Queue.take(fake.hung)).toBe("41");
+      // Well inside the outbox's own send timeout.
+      yield* TestClock.adjust("11 seconds");
+      const prompt = yield* Queue.take(fake.sent);
+      expect(prompt.chatId).toBe(OWNER);
+      expect(prompt.buttons).toHaveLength(1);
+
+      // The retry tries the hung chat again and does not ask the owner twice.
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Queue.take(fake.hung)).toBe("41");
+      expect(yield* Queue.size(fake.sent)).toBe(0);
     }),
   ),
 );
@@ -504,6 +697,10 @@ it.effect("the thread port keys replays alike and reports the decision that took
       commandId: null,
       event: { type: "runtime-request.updated", payload: { id: "request-1", decision: "decline" } },
     } as unknown as OrchestrationV2StoredEvent;
+    const disabled = new ThreadManagementService.ThreadManagementProviderInstanceDisabledError({
+      projectId: ProjectId.make("project-1"),
+      instanceId: ProviderInstanceId.make("codex"),
+    });
     const threads = yield* threadsPort.pipe(
       Effect.provide(
         Layer.mock(ThreadManagementService.ThreadManagementService)({
@@ -512,7 +709,10 @@ it.effect("the thread port keys replays alike and reports the decision that took
               commands.push({ commandId: input.commandId, messageId: input.messageId });
               return {} as unknown as ThreadManagementService.ThreadManagementSendResult;
             }),
-          dispatch: () => Effect.succeed({ sequence: 1, storedEvents: [declined] }),
+          dispatch: (command) =>
+            command.type === "runtime-request.respond" && command.requestId === "request-3"
+              ? Effect.fail(disabled)
+              : Effect.succeed({ sequence: 1, storedEvents: [declined] }),
         }),
       ),
     );
@@ -525,6 +725,10 @@ it.effect("the thread port keys replays alike and reports the decision that took
 
     expect(yield* threads.respond(THREAD, "request-1", "accept")).toBe("decline");
     expect(yield* threads.respond(THREAD, "request-2", "accept")).toBe("accept");
+    // The cause survives, so a decline that keeps failing can say why.
+    const failed = yield* threads.respond(THREAD, "request-3", "decline").pipe(Effect.flip);
+    expect(failed.reason).toBe("unavailable");
+    expect(failed.cause).toBe(disabled);
   }).pipe(Effect.provide(Layer.mergeAll(Sqlite.layerMemory, NodeCrypto.layer))),
 );
 

@@ -38,6 +38,14 @@ export const ensureMessagingSchema = Effect.fn("ensureMessagingSchema")(function
     chat_id TEXT NOT NULL,
     thread_id TEXT NOT NULL
   )`;
+  // Chats that already got an outbox message, so a retry after a partial failure skips them.
+  yield* sql`CREATE TABLE IF NOT EXISTS messaging_deliveries (
+    channel_id TEXT NOT NULL,
+    dedupe_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    delivered_at INTEGER NOT NULL,
+    PRIMARY KEY (channel_id, dedupe_id, chat_id)
+  )`;
   // Where each channel's long poll resumes after a restart.
   yield* sql`CREATE TABLE IF NOT EXISTS messaging_cursors (
     channel_id TEXT PRIMARY KEY,

@@ -40,6 +40,10 @@ import type { InboundEvent, MessagingAdapter, OutboundButton } from "./Messaging
 const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
 /** A claim whose answer never settled (the server died mid-dispatch) is open again after this. */
 const CLAIM_STALE_MS = 60_000;
+/** One chat's send, well inside the outbox's 30 s, so a hung chat cannot cost the rest theirs. */
+const CHAT_SEND_TIMEOUT = "10 seconds";
+/** A chat's delivery record outlives every retry of its message. */
+const DELIVERY_KEPT_MS = 24 * 60 * 60 * 1000;
 const BACKOFF_MAX_MS = 30_000;
 const FAILURES_BEFORE_WARNING = 3;
 /** Size cap on the text a message becomes, after the mention breaker lengthened it. */
@@ -105,7 +109,7 @@ export const threadsPort = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const random = yield* SecureRandom.SecureRandom;
   const sql = yield* SqlClient.SqlClient;
-  const unavailable = () => new MessagingError({ reason: "unavailable" });
+  const unavailable = (cause: unknown) => new MessagingError({ reason: "unavailable", cause });
   return {
     send: Effect.fn("Messaging.sendToThread")(
       function* (threadId: string, text: string, key: string | undefined) {
@@ -126,7 +130,7 @@ export const threadsPort = Effect.gen(function* () {
           creationSource: "server",
         });
       },
-      Effect.mapError((error) => (isMessagingError(error) ? error : unavailable())),
+      Effect.mapError((error) => (isMessagingError(error) ? error : unavailable(error))),
     ),
     respond: Effect.fn("Messaging.respond")(function* (
       threadId: string,
@@ -200,6 +204,8 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
   const secrets = yield* ServerSecretStore;
   const random = yield* SecureRandom.SecureRandom;
   const listeners = yield* FiberMap.make<string>();
+  /** Requests whose expiry decline failed, so a retry that keeps failing is reported once. */
+  const failedExpiries = new Set<string>();
 
   const audit = (
     event: string,
@@ -379,6 +385,11 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
       threads.respond(prompt.thread_id, prompt.request_id, decision),
     ).pipe(Effect.result);
     if (Result.isFailure(responded)) {
+      yield* Effect.logWarning("Messaging could not answer an approval", {
+        channelId: channel.id,
+        requestId: prompt.request_id,
+        cause: responded.failure,
+      });
       // The claim is released and the buttons stay, so another press can try again.
       return yield* adapter.acknowledge(
         event.actionId,
@@ -479,10 +490,28 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
           ? Effect.succeed("decline" as const)
           : threads.respond(request.thread_id, request.request_id, "decline"),
       ).pipe(Effect.result);
-      // Released: the next pass tries again, so silence still never approves.
-      if (Result.isFailure(declined)) continue;
+      if (Result.isFailure(declined)) {
+        // Released: the next pass tries again, so silence still never approves. Said once.
+        if (!failedExpiries.has(request.request_id)) {
+          failedExpiries.add(request.request_id);
+          yield* Effect.logWarning("Messaging could not decline an expired approval; retrying", {
+            channelId: channel.id,
+            requestId: request.request_id,
+            cause: declined.failure,
+          });
+          yield* audit("approval_expired", channel, {
+            requestId: request.request_id,
+            declined: false,
+          });
+        }
+        continue;
+      }
+      failedExpiries.delete(request.request_id);
       if (pending !== null) {
-        yield* audit("approval_expired", channel, { requestId: request.request_id });
+        yield* audit("approval_expired", channel, {
+          requestId: request.request_id,
+          declined: true,
+        });
       }
       const outcome =
         pending === null ? "Answered elsewhere." : "No answer in time, so it was denied.";
@@ -657,25 +686,38 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
       }>`SELECT chat_id, thread_id FROM messaging_chats WHERE channel_id = ${channel.id}
           ORDER BY chat_id`;
       if (chats.length === 0) return yield* Effect.fail("no chat yet; message the bot first");
+      const done = new Set(
+        (yield* sql<{ readonly chat_id: string }>`SELECT chat_id FROM messaging_deliveries
+            WHERE channel_id = ${channel.id} AND dedupe_id = ${message.dedupeId}`).map(
+          (row) => row.chat_id,
+        ),
+      );
       const failures: Array<string> = [];
-      let delivered = 0;
       for (const chat of chats) {
         const bound = chat.thread_id !== null && chat.thread_id === message.threadId;
         if (!bound && adapter.isThreadChat?.(chat.chat_id) === true) continue;
-        // One chat that blocked the bot must not cost the others their copy.
-        const sent = yield* sendToChat(channel, adapter, message, chat).pipe(Effect.result);
-        if (Result.isSuccess(sent)) delivered += 1;
-        else failures.push(redactSecrets(sent.failure.message));
+        if (done.has(chat.chat_id)) continue;
+        // One chat that blocked the bot or hangs must not cost the others their copy.
+        const sent = yield* sendToChat(channel, adapter, message, chat).pipe(
+          Effect.timeout(CHAT_SEND_TIMEOUT),
+          Effect.result,
+        );
+        if (Result.isFailure(sent)) {
+          failures.push(redactSecrets(sent.failure.message));
+          continue;
+        }
+        yield* sql`INSERT OR IGNORE INTO messaging_deliveries ${sql.insert({
+          channel_id: channel.id,
+          dedupe_id: message.dedupeId,
+          chat_id: chat.chat_id,
+          delivered_at: yield* Clock.currentTimeMillis,
+        })}`;
       }
-      // Retried only when nobody got it, so the chats that did are not sent it twice.
-      if (delivered === 0 && failures.length > 0) return yield* Effect.fail(failures[0]!);
-      if (failures.length > 0) {
-        yield* Effect.logWarning("Messaging could not reach some chats", {
-          channelId: channel.id,
-          failed: failures.length,
-          reason: failures[0],
-        });
-      }
+      // The outbox retries, and the retry skips the chats recorded above.
+      if (failures.length > 0) return yield* Effect.fail(failures[0]!);
+      const now = yield* Clock.currentTimeMillis;
+      yield* sql`DELETE FROM messaging_deliveries WHERE channel_id = ${channel.id}
+          AND (dedupe_id = ${message.dedupeId} OR delivered_at < ${now - DELIVERY_KEPT_MS})`;
     },
     (effect) =>
       effect.pipe(
@@ -694,6 +736,7 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
       yield* sql`DELETE FROM messaging_chats WHERE channel_id = ${channel.id}`;
       yield* sql`DELETE FROM messaging_approvals WHERE channel_id = ${channel.id}`;
       yield* sql`DELETE FROM messaging_cursors WHERE channel_id = ${channel.id}`;
+      yield* sql`DELETE FROM messaging_deliveries WHERE channel_id = ${channel.id}`;
       yield* sql`DELETE FROM messaging_bind_choices WHERE channel_id = ${channel.id}`;
     },
     Effect.catchCause((cause) =>
