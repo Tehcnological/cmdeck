@@ -18,7 +18,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { asAgentIn, threads } from "../memory/memory.testkit.ts";
 import { chunkText } from "./chunker.ts";
-import { readText, refusalFor } from "./files.ts";
+import { readText, refusalFor, resolveSourcePath } from "./files.ts";
 import { parseIgnore } from "./ignore.ts";
 import { Knowledge } from "./Knowledge.ts";
 import { layerKnowledgeTest, layerKnowledgeToolsTest } from "./knowledge.testkit.ts";
@@ -203,6 +203,47 @@ describe("knowledge indexer", () => {
       }).pipe(Effect.provide(layerKnowledgeTest({ root })));
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
+
+  for (const linkType of ["junction", "dir"] as const) {
+    it.effect.skipIf(linkType === "dir" && !symlinksSupported)(
+      `makes no notes folders below a checked folder that becomes a ${linkType} before mkdir`,
+      () =>
+        Effect.gen(function* () {
+          const { root, path, fs } = yield* makeLibrary({});
+          const env = { platform: yield* HostProcess.Platform, home: path.join(root, "home") };
+          const project = path.join(root, "project");
+          const notes = path.join(project, "notes");
+          const outside = path.join(root, "outside");
+          yield* fs.makeDirectory(notes, { recursive: true });
+          yield* fs.makeDirectory(outside);
+          const resolve = (notesPath: string) =>
+            Effect.promise(() =>
+              resolveSourcePath({ env, projectRoot: project, kind: "notes", path: notesPath }),
+            );
+          const mkdir = NodeFS.promises.mkdir;
+          {
+            using spy = vi
+              .spyOn(NodeFS.promises, "mkdir")
+              .mockImplementationOnce(async (dir, options) => {
+                await NodeFS.promises.rename(notes, `${notes}-moved`);
+                await NodeFS.promises.symlink(outside, notes, linkType);
+                return mkdir(dir, options);
+              });
+            expect((yield* resolve("notes/a/b"))._tag).toBe("Refused");
+            expect(spy).toHaveBeenCalled();
+          }
+          expect(yield* fs.exists(path.join(outside, "a", "b"))).toBe(false);
+          yield* Effect.promise(() => NodeFS.promises.unlink(notes));
+          yield* fs.rename(`${notes}-moved`, notes);
+          const caseless = ["win32", "darwin"].includes(env.platform);
+          const projectReal = yield* Effect.promise(() => NodeFS.promises.realpath(project));
+          expect(yield* resolve(caseless ? "NOTES/a/b" : "notes/a/b")).toEqual({
+            _tag: "Ok",
+            path: path.join(projectReal, "notes", "a", "b"),
+          });
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+    );
+  }
 
   it.effect("reads nothing outside the source when a folder becomes a link during the open", () =>
     Effect.gen(function* () {
