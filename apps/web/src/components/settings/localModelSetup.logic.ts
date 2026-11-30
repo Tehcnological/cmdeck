@@ -1,4 +1,5 @@
 import {
+  defaultInstanceIdForDriver,
   InferenceServerId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -50,19 +51,21 @@ export interface LocalModelAgentChoice {
   readonly unavailableReason?: string;
   /** Not set up on this machine yet, so whether it is installed shows once it is. */
   readonly unchecked: boolean;
+  /** Checked and not installed; still offered, since connecting leads to installing it. */
+  readonly missing: boolean;
   readonly experimental: boolean;
   readonly recommended: boolean;
 }
 
 /**
- * Every agent, in preference order. An agent with no instance yet has not been checked, so it is
- * offered rather than reported missing. The recommendation prefers an installed agent, then an
- * unchecked one, and Codex only when neither Pi nor OpenCode can be used.
+ * Every agent, in preference order. An agent with no instance yet has not been checked, and one
+ * that is not installed can be installed after connecting, so only a missing API rules one out.
+ * The recommendation prefers an installed agent, then an unchecked one, then one to install, and
+ * Codex only when neither Pi nor OpenCode is ready to use.
  */
 export function localModelAgentChoices(
   server: Pick<InferenceDiscoveredServer, "apiProtocols">,
   providers: ReadonlyArray<Pick<ServerProvider, "driver" | "installed" | "enabled">>,
-  machineLabel: string,
 ): ReadonlyArray<LocalModelAgentChoice> {
   const offered = LOCAL_MODEL_AGENTS.filter(
     (agent) =>
@@ -77,16 +80,15 @@ export function localModelAgentChoices(
     const installed = checked.some((provider) => provider.installed);
     const unchecked = checked.length === 0;
     const unavailableReason =
-      !installed && !unchecked
-        ? `${agent.label} is not installed on ${machineLabel}.`
-        : server.apiProtocols?.includes(agent.protocol) !== true
-          ? `The server did not confirm the ${PROTOCOL_LABELS[agent.protocol]} API ${agent.label} needs.`
-          : undefined;
+      server.apiProtocols?.includes(agent.protocol) !== true
+        ? `The server did not confirm the ${PROTOCOL_LABELS[agent.protocol]} API ${agent.label} needs.`
+        : undefined;
     return {
       driver: agent.driver,
       label: agent.label,
       ...(unavailableReason === undefined ? {} : { unavailableReason }),
       unchecked,
+      missing: !installed && !unchecked,
       experimental: agent.driver === "codex",
       installed,
     };
@@ -94,7 +96,8 @@ export function localModelAgentChoices(
   const usable = choices.filter((choice) => choice.unavailableReason === undefined);
   const recommended =
     usable.find((choice) => choice.installed && !choice.experimental) ??
-    usable.find((choice) => !choice.experimental) ??
+    usable.find((choice) => !choice.missing && !choice.experimental) ??
+    usable.find((choice) => !choice.missing) ??
     usable[0];
   return choices.map(({ installed: _installed, ...choice }) => ({
     ...choice,
@@ -143,13 +146,13 @@ export interface LocalModelSetupPlan {
 }
 
 /**
- * What connecting writes. A server already registered at the address, and an instance of the
- * agent already linked to it, are reused rather than duplicated, so running it twice changes
- * nothing.
+ * What connecting writes; running it twice changes nothing. A new server is named for its engine
+ * so the agent's entry does not read like an environment, and an unconfigured default instance is
+ * linked rather than adding a second one.
  */
 export function planLocalModelSetup(input: {
   readonly settings: Pick<ServerSettings, "inferenceServers" | "providerInstances">;
-  readonly server: Pick<InferenceDiscoveredServer, "baseUrl" | "registeredServerId">;
+  readonly server: Pick<InferenceDiscoveredServer, "baseUrl" | "registeredServerId" | "engine">;
   readonly driver: ProviderDriverKind;
   readonly agentLabel: string;
   readonly machineLabel: string;
@@ -164,7 +167,7 @@ export function planLocalModelSetup(input: {
   const registered =
     registeredId === undefined ? undefined : settings.inferenceServers[registeredId];
   const { host, port } = urlParts(server.baseUrl);
-  const name = LOOPBACK.has(host.toLowerCase()) ? input.machineLabel : host;
+  const name = server.engine ?? (LOOPBACK.has(host.toLowerCase()) ? input.machineLabel : host);
 
   let serverId: InferenceServerId;
   let serverConfig: InferenceServerConfig | null;
@@ -205,6 +208,20 @@ export function planLocalModelSetup(input: {
         instance.enabled === false
           ? { operation: "upsert", instanceId, instance: { ...instance, enabled: true } }
           : null,
+    };
+  }
+  const defaultId = defaultInstanceIdForDriver(input.driver);
+  if (!Object.hasOwn(settings.providerInstances, defaultId)) {
+    return {
+      serverId,
+      serverName,
+      serverConfig,
+      instanceId: defaultId,
+      instanceMutation: {
+        operation: "upsert",
+        instanceId: defaultId,
+        instance: { driver: input.driver, inferenceServerId: serverId, enabled: true },
+      },
     };
   }
   const instanceId = firstFreeId(

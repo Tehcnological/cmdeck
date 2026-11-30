@@ -15,20 +15,24 @@ const rtx = InferenceServerId.make("rtx");
 
 describe("localModelAgentChoices", () => {
   it("recommends an installed Pi or OpenCode, offers unchecked ones, and says why others cannot", () => {
-    const choices = localModelAgentChoices(
-      { apiProtocols: ["chat-completions"] },
-      [
-        { driver: pi, installed: true, enabled: true },
-        { driver: codex, installed: true, enabled: true },
-      ],
-      "rtx",
-    );
+    const choices = localModelAgentChoices({ apiProtocols: ["chat-completions"] }, [
+      { driver: pi, installed: true, enabled: true },
+      { driver: codex, installed: true, enabled: true },
+    ]);
     expect(choices).toEqual([
-      { driver: pi, label: "Pi", unchecked: false, experimental: false, recommended: true },
+      {
+        driver: pi,
+        label: "Pi",
+        unchecked: false,
+        missing: false,
+        experimental: false,
+        recommended: true,
+      },
       {
         driver: ProviderDriverKind.make("opencode"),
         label: "OpenCode",
         unchecked: true,
+        missing: false,
         experimental: false,
         recommended: false,
       },
@@ -37,21 +41,24 @@ describe("localModelAgentChoices", () => {
         label: "Codex",
         unavailableReason: "The server did not confirm the OpenAI Responses API Codex needs.",
         unchecked: false,
+        missing: false,
         experimental: true,
         recommended: false,
       },
     ]);
   });
 
-  it("prefers an unchecked Pi over an installed Codex, and reports a missing install", () => {
+  it("prefers an unchecked Pi over an installed Codex, and keeps a missing one to install", () => {
     const both = { apiProtocols: ["chat-completions", "responses"] } as const;
     const recommended = (providers: Parameters<typeof localModelAgentChoices>[1]) =>
-      localModelAgentChoices(both, providers, "rtx").find((choice) => choice.recommended)?.label;
+      localModelAgentChoices(both, providers).find((choice) => choice.recommended)?.label;
     expect(recommended([{ driver: codex, installed: true, enabled: true }])).toBe("Pi");
-    expect(
-      localModelAgentChoices(both, [{ driver: pi, installed: false, enabled: true }], "rtx")[0]
-        ?.unavailableReason,
-    ).toBe("Pi is not installed on rtx.");
+    // regression: cmdeck#243 a Pi reported not installed was greyed out, leaving no way to install it
+    const [missingPi] = localModelAgentChoices(both, [
+      { driver: pi, installed: false, enabled: true },
+    ]);
+    expect(missingPi).toMatchObject({ label: "Pi", missing: true });
+    expect(missingPi?.unavailableReason).toBeUndefined();
     // A turned-off Pi has not been checked, so it is offered again rather than called missing.
     expect(recommended([{ driver: pi, installed: false, enabled: false }])).toBe("Pi");
     expect(
@@ -66,7 +73,7 @@ describe("localModelAgentChoices", () => {
   it("offers OMP only once the user has set it up, after Pi and OpenCode", () => {
     const omp = ProviderDriverKind.make("omp");
     const labels = (providers: Parameters<typeof localModelAgentChoices>[1]) =>
-      localModelAgentChoices({ apiProtocols: ["chat-completions"] }, providers, "rtx").map(
+      localModelAgentChoices({ apiProtocols: ["chat-completions"] }, providers).map(
         (choice) => choice.label,
       );
     expect(labels([])).toEqual(["Pi", "OpenCode", "Codex"]);
@@ -82,14 +89,37 @@ describe("localModelAgentChoices", () => {
 describe("planLocalModelSetup", () => {
   const moved = { baseUrl: "http://localhost:8030/v1" };
 
-  it("adds a server and a linked agent, beside a stale server of the same name", () => {
+  // regression: cmdeck#243 the server was named for the machine and Pi gained a second instance
+  it("names a new server for its engine and links an unconfigured default instance", () => {
+    const configuredCodex = { [ProviderInstanceId.make("codex")]: { driver: codex } };
+    const plan = planLocalModelSetup({
+      settings: { inferenceServers: {}, providerInstances: configuredCodex },
+      server: { baseUrl: "http://localhost:1234/v1", engine: "LM Studio" },
+      driver: pi,
+      agentLabel: "Pi",
+      machineLabel: "CMD2",
+    });
+    expect(plan).toMatchObject({
+      serverId: "lm-studio",
+      serverName: "LM Studio",
+      instanceId: "pi",
+      instanceMutation: {
+        operation: "upsert",
+        instanceId: "pi",
+        instance: { driver: pi, inferenceServerId: "lm-studio", enabled: true },
+      },
+    });
+  });
+
+  it("adds a server and a linked agent beside a configured default, and a stale server", () => {
     expect(
       planLocalModelSetup({
         settings: {
           inferenceServers: {
             [rtx]: { baseUrl: "http://localhost:8888/v1", apiKey: "", enabled: true },
           },
-          providerInstances: {},
+          // The user's own Pi is kept as it is.
+          providerInstances: { [ProviderInstanceId.make("pi")]: { driver: pi } },
         },
         server: moved,
         driver: pi,

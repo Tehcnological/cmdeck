@@ -54,10 +54,19 @@ const NATIVE_INSTALL_COMMANDS = {
     windows: "irm https://chatgpt.com/codex/install.ps1 | iex",
     posix: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
   },
+  // Pi has no native installer; this is the command its own status check names.
+  pi: {
+    windows: "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
+    posix: "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
+  },
 } as const;
 
+export type InstallableAgentDriver = keyof typeof NATIVE_INSTALL_COMMANDS;
+export const isInstallableAgentDriver = (driver: string): driver is InstallableAgentDriver =>
+  Object.hasOwn(NATIVE_INSTALL_COMMANDS, driver);
+
 export function resolveOnboardingProviderInstallCommand(
-  driver: keyof typeof NATIVE_INSTALL_COMMANDS,
+  driver: InstallableAgentDriver,
   platform: ExecutionEnvironmentPlatformOs,
 ): string {
   const commands = NATIVE_INSTALL_COMMANDS[driver];

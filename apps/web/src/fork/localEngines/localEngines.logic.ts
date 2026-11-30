@@ -136,3 +136,19 @@ export function formatBytes(bytes: number | undefined): string | null {
   }
   return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
+
+/**
+ * Whether "Use a local model" offers to start LM Studio: its `lms` CLI is here and its port does
+ * not answer. Other engines are left out: Ollama runs as its own app or service, and llama.cpp
+ * and MLX need a model chosen first.
+ */
+export function offerLmStudioStart(engines: ReadonlyArray<LocalEngineStatus> | undefined): boolean {
+  const lmStudio = engines?.find((engine) => engine.kind === "lm-studio");
+  return (
+    lmStudio !== undefined &&
+    lmStudio.supported &&
+    lmStudio.installed &&
+    !lmStudio.running &&
+    lmStudio.portIssue === undefined
+  );
+}

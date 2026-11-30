@@ -24,7 +24,12 @@ SGLang, and on Linux and macOS every port the machine listens on) and on hosts y
 registered. Pick a model and an agent, and it registers the server, links the agent to it, and
 makes that model the default for new threads. Running it again reuses what it set up before.
 
-To start an engine that is installed but not running, or to pull a model into it, use
+When LM Studio is installed but its server is off, the dialog offers **Start LM Studio server**,
+which runs `lms server start` and searches again. If the agent you pick is not installed,
+**Install** opens a terminal with its install command (Pi and Codex) for you to review and run;
+then choose **Try again**.
+
+To start another engine that is installed but not running, or to pull a model into it, use
 [Local engines](./local-engines.md).
 
 The search never sends a saved API key. A server that wants a key shows as **Needs an API key**;

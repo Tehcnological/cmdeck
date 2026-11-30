@@ -69,7 +69,16 @@ export function groupWelcomeAgents(
     (a, b) => FOUND_ORDER[a.state] - FOUND_ORDER[b.state] || byName(a.provider, b.provider),
   );
   available.sort(byName);
-  return { checking, readyCount, found: found.map((entry) => entry.provider), available };
+  // Installing is per CLI, so instances of one agent that wait on it (a local-model link adds one)
+  // share a row, the first by name: the default instance's plain name sorts before a linked one's.
+  const awaitingInstall = new Set<string>();
+  const rows = available.filter((provider) => {
+    if (welcomeAgentState(provider, settings) !== "install") return true;
+    if (awaitingInstall.has(provider.driver)) return false;
+    awaitingInstall.add(provider.driver);
+    return true;
+  });
+  return { checking, readyCount, found: found.map((entry) => entry.provider), available: rows };
 }
 
 /** Older settings can also keep `enabled: false` inside `config`, which still turns the agent off. */
