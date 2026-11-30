@@ -1,0 +1,6 @@
+# #158/#308: the server keeps its Tailscale Serve route with a fork-owned claim (packages/tailscale/src/keepServe.ts).
+apps/server/src/server.ts:import \{ keepTailscaleServe \} from "@t3tools/tailscale"
+apps/server/src/server.ts:yield\* keepTailscaleServe\(
+packages/tailscale/src/index.ts:export \* from "\./keepServe\.ts"
+packages/tailscale/src/tailscale.ts:export const TAILSCALE_SERVE_RETRY
+packages/tailscale/src/keepServe.ts:export const keepTailscaleServe

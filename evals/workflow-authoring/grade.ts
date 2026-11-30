@@ -112,6 +112,10 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
     interrupt: Effect.fn("gradeWorkflow.agents.interrupt")(function* () {
       return yield* Effect.succeed("ended" as const);
     }),
+    // Any project a task names is registered, at the folder it names.
+    project: Effect.fn("gradeWorkflow.agents.project")(function* (project) {
+      return yield* Effect.succeed({ id: "project", folder: project });
+    }),
   });
   const engine = (loaded: ReadonlyArray<WorkflowDefinition>) =>
     WorkflowEngine.layer(loaded).pipe(

@@ -1380,6 +1380,7 @@ export function reviewThreadConversation(
       path: thread.path,
       reviewState: null,
       reactions: comment.reactions ?? [],
+      ...(comment.reviewUrl != null && { reviewUrl: comment.reviewUrl }),
     })),
   );
 }

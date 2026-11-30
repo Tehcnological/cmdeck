@@ -115,5 +115,9 @@ export class WorkflowAgents extends Context.Service<
       /** The step's own turn. With it, a turn of someone else's on the same thread is left alone. */
       readonly turnId?: string | undefined;
     }) => Effect.Effect<"stopped" | "ended", WorkflowAgentError>;
+    /** The project a new thread would start in, named by its id or folder. Fails when none is registered. */
+    readonly project: (
+      project: string,
+    ) => Effect.Effect<{ readonly id: string; readonly folder: string }, WorkflowAgentError>;
   }
 >()("t3/workflows/WorkflowAgents") {}
