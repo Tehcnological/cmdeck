@@ -653,6 +653,15 @@ function OpenCommandPaletteDialog(props: {
       await handleNewThread(projectRef);
     }
   };
+  const openAddedProject = async (
+    projectRef: ScopedProjectRef,
+    projectOpen: ReturnType<typeof captureProjectOpen>,
+  ): Promise<void> => {
+    // A moved draft is keyed from the project record, so wait for it to reach this client.
+    const project =
+      addProjectDraftId === null ? null : await waitForProject(projectRef, 3_000).catch(() => null);
+    await openSyncedProject(projectRef, project, projectOpen);
+  };
   const createNewProject = useNewProject();
   const cloneLookupGeneration = useRef(0);
   const [isRemoteProjectLookingUp, setIsRemoteProjectLookingUp] = useState(false);
@@ -2114,7 +2123,12 @@ function OpenCommandPaletteDialog(props: {
     input: AddProjectAtPathInput,
     closeProjectView = captureProjectViewClose(),
   ) => {
-    if (await addProjectAtPath(input)) closeProjectView();
+    using projectOpen = captureProjectOpen();
+    const added = await addProjectAtPath(input, {
+      existing: (project) => moveDraftToAddedProject(project, router.latestLocation.pathname),
+      created: (projectRef) => openAddedProject(projectRef, projectOpen),
+    });
+    if (added) closeProjectView();
   };
 
   const handleAddProject = async (rawCwd: string, closeProjectView?: () => void) => {

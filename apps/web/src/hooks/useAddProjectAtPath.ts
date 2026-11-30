@@ -12,8 +12,13 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { getLatestThreadForProject } from "@t3tools/client-runtime/state/thread-sort";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type ScopedProjectRef,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg } from "gt-react";
 
@@ -36,6 +41,13 @@ export interface AddProjectAtPathInput {
   readonly rawCwd: string;
   readonly platform: string;
   readonly currentProjectCwd: string | null;
+}
+
+/** How a caller opens the project instead of the default thread navigation. */
+export interface AddProjectOpeners {
+  /** Opens a project that already has the folder; false falls back to the default. */
+  readonly existing: (project: EnvironmentProject) => Promise<boolean>;
+  readonly created: (projectRef: ScopedProjectRef) => Promise<void>;
 }
 
 export type AddProjectPathResolution =
@@ -84,7 +96,7 @@ export function useAddProjectAtPath() {
     label: "project unarchive",
   });
 
-  return async (input: AddProjectAtPathInput): Promise<boolean> => {
+  return async (input: AddProjectAtPathInput, openers?: AddProjectOpeners): Promise<boolean> => {
     const environment = environments.find(
       (candidate) => candidate.environmentId === input.environmentId,
     );
@@ -116,6 +128,7 @@ export function useAddProjectAtPath() {
           input: { projectId: existing.id, archived: false },
         }).then((result) => reportProjectFailure(m(msg("Failed to unarchive project")), result));
       }
+      if (openers && (await openers.existing(existing))) return true;
       const latestThread = getLatestThreadForProject(
         threads.filter((thread) => thread.environmentId === existing.environmentId),
         existing.id,
@@ -168,9 +181,10 @@ export function useAddProjectAtPath() {
       return false;
     }
 
-    const navigationResult = await settlePromise(() =>
-      handleNewThread(scopeProjectRef(input.environmentId, projectId)),
-    );
+    const projectRef = scopeProjectRef(input.environmentId, projectId);
+    const navigationResult = await settlePromise(async () => {
+      await (openers ? openers.created(projectRef) : handleNewThread(projectRef));
+    });
     if (navigationResult._tag === "Failure") {
       toastError(
         "Failed to add project",

@@ -3,15 +3,18 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
 import WorkflowsMigration from "../../apps/server/src/persistence/Migrations/110_Workflows.ts";
+import WorkflowSkippedRunsMigration from "../../apps/server/src/persistence/Migrations/113_WorkflowSkippedRuns.ts";
 import WorkflowRunTagsMigration from "../../apps/server/src/persistence/Migrations/115_WorkflowRunTags.ts";
 import WorkflowMailSenderMigration from "../../apps/server/src/persistence/Migrations/117_WorkflowMailSender.ts";
 import WorkflowPoolsMigration from "../../apps/server/src/persistence/Migrations/118_WorkflowPools.ts";
@@ -80,6 +83,7 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
   const database = NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") });
   yield* Effect.provide(
     WorkflowsMigration.pipe(
+      Effect.andThen(WorkflowSkippedRunsMigration),
       Effect.andThen(WorkflowRunTagsMigration),
       Effect.andThen(WorkflowMailSenderMigration),
       Effect.andThen(WorkflowPoolsMigration),
@@ -172,5 +176,20 @@ const problemsWith = Effect.fn("gradeWorkflow.problemsWith")(function* (file: st
 });
 
 /** The problems with the workflow file at `file` as an answer to `entry`. None is a pass. */
-export const grade = (file: string, entry: Case): Promise<ReadonlyArray<string>> =>
-  Effect.runPromise(Effect.provide(problemsWith(file, entry), NodeServices.layer));
+export const grade = async (file: string, entry: Case): Promise<ReadonlyArray<string>> => {
+  // The engine only logs a failed sweep, so a schema set up wrong here would otherwise pass.
+  const sweepFailures: Array<string> = [];
+  const logger = Logger.make(({ message, cause }) => {
+    const [text] = Array.isArray(message) ? message : [message];
+    if (text === "Workflow sweep failed")
+      sweepFailures.push(`A workflow sweep failed: ${Cause.pretty(cause)}`);
+  });
+  const problems = await Effect.runPromise(
+    problemsWith(file, entry).pipe(
+      Effect.provide(
+        Layer.mergeAll(NodeServices.layer, Logger.layer([logger], { mergeWithExisting: true })),
+      ),
+    ),
+  );
+  return [...problems, ...new Set(sweepFailures)];
+};
