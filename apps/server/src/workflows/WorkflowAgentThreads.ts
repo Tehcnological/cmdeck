@@ -293,8 +293,22 @@ const make = Effect.gen(function* () {
         yield* noteLinked(threadId, turn.startedAt);
         if (run.status !== "completed") {
           // Interrupted or cancelled is someone stopping it; the rest is the turn dying.
-          const ending = run.status === "failed" ? ("failed" as const) : ("stopped" as const);
-          return { ending, detail: run.status, reply: "" };
+          if (run.status !== "failed")
+            return { ending: "stopped" as const, detail: run.status, reply: "" };
+          // The provider's own error, such as a context overflow, is why the step failed.
+          const why = yield* threads
+            .getThreadRecords(threadId, ["messages", "turnItems", "providerTurns"])
+            .pipe(
+              Effect.map((records) =>
+                subagentResultForRun(records, run).text.trim().slice(0, 2000),
+              ),
+              Effect.orElseSucceed(() => ""),
+            );
+          return {
+            ending: "failed" as const,
+            detail: why === "" ? run.status : `${run.status}: ${why}`,
+            reply: "",
+          };
         }
         const records = yield* threads
           .getThreadRecords(threadId, ["messages", "turnItems", "providerTurns"])
@@ -306,6 +320,16 @@ const make = Effect.gen(function* () {
           ...(run.output === undefined ? {} : { output: run.output.value }),
         };
       }
+    }),
+    project: Effect.fn("WorkflowAgentThreads.project")(function* (project) {
+      const projectId = yield* projectIdOf(project);
+      const found = yield* projects
+        .getById(projectId)
+        .pipe(Effect.mapError(failed("Could not read the project")));
+      if (Option.isNone(found)) {
+        return yield* new WorkflowAgentError({ reason: `Project ${projectId} was not found.` });
+      }
+      return { id: found.value.id, folder: found.value.workspaceRoot };
     }),
     interrupt: Effect.fn("WorkflowAgentThreads.interrupt")(function* (target) {
       const environment = elsewhere(target.environment);
@@ -342,6 +366,7 @@ const make = Effect.gen(function* () {
     interrupt: Effect.fnUntraced(function* (target) {
       return yield* withoutRoutineSpans(agents.interrupt(target));
     }),
+    project: agents.project,
   });
 });
 

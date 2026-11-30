@@ -28,6 +28,22 @@ const presetCheck = (name, command, cwd) =>
     ),
   );
 `,
+  folder: String.raw`
+/** The registered project's folder, by its id or folder; stops the run, saying why, when there is none. */
+const presetFolder = (project) =>
+  Effect.gen(function* () {
+    const where = yield* T3.step(
+      "project",
+      { returns: Schema.Struct({ folder: Schema.String, error: Schema.String }) },
+      T3.project(project).pipe(
+        Effect.map((found) => ({ folder: found.folder, error: "" })),
+        Effect.catch((error) => Effect.succeed({ folder: "", error: String(error?.reason ?? error) })),
+      ),
+    );
+    if (where.error !== "") return yield* T3.stop(where.error);
+    return where.folder;
+  });
+`,
   approvedPlan: String.raw`
 /**
  * Plans until a person approves. plan(n, revision) makes plan n, where revision is
