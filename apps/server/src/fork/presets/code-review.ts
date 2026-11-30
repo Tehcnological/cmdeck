@@ -210,6 +210,7 @@ const UNTRUSTED =
 const REVIEW_RULES = [
   "You are a senior code reviewer reviewing one pull request in a single, thorough pass. You did NOT write this code.",
   "Read what you need, but change no file, commit nothing and post nothing: a person decides what is posted.",
+  "Run no shell commands: no tests, builds, installs or scripts, not even git. This review runs unattended, so a command that waits for approval stalls it until someone notices. The diff below and your file reading and search tools are enough; judge tests by reading them.",
   "",
   "Core rule, the chain of consequences: every finding states cause -> mechanism -> user- or system-visible consequence. If you cannot complete the chain to a real harm, drop the finding.",
   "",
@@ -393,7 +394,7 @@ const BODY = String.raw`
 import { execFile } from "node:child_process";
 
 const {
-  workflow, step, agent, ask, title, tags, subject, skip, within, every, store, start, pullRequests,
+  workflow, step, agent, ask, title, tags, subject, skip, stop, within, every, store, start, pullRequests,
 } = T3;
 
 const Model = Schema.Struct({ instanceId: Schema.String, model: Schema.String });
@@ -493,7 +494,8 @@ const DIFF = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff
 
 /** A chunk's path, from its header when it has no ---/+++ lines (a binary or mode-only change). */
 const chunkPath = (chunk) => {
-  const named = /^\+\+\+ b\/(.*)$/m.exec(chunk)?.[1] ?? /^--- a\/(.*)$/m.exec(chunk)?.[1];
+  // Git ends a ---/+++ path that has a space with a tab.
+  const named = /^\+\+\+ b\/(.*?)\t?$/m.exec(chunk)?.[1] ?? /^--- a\/(.*?)\t?$/m.exec(chunk)?.[1];
   if (named !== undefined) return named;
   // Without renames both sides name one path: "diff --git a/<path> b/<path>".
   const header = chunk.split("\n", 1)[0].slice("diff --git ".length);
@@ -644,16 +646,17 @@ const codeReview = workflow(
         const risk = yield* step("risk", { returns: Risk }, Effect.sync(() => riskOf(change.files)));
         // Only over the record this run started from: a pause frees the pool, so a later review
         // of a newer head can record first, and a resumed run must not put its older head back.
+        // Gives what the store then holds; a head other than this one means a newer one won.
         const record = step(
-          "record",
-          { returns: Schema.String },
-          Effect.as(
+          "recorded",
+          { returns: Schema.NullOr(Reviewed) },
+          Effect.map(
             store.entry(reviewedKey(pr.url), Reviewed).update((current) => {
               const held = Option.getOrNull(current);
               const unchanged = held === null ? last === null : last !== null && held.sha === last.sha && held.at === last.at;
               return unchanged ? { sha: pr.headSha, at: new Date().toISOString() } : (held ?? undefined);
             }),
-            pr.headSha,
+            Option.getOrNull,
           ),
         );
         if (change.files.length === 0) {
@@ -674,12 +677,28 @@ const codeReview = workflow(
           brief: reviewBrief(pr, change, risk),
           returns: Review,
         });
-        yield* record;
-        return { pr, change, risk, review: review.value, reviewer: reviewer ?? null };
+        const recorded = yield* record;
+        if (recorded?.sha !== pr.headSha) {
+          return yield* stop("A newer head was reviewed meanwhile, so this review of " + short(pr.headSha) + " is not posted.");
+        }
+        return { pr, last, recorded, change, risk, review: review.value, reviewer: reviewer ?? null };
       }),
     );
 
     const { pr, change, risk, review } = reviewed;
+    // Not posted, so not reviewed: the next run reviews this head again, from where this one began.
+    const unrecord = step(
+      "unrecorded",
+      { returns: Schema.Boolean },
+      Effect.as(
+        store.entry(reviewedKey(pr.url), Reviewed).update((current) => {
+          const held = Option.getOrNull(current);
+          const ours = held !== null && held.sha === reviewed.recorded.sha && held.at === reviewed.recorded.at;
+          return ours ? (reviewed.last ?? undefined) : (held ?? undefined);
+        }),
+        true,
+      ),
+    );
     const result = {
       url: pr.url,
       headSha: pr.headSha,
@@ -720,7 +739,10 @@ const codeReview = workflow(
         // Clients render only data.body, so what would be posted must be in it.
         data: { body, findings: fresh },
       });
-      if (Option.isNone(answer) || answer.value.choice !== "post") return { ...result, posted: false, repeated };
+      if (Option.isNone(answer) || answer.value.choice !== "post") {
+        yield* unrecord;
+        return { ...result, posted: false, repeated };
+      }
     }
     yield* step("post", { returns: Schema.Boolean }, Effect.as(pullRequests.comment(address, body), true));
     return { ...result, posted: true, repeated };
@@ -753,7 +775,8 @@ workflow(
           const mark = Option.getOrUndefined(yield* marks.get);
           // Pull requests opened before the project's entry was written are left alone until one
           // is reviewed. The entry's own time, so ones opened while waiting for this sweep count.
-          const since = mark?.since ?? updatedAt;
+          // A missing or unreadable time compares false, which would review every open one.
+          const since = [mark?.since, updatedAt].find((at) => !Number.isNaN(Date.parse(at ?? ""))) ?? new Date().toISOString();
           // Every open one, across the host's pages: a head pushed while many others moved still counts.
           const listed = yield* Effect.result(pullRequests.list({ project, state: "open", limit: 1000 }));
           if (listed._tag === "Failure") {

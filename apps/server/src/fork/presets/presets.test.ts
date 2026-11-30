@@ -6,6 +6,7 @@ import * as NodeURL from "node:url";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -13,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -22,7 +24,11 @@ import WorkflowRunTagsMigration from "../../persistence/Migrations/115_WorkflowR
 import WorkflowMailSenderMigration from "../../persistence/Migrations/117_WorkflowMailSender.ts";
 import WorkflowPoolsMigration from "../../persistence/Migrations/118_WorkflowPools.ts";
 import WorkflowRunSubjectMigration from "../../persistence/Migrations/119_WorkflowRunSubject.ts";
-import { type AgentResult, WorkflowAgents } from "../../workflows/WorkflowAgents.ts";
+import {
+  type AgentResult,
+  WorkflowAgentError,
+  WorkflowAgents,
+} from "../../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge } from "../../workflows/WorkflowForge.ts";
 import * as WorkflowEngine from "../../workflows/WorkflowEngine.ts";
 import { loadDefinitions } from "../../workflows/WorkflowRuntime.ts";
@@ -81,6 +87,11 @@ const presetServer = Effect.fnUntraced(function* (
         ...result,
       })),
     interrupt: () => Effect.succeed("ended" as const),
+    // A folder is its own project; anything under an unregistered folder is not one.
+    project: (project) =>
+      project.includes("unregistered")
+        ? Effect.fail(new WorkflowAgentError({ reason: `No project is registered at ${project}.` }))
+        : Effect.succeed({ id: "project", folder: project === "project-id" ? directory : project }),
   });
   const boot = <A, E>(use: (workflows: Workflows.Workflows["Service"]) => Effect.Effect<A, E>) =>
     loadDefinitions(file, ++loads).pipe(
@@ -914,30 +925,41 @@ it.effect(
       assert.include(firstTurn?.prompt, "(lockfile diff left out)");
       assert.include(firstTurn?.prompt, "ci_logs");
       assertDefused(firstTurn?.prompt, ["body"]);
+      // Unattended: a command waiting for approval would stall the review.
+      assert.include(firstTurn?.prompt, "Run no shell commands");
+
+      const reviewAndPost = (key: string) =>
+        boot((workflows) =>
+          Effect.gen(function* () {
+            const { runId } = yield* workflows.start("code-review", input, { idempotencyKey: key });
+            yield* workflows.waitFor(runId, askedAt("approve"));
+            yield* workflows.answer(runId, "approve", { choice: "post" });
+            return yield* workflows.waitFor(runId, finished);
+          }),
+        );
+      // A discarded review was never posted, so the same head is reviewed again when asked.
+      const redone = yield* reviewAndPost("redo");
+      assert.equal(redone.status, "completed");
+      assert.equal(posted.length, 1);
+      assert.include(posted[0], `<!-- cmdeck-code-review ${first} -->`);
+      assert.include(turns[1]?.prompt, "Review the whole change");
 
       // A new commit: only it is reviewed, and a person approves posting the review.
       yield* write(host, "src/util.ts", "export const twice = (n) => n * 2;\n");
       git(host, "add", ".");
       git(host, "commit", "-q", "-m", "util");
       headSha = git(host, "rev-parse", "HEAD");
-      const approved = yield* boot((workflows) =>
-        Effect.gen(function* () {
-          const { runId } = yield* workflows.start("code-review", input, { idempotencyKey: "2" });
-          yield* workflows.waitFor(runId, askedAt("approve"));
-          yield* workflows.answer(runId, "approve", { choice: "post" });
-          return yield* workflows.waitFor(runId, finished);
-        }),
-      );
+      const approved = yield* reviewAndPost("2");
       assert.equal(approved.status, "completed");
-      assert.equal(posted.length, 1);
-      assert.include(posted[0], `<!-- cmdeck-code-review ${headSha} -->`);
-      assert.include(posted[0], `the commits after ${first.slice(0, 7)}`);
-      const secondTurn = turns[1];
-      assert.include(secondTurn?.prompt, "Review ONLY what the new commits");
-      assert.include(secondTurn?.prompt, "export const twice");
-      assert.notInclude(secondTurn?.prompt, "export const login");
+      assert.equal(posted.length, 2);
+      assert.include(posted[1], `<!-- cmdeck-code-review ${headSha} -->`);
+      assert.include(posted[1], `the commits after ${first.slice(0, 7)}`);
+      const thirdTurn = turns[2];
+      assert.include(thirdTurn?.prompt, "Review ONLY what the new commits");
+      assert.include(thirdTurn?.prompt, "export const twice");
+      assert.notInclude(thirdTurn?.prompt, "export const login");
 
-      // The same head again is not reviewed twice.
+      // The same head again is not reviewed twice once posted.
       const again = yield* boot((workflows) =>
         Effect.gen(function* () {
           const { runId } = yield* workflows.start("code-review", input, { idempotencyKey: "3" });
@@ -945,7 +967,7 @@ it.effect(
         }),
       );
       assert.equal(again.status, "skipped");
-      assert.equal(turns.length, 2);
+      assert.equal(turns.length, 3);
 
       // With auto-post on, the review is posted unasked.
       yield* write(host, "src/util.ts", "export const twice = (n) => n + n;\n");
@@ -963,8 +985,8 @@ it.effect(
         }),
       );
       assert.equal(auto.status, "completed");
-      assert.equal(posted.length, 2);
-      assert.include(posted[1], `<!-- cmdeck-code-review ${headSha} -->`);
+      assert.equal(posted.length, 3);
+      assert.include(posted[2], `<!-- cmdeck-code-review ${headSha} -->`);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -1262,11 +1284,17 @@ const reviewRepository = Effect.fnUntraced(function* (prefix: string) {
   return { git, host, checkout, write, commit };
 });
 
-const openPullRequest = (url: string, checkout: string, headSha: () => string) =>
+const openPullRequest = (
+  url: string,
+  checkout: string,
+  headSha: () => string,
+  posted: Array<string> = [],
+) =>
   WorkflowForge.of({
     ...unavailable,
     pullRequests: {
       ...unavailable.pullRequests,
+      comment: (_pullRequest, body) => Effect.sync(() => void posted.push(body)),
       read: () =>
         Effect.sync(
           () =>
@@ -1334,6 +1362,105 @@ it.effect("the code review shows binary and mode-only changes, whatever diff.nop
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("the code review reads paths with spaces, which git ends with a tab", () =>
+  Effect.gen(function* () {
+    const { git, host, checkout, write, commit } = yield* reviewRepository("t3-code-review-space-");
+    write("src/my file.ts", "export const a = (x) => {\n  if (!x) x = 0;\n  return x;\n};\n");
+    write("my app/package-lock.json", '{ "lockfileVersion": 3 }\n');
+    commit("start");
+    git(host, "checkout", "-q", "-b", "feature");
+    write("src/my file.ts", "export const a = (x) => {\n  return x;\n};\n");
+    write("my app/package-lock.json", '{ "lockfileVersion": 3, "packages": { "left-pad": {} } }\n');
+    const headSha = commit("change");
+    git(host, "clone", "-q", host, checkout);
+
+    const url = "https://github.com/acme/app/pull/7";
+    const { turns, boot } = yield* presetServer(
+      CODE_REVIEW,
+      () => Effect.succeed({ output: { summary: "Fine.", findings: [] } }),
+      openPullRequest(url, checkout, () => headSha),
+    );
+    const run = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "code-review",
+          { project: checkout, url },
+          { idempotencyKey: "1" },
+        );
+        return yield* workflows.waitFor(runId, (done) => ended(done) || done.status === "skipped");
+      }),
+    );
+    assert.equal(run.status, "completed");
+    const prompt = turns[0]?.prompt ?? "";
+    assert.include(prompt, "1 removed guards");
+    assert.include(
+      prompt,
+      "diff --git a/my app/package-lock.json b/my app/package-lock.json\n(lockfile diff left out)",
+    );
+    assert.notInclude(prompt, "left-pad");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "the code review sweep leaves old pull requests alone when a project's time is unreadable",
+  () =>
+    Effect.gen(function* () {
+      const row = {
+        projectId: "project-1",
+        host: "github.com",
+        repository: "acme/app",
+        number: 1,
+        title: "PR 1",
+        url: "https://github.com/acme/app/pull/1",
+        isDraft: false,
+        createdAt: "2020-01-01T00:00:00Z",
+        updatedAt: "2020-01-01T00:00:00Z",
+      };
+      const reads: Array<unknown> = [];
+      const forge = WorkflowForge.of({
+        ...unavailable,
+        pullRequests: {
+          ...unavailable.pullRequests,
+          list: () => Effect.succeed([row] as never),
+          read: (pullRequest) =>
+            Effect.sync(() => {
+              reads.push(pullRequest);
+              return { number: 1, headSha: "sha1", state: "closed" } as never;
+            }),
+        },
+      });
+      const { directory, boot } = yield* presetServer(
+        CODE_REVIEW,
+        () => Effect.die("no review runs here"),
+        forge,
+      );
+      yield* boot((workflows) =>
+        workflows.storeSet("code-review/project/app", { project: "/home/user/app" }),
+      );
+      // As a row written before the store kept times reads.
+      yield* Effect.provide(
+        Effect.flatMap(
+          SqlClient.SqlClient,
+          (sql) =>
+            sql`UPDATE workflow_store SET updated_at = '' WHERE key = 'code-review/project/app'`,
+        ),
+        NodeSqliteClient.layer({ filename: `${directory}/state.sqlite` }),
+      );
+      const swept = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          const { runId } = yield* workflows.start(
+            "code-review-sweep",
+            { scheduledAt: "2026-01-01T00:00:00Z" },
+            { idempotencyKey: "1" },
+          );
+          return yield* workflows.waitFor(runId, (run) => ended(run) || run.status === "skipped");
+        }),
+      );
+      assert.equal(swept.status, "skipped");
+      assert.deepStrictEqual(reads, []);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect(
   "a resumed code review does not put back an older head than a later review recorded",
   () =>
@@ -1350,15 +1477,23 @@ it.effect(
 
       const url = "https://github.com/acme/app/pull/7";
       let failing = true;
+      const posted: Array<string> = [];
+      const finding = {
+        path: "src/a.ts",
+        line: 1,
+        severity: "should-fix",
+        title: "a is a magic number",
+        detail: "a is hard-coded -> callers cannot change it -> name it.",
+      };
       const { boot } = yield* presetServer(
         CODE_REVIEW,
         () =>
           Effect.succeed(
             failing
               ? { ending: "failed" as const, detail: "provider error" }
-              : { output: { summary: "Fine.", findings: [] } },
+              : { output: { summary: "Fine.", findings: [finding] } },
           ),
-        openPullRequest(url, checkout, () => headSha),
+        openPullRequest(url, checkout, () => headSha, posted),
       );
       const input = { project: checkout, url, autoPost: true };
       const stored = yield* boot((workflows) =>
@@ -1372,17 +1507,20 @@ it.effect(
           headSha = commit("second");
           const later = yield* workflows.start("code-review", input, { idempotencyKey: "2" });
           assert.equal((yield* workflows.waitFor(later.runId, ended)).status, "completed");
-          // The first one resumes with the head it read before the pause.
+          // The first one resumes with the head it read before the pause, and posts nothing for it.
           yield* workflows.resume(paused.runId);
           const resumed = yield* workflows.waitFor(paused.runId, (run) =>
             ["completed", "stopped"].includes(run.status),
           );
-          assert.equal(resumed.status, "completed");
+          assert.equal(resumed.status, "stopped");
+          assert.include(resumed.detail, "A newer head was reviewed meanwhile");
           return yield* workflows.stored(`code-review/reviewed/${url}`);
         }),
       );
       assert.notEqual(headSha, first);
       assert.equal((stored[0]?.value as { sha?: string } | undefined)?.sha, headSha);
+      assert.equal(posted.length, 1);
+      assert.include(posted[0], `<!-- cmdeck-code-review ${headSha} -->`);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -1394,6 +1532,8 @@ interface AutoImprovementLib {
   readonly changedPaths: (nameStatusZ: string) => ReadonlyArray<string>;
   readonly metricOf: (output: string, pattern?: string) => number | null;
   readonly noiseBand: (samples: ReadonlyArray<number>, floor: number) => number;
+  readonly bandAt: (band: number, baseline: number, value: number, floor: number) => number;
+  readonly median: (values: ReadonlyArray<number>) => number;
   readonly verdict: (input: {
     testsPassed: boolean;
     value: number | null;
@@ -1411,7 +1551,7 @@ const autoImprovementLib = Effect.fnUntraced(function* () {
   const file = path.join(directory, "lib.mjs");
   yield* fileSystem.writeFileString(
     file,
-    `${AUTO_IMPROVEMENT_LIB}\nexport { outsideAllowlist, changedPaths, metricOf, noiseBand, verdict };\n`,
+    `${AUTO_IMPROVEMENT_LIB}\nexport { outsideAllowlist, changedPaths, metricOf, noiseBand, bandAt, median, verdict };\n`,
   );
   return yield* Effect.promise(
     () => import(NodeURL.pathToFileURL(file).href) as Promise<AutoImprovementLib>,
@@ -1515,6 +1655,31 @@ it.effect("the auto-improvement keeps only a tested change that clears the noise
       assert.include(decided.reason, reason, name);
     }
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "the auto-improvement's band scales with the best so far, and its medians print clean",
+  () =>
+    Effect.gen(function* () {
+      const { bandAt, median, verdict } = yield* autoImprovementLib();
+      // From a click-through: baseline 9.82 with band 0.62, then 0.465 kept, then 0.02 measured.
+      const band = bandAt(0.62, 9.82, 0.465, 0);
+      assert.closeTo(band, 0.02936, 0.00001);
+      const decided = verdict({
+        testsPassed: true,
+        value: 0.02,
+        best: 0.465,
+        band,
+        direction: "lower",
+      });
+      assert.isTrue(decided.keep, decided.reason);
+      // Higher is better: the band grows with the number, and never drops under the floor.
+      assert.closeTo(bandAt(1, 10, 20, 0), 2, 1e-9);
+      assert.equal(bandAt(1, 10, 1, 0.5), 0.5);
+      assert.equal(bandAt(1, 0, 5, 0), 1);
+      assert.equal(median([0.46, 0.47]), 0.465);
+      assert.equal(median([0.1, 0.2, 0.3, 0.4]), 0.25);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 /**
@@ -1758,6 +1923,83 @@ it.effect(
         yield* fileSystem.readFileString(path.join(project, "README.md")),
         "uncommitted work\n",
       );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the auto-improvement checks its project before asking anyone to approve", () =>
+  Effect.gen(function* () {
+    const { root } = yield* metricRepository();
+    const { turns, boot } = yield* presetServer(AUTO_IMPROVEMENT, () =>
+      Effect.die("no agent starts here"),
+    );
+    const done = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "auto-improvement",
+          { ...IMPROVE, project: `${root}/unregistered` },
+          { idempotencyKey: "u" },
+        );
+        return yield* workflows.waitFor(runId, (run) => ended(run) || askedAt("confirm")(run));
+      }),
+    );
+    assert.equal(done.status, "stopped");
+    assert.include(done.detail, "No project is registered at");
+    assert.deepStrictEqual(turns, []);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
+  "the auto-improvement removes a checkout its agent's session held once the session lets go",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const { repo, git, checkout } = yield* metricRepository();
+      const folders = new Map<string, string>();
+      // A session that keeps the checkout as its folder, as an agent's does after its turn.
+      let holder:
+        | { readonly child: NodeChildProcess.ChildProcess; readonly gone: Promise<unknown> }
+        | undefined;
+      yield* Effect.addFinalizer(() => Effect.sync(() => holder?.child.kill()));
+      const { boot } = yield* presetServer(AUTO_IMPROVEMENT, (turn) =>
+        Effect.gen(function* () {
+          const step = stepOf(turn);
+          const held = holder;
+          if (step === "iteration-2" && held !== undefined) {
+            held.child.kill();
+            yield* Effect.promise(() => held.gone);
+          }
+          const folder = yield* checkout(turn);
+          folders.set(step, folder);
+          if (step === "iteration-1") {
+            const child = NodeChildProcess.spawn(
+              process.execPath,
+              ["-e", "setInterval(() => {}, 1000)"],
+              { cwd: folder, stdio: "ignore" },
+            );
+            holder = { child, gone: new Promise((resolve) => child.once("exit", resolve)) };
+          }
+          return { output: { summary: "nothing to do", folder } };
+        }),
+      );
+      const done = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          const { runId } = yield* workflows.start(
+            "auto-improvement",
+            { ...IMPROVE, project: repo, maxIterations: 2 },
+            { idempotencyKey: "held" },
+          );
+          yield* workflows.waitFor(runId, askedAt("confirm"));
+          yield* workflows.answer(runId, "confirm", { choice: "approve" });
+          return yield* workflows.waitFor(runId, ended);
+        }),
+      );
+      assert.equal(done.status, "completed");
+      assert.equal(folders.size, 3);
+      for (const [step, folder] of folders) {
+        assert.isFalse(yield* fileSystem.exists(folder), step);
+      }
+      assert.equal(git(repo, "worktree", "list").split("\n").length, 1);
+      assert.deepStrictEqual((done.result as { readonly leftovers: unknown }).leftovers, []);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -2244,6 +2486,80 @@ it.effect("ops mission control opens a new incident after a person cancels the l
       }),
     );
     assert.equal(turns.filter((turn) => stepOf(turn) === "investigate").length, 2);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "ops mission control stops an investigation under way when its source reports it resolved",
+  () =>
+    Effect.gen(function* () {
+      const investigating = yield* Deferred.make<void>();
+      // The agent waits on a command approval nobody gives.
+      const { directory, boot } = yield* presetServer(OPS_MISSION_CONTROL, (turn) =>
+        stepOf(turn) === "investigate"
+          ? Effect.andThen(Deferred.succeed(investigating, undefined), Effect.never)
+          : Effect.die("no other turn runs here"),
+      );
+      const signal = { source: "grafana", title: "Disk 91% full on db-1" };
+      yield* boot((workflows) =>
+        Effect.gen(function* () {
+          yield* workflows.storeSet(OPS_CONFIG, { project: directory });
+          const first = yield* workflows.start("ops-mission-control", signal, {
+            idempotencyKey: "s1",
+          });
+          yield* workflows.waitFor(first.runId, over);
+          const incidentRun = yield* openedIncident(workflows, first.runId);
+          yield* Deferred.await(investigating);
+
+          const ok = yield* workflows.start(
+            "ops-mission-control",
+            { ...signal, status: "resolved" },
+            { idempotencyKey: "s2" },
+          );
+          assert.equal((yield* workflows.waitFor(ok.runId, over)).status, "skipped");
+          const { run } = yield* workflows.get(incidentRun);
+          assert.equal(run.status, "cancelled");
+          assert.equal(run.detail, "The source reported it resolved.");
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("ops mission control investigates in the folder of a project set by its id", () =>
+  Effect.gen(function* () {
+    const { directory, turns, boot } = yield* presetServer(OPS_MISSION_CONTROL, () =>
+      Effect.succeed({ output: { summary: "Disk is full on db-1.", remediation: null } }),
+    );
+    const signal = { source: "grafana", title: "Disk 91% full on db-1" };
+    const unregistered = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        yield* workflows.storeSet(OPS_CONFIG, { project: "project-id", autonomy: "propose" });
+        const first = yield* workflows.start("ops-mission-control", signal, {
+          idempotencyKey: "s1",
+        });
+        yield* workflows.waitFor(first.runId, over);
+        yield* workflows.waitFor(
+          yield* openedIncident(workflows, first.runId),
+          askedAt("incident-1"),
+        );
+
+        yield* workflows.storeSet(OPS_CONFIG, { project: `${directory}/unregistered` });
+        const second = yield* workflows.start(
+          "ops-mission-control",
+          { source: "grafana", title: "Queue backed up" },
+          { idempotencyKey: "s2" },
+        );
+        return yield* workflows.waitFor(second.runId, over);
+      }),
+    );
+    const [investigate] = turns.filter((turn) => stepOf(turn) === "investigate");
+    assert.equal(investigate?.project, directory);
+    assert.include(investigate?.prompt, `runs it in ${directory} as the server's user`);
+    assert.notInclude(investigate?.prompt, "project-id");
+    // An unregistered project stops at once, before any incident or agent.
+    assert.equal(unregistered.status, "stopped");
+    assert.include(unregistered.detail, "No project is registered at");
+    assert.equal(turns.length, 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
