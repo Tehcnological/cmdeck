@@ -16,6 +16,7 @@ import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as Workflows from "../../workflows/Workflows.ts";
 import * as CheckScripts from "./CheckScripts.ts";
 
 export const PROJECT_DIR = "/home/user/app";
@@ -86,4 +87,6 @@ export const layerOrchestratorMcpStubs = (
     Layer.mock(ProjectService.ProjectService)({}),
     Layer.mock(SecretRequests.SecretRequests)({}),
     Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+    // The workflow start toolkit in the same registry.
+    Layer.mock(Workflows.Workflows)({}),
   );

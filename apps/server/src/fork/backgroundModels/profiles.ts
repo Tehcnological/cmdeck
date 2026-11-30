@@ -25,7 +25,8 @@ export interface BackgroundProfile {
 /**
  * How each background request runs on a local model. Short answers skip reasoning; text a person
  * reads (commits, PRs) gets a little. Timeouts sit inside their callers' own waits: a launch waits
- * 20 s for a branch name, decision points 5 to 10 s, lessons and skill proposals 2 minutes.
+ * 20 s for a branch name, lessons and skill proposals 2 minutes. A decision point's own 5 to 10 s
+ * deadline cuts in first and counts toward the slow-model notice itself.
  */
 export const BACKGROUND_PROFILES: Readonly<Record<BackgroundUse, BackgroundProfile>> = {
   threadTitle: { reasoning: "off", maxOutputTokens: 256, timeout: "30 seconds" },
