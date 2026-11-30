@@ -510,10 +510,81 @@ it.effect("an answer still dispatching when its claim goes stale is fenced out b
           });
           expect(yield* Queue.take(second.edited)).toMatch(/denied\.$/);
 
+          // The orchestrator refuses an answer to a request that is no longer pending.
+          fake.state.respondFailures = 1;
           yield* Deferred.succeed(hold, undefined);
-          yield* Queue.take(fake.acks);
+          expect(yield* Queue.take(fake.acks)).toBe(
+            "Could not answer it; it may be settled in CMDeck already.",
+          );
+          expect(fake.state.edits.some((edit) => edit.endsWith("Approved from Telegram."))).toBe(
+            false,
+          );
           const rows = yield* approvalRows("request-x");
           expect(rows.map((row) => row.decision)).toEqual(["decline", "decline"]);
+        }),
+      TELEGRAM,
+      (token) => (token === secondToken ? second.adapter : first!),
+    );
+  }),
+);
+
+it.effect("an answer that took effect while expiry held its stale claim stays recorded", () =>
+  Effect.gen(function* () {
+    const second = yield* makeFake;
+    const secondToken = ["654321", "B".repeat(35)].join(":");
+    let first: MessagingAdapter | undefined;
+    yield* run(
+      (fake) =>
+        Effect.gen(function* () {
+          first = fake.adapter;
+          yield* connectAndBind(fake);
+          const secondId = yield* Effect.flatMap(MessagingService, (service) =>
+            service.connect({
+              kind: "telegram",
+              name: "Tablet",
+              token: secondToken,
+              allowedUserIds: [OWNER],
+            }),
+          );
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`INSERT INTO messaging_chats (channel_id, chat_id, label, thread_id, updated_at)
+              VALUES (${secondId}, ${OWNER}, 'owner', ${THREAD}, 0)`;
+          yield* seedApproval("request-y", "deploy prod");
+          const approve = (yield* Queue.take(fake.sent)).buttons![0]![0]!.data;
+          yield* Queue.take(second.sent);
+
+          yield* TestClock.adjust("270 seconds");
+          const pressHold = yield* Deferred.make<void>();
+          fake.state.hold = pressHold;
+          yield* Queue.offer(fake.inbox, [press(approve)]);
+          yield* Queue.take(fake.responding);
+
+          // The press's claim goes stale and the other channel's expiry takes it.
+          yield* TestClock.adjust("61 seconds");
+          const expiryHold = yield* Deferred.make<void>();
+          fake.state.hold = expiryHold;
+          yield* Queue.offer(second.inbox, []);
+          yield* Queue.take(fake.responding);
+
+          // The press's accept lands first, so the orchestrator refuses the expiry's decline.
+          yield* Deferred.succeed(pressHold, undefined);
+          expect(yield* Queue.take(fake.acks)).toBe("Approved from Telegram.");
+          expect(yield* Queue.take(fake.edited)).toMatch(/Approved from Telegram\.$/);
+          fake.state.settled.add("request-y");
+          yield* Deferred.succeed(expiryHold, undefined);
+          // A reply on the second channel means its expiry pass has finished.
+          yield* Queue.offer(second.inbox, [text(OWNER, "/help")]);
+          yield* Queue.take(second.sent);
+          const rows = yield* approvalRows("request-y");
+          expect(rows.map((row) => row.decision)).toEqual(["accept", "accept"]);
+
+          // A later pass does not rewrite the answered prompt to "Answered elsewhere."
+          yield* sql`UPDATE orchestration_v2_projection_runtime_requests SET status = 'resolved'
+              WHERE runtime_request_id = 'request-y'`;
+          // An expiry pass runs between the two polls.
+          yield* Queue.offerAll(fake.inbox, [[], [text(OWNER, "/help")]]);
+          yield* Queue.take(fake.sent);
+          expect(fake.state.edits.at(-1)).toMatch(/Approved from Telegram\.$/);
         }),
       TELEGRAM,
       (token) => (token === secondToken ? second.adapter : first!),
@@ -577,6 +648,26 @@ it.effect("a chat that cannot be reached does not cost the other chats their cop
       const prompt = yield* Queue.take(fake.sent);
       expect(prompt.chatId).toBe(OWNER);
       expect(prompt.buttons).toHaveLength(1);
+    }),
+  ),
+);
+
+it.effect("delivery records older than a day go even while one chat fails every send", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      const channelId = yield* connectAndBind(fake, [OWNER, "41"]);
+      yield* Queue.offer(fake.inbox, [text("41", "/help")]);
+      yield* Queue.take(fake.sent);
+      const sql = yield* SqlClient.SqlClient;
+      // A day and an hour before the test clock's start.
+      yield* sql`INSERT INTO messaging_deliveries (channel_id, dedupe_id, chat_id, delivered_at)
+          VALUES (${channelId}, 'old', ${OWNER}, ${-25 * 60 * 60 * 1000})`;
+
+      fake.state.failChats.add("41");
+      yield* seedApproval("request-o", "deploy prod");
+      expect((yield* Queue.take(fake.sent)).chatId).toBe(OWNER);
+      const old = yield* sql`SELECT 1 FROM messaging_deliveries WHERE dedupe_id = 'old'`;
+      expect(old).toHaveLength(0);
     }),
   ),
 );
