@@ -14101,5 +14101,8 @@
   "e376ac22b46a5256": "Eingabe",
   "8a43a87844af1986": "Tailscale-Serve-Route fehlt",
   "feae0e3e28cc2330": "Andere Geräte in deinem Tailnet, auch verknüpfte Umgebungen, erreichen dieses CMDeck nicht. Es lauscht nur auf diesem Gerät, auf Port {port}, und Tailscale Serve hat keine Route dorthin. „Beheben“ fügt eine Route hinzu, die einen Neustart übersteht.",
-  "421ece30562ac2ce": "Beheben"
+  "421ece30562ac2ce": "Beheben",
+  "cf69c7ec6892a5b4": "Von CMDeck hinzugefügte Tailscale-Serve-Route",
+  "2d1984539e349fdf": "„Beheben“ hat dieses CMDeck auf Tailscale-Serve-Port {servePort} veröffentlicht, damit andere Geräte in deinem Tailnet es erreichen. „Entfernen“ nimmt die Route wieder weg. Auch das Ausschalten von „Verknüpfte Umgebungen“ entfernt sie.",
+  "fee786b8d377a205": "Entfernen"
 }

@@ -14101,5 +14101,8 @@
   "e376ac22b46a5256": "Entrada",
   "8a43a87844af1986": "Rota do Tailscale Serve ausente",
   "feae0e3e28cc2330": "Outras máquinas da sua tailnet, incluindo ambientes vinculados, não conseguem acessar este CMDeck. Ele só escuta nesta máquina, na porta {port}, e o Tailscale Serve não tem rota até ele. \"Corrigir\" adiciona uma rota que continua após reiniciar.",
-  "421ece30562ac2ce": "Corrigir"
+  "421ece30562ac2ce": "Corrigir",
+  "cf69c7ec6892a5b4": "Rota do Tailscale Serve adicionada pelo CMDeck",
+  "2d1984539e349fdf": "“Corrigir” publicou este CMDeck na porta {servePort} do Tailscale Serve, para que outras máquinas da sua tailnet possam acessá-lo. “Remover” tira a rota. Desativar Ambientes vinculados também a remove.",
+  "fee786b8d377a205": "Remover"
 }

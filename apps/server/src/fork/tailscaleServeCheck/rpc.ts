@@ -18,5 +18,7 @@ export const handlers = Effect.gen(function* () {
       Option.isSome(check) ? check.value.status() : unavailable,
     [CMDECK_WS_METHODS.tailscaleServeCheckFix]: () =>
       Option.isSome(check) ? check.value.fix() : unavailable,
+    [CMDECK_WS_METHODS.tailscaleServeCheckRemove]: () =>
+      Option.isSome(check) ? check.value.remove() : unavailable,
   } satisfies ForkRpcModuleHandlers<"tailscaleServeCheck">;
 });

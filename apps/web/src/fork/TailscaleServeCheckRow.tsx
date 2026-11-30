@@ -25,9 +25,15 @@ const fixTailscaleServe = createEnvironmentRpcCommand(connectionAtomRuntime, {
   tag: CMDECK_WS_METHODS.tailscaleServeCheckFix,
 });
 
+const removeTailscaleServe = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:tailscale-serve-check-remove",
+  tag: CMDECK_WS_METHODS.tailscaleServeCheckRemove,
+});
+
 /**
  * Settings > Sharing & access (#91): warns when tailnet peers cannot reach this environment because
- * no Tailscale Serve route forwards to it, and adds one only when the person clicks.
+ * no Tailscale Serve route forwards to it, adds one only when the person clicks, and shows the route
+ * it added with a way to remove it.
  */
 export function TailscaleServeCheckRow({
   environmentId,
@@ -40,15 +46,18 @@ export function TailscaleServeCheckRow({
   const refresh = useAtomRefresh(statusAtom);
   const canFix = useAtomValue(fixTailscaleServe.permissionAtom(environmentId));
   const fix = useAtomCommand(fixTailscaleServe, { reportFailure: false });
+  const remove = useAtomCommand(removeTailscaleServe, { reportFailure: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (status === null || !status.missing) return null;
+  if (status === null) return null;
+  const addedServePort = status.missing ? undefined : status.addedServePort;
+  if (!status.missing && addedServePort === undefined) return null;
 
-  const runFix = async () => {
+  const run = async (command: typeof fix) => {
     setBusy(true);
     setError(null);
-    const result = await fix({ environmentId, input: {} });
+    const result = await command({ environmentId, input: {} });
     setBusy(false);
     if (result._tag === "Failure") {
       const cause = Cause.squash(result.cause);
@@ -57,6 +66,37 @@ export function TailscaleServeCheckRow({
     }
     refresh();
   };
+
+  const errorLine =
+    error === null ? null : <p className="pt-2 text-xs text-destructive">{error}</p>;
+  const noPermission = canFix
+    ? undefined
+    : gt("Your session does not have permission to manage access.");
+
+  if (addedServePort !== undefined) {
+    return (
+      <SettingsRow
+        title={gt("Tailscale Serve route added by CMDeck")}
+        description={gt(
+          "Fix it published this CMDeck on Tailscale Serve port {servePort}, so other machines on your tailnet can reach it. Remove takes the route away. Turning off Linked environments removes it too.",
+          { servePort: addedServePort },
+        )}
+        control={
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={!canFix || busy}
+            title={noPermission}
+            onClick={() => void run(remove)}
+          >
+            {gt("Remove", { $context: "button, removes the Tailscale Serve route CMDeck added" })}
+          </Button>
+        }
+      >
+        {errorLine}
+      </SettingsRow>
+    );
+  }
 
   return (
     <SettingsRow
@@ -70,14 +110,14 @@ export function TailscaleServeCheckRow({
           size="xs"
           variant="outline"
           disabled={!canFix || busy}
-          title={canFix ? undefined : gt("Your session does not have permission to manage access.")}
-          onClick={() => void runFix()}
+          title={noPermission}
+          onClick={() => void run(fix)}
         >
           {gt("Fix it", { $context: "button, adds a Tailscale Serve route" })}
         </Button>
       }
     >
-      {error === null ? null : <p className="pt-2 text-xs text-destructive">{error}</p>}
+      {errorLine}
     </SettingsRow>
   );
 }

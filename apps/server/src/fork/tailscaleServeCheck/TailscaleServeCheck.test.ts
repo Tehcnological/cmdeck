@@ -1,35 +1,40 @@
 import {
   AuthAccessReadScope,
   CMDECK_WS_METHODS,
+  type ServerSettings,
   TailscaleServeCheckError,
   WsRpcGroup,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import { ChildProcessSpawner } from "effect/process";
 import * as RpcTest from "effect/rpc/RpcTest";
 
 import * as RpcAuthorization from "../../auth/RpcAuthorization.ts";
 import * as ServerConfig from "../../config.ts";
+import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
-import * as ServerSettings from "../../serverSettings.ts";
+import { ServerSettingsService } from "../../serverSettings.ts";
 import { handlers } from "./rpc.ts";
 import { make, TailscaleServeCheck } from "./TailscaleServeCheck.ts";
 
 const encoder = new TextEncoder();
 const RUNNING = `{"BackendState":"Running","Self":{"DNSName":"desktop.tail.ts.net.","TailscaleIPs":["100.100.100.100"]}}`;
-const serveTo = (port: number) =>
+const serveTo = (port: number, host = "127.0.0.1") =>
   JSON.stringify({
     TCP: { "443": { HTTPS: true } },
     Web: {
-      "desktop.tail.ts.net:443": { Handlers: { "/": { Proxy: `http://127.0.0.1:${port}` } } },
+      "desktop.tail.ts.net:443": { Handlers: { "/": { Proxy: `http://${host}:${port}` } } },
     },
   });
+const OFF = "tailscale.exe serve --https=443 --set-path=/ off";
 
 const handle = (result: {
   readonly stdout?: string;
@@ -50,12 +55,16 @@ const handle = (result: {
     getOutputFd: () => Stream.empty,
   });
 
-/** A fake `tailscale.exe`: reads answer from `state`, every other call is recorded as a change. */
+/**
+ * A fake `tailscale.exe`: reads answer from `state`, every other call is recorded as a change.
+ * `serve --bg` publishes this server and `off` clears every route.
+ */
 function fakeTailscale(
   state: { serve: string; installed?: boolean },
   listening = new Set<number>(),
 ) {
   const changes: Array<string> = [];
+  const turnedOff = Deferred.makeUnsafe<void>();
   const spawner = ChildProcessSpawner.make((command) => {
     const { command: executable, args } = command as unknown as {
       readonly command: string;
@@ -66,16 +75,37 @@ function fakeTailscale(
     if (line === "status --json") return Effect.succeed(handle({ stdout: RUNNING }));
     if (line === "serve status --json") return Effect.succeed(handle({ stdout: state.serve }));
     changes.push(`${executable} ${line}`);
-    state.serve = serveTo(3773);
+    const off = args.at(-1) === "off";
+    state.serve = off ? "{}" : serveTo(3773);
+    if (off) Deferred.doneUnsafe(turnedOff, Effect.void);
     return Effect.succeed(handle({}));
   });
-  return { changes, spawner, listening };
+  return { changes, spawner, listening, turnedOff };
 }
 
 function layerCheck(
   fake: ReturnType<typeof fakeTailscale>,
-  options: { readonly host?: string; readonly linked?: boolean } = {},
+  options: {
+    readonly host?: string;
+    readonly linked?: boolean | SubscriptionRef.SubscriptionRef<boolean>;
+  } = {},
 ) {
+  const settingsWith = (linkedEnvironmentsEnabled: boolean) =>
+    ({ linkedEnvironmentsEnabled }) as ServerSettings;
+  const layerSettings = Layer.unwrap(
+    Effect.gen(function* () {
+      const linked =
+        typeof options.linked === "object"
+          ? options.linked
+          : yield* SubscriptionRef.make(options.linked ?? true);
+      return Layer.mock(ServerSettingsService)({
+        getSettings: SubscriptionRef.get(linked).pipe(Effect.map(settingsWith)),
+        subscribeChanges: Effect.succeed(
+          SubscriptionRef.changes(linked).pipe(Stream.map(settingsWith)),
+        ),
+      });
+    }),
+  );
   return Layer.effect(TailscaleServeCheck, make).pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -90,10 +120,11 @@ function layerCheck(
           tailscaleServeEnabled: false,
           tailscaleServePort: 443,
         } as never),
-        ServerSettings.layerTest({ linkedEnvironmentsEnabled: options.linked ?? true }),
+        layerSettings,
         ManagedPolicy.layerTest(),
       ),
     ),
+    Layer.provideMerge(Sqlite.layerMemory),
   );
 }
 
@@ -137,7 +168,7 @@ describe("TailscaleServeCheck", () => {
       const check = yield* TailscaleServeCheck;
       yield* check.status();
       expect(fake.changes).toEqual([]);
-      expect(yield* check.fix()).toEqual({ missing: false, port: 3773 });
+      expect(yield* check.fix()).toEqual({ missing: false, port: 3773, addedServePort: 443 });
       expect(fake.changes).toEqual(["tailscale.exe serve --bg --https=443 http://127.0.0.1:3773"]);
     }).pipe(Effect.provide(layerCheck(fake)));
   });
@@ -160,6 +191,56 @@ describe("TailscaleServeCheck", () => {
       expect(error).toBeInstanceOf(TailscaleServeCheckError);
       expect(error.message).toContain("tailscale.exe was not found");
     }).pipe(Effect.provide(layerCheck(fake)));
+  });
+
+  it.effect("does not count a proxy to a hostname that may be another machine", () => {
+    const state = { serve: serveTo(3773, "another-machine") };
+    const fake = fakeTailscale(state);
+    return Effect.gen(function* () {
+      const check = yield* TailscaleServeCheck;
+      expect(yield* check.status()).toEqual({ missing: true, port: 3773 });
+      state.serve = serveTo(3773, "localhost");
+      expect(yield* check.status()).toEqual({ missing: false, port: 3773 });
+    }).pipe(Effect.provide(layerCheck(fake)));
+  });
+
+  it.effect("shows the route it added and removes it on request", () => {
+    const fake = fakeTailscale({ serve: "{}" });
+    return Effect.gen(function* () {
+      const check = yield* TailscaleServeCheck;
+      yield* check.fix();
+      expect(yield* check.status()).toEqual({ missing: false, port: 3773, addedServePort: 443 });
+      expect(yield* check.remove()).toEqual({ missing: true, port: 3773 });
+      expect(fake.changes).toEqual([
+        "tailscale.exe serve --bg --https=443 http://127.0.0.1:3773",
+        OFF,
+      ]);
+    }).pipe(Effect.provide(layerCheck(fake)));
+  });
+
+  it.effect("takes back only the route it added when Linked environments is turned off", () => {
+    const fake = fakeTailscale({ serve: "{}" });
+    return Effect.gen(function* () {
+      const linked = yield* SubscriptionRef.make(true);
+      yield* Effect.gen(function* () {
+        const check = yield* TailscaleServeCheck;
+        yield* check.fix();
+        yield* SubscriptionRef.set(linked, false);
+        yield* Deferred.await(fake.turnedOff);
+        expect(fake.changes.at(-1)).toBe(OFF);
+        expect(yield* check.status()).toEqual({ missing: false, port: 3773 });
+      }).pipe(Effect.provide(layerCheck(fake, { linked })));
+    });
+  });
+
+  it.effect("leaves a hand-made route alone when Linked environments is off", () => {
+    const fake = fakeTailscale({ serve: serveTo(3773) });
+    return Effect.gen(function* () {
+      const check = yield* TailscaleServeCheck;
+      expect(yield* check.status()).toEqual({ missing: false, port: 3773 });
+      expect(yield* check.remove()).toEqual({ missing: false, port: 3773 });
+      expect(fake.changes).toEqual([]);
+    }).pipe(Effect.provide(layerCheck(fake, { linked: false })));
   });
 
   it.effect("refuses the fix without access:write before it runs", () => {

@@ -9,6 +9,8 @@ export const TailscaleServeCheckStatus = Schema.Struct({
   missing: Schema.Boolean,
   /** The port the server listens on, which the fix publishes. */
   port: Schema.Number,
+  /** The Serve port of a route CMDeck added on request and still finds there, which Remove takes back. */
+  addedServePort: Schema.optionalKey(Schema.Number),
 });
 export type TailscaleServeCheckStatus = typeof TailscaleServeCheckStatus.Type;
 

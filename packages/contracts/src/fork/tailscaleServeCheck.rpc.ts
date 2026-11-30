@@ -12,6 +12,7 @@ import { TailscaleServeCheckError, TailscaleServeCheckStatus } from "./tailscale
 export const methods = {
   tailscaleServeCheckStatus: "cmdeck.tailscaleServeCheck.status",
   tailscaleServeCheckFix: "cmdeck.tailscaleServeCheck.fix",
+  tailscaleServeCheckRemove: "cmdeck.tailscaleServeCheck.remove",
 } as const;
 
 const TailscaleServeCheckRpcError = Schema.Union([
@@ -25,8 +26,13 @@ export const rpcs = [
     success: TailscaleServeCheckStatus,
     error: TailscaleServeCheckRpcError,
   }),
-  // Changes this machine's Tailscale config, so only a person's click runs it; no MCP tool does.
+  // Fix and remove change this machine's Tailscale config, so only a person's click runs them.
   Rpc.make(methods.tailscaleServeCheckFix, {
+    payload: Schema.Struct({}),
+    success: TailscaleServeCheckStatus,
+    error: TailscaleServeCheckRpcError,
+  }),
+  Rpc.make(methods.tailscaleServeCheckRemove, {
     payload: Schema.Struct({}),
     success: TailscaleServeCheckStatus,
     error: TailscaleServeCheckRpcError,
@@ -39,4 +45,5 @@ export const readScopes = {
 
 export const scopes = {
   [methods.tailscaleServeCheckFix]: AuthAccessWriteScope,
+  [methods.tailscaleServeCheckRemove]: AuthAccessWriteScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;
