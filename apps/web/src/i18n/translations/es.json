@@ -14040,5 +14040,25 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "c7ec948ed034f7fa": "Los certificados HTTPS de Tailscale están desactivados en esta tailnet. Activa HTTPS Certificates en la página DNS de la consola de administración de Tailscale. CMDeck volverá a intentarlo por sí solo.",
+  "9c34f66268884949": "Otra aplicación ya usa el puerto HTTPS {port} de Tailscale en este equipo. Desactiva esto y elige otro puerto, o quita la ruta de esa aplicación (consulta {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve está activado pero aún no responde. El primer certificado HTTPS puede tardar un minuto. Si sigue así, ejecuta {command} en este equipo.",
+  "3ab3f3bca71c83d6": "Abrir la consola de administración de Tailscale",
+  "a32b1e20365878bb": "Esta dirección usa http sin cifrar",
+  "3ed305f1e2aaf936": [
+    "Enviaría el código de emparejamiento y las credenciales del vínculo sin cifrar, así que se rechaza vincular ahí. Usa su dirección https, su nombre de Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), o su IP de Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ]
 }

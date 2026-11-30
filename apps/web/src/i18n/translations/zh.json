@@ -14059,5 +14059,25 @@
   "27d76249d09eb69f": "审查导览已就绪",
   "faa3bb26abb39c93": "审查导览生成失败",
   "b7df38b7d8792d78": "打开导览",
-  "9e91e9a77b664e4e": "无法开始生成审查导览"
+  "9e91e9a77b664e4e": "无法开始生成审查导览",
+  "c7ec948ed034f7fa": "此 tailnet 已关闭 Tailscale HTTPS 证书。请在 Tailscale 管理控制台的 DNS 页面开启 HTTPS Certificates。CMDeck 会自动重试。",
+  "9c34f66268884949": "此计算机上已有其他应用占用 Tailscale HTTPS 端口 {port}。请关闭此项并选择其他端口，或移除该应用的路由（参见 {command}）。",
+  "90dfe96552ca1f30": "Tailscale Serve 已开启，但尚未响应。首次获取 HTTPS 证书可能需要一分钟。如果一直如此，请在此计算机上运行 {command}。",
+  "3ab3f3bca71c83d6": "打开 Tailscale 管理控制台",
+  "a32b1e20365878bb": "此地址使用未加密的 http",
+  "3ed305f1e2aaf936": [
+    "配对码和关联凭据会以未加密方式发送，因此拒绝关联到此地址。请使用它的 https 地址、Tailscale 名称（",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "）或 Tailscale IP（",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "）。"
+  ]
 }

@@ -14054,5 +14054,25 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "c7ec948ed034f7fa": "Tailscale HTTPS certificates are off for this tailnet. Turn on HTTPS Certificates on the DNS page of the Tailscale admin console. CMDeck retries on its own.",
+  "9c34f66268884949": "Another app already serves Tailscale HTTPS port {port} on this machine. Turn this off and pick another port, or remove that app's route (see {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve is on but not answering yet. The first HTTPS certificate can take a minute. If this stays, run {command} on this machine.",
+  "3ab3f3bca71c83d6": "Open the Tailscale admin console",
+  "a32b1e20365878bb": "This address is plain http",
+  "3ed305f1e2aaf936": [
+    "It would send the pairing code and the link's credentials unencrypted, so linking there is refused. Use its https address, its Tailscale name (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), or its Tailscale IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ]
 }

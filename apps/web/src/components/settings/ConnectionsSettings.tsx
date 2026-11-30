@@ -38,6 +38,7 @@ import {
   isWslSettingsRowVisible,
   missingTailscaleEndpointDescription,
   resolveLocalVersionStatusLabel,
+  resolveTailscaleHttpsRow,
   resolveTailscaleServeBaseUrl,
 } from "./ConnectionsSettings.logic";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
@@ -641,7 +642,7 @@ function ConnectionsSettingsContent({
     setIsUpdatingTailscaleServe(false);
   };
 
-  const handleStartTailscaleServeDisable = (_endpoint: AdvertisedEndpoint) => {
+  const handleStartTailscaleServeDisable = () => {
     setDisableTailscaleServeDialogOpen(true);
   };
 
@@ -1182,33 +1183,59 @@ function ConnectionsSettingsContent({
     );
   };
 
+  const tailscaleHttpsRow = resolveTailscaleHttpsRow(
+    tailscaleHttpsEndpoint,
+    desktopServerExposureState,
+    m,
+  );
   const renderTailscaleRow = () => (
     <SettingsRow
       title={searchableSetting("tailscale-https").title}
       description={
-        tailscaleHttpsEndpoint
-          ? tailscaleHttpsEndpoint.status === "available"
-            ? tailscaleHttpsEndpoint.httpBaseUrl
-            : gt("Use Tailscale Serve to expose this backend through a MagicDNS HTTPS URL.")
-          : missingTailscaleEndpointDescription(desktopServerExposureState, m)
+        tailscaleHttpsRow.issue ? (
+          <>
+            {tailscaleHttpsRow.issue}
+            {tailscaleHttpsRow.adminConsoleUrl ? (
+              <>
+                {" "}
+                <a
+                  href={tailscaleHttpsRow.adminConsoleUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  <T>Open the Tailscale admin console</T>
+                </a>
+              </>
+            ) : null}
+          </>
+        ) : tailscaleHttpsEndpoint ? (
+          tailscaleHttpsEndpoint.status === "available" ? (
+            tailscaleHttpsEndpoint.httpBaseUrl
+          ) : (
+            gt("Use Tailscale Serve to expose this backend through a MagicDNS HTTPS URL.")
+          )
+        ) : (
+          missingTailscaleEndpointDescription(desktopServerExposureState, m)
+        )
       }
       control={
-        tailscaleHttpsEndpoint ? (
+        tailscaleHttpsEndpoint || tailscaleHttpsRow.checked ? (
           <Switch
-            checked={tailscaleHttpsEndpoint.status === "available"}
+            checked={tailscaleHttpsRow.checked}
             disabled={isUpdatingTailscaleServe}
             onCheckedChange={(checked) => {
-              if (checked) {
-                handleStartTailscaleServeSetup(tailscaleHttpsEndpoint);
+              if (!checked) {
+                handleStartTailscaleServeDisable();
                 return;
               }
-              handleStartTailscaleServeDisable(tailscaleHttpsEndpoint);
+              if (tailscaleHttpsEndpoint) handleStartTailscaleServeSetup(tailscaleHttpsEndpoint);
             }}
             aria-label={gt("Enable Tailscale HTTPS")}
           />
         ) : null
       }
-      managed={tailscaleHttpsEndpoint?.status === "available" ? undefined : remoteClientsDenial}
+      managed={tailscaleHttpsRow.checked ? undefined : remoteClientsDenial}
     />
   );
   const newestPairingLink = visibleDesktopPairingLinks.find(

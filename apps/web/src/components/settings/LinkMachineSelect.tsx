@@ -1,9 +1,10 @@
 import {
   ANOTHER_ADDRESS,
   type LinkableMachine,
+  linkAddressIsPlainHttp,
   linkDestination,
 } from "@t3tools/client-runtime/link-request";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { useId } from "react";
 
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -18,6 +19,23 @@ const T3_CONNECT_NAME = "T3 Connect";
  * machine, with where that address leads.
  */
 export function LinkAddressWarning({ address }: { readonly address: string }) {
+  if (linkAddressIsPlainHttp(address)) {
+    return (
+      <Alert variant="error">
+        <AlertTitle>
+          <T>This address is plain http</T>
+        </AlertTitle>
+        <AlertDescription>
+          <T>
+            It would send the pairing code and the link's credentials unencrypted, so linking there
+            is refused. Use its https address, its Tailscale name (
+            <Var>{"http://<machine>.<tailnet>.ts.net:<port>"}</Var>), or its Tailscale IP (
+            <Var>{"http://100.x.y.z:<port>"}</Var>).
+          </T>
+        </AlertDescription>
+      </Alert>
+    );
+  }
   return (
     <Alert variant="warning">
       <AlertTitle>

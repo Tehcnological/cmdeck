@@ -14052,5 +14052,25 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "c7ec948ed034f7fa": "Tailscales HTTPS-certifikat är avstängda för det här tailnetet. Slå på HTTPS Certificates på DNS-sidan i Tailscales administratörskonsol. CMDeck försöker igen av sig självt.",
+  "9c34f66268884949": "En annan app använder redan Tailscale HTTPS-port {port} på den här datorn. Stäng av det här och välj en annan port, eller ta bort appens rutt (se {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve är på men svarar inte än. Det första HTTPS-certifikatet kan ta en minut. Om det inte ändras, kör {command} på den här datorn.",
+  "3ab3f3bca71c83d6": "Öppna Tailscales administratörskonsol",
+  "a32b1e20365878bb": "Den här adressen använder okrypterad http",
+  "3ed305f1e2aaf936": [
+    "Parkopplingskoden och länkens inloggningsuppgifter skulle skickas okrypterade, så länkning dit nekas. Använd datorns https-adress, Tailscale-namn (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") eller Tailscale-IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ]
 }
