@@ -51,6 +51,19 @@ describe("untrustedBlock", () => {
     expect(wrapped.endsWith(end)).toBe(true);
   });
 
+  it("stays within a cap smaller than its own markers, and never leaks the text unwrapped", () => {
+    const overhead = block("").length;
+    const text = "😀".repeat(2_000);
+    for (const cap of [0, 1, overhead - 1, overhead, overhead + 1, overhead + 14, overhead + 15]) {
+      const wrapped = block(text, cap);
+      expect(wrapped.length, `cap ${cap}`).toBeLessThanOrEqual(cap);
+      expect(wrapped, `cap ${cap}`).not.toMatch(/[\uD800-\uDFFF]/u);
+      if (cap >= overhead) expect(wrapped.endsWith(end), `cap ${cap}`).toBe(true);
+      else expect(wrapped, `cap ${cap}`).not.toContain("😀");
+    }
+    expect(block(text, overhead - 1)).toBe("[DATA omitted: no room left in the prompt]");
+  });
+
   it("uses a new nonce for every prompt", () => {
     const nonces = new Set(Array.from({ length: 50 }, newNonce));
     expect(nonces.size).toBe(50);

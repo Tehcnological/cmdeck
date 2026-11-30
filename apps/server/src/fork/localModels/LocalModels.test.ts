@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 
 import * as ServerSettings from "../../serverSettings.ts";
@@ -49,5 +51,44 @@ describe("LocalModels", () => {
       const settings = yield* (yield* ServerSettings.ServerSettingsService).getSettings;
       expect(settings.cmdeck.localModelsOff).toBe(false);
     }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("an on sent while an off is still unloading waits for that unload", () => {
+    const events: Array<string> = [];
+    return Effect.gen(function* () {
+      const unloadStarted = yield* Deferred.make<void>();
+      const releaseUnload = yield* Deferred.make<void>();
+      const layer = Layer.effect(LocalModels, make).pipe(
+        Layer.provideMerge(ServerSettings.layerTest({})),
+        Layer.provide(
+          Layer.mock(LocalEngineManager)({
+            unloadOwn: () =>
+              Deferred.succeed(unloadStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(releaseUnload)),
+                Effect.andThen(Effect.sync(() => events.push("unloaded"))),
+                Effect.as(["qwen/qwen3-8b"]),
+              ),
+          }),
+        ),
+        Layer.provide(Layer.mock(BackgroundModels)({ usedLocalModels: Effect.succeed([]) })),
+      );
+      yield* Effect.gen(function* () {
+        const localModels = yield* LocalModels;
+        const off = yield* localModels
+          .setEnabled(false)
+          .pipe(Effect.forkScoped({ startImmediately: true }));
+        yield* Deferred.await(unloadStarted);
+        const on = yield* localModels.setEnabled(true).pipe(
+          Effect.tap(() => Effect.sync(() => events.push("on"))),
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* Deferred.succeed(releaseUnload, undefined);
+        yield* Fiber.join(off);
+        yield* Fiber.join(on);
+        expect(events).toEqual(["unloaded", "on"]);
+        const settings = yield* (yield* ServerSettings.ServerSettingsService).getSettings;
+        expect(settings.cmdeck.localModelsOff).toBe(false);
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.scoped);
   });
 });
