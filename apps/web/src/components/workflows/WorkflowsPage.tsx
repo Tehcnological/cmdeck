@@ -7,6 +7,7 @@ import { lazy, Suspense, useState, type MouseEvent } from "react";
 
 import { isElectron } from "~/env";
 import { WorkflowApprovals } from "~/fork/WorkflowApprovals";
+import { WorkflowStart } from "~/fork/WorkflowStart";
 import { type FileContextMenuAction, useFileContextMenu } from "../../fileContextMenu";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
@@ -245,6 +246,13 @@ export function WorkflowsPage() {
             ) : null}
             {search.file === undefined ? null : (
               <div ref={setFileActions} className="flex shrink-0 items-center gap-2" />
+            )}
+            {environmentId === null ? null : (
+              <WorkflowStart
+                environmentId={environmentId}
+                file={search.file ?? null}
+                onStarted={(runId) => go({ ...env, run: runId })}
+              />
             )}
             {environmentId === null || editing ? null : (
               <Button size="sm" variant="outline" onClick={() => openDefinitions(null)}>

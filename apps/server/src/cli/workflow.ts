@@ -31,25 +31,66 @@ const ThreadTitleResult = Schema.Struct({ thread: Schema.Struct({ title: Schema.
 const SignalResult = Schema.Struct({ delivery: Schema.Literals(["delivered", "buffered"]) });
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json));
-const jsonArgument = (text: string, what: string) =>
+const jsonArgument = (text: string, what: string, fileFlag?: string) =>
   decodeJson(text).pipe(
-    Effect.mapError(() => new ThreadUsageError({ detail: `${what} is not valid JSON.` })),
+    Effect.mapError(
+      () =>
+        new ThreadUsageError({
+          detail:
+            fileFlag === undefined
+              ? `${what} is not valid JSON.`
+              : `${what} is not valid JSON. PowerShell drops the double quotes inside an argument: save the JSON to a file and pass ${fileFlag} <file> instead.`,
+        }),
+    ),
   );
 
 /** Windows PowerShell writes files as UTF-16 (`Out-File`, `>`) or with a UTF-8 BOM. */
-const readInputFile = Effect.fn("cli.workflow.readInputFile")(function* (file: string) {
+const readJsonFile = Effect.fn("cli.workflow.readJsonFile")(function* (
+  file: string,
+  fileFlag: string,
+) {
   const fileSystem = yield* FileSystem.FileSystem;
   const bytes = yield* fileSystem
     .readFile(file)
     .pipe(
       Effect.mapError(
-        (cause) =>
-          new ThreadUsageError({ detail: `Could not read --input-file: ${cause.message}` }),
+        (cause) => new ThreadUsageError({ detail: `Could not read ${fileFlag}: ${cause.message}` }),
       ),
     );
   const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
   return new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(bytes);
 });
+
+/** JSON given inline as `text`, or in the file `file` names; one of the two, or `fallback`. */
+const readJson = Effect.fn("cli.workflow.readJson")(function* (
+  text: Option.Option<string>,
+  file: Option.Option<string>,
+  names: { readonly text: string; readonly file: string; readonly fallback?: string },
+) {
+  if (Option.isSome(text) && Option.isSome(file)) {
+    return yield* new ThreadUsageError({
+      detail: `Pass ${names.text} or ${names.file}, not both.`,
+    });
+  }
+  if (Option.isSome(file)) {
+    return yield* jsonArgument(yield* readJsonFile(file.value, names.file), names.file);
+  }
+  const inline = Option.getOrUndefined(text) ?? names.fallback;
+  if (inline === undefined) {
+    return yield* new ThreadUsageError({ detail: `Pass ${names.text} or ${names.file}.` });
+  }
+  return yield* jsonArgument(inline, names.text, names.file);
+});
+
+const VALUE = { text: "<value>", file: "--value-file" } as const;
+const valueArgument = (description: string) =>
+  Argument.String("value").pipe(Argument.withDescription(description), Argument.optional);
+const valueFileFlag = Flag.String("value-file").pipe(
+  Flag.withDescription(
+    "Read the value from this JSON file instead, for shells such as PowerShell that strip the quotes from an argument.",
+  ),
+  Flag.optional,
+);
 
 const runLine = (run: WorkflowRun) =>
   [run.runId, run.status.padEnd(9), run.workflow, run.title, run.detail ?? ""].join("  ").trimEnd();
@@ -99,15 +140,11 @@ const startCommand = Command.make("start", {
   Command.withDescription("Start a workflow run and print it."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      if (Option.isSome(flags.input) && Option.isSome(flags.inputFile)) {
-        return yield* new ThreadUsageError({ detail: "Pass --input or --input-file, not both." });
-      }
-      const input = Option.isSome(flags.inputFile)
-        ? yield* jsonArgument(yield* readInputFile(flags.inputFile.value), "--input-file")
-        : yield* jsonArgument(
-            Option.getOrElse(flags.input, () => "{}"),
-            "--input",
-          );
+      const input = yield* readJson(flags.input, flags.inputFile, {
+        text: "--input",
+        file: "--input-file",
+        fallback: "{}",
+      });
       if (flags.key.trim() === "") {
         return yield* new ThreadUsageError({ detail: "--key cannot be blank." });
       }
@@ -252,9 +289,8 @@ const cancelCommand = Command.make("cancel", {
 
 const signalCommand = Command.make("signal", {
   ...projectLocationFlags,
-  value: Argument.String("value").pipe(
-    Argument.withDescription('What the wait receives, as JSON. A question takes {"choice": ...}.'),
-  ),
+  value: valueArgument('What the wait receives, as JSON. A question takes {"choice": ...}.'),
+  valueFile: valueFileFlag,
   run: Flag.String("run").pipe(
     Flag.withDescription("Run id. Pass with --wait, not with --workflow and --channel."),
     Flag.optional,
@@ -281,7 +317,7 @@ const signalCommand = Command.make("signal", {
   Command.withDescription("Wake a waiting run, or answer its question."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      const value = yield* jsonArgument(flags.value, "The value");
+      const value = yield* readJson(flags.value, flags.valueFile, VALUE);
       const byRun = Option.isSome(flags.run) || Option.isSome(flags.wait);
       const byChannel = Option.isSome(flags.workflow) || Option.isSome(flags.channel);
       if (byRun && byChannel) {
@@ -464,12 +500,13 @@ const storeListCommand = Command.make("list", {
 const storeSetCommand = Command.make("set", {
   ...projectLocationFlags,
   key: keyArgument,
-  value: Argument.String("value").pipe(Argument.withDescription("The value, as JSON.")),
+  value: valueArgument("The value, as JSON."),
+  valueFile: valueFileFlag,
 }).pipe(
   Command.withDescription("Set a key of the store, as a person flipping a switch does."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      const value = yield* jsonArgument(flags.value, "The value");
+      const value = yield* readJson(flags.value, flags.valueFile, VALUE);
       yield* withThreadTools(
         { ...flags, json: false },
         Effect.fn("cli.workflow.store.set")(function* (tools) {

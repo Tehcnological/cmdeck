@@ -14097,5 +14097,13 @@
       "v": "v"
     },
     ")."
-  ]
+  ],
+  "7b82e33e3135289f": "Lägg till som inferensserver",
+  "3b46f0db017e9c25": "Starta en arbetsflödeskörning",
+  "2b8718086b42062b": "Indata är körningens nyttolast, som JSON. Servern kontrollerar den mot arbetsflödet innan körningen startar.",
+  "838d234e3d1f9ac2": "Indata är inte giltig JSON.",
+  "21ddbb1754af3089": "Starta",
+  "6c377145b095ea79": "Den här servern har inga arbetsflöden ännu. Lägg till ett under Definitioner.",
+  "ae7ee6f779b85709": "Arbetsflöde",
+  "e376ac22b46a5256": "Indata"
 }

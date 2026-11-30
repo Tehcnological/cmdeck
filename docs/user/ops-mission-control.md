@@ -21,6 +21,8 @@ t3 workflow store set ops-mission-control/config '{
 }'
 ```
 
+From Windows PowerShell, save the config in a file and pass `--value-file` instead: `t3 workflow store set ops-mission-control/config --value-file config.json`.
+
 | Setting           | Meaning                                                                                                                                                                           |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `project`         | The project the incident threads run in, by folder or id. Required, and it must be a registered project.                                                                          |
@@ -40,7 +42,7 @@ A webhook's body never chooses the project, autonomy or permission mode: only th
 
 **Check scripts.** Give a [scheduled task](./project-settings.md#check-scripts) a check script that exits 0 when something is wrong. Either have the script post its output to the hook, or tell the task's agent to start the workflow with it, for example: "Start the ops-mission-control workflow with title 'Backups failing' and the check output as evidence."
 
-**By hand or from an agent:**
+**By hand or from an agent:** choose **Start** on the Workflows page, or from a terminal:
 
 ```sh
 t3 workflow start ops-mission-control --key disk-1 --input '{

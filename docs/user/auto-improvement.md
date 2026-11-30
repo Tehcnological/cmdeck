@@ -15,7 +15,7 @@ Open the command palette and choose **Add the Auto-Improvement workflow**. It ad
 
 ## Start a run
 
-Start a run from a terminal on the server, from a scheduled task, or ask an agent to start one:
+Choose **Start** on the Workflows page, start a run from a terminal on the server or a scheduled task, or ask an agent to start one:
 
 ```sh
 t3 workflow start auto-improvement --key app-bench-1 --input '{

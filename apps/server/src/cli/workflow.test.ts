@@ -311,3 +311,45 @@ it.effect("start reads its payload from --input-file, as PowerShell writes it", 
     assert.strictEqual(missing.error?._tag, "ThreadUsageError");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "store set and signal read their value from --value-file, and say so when JSON breaks",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-workflow-value-" });
+      const value = { choice: "Ship" };
+      // What `$json | Out-File value.json` writes in Windows PowerShell.
+      const file = path.join(dir, "value.json");
+      yield* fs.writeFile(
+        file,
+        new Uint8Array([0xff, 0xfe, ...Buffer.from(JSON.stringify(value), "utf16le")]),
+      );
+      const answered = Effect.succeed({
+        structuredContent: { delivery: "delivered", entries: [] },
+      });
+
+      const signalled = yield* runCli(
+        ["signal", "--value-file", file, "--run", "run-1", "--wait", "approve"],
+        () => answered,
+      );
+      assert.isUndefined(signalled.error);
+      assert.deepStrictEqual(signalled.calls, [
+        { action: "signal", value, runId: "run-1", wait: "approve" },
+      ]);
+      const set = yield* runCli(["store", "set", "paused", "--value-file", file], () => answered);
+      assert.isUndefined(set.error);
+      assert.deepStrictEqual(set.calls, [{ action: "store_set", key: "paused", value }]);
+
+      // What PowerShell passes for '{"choice":"Ship"}': the inner quotes are gone.
+      const stripped = yield* runCli(["store", "set", "paused", "{choice:Ship}"]);
+      assert.strictEqual(stripped.error?._tag, "ThreadUsageError");
+      assert.include(stripped.error?.message, "PowerShell");
+      assert.include(stripped.error?.message, "--value-file");
+      const both = yield* runCli(["store", "set", "paused", "true", "--value-file", file]);
+      assert.strictEqual(both.error?.message, "Pass <value> or --value-file, not both.");
+      const neither = yield* runCli(["signal", "--run", "run-1", "--wait", "approve"]);
+      assert.strictEqual(neither.error?.message, "Pass <value> or --value-file.");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);

@@ -14090,5 +14090,13 @@
       "v": "v"
     },
     ")."
-  ]
+  ],
+  "7b82e33e3135289f": "Ajouter comme serveur d’inférence",
+  "3b46f0db017e9c25": "Lancer une exécution de workflow",
+  "2b8718086b42062b": "L'entrée est la charge utile de l'exécution, en JSON. Le serveur la vérifie par rapport au workflow avant le début de l'exécution.",
+  "838d234e3d1f9ac2": "L'entrée n'est pas du JSON valide.",
+  "21ddbb1754af3089": "Lancer",
+  "6c377145b095ea79": "Ce serveur n'a encore aucun workflow. Ajoutez-en un dans Définitions.",
+  "ae7ee6f779b85709": "Workflow",
+  "e376ac22b46a5256": "Entrée"
 }

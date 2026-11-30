@@ -10,11 +10,13 @@ import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { WorkflowDefinitions } from "../../workflows/WorkflowRuntime.ts";
+import { Workflows } from "../../workflows/Workflows.ts";
 import { makeWorkflowPresets } from "../presets/install.ts";
 import { WorkflowTrust } from "./WorkflowTrust.ts";
 
 export const handlers = Effect.gen(function* () {
   const trust = yield* Effect.serviceOption(WorkflowTrust);
+  const workflows = yield* Effect.serviceOption(Workflows);
   const presets = Option.map(
     Option.all({
       trust,
@@ -37,5 +39,12 @@ export const handlers = Effect.gen(function* () {
       Option.isSome(presets) ? presets.value.status(input.review) : noTrust,
     [CMDECK_WS_METHODS.workflowPresetUpdate]: (input) =>
       Option.isSome(presets) ? presets.value.update(input.id, input.sha256, input.choice) : noTrust,
+    // The same service call as t3_workflow_start and `cmdeck workflow start`.
+    [CMDECK_WS_METHODS.workflowStart]: (input) =>
+      Option.isSome(workflows)
+        ? workflows.value
+            .start(input.workflow, input.input, { idempotencyKey: input.idempotencyKey })
+            .pipe(Effect.mapError((error) => new WorkflowTrustError({ reason: error.message })))
+        : noTrust,
   } satisfies ForkRpcModuleHandlers<"workflowTrust">;
 });

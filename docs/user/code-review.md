@@ -13,7 +13,7 @@ Open the command palette and choose **Add the Code Review workflow**. It adds `c
 
 ## Review one pull request
 
-Start a run from a terminal on the server, or ask an agent to start one:
+Choose **Start** on the Workflows page, start a run from a terminal on the server, or ask an agent to start one:
 
 ```sh
 t3 workflow start code-review --key app-pr-7 --input '{
@@ -50,6 +50,8 @@ t3 workflow store set code-review/project/app '{
   "autoPost": false
 }'
 ```
+
+From Windows PowerShell, save the entry in a file and pass `--value-file` instead: `t3 workflow store set code-review/project/app --value-file entry.json`.
 
 Every 5 minutes the `code-review-sweep` run lists the project's open pull requests and starts a review for each new head commit of:
 

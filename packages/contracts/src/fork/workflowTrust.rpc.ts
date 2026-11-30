@@ -14,6 +14,8 @@ import {
   WorkflowPresetStatusResult,
   WorkflowPresetUpdateInput,
   WorkflowPresetUpdateResult,
+  WorkflowStartInput,
+  WorkflowStartResult,
   WorkflowTrustApproveInput,
   WorkflowTrustError,
   WorkflowTrustPendingResult,
@@ -25,6 +27,7 @@ export const methods = {
   workflowPresetInstall: "cmdeck.workflowPreset.install",
   workflowPresetStatus: "cmdeck.workflowPreset.status",
   workflowPresetUpdate: "cmdeck.workflowPreset.update",
+  workflowStart: "cmdeck.workflow.start",
 } as const;
 
 export const rpcs = [
@@ -53,6 +56,11 @@ export const rpcs = [
     success: WorkflowPresetUpdateResult,
     error: Schema.Union([WorkflowTrustError, EnvironmentAuthorizationError]),
   }),
+  Rpc.make(methods.workflowStart, {
+    payload: WorkflowStartInput,
+    success: WorkflowStartResult,
+    error: Schema.Union([WorkflowTrustError, EnvironmentAuthorizationError]),
+  }),
 ] as const;
 
 export const readScopes = {
@@ -67,4 +75,6 @@ export const scopes = {
   [methods.workflowTrustApprove]: AuthTerminalOperateScope,
   [methods.workflowPresetInstall]: AuthTerminalOperateScope,
   [methods.workflowPresetUpdate]: AuthTerminalOperateScope,
+  // A run picks its own modes, so starting one is full access, as t3_workflow_start requires.
+  [methods.workflowStart]: AuthTerminalOperateScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;

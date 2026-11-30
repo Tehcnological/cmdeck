@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { TrimmedNonEmptyString } from "../baseSchemas.ts";
 import { WorkflowDefinitionProblem } from "../workflow.ts";
 
 /** The problem a workflow file shows until its bytes are approved; clients match it to offer approval. */
@@ -88,6 +89,17 @@ export const WorkflowPresetUpdateResult = Schema.Struct({
   problems: Schema.Array(WorkflowDefinitionProblem),
 });
 export type WorkflowPresetUpdateResult = typeof WorkflowPresetUpdateResult.Type;
+
+/** Starts a run as `t3_workflow_start` does. The same key returns the same run. */
+export const WorkflowStartInput = Schema.Struct({
+  workflow: TrimmedNonEmptyString,
+  input: Schema.Json,
+  idempotencyKey: TrimmedNonEmptyString,
+});
+export type WorkflowStartInput = typeof WorkflowStartInput.Type;
+
+export const WorkflowStartResult = Schema.Struct({ runId: Schema.String });
+export type WorkflowStartResult = typeof WorkflowStartResult.Type;
 
 export class WorkflowTrustError extends Schema.TaggedError<WorkflowTrustError>()(
   "WorkflowTrustError",
