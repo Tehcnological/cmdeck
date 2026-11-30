@@ -221,14 +221,109 @@ describe("usageReadings", () => {
     ]);
     expect(readings[0]!.accountKey).toMatch(/^account:[0-9a-f]{32}$/);
   });
+
+  const withAuth = (base: ServerProvider, auth: Partial<ServerProvider["auth"]>) => ({
+    ...base,
+    auth: { ...base.auth, ...auth },
+  });
+
+  it("keys a native workspace apart from the same login's other workspace, as the hub does", () => {
+    const limits = { checkedAt: iso(now), windows: [window("primary", 50)] };
+    const codex = provider("codex", "codex", limits, "me@example.com");
+    const readings = usageReadings(
+      [
+        withAuth(codex, { workspaceId: "personal" }),
+        withAuth(
+          { ...codex, instanceId: ProviderInstanceId.make("codex-team") },
+          { workspaceId: "team" },
+        ),
+      ],
+      [
+        {
+          id: UsageLimitSourceId.make("hub"),
+          kind: "cliproxy",
+          label: "Hub",
+          checkedAt: iso(now),
+          accounts: [
+            {
+              id: "codex-team.json",
+              driver: ProviderDriverKind.make("codex"),
+              email: "me@example.com",
+              workspaceId: "team",
+              usageLimits: limits,
+            },
+          ],
+        },
+      ],
+    );
+    const [personal, team, hub] = readings.map((reading) => reading.accountKey);
+    expect(personal).not.toBe(team);
+    expect(hub).toBe(team);
+  });
+
+  it("keys an e-mail-less account by its credential fingerprint, one-way", () => {
+    const fingerprint = "f".repeat(64);
+    const limits = (credentialFingerprint: string) => ({
+      checkedAt: iso(now),
+      windows: [window("go_weekly", 50)],
+      credentialFingerprint,
+    });
+    const readings = usageReadings(
+      [
+        provider("go", "opencode", limits(fingerprint)),
+        provider("go-copy", "opencode", limits(fingerprint)),
+        provider("go-other", "opencode", limits("e".repeat(64))),
+      ],
+      [],
+    );
+    const [first, copy, other] = readings.map((reading) => reading.accountKey);
+    expect(first).toMatch(/^account:[0-9a-f]{32}$/);
+    expect(first).not.toContain(fingerprint.slice(0, 32));
+    expect(copy).toBe(first);
+    expect(other).not.toBe(first);
+  });
 });
 
 describe("decideUsageAlerts", () => {
-  const reading = (accountKey: string, usedPercent: number): UsageReading => ({
+  const reading = (
+    accountKey: string,
+    usedPercent: number,
+    checkedAt = iso(now),
+  ): UsageReading => ({
     accountKey,
     accountLabel: "Claude",
     driver: "claudeAgent",
+    checkedAt,
     windows: [{ id: "weekly", label: "Weekly", usedPercent, resetsAt: firstReset }],
+  });
+
+  it("tells an account window read by two straddling sources once, from the freshest", () => {
+    let stored: ReadonlyMap<string, WindowState> = new Map();
+    const alerts = [1, 2, 3].flatMap(() => {
+      const result = decideUsageAlerts({
+        readings: [reading("a", 85, iso(now - 60_000)), reading("a", 79)],
+        percents: [80],
+        stored,
+        now,
+      });
+      stored = new Map([
+        ...stored,
+        ...result.changed.map(
+          (change) => [`${change.accountKey}\u0000${change.windowId}`, change.state] as const,
+        ),
+      ]);
+      return result.alerts;
+    });
+    expect(alerts).toEqual([]);
+    const fresherAbove = decideUsageAlerts({
+      readings: [reading("a", 79, iso(now - 60_000)), reading("a", 85)],
+      percents: [80],
+      stored,
+      now,
+    });
+    expect(fresherAbove.alerts.map((alert) => alert.title)).toEqual([
+      "Claude: Weekly limit at 85%",
+    ]);
   });
 
   it("tells one account read twice once, and each account on its own", () => {

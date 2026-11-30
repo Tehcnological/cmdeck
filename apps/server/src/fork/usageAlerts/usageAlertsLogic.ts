@@ -20,6 +20,7 @@ export interface UsageReading {
   readonly accountKey: string;
   readonly accountLabel: string;
   readonly driver: string | null;
+  readonly checkedAt: string;
   readonly windows: ReadonlyArray<AlertWindow>;
 }
 
@@ -39,13 +40,22 @@ export interface UsageAlert {
 const digest = (parts: ReadonlyArray<string | null>) =>
   NodeCrypto.createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 
-/** An account named by its login is one account wherever it is read; otherwise by where it is read. */
+/**
+ * An account named by its login, or else by its credential fingerprint (as `accountKey` in
+ * `@t3tools/shared/usageLimits` does), is one account wherever it is read; otherwise by where it is read.
+ */
 const accountKey = (
   driver: string,
   email: string | undefined,
   workspaceId: string | undefined,
+  credentialFingerprint: string | undefined,
   fallback: string,
-) => (email === undefined ? fallback : `account:${digest([driver, email, workspaceId ?? null])}`);
+) =>
+  email !== undefined
+    ? `account:${digest([driver, email, workspaceId ?? null])}`
+    : credentialFingerprint !== undefined
+      ? `account:${digest([driver, "credential", credentialFingerprint, workspaceId ?? null])}`
+      : fallback;
 
 const driverName = (driver: string) =>
   PROVIDER_DISPLAY_NAMES[driver as ServerProvider["driver"]] ?? driver;
@@ -63,11 +73,13 @@ export function usageReadings(
       accountKey: accountKey(
         provider.driver,
         provider.auth.email,
-        undefined,
+        provider.auth.workspaceId,
+        limits.credentialFingerprint,
         `instance:${provider.instanceId}`,
       ),
       accountLabel: provider.displayName?.trim() || driverName(provider.driver),
       driver: provider.driver,
+      checkedAt: limits.checkedAt,
       windows: limits.windows,
     });
   }
@@ -79,10 +91,12 @@ export function usageReadings(
           account.driver,
           account.email,
           account.workspaceId,
+          account.usageLimits.credentialFingerprint,
           `hub:${source.id}:${account.id}:${account.workspaceId ?? ""}`,
         ),
         accountLabel: `${driverName(account.driver)} (${account.email ?? account.id})`,
         driver: account.driver,
+        checkedAt: account.usageLimits.checkedAt,
         windows: account.usageLimits.windows,
       });
     }
@@ -91,6 +105,7 @@ export function usageReadings(
         accountKey: `http:${source.id}:${account.id}`,
         accountLabel: `${source.label} (${account.label})`,
         driver: null,
+        checkedAt: source.checkedAt,
         windows: account.windows,
       });
     }
@@ -187,37 +202,51 @@ export function decideUsageAlerts(input: {
     readonly state: WindowState;
   }>;
 } {
-  const alerts: UsageAlert[] = [];
-  const changed = new Map<
+  // Sources straddling a threshold would clear and re-tell it on every check, so the freshest
+  // reading of each account window decides (the higher one on a tie).
+  const chosen = new Map<
     string,
-    { readonly accountKey: string; readonly windowId: string; readonly state: WindowState }
+    { readonly reading: UsageReading; readonly window: AlertWindow }
   >();
-  const current = new Map(input.stored);
   for (const reading of input.readings) {
     for (const window of alertableWindows(reading.driver, reading.windows, input.now)) {
       const key = windowStateKey(reading.accountKey, window.id);
-      const stored = current.get(key);
-      const { crossed, kept } = decideWindow({
-        usedPercent: window.usedPercent,
-        resetsAt: window.resetsAt ?? null,
-        percents: input.percents,
-        stored,
-        now: input.now,
-      });
-      if (stored === undefined || !sameState(stored, kept)) {
-        current.set(key, kept);
-        changed.set(key, { accountKey: reading.accountKey, windowId: window.id, state: kept });
-      }
-      if (crossed !== null) {
-        alerts.push({
-          accountKey: reading.accountKey,
-          windowId: window.id,
-          ...alertText(reading, window, crossed, input.now),
-        });
+      const best = chosen.get(key);
+      const newer = best
+        ? Date.parse(reading.checkedAt) - Date.parse(best.reading.checkedAt)
+        : Number.POSITIVE_INFINITY;
+      if (newer > 0 || (newer === 0 && window.usedPercent > best!.window.usedPercent)) {
+        chosen.set(key, { reading, window });
       }
     }
   }
-  return { alerts, changed: [...changed.values()] };
+  const alerts: UsageAlert[] = [];
+  const changed: Array<{
+    readonly accountKey: string;
+    readonly windowId: string;
+    readonly state: WindowState;
+  }> = [];
+  for (const [key, { reading, window }] of chosen) {
+    const stored = input.stored.get(key);
+    const { crossed, kept } = decideWindow({
+      usedPercent: window.usedPercent,
+      resetsAt: window.resetsAt ?? null,
+      percents: input.percents,
+      stored,
+      now: input.now,
+    });
+    if (stored === undefined || !sameState(stored, kept)) {
+      changed.push({ accountKey: reading.accountKey, windowId: window.id, state: kept });
+    }
+    if (crossed !== null) {
+      alerts.push({
+        accountKey: reading.accountKey,
+        windowId: window.id,
+        ...alertText(reading, window, crossed, input.now),
+      });
+    }
+  }
+  return { alerts, changed };
 }
 
 /** The account key and window id, which a NUL byte cannot appear inside. */
