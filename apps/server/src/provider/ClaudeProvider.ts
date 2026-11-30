@@ -1,6 +1,3 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the SDK's spawn hook returns a Node child process.
-import * as NodeChildProcess from "node:child_process";
-
 import type { ClaudeProjectTrust } from "./ClaudeProjectTrust.ts";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import {
@@ -22,9 +19,9 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createModelCapabilities } from "@t3tools/shared/model";
-import { envTrampoline, supportsEnvChdir } from "@t3tools/shared/envTrampoline";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { redactSecrets } from "@t3tools/shared/redaction";
+import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
@@ -243,24 +240,20 @@ const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
 ] as const satisfies ReadonlyArray<SettingSource>;
 
 /**
- * The SDK's own spawn stats the executable and hands libuv the workspace as cwd, so a mount
- * that stops answering freezes the server. `env` enters the cwd and finds the CLI in the child.
- * A shell would not do: dash drops the exported Bash functions a launcher may call.
+ * The SDK's own spawn forks the whole server on Linux and hands libuv the workspace as cwd, so a
+ * mount that stops answering freezes the server. The server's spawner launches the CLI from the
+ * process launcher and enters the cwd in the child.
  */
-export function spawnClaudeProbeThroughEnv(
-  { command, args, cwd, env, signal }: ClaudeSpawnOptions,
+export function spawnClaudeProbeThroughLauncher(
+  launch: LaunchedChild.Spawn,
   onStderr: (data: string) => void = () => {},
 ) {
-  const launch = envTrampoline(command, args, cwd) ?? { command, args, cwd };
-  const child = NodeChildProcess.spawn(launch.command, launch.args, {
-    ...("cwd" in launch ? { cwd: launch.cwd } : {}),
-    env,
-    signal,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
-  // Reading stderr also drains it, so a full pipe cannot stall the CLI.
-  child.stderr.setEncoding("utf8").on("data", onStderr);
-  return child;
+  return ({ command, args, cwd, env, signal }: ClaudeSpawnOptions) => {
+    const child = launch(command, args, { cwd, env, signal, stdio: ["pipe", "pipe", "pipe"] });
+    // Reading stderr also drains it, so a full pipe cannot stall the CLI.
+    child.stderr?.setEncoding("utf8").on("data", onStderr);
+    return child as ReturnType<NonNullable<ClaudeQueryOptions["spawnClaudeCodeProcess"]>>;
+  };
 }
 
 /** Windows runs CreateProcess on the calling thread, so the probe launches from a launcher thread. */
@@ -282,19 +275,18 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
   /** Where the probe reads project configuration from in place of `cwd`: see `ClaudeProjectTrust`. */
   readonly projectConfigRoot?: string | undefined;
   readonly managedMcpConfig: boolean;
-  readonly spawnVia: "env" | "launcher-thread" | undefined;
+  readonly spawnVia: LaunchedChild.Spawn | "launcher-thread" | undefined;
   /** Receives Claude Code's error-level debug log, which says why `get_usage` came back empty. */
   readonly onStderr?: ((data: string) => void) | undefined;
 }): ClaudeQueryOptions {
-  const { onStderr } = input;
+  const { spawnVia, onStderr } = input;
   const stderr = onStderr ?? (() => {});
   return {
-    ...(input.spawnVia === "env"
-      ? { spawnClaudeCodeProcess: (options) => spawnClaudeProbeThroughEnv(options, stderr) }
-      : {}),
-    ...(input.spawnVia === "launcher-thread"
+    ...(spawnVia === "launcher-thread"
       ? { spawnClaudeCodeProcess: (options) => spawnClaudeProbeOffThread(options, stderr) }
-      : {}),
+      : spawnVia !== undefined
+        ? { spawnClaudeCodeProcess: spawnClaudeProbeThroughLauncher(spawnVia, stderr) }
+        : {}),
     // Accepted since at least Claude Code 1.0.100; older CLIs ignore the level and log everything.
     ...(onStderr ? { extraArgs: { "debug-to-stderr": null } } : {}),
     persistSession: false,
@@ -561,19 +553,22 @@ function claudeUsageFailure(error: unknown): ClaudeUsageFailure {
 }
 
 /** A never-yielding prompt allows local initialization IPC without sending an Anthropic request. */
+// @effect-diagnostics-next-line effectFnOpportunity:off -- the stderr tail must live outside the traced effect so a retry sees it.
 const probeClaudeCapabilities = (
   claudeSettings: ClaudeSettings,
   environment?: NodeJS.ProcessEnv,
   cwd?: string,
-  includeStatus = true,
+  includeStatus: boolean | "usageOnly" = true,
   projectConfigRoot?: string,
 ) => {
+  const includeUsage = includeStatus !== false;
+  const includeSettings = includeStatus === true;
   const abort = new AbortController();
   const abortProbe = Effect.sync(() => {
     if (!abort.signal.aborted) abort.abort();
   });
   let stderrTail = "";
-  const onStderr = includeStatus
+  const onStderr = includeUsage
     ? (data: string) => {
         stderrTail = (stderrTail + data).slice(-8_192);
       }
@@ -585,8 +580,8 @@ const probeClaudeCapabilities = (
       claudeEnvironment,
     );
     const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
-    // Workspace probes (no usage) discard models; the machine probe refreshes the shared cache.
-    const graceMs = includeStatus
+    // Workspace and usage-only probes discard models; the machine probe refreshes the shared cache.
+    const graceMs = includeSettings
       ? claudeGatewayDiscoveryGraceMs({
           ...claudeEnvironment,
           ...(yield* readClaudeSettingsEnv(claudeSettings, cwd, claudeEnvironment)),
@@ -596,8 +591,8 @@ const probeClaudeCapabilities = (
     const spawnVia =
       platform === "win32"
         ? "launcher-thread"
-        : platform === "linux" && (yield* Effect.promise(supportsEnvChdir))
-          ? "env"
+        : platform === "linux"
+          ? LaunchedChild.makeLaunch(yield* ChildProcessSpawner.ChildProcessSpawner)
           : undefined;
     return yield* Effect.tryPromise({
       try: async () => {
@@ -643,7 +638,7 @@ const probeClaudeCapabilities = (
         const { getSettings } = q as ClaudeSettingsQuery;
         const [usageResult, settingsResult] = yield* Effect.all(
           [
-            includeStatus
+            includeUsage
               ? Effect.tryPromise({
                   try: () =>
                     q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
@@ -653,7 +648,7 @@ const probeClaudeCapabilities = (
                     new ClaudeCapabilitiesProbeSdkError({ operation: "usage", cause }),
                 }).pipe(Effect.timeout(DEFAULT_TIMEOUT_MS), Effect.result)
               : Effect.undefined,
-            includeStatus && getSettings
+            includeSettings && getSettings
               ? Effect.tryPromise({
                   try: () => getSettings.call(q),
                   catch: (cause) =>
@@ -747,7 +742,11 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
   environment: NodeJS.ProcessEnv | undefined,
   /** The probe starts Claude Code in `cwd`: on the folder of a trusted project, else on a substitute. */
   folderConfigRoot: ClaudeProjectTrust["Service"]["forFolder"],
-): Effect.fn.Return<ProviderWorkspaceSnapshot, never, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<
+  ProviderWorkspaceSnapshot,
+  never,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
+> {
   if (!claudeSettings.enabled) return machineSnapshot;
   const skills = yield* discoverClaudeSkills(claudeSettings, cwd, environment);
   const fileSystem = yield* FileSystem.FileSystem;
@@ -901,7 +900,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
   const probeFailure =
     probeResult && Result.isFailure(probeResult) ? probeResult.failure : undefined;
-  const reportedModels = claudeReportedModels(
+  const { models: reportedModels, hasNonCatalogModels } = claudeReportedModels(
     modelCatalog,
     claudeSettings.customModels,
     capabilities?.models,
@@ -914,7 +913,8 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ),
     capabilities?.effortCapSources ?? [],
   );
-  const skills = yield* discoverClaudeSkills(claudeSettings, cwd, resolvedEnvironment);
+  // Skills are scanned per project when a composer asks (probeClaudeWorkspaceSnapshot), not at startup.
+  const skills: ServerProvider["skills"] = [];
   const slashCommands = [COMPACT_SLASH_COMMAND, ...(capabilities?.slashCommands ?? [])];
   const dedupedSlashCommands = dedupeSlashCommands(slashCommands);
 
@@ -1032,8 +1032,8 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     },
   });
   // Claude Code lists gateway models only while its one gateway cache holds this base URL, and
-  // then all of them, so a list without any may lack this gateway's models.
-  return reportedModels.length === 0 ? { ...provider, modelsIncomplete: true } : provider;
+  // then all of them, including those already configured as custom models.
+  return hasNonCatalogModels ? provider : { ...provider, modelsIncomplete: true };
 });
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);

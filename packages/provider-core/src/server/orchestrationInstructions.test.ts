@@ -4,7 +4,7 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
-  T3_CODE_ORCHESTRATION_SECTIONS,
+  t3CodeOrchestrationSections,
   t3AcpPromptWithInstructions,
   t3OrchestrationPrompt,
   t3OrchestrationSystemPrompt,
@@ -17,7 +17,7 @@ describe("T3 orchestration instructions", () => {
       assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, intent);
     }
     // Codex truncates an entry over 4,000 bytes.
-    for (const section of T3_CODE_ORCHESTRATION_SECTIONS) {
+    for (const section of t3CodeOrchestrationSections()) {
       assert.isBelow(new TextEncoder().encode(section).length, 4000);
     }
   });
@@ -126,5 +126,12 @@ describe("T3 device instructions", () => {
       "Again.",
     );
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "## T3 Code devices");
+    const withProxy = t3AcpPromptWithInstructions({
+      prompt: "Render a chart.",
+      state: { ...state, toolExposure: "deferred-proxy" },
+    });
+    assert.include(withProxy, "including `delegate_task`");
+    assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });
 });

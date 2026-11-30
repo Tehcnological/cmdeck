@@ -227,6 +227,8 @@ const runClaudeInstance = (input: {
   readonly settings: Parameters<typeof ServerSettings.layerTest>[0];
   readonly claude: Partial<ClaudeSettings>;
   readonly environment?: ReadonlyArray<{ name: string; value: string; sensitive: boolean }>;
+  /** Upstream asks before reading an agent's sign-in; unset is "not asked yet". */
+  readonly usageAccess?: "allowed" | "denied" | undefined;
 }) => {
   const requests: Array<string> = [];
   const commandLines: Array<string> = [];
@@ -283,6 +285,8 @@ const runClaudeInstance = (input: {
         [instanceId]: {
           driver: ProviderDriverKind.make("claudeAgent"),
           enabled: true,
+          ...("usageAccess" in input ? {} : { usageAccess: "allowed" as const }),
+          ...(input.usageAccess === undefined ? {} : { usageAccess: input.usageAccess }),
           environment: [
             { name: "PATH", value: npmDir, sensitive: false },
             ...(input.environment ?? []),
@@ -338,6 +342,17 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "darwin")("server egress
         ]),
       );
       expect(npmLookups).toBeGreaterThan(0);
+    }),
+  );
+
+  it.effect("reads no Claude sign-in for reset credits until usage access is allowed", () =>
+    Effect.gen(function* () {
+      for (const usageAccess of [undefined, "denied"] as const) {
+        const { requests } = yield* runClaudeInstance({ settings: {}, claude: {}, usageAccess });
+        expect(requests, String(usageAccess)).not.toContain(
+          "https://api.anthropic.com/api/oauth/usage",
+        );
+      }
     }),
   );
 

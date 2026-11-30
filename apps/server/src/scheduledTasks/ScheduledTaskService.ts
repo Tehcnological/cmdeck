@@ -503,6 +503,20 @@ export const layer = Layer.effect(
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const checkScripts = yield* CheckScripts.CheckScripts;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
+    // Checked at fire time too: rows saved before this fallback, or whose folder has
+    // since stopped being a repository, still carry a worktree strategy. Selected tracked
+    // repositories get worktrees whether or not the project folder is a repository.
+    const resolveWorkspaceStrategy = Effect.fn("ScheduledTaskService.resolveWorkspaceStrategy")(
+      function* (projectId: ProjectId, strategy: ScheduledTask["workspaceStrategy"]) {
+        return strategy.type === "worktree" &&
+          ((yield* managedFolders.isScratchProject(projectId)) ||
+            ((strategy.repositories ?? []).length === 0 &&
+              (yield* threadLaunch.isNonGitProject(projectId))))
+          ? ({ type: "root" } as const)
+          : strategy;
+      },
+    );
     const webhookPolicyOrganization = ManagedPolicy.deniedBy(managedPolicy, "webhookTasks");
     // Existing webhook tasks stay stored but report why they do not run.
     const webhookPolicyBlock =
@@ -734,7 +748,6 @@ export const layer = Layer.effect(
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
           interaction_mode = excluded.interaction_mode,
-          creation_source = excluded.creation_source,
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
           -- another edit changed the schedule or enabled state meanwhile.
@@ -1202,15 +1215,20 @@ export const layer = Layer.effect(
             ? yield* dispatchExit(
                 // Routing can call a model, so it runs only once the check lets the run through.
                 Effect.gen(function* () {
+                  const workspaceStrategy = yield* resolveWorkspaceStrategy(
+                    active.projectId,
+                    active.workspaceStrategy,
+                  );
                   return yield* threadLaunch
                     .launch({
                       commandId,
                       projectId: active.projectId,
                       title: active.title,
+                      titleRenamed: true,
                       modelSelection: yield* Decisions.routeScheduledTask(active, prompt),
                       runtimeMode: active.runtimeMode,
                       interactionMode: active.interactionMode,
-                      workspaceStrategy: active.workspaceStrategy,
+                      workspaceStrategy,
                       initialMessage: {
                         messageId,
                         scheduledTaskId: active.id,
@@ -1686,13 +1704,10 @@ export const layer = Layer.effect(
               return { token, secret, secretChanged };
             })
           : { token: null, secret: null, secretChanged: true };
-      // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
-      const workspaceStrategy: ScheduledTask["workspaceStrategy"] =
-        input.workspaceStrategy.type === "worktree" &&
-        ((yield* managedFolders.isScratchProject(input.projectId)) ||
-          (yield* threadLaunch.isNonGitProject(input.projectId)))
-          ? { type: "root" }
-          : input.workspaceStrategy;
+      const workspaceStrategy = yield* resolveWorkspaceStrategy(
+        input.projectId,
+        input.workspaceStrategy,
+      );
       const scheduleUnchanged =
         existingTask !== null &&
         existingTask.enabled === input.enabled &&

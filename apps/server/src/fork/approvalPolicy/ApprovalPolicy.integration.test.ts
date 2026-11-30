@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   type ApprovalPolicyRules,
@@ -292,7 +293,10 @@ const runtime = (input: {
   readonly subscriber: boolean;
 }) => {
   const database = SqlitePersistence.layerMemory;
-  const projections = ProjectionStore.layer.pipe(Layer.provide(database));
+  const projections = ProjectionStore.layer.pipe(
+    Layer.provide(NodeCrypto.layerDigest),
+    Layer.provide(database),
+  );
   const gate = ApprovalGate.layer.pipe(
     Layer.provide(projections),
     Layer.provide(ServerSettings.layerTest({ cmdeck: { approvalPolicy: input.approvalPolicy } })),

@@ -1,2 +1,2 @@
 # WI-3.03: `cmdeck import kiro` writes Kiro Crew chats with the session importer's message events.
-apps/server/src/project/AgentSessionImporter.ts:export function messageEvents\(input: \{
+apps/server/src/project/AgentSessionImporter.ts:export const messageEvents = \(input: \{

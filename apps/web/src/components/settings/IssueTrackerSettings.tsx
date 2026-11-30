@@ -5,6 +5,7 @@ import {
   issueTrackerBindInput,
   issueTrackerBindingFor,
   issueTrackerBindings,
+  issueTrackerConnectFailure,
   issueTrackerScopeOptions,
   issueTrackerSummary,
 } from "@t3tools/client-runtime/state/issue-trackers";
@@ -23,7 +24,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { issueTrackerEnvironment } from "../../state/issueTrackers";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { LinearIcon, VikunjaIcon } from "../Icons";
+import { JiraIcon, LinearIcon, VikunjaIcon } from "../Icons";
 import { cn } from "~/lib/utils";
 
 import { Badge } from "../ui/badge";
@@ -41,6 +42,7 @@ type TrackerIcon = ElementType<{ className?: string }>;
 
 /** Web art per tracker kind; the server supplies everything else about a tracker. */
 const TRACKER_ICONS: Partial<Record<string, TrackerIcon>> = {
+  jira: JiraIcon,
   linear: LinearIcon,
   vikunja: VikunjaIcon,
 };
@@ -133,36 +135,51 @@ function TrackerRow({
     label: `connect ${tracker.displayName}`,
   });
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  // Which form failed, so the new account's error is not shown under the saved one too.
+  const [failure, setFailure] = useState<{
+    readonly adding: boolean;
+    readonly text: string;
+  } | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [baseUrlDraft, setBaseUrlDraft] = useState(tracker.baseUrl ?? "");
+  const fields = tracker.credential.fields ?? [];
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(tracker.fields ?? {});
 
-  const submit = async (token: string | null, addAccount = false, baseUrlOverride?: string) => {
-    const trimmedBaseUrl = (addAccount ? (baseUrlOverride ?? "") : baseUrlDraft).trim();
-    if (token !== null && tracker.requiresBaseUrl && !trimmedBaseUrl) {
-      setFailure(gt("Enter your {tracker} server URL first.", { tracker: tracker.displayName }));
+  const submit = async (token: string | null, values = drafts, addAccount = false) => {
+    const missing = fields.find((field) => !values[field.key]?.trim());
+    if (token !== null && missing !== undefined) {
+      setFailure({
+        adding: addAccount,
+        text: gt("Enter the {field} first.", { field: missing.label.toLowerCase() }),
+      });
       return false;
     }
     setBusy(true);
     setFailure(null);
-    const baseUrlField =
-      tracker.requiresBaseUrl && token !== null && trimmedBaseUrl
-        ? { baseUrl: trimmedBaseUrl }
-        : {};
     const result = await connect({
       environmentId,
-      input: addAccount
-        ? { tracker: tracker.tracker, token, addAccount, ...baseUrlField }
-        : { tracker: tracker.tracker, accountId: tracker.accountId, token, ...baseUrlField },
+      input: {
+        tracker: tracker.tracker,
+        token,
+        ...(addAccount ? { addAccount } : { accountId: tracker.accountId }),
+        ...(token === null || fields.length === 0
+          ? {}
+          : {
+              fields: Object.fromEntries(
+                fields.map((field) => [field.key, values[field.key]!.trim()]),
+              ),
+            }),
+      },
     });
     setBusy(false);
     if (result._tag === "Success") return true;
     const error = squashAtomCommandFailure(result);
-    setFailure(error instanceof Error ? error.message : gt("The request failed."));
+    setFailure({
+      adding: addAccount,
+      text: issueTrackerConnectFailure(error) ?? gt("The request failed."),
+    });
     return false;
   };
 
-  const urlInputId = `issue-tracker-url-${tracker.tracker}-${tracker.accountId ?? ""}-${environmentId}`;
   const inputId = `issue-tracker-${tracker.tracker}-${tracker.accountId ?? ""}-${environmentId}`;
   const usable = tracker.connected && tracker.account !== null;
   const summary = issueTrackerSummary(tracker, bindings, messages);
@@ -214,25 +231,12 @@ function TrackerRow({
           {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
           <fieldset disabled={!canEdit || busy} className="contents">
             <div className="px-3 pb-4 pt-1 sm:px-4">
-              {tracker.requiresBaseUrl ? (
-                <SettingsRow
-                  title={<label htmlFor={urlInputId}>{gt("Server URL")}</label>}
-                  description={gt("Base URL of your self-hosted {tracker} instance.", {
-                    tracker: tracker.displayName,
-                  })}
-                  control={
-                    <Input
-                      id={urlInputId}
-                      size="sm"
-                      type="url"
-                      className="w-full @min-[32rem]/settings-row:w-56"
-                      placeholder={tracker.baseUrlPlaceholder ?? "https://example.com"}
-                      value={baseUrlDraft}
-                      onChange={(event) => setBaseUrlDraft(event.target.value)}
-                    />
-                  }
-                />
-              ) : null}
+              <CredentialFieldRows
+                tracker={tracker}
+                inputId={inputId}
+                values={drafts}
+                onChange={setDrafts}
+              />
               <SettingsRow
                 title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
                 description={
@@ -255,7 +259,9 @@ function TrackerRow({
                         </InlineButton>
                       </>
                     ) : null}
-                    {failure ? <span className="block text-destructive">{failure}</span> : null}
+                    {failure && !failure.adding ? (
+                      <span className="block text-destructive">{failure.text}</span>
+                    ) : null}
                   </>
                 }
                 control={
@@ -296,7 +302,8 @@ function TrackerRow({
               {canAddAccount ? (
                 <AddAccountRow
                   tracker={tracker}
-                  onAdd={(token, baseUrl) => submit(token, true, baseUrl)}
+                  failure={failure?.adding ? failure.text : null}
+                  onAdd={(token, values) => submit(token, values, true)}
                 />
               ) : null}
             </div>
@@ -421,17 +428,51 @@ function ProjectBindings({
 }
 
 /** A credential for another account of the tracker, kept beside this one. */
+/** What a tracker needs beside its secret, such as a Jira site and email. */
+function CredentialFieldRows({
+  tracker,
+  inputId,
+  values,
+  onChange,
+}: {
+  readonly tracker: IssueTrackerConnection;
+  readonly inputId: string;
+  readonly values: Readonly<Record<string, string>>;
+  readonly onChange: (values: Readonly<Record<string, string>>) => void;
+}) {
+  return (tracker.credential.fields ?? []).map((field) => (
+    <SettingsRow
+      key={field.key}
+      title={<label htmlFor={`${inputId}-${field.key}`}>{field.label}</label>}
+      control={
+        <div className="w-full min-w-0 @min-[32rem]/settings-row:w-56">
+          <Input
+            id={`${inputId}-${field.key}`}
+            size="sm"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={field.placeholder ?? undefined}
+            value={values[field.key] ?? ""}
+            onChange={(event) => onChange({ ...values, [field.key]: event.target.value })}
+          />
+        </div>
+      }
+    />
+  ));
+}
+
 function AddAccountRow({
   tracker,
+  failure,
   onAdd,
 }: {
   readonly tracker: IssueTrackerConnection;
-  readonly onAdd: (token: string, baseUrl?: string) => Promise<boolean>;
+  readonly failure: string | null;
+  readonly onAdd: (token: string, values: Readonly<Record<string, string>>) => Promise<boolean>;
 }) {
   const gt = useGT();
   const [adding, setAdding] = useState(false);
-  const [baseUrlDraft, setBaseUrlDraft] = useState("");
-  const urlInputId = `issue-tracker-${tracker.tracker}-add-account-url`;
+  const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const inputId = `issue-tracker-${tracker.tracker}-add-account`;
   if (!adding) {
     return (
@@ -451,28 +492,20 @@ function AddAccountRow({
   }
   return (
     <>
-      {tracker.requiresBaseUrl ? (
-        <SettingsRow
-          title={<label htmlFor={urlInputId}>{gt("Server URL")}</label>}
-          description={gt("Base URL of your self-hosted {tracker} instance.", {
-            tracker: tracker.displayName,
-          })}
-          control={
-            <Input
-              id={urlInputId}
-              size="sm"
-              type="url"
-              className="w-full @min-[32rem]/settings-row:w-56"
-              placeholder={tracker.baseUrlPlaceholder ?? "https://example.com"}
-              value={baseUrlDraft}
-              onChange={(event) => setBaseUrlDraft(event.target.value)}
-            />
-          }
-        />
-      ) : null}
+      <CredentialFieldRows
+        tracker={tracker}
+        inputId={inputId}
+        values={values}
+        onChange={setValues}
+      />
       <SettingsRow
         title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
-        description={gt("For the new {tracker} account.", { tracker: tracker.displayName })}
+        description={
+          <>
+            {gt("For the new {tracker} account.", { tracker: tracker.displayName })}
+            {failure ? <span className="block text-destructive">{failure}</span> : null}
+          </>
+        }
         control={
           <SecretInput
             id={inputId}
@@ -480,14 +513,12 @@ function AddAccountRow({
             className="w-full min-w-0 @min-[32rem]/settings-row:w-56"
             value=""
             onCommit={(next) => {
-              if (next.trim()) {
-                void onAdd(next.trim(), baseUrlDraft).then((added) => {
-                  if (added) {
-                    setAdding(false);
-                    setBaseUrlDraft("");
-                  }
-                });
-              }
+              if (!next.trim()) return;
+              void onAdd(next.trim(), values).then((added) => {
+                if (!added) return;
+                setAdding(false);
+                setValues({});
+              });
             }}
           />
         }

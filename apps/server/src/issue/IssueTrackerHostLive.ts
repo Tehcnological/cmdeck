@@ -8,8 +8,12 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import type { IssueTrackerAccountId, IssueTrackerKind } from "@t3tools/contracts";
-import { IssueTrackerError } from "@t3tools/source-control-core/server/IssueTracker";
+import {
+  IssueTrackerError,
+  type IssueTrackerCredential,
+} from "@t3tools/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@t3tools/source-control-core/server/IssueTrackerHost";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -24,53 +28,48 @@ export function issueTrackerSecretName(
     : `issue-tracker-${kind}-account-${accountId}-token`;
 }
 
-export function issueTrackerBaseUrlSecretName(
-  tracker: IssueTrackerKind,
-  accountId: IssueTrackerAccountId | null = null,
-): string {
-  const kind = Buffer.from(tracker, "utf8").toString("base64url");
-  return accountId === null
-    ? `issue-tracker-${kind}-base-url`
-    : `issue-tracker-${kind}-account-${accountId}-base-url`;
+const StoredCredential = Schema.fromJsonString(
+  Schema.Struct({ token: Schema.String, fields: Schema.Record(Schema.String, Schema.String) }),
+);
+const decodeStored = Schema.decodeUnknownOption(StoredCredential);
+const encodeStored = Schema.encodeSync(StoredCredential);
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+/**
+ * A key alone is stored as itself, which is how Linear's was saved before trackers had fields;
+ * one with fields is stored as JSON, which no API key reads as.
+ */
+export function encodeIssueTrackerCredential(credential: IssueTrackerCredential): Uint8Array {
+  return encoder.encode(
+    Object.keys(credential.fields).length === 0 ? credential.token : encodeStored(credential),
+  );
 }
 
-const decoder = new TextDecoder();
+export function decodeIssueTrackerCredential(bytes: Uint8Array): IssueTrackerCredential {
+  const text = decoder.decode(bytes);
+  return Option.getOrElse(decodeStored(text), () => ({ token: text, fields: {} }));
+}
 
 const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
-  const readSecret = (
-    tracker: IssueTrackerKind,
-    nameFor: (accountId: IssueTrackerAccountId | null) => string,
-    operation: string,
-  ) =>
-    Effect.flatMap(IssueTrackerHost.IssueTrackerAccount, (accountId) =>
-      secrets.get(nameFor(accountId)),
-    ).pipe(
-      Effect.map(Option.map((bytes) => decoder.decode(bytes))),
-      Effect.mapError(
-        (cause) =>
-          new IssueTrackerError({
-            tracker,
-            operation,
-            reason: "failed",
-            detail: "The stored credential could not be read.",
-            cause,
-          }),
-      ),
-    );
   return IssueTrackerHost.IssueTrackerHost.of({
     credentials: {
       get: (tracker) =>
-        readSecret(
-          tracker,
-          (accountId) => issueTrackerSecretName(tracker, accountId),
-          "readCredential",
-        ),
-      getBaseUrl: (tracker) =>
-        readSecret(
-          tracker,
-          (accountId) => issueTrackerBaseUrlSecretName(tracker, accountId),
-          "readBaseUrl",
+        Effect.flatMap(IssueTrackerHost.IssueTrackerAccount, (accountId) =>
+          secrets.get(issueTrackerSecretName(tracker, accountId)),
+        ).pipe(
+          Effect.map(Option.map(decodeIssueTrackerCredential)),
+          Effect.mapError(
+            (cause) =>
+              new IssueTrackerError({
+                tracker,
+                operation: "readCredential",
+                reason: "failed",
+                detail: "The stored credential could not be read.",
+                cause,
+              }),
+          ),
         ),
     },
   });

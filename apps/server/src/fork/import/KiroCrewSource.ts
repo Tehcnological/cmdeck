@@ -24,6 +24,7 @@ import {
   type RuntimeMode,
   ScheduledTaskSchedule,
 } from "@t3tools/contracts";
+import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as DateTime from "effect/DateTime";
@@ -1233,6 +1234,7 @@ export const importSource = (
             EventSink.layer.pipe(
               Layer.provideMerge(Layer.mergeAll(EventStore.layer, ProjectionStore.layer)),
               Layer.provideMerge(SqlitePersistence.layerFromPath(prepared.dbPath)),
+              Layer.provide(PlatformNodeCrypto.layer),
             ),
           ),
           Effect.mapError(failed("write the imported records", prepared.dbPath)),

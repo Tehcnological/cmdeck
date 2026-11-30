@@ -12,6 +12,7 @@ export function LinkAccessPicker({
   disabled = false,
   label,
   footnote,
+  forWriting = false,
 }: {
   readonly value: AuthMcpClientAccess;
   readonly onChange: (access: AuthMcpClientAccess) => void;
@@ -19,6 +20,8 @@ export function LinkAccessPicker({
   /** Replaces the linked-environment wording, for another kind of MCP access. */
   readonly label?: ReactNode;
   readonly footnote?: ReactNode;
+  /** The link is being made to send work over it, which read-only cannot take. */
+  readonly forWriting?: boolean;
 }) {
   const labelId = useId();
   const m = useMessages();
@@ -44,20 +47,24 @@ export function LinkAccessPicker({
           </SelectValue>
         </SelectTrigger>
         <SelectPopup alignItemWithTrigger={false}>
-          {AuthMcpClientAccess.literals.map((option) => {
-            const { label, description, icon: Icon } = accessConfig[option];
-            return (
-              <SelectItem key={option} value={option} hideIndicator>
-                <span className="grid min-w-0 gap-0.5 py-0.5">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                    <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-                    {m(label)}
+          {AuthMcpClientAccess.literals
+            .filter((option) => !forWriting || option !== "read-only")
+            .map((option) => {
+              const { label, description, icon: Icon } = accessConfig[option];
+              return (
+                <SelectItem key={option} value={option} hideIndicator>
+                  <span className="grid min-w-0 gap-0.5 py-0.5">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                      {m(label)}
+                    </span>
+                    <span className="text-xs leading-4 text-muted-foreground">
+                      {m(description)}
+                    </span>
                   </span>
-                  <span className="text-xs leading-4 text-muted-foreground">{m(description)}</span>
-                </span>
-              </SelectItem>
-            );
-          })}
+                </SelectItem>
+              );
+            })}
         </SelectPopup>
       </Select>
       <p className="text-xs text-muted-foreground">
