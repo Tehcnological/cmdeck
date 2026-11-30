@@ -23,6 +23,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
 import * as ServerConfig from "../config.ts";
+import * as RepoSkills from "../fork/claudeProjectTrust/RepoSkills.ts";
 import * as TrustedSettings from "../fork/claudeProjectTrust/TrustedSettings.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { claudeLocalSettingsDirectory } from "./Drivers/ClaudeHome.ts";
@@ -31,7 +32,7 @@ import { claudeLocalSettingsDirectory } from "./Drivers/ClaudeHome.ts";
 export interface ClaudeUntrustedSessionConfig {
   /**
    * Claude Code's `projectConfigRoot`: a folder T3 Code wrote that holds the folder's deny and
-   * ask rules and links to its commands, skills, agents and files, and nothing that runs by itself.
+   * ask rules and links to its commands, agents and files, and nothing that runs by itself.
    */
   readonly projectConfigRoot: string;
   /** The line the thread shows about what was left out. */
@@ -79,7 +80,7 @@ export const failed = (detail: string) => (cause: unknown) =>
   new ClaudeProjectTrustError({ detail, cause });
 
 const LEFT_OUT =
-  "This session runs without the project's hooks, helper commands, MCP servers and environment variables.";
+  "This session runs without the project's skills, hooks, helper commands, MCP servers and environment variables.";
 const UNTRUSTED_NOTICE = `This project's Claude Code settings are not trusted. ${LEFT_OUT} Trust the project in this thread or in the project's settings; that applies from the next session on.`;
 
 type Settings = Readonly<Record<string, unknown>>;
@@ -286,6 +287,7 @@ const make = Effect.gen(function* () {
     const worktreeLocal = localDirectory === cwd ? undefined : yield* readLocal(cwd);
     const local = yield* readLocal(localDirectory);
     const mcp = yield* readJson(path.join(cwd, ".mcp.json"));
+    const skills = yield* RepoSkills.read(fileSystem, path, cwd);
     const files = [project, worktreeLocal, local].map(TrustedSettings.readable);
     return {
       settings: files.filter((file) => file !== undefined),
@@ -298,8 +300,14 @@ const make = Effect.gen(function* () {
         ...TrustedSettings.listUnreadable("local", worktreeLocal),
         ...TrustedSettings.listUnreadable("local", local),
         ...TrustedSettings.listUnreadable("mcp", mcp),
+        ...skills.commands,
       ],
-      fingerprint: TrustedSettings.fingerprint(HELPER_KEYS, [project, worktreeLocal, local], mcp),
+      fingerprint: TrustedSettings.fingerprint(
+        HELPER_KEYS,
+        [project, worktreeLocal, local],
+        mcp,
+        skills.hashes,
+      ),
     };
   });
 
@@ -326,12 +334,10 @@ const make = Effect.gen(function* () {
       fileSystem
         .readDirectory(directory)
         .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    // Commands, skills, agents and rules files. Where links are not allowed, as on Windows
-    // without developer mode, the session reads a copy taken now.
+    // Commands, agents and rules files; skills follow trust (fork/claudeProjectTrust). Where links
+    // are not allowed, as on Windows without developer mode, the session reads a copy taken now.
     yield* Effect.forEach(
-      (yield* listed(path.join(cwd, ".claude"))).filter(
-        (entry) => entry !== "settings.json" && entry !== "settings.local.json",
-      ),
+      (yield* listed(path.join(cwd, ".claude"))).filter(TrustedSettings.linkedIntoClaudeFolder),
       (entry) => {
         const from = path.join(cwd, ".claude", entry);
         const to = path.join(root, ".claude", entry);
@@ -345,9 +351,7 @@ const make = Effect.gen(function* () {
     // so the project's files are linked in for the paths those hooks use. Not `.git`: Git run
     // here would take the links for the project's files. Not `.mcp.json`: its servers stay off.
     yield* Effect.forEach(
-      (yield* listed(cwd)).filter(
-        (entry) => entry !== ".claude" && entry !== ".git" && entry !== ".mcp.json",
-      ),
+      (yield* listed(cwd)).filter(TrustedSettings.linkedIntoRoot),
       (entry) =>
         fileSystem.symlink(path.join(cwd, entry), path.join(root, entry)).pipe(Effect.ignore),
       { discard: true },

@@ -20,6 +20,7 @@ const SOURCE_FILES: Record<ClaudeProjectCommand["source"], string> = {
   project: ".claude/settings.json",
   local: ".claude/settings.local.json",
   mcp: ".mcp.json",
+  skills: ".claude/skills",
 };
 
 const KIND_LABELS: Record<ClaudeProjectCommand["kind"], string> = {
@@ -30,6 +31,7 @@ const KIND_LABELS: Record<ClaudeProjectCommand["kind"], string> = {
   unreadable: msg("Unreadable file", {
     $context: "a settings file that is not valid JSON, so what it would run is unknown",
   }),
+  skill: msg("Skill", { $context: "a Claude Code skill: instructions and files the agent loads" }),
 };
 
 /** Everything a folder's Claude Code configuration would run, as the files hold it, grouped by file. */
@@ -41,7 +43,7 @@ export function ClaudeProjectCommandList({
   const m = useMessages();
   return (
     <div className="flex min-w-0 flex-col gap-3 text-left">
-      {(["project", "local", "mcp"] as const).map((source) => {
+      {(["project", "local", "mcp", "skills"] as const).map((source) => {
         const declared = commands.filter((command) => command.source === source);
         if (declared.length === 0) return null;
         return (

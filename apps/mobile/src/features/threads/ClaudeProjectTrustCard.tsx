@@ -22,6 +22,7 @@ const SOURCE_FILES: Record<ClaudeProjectCommand["source"], string> = {
   project: ".claude/settings.json",
   local: ".claude/settings.local.json",
   mcp: ".mcp.json",
+  skills: ".claude/skills",
 };
 
 /**

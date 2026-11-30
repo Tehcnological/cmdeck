@@ -10,6 +10,8 @@ import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import { SKILLS_FOLDER } from "./RepoSkills.ts";
+
 type Settings = Readonly<Record<string, unknown>>;
 
 /** A file that is there but is not JSON even to Claude Code's lenient reading: what it runs is unknown. */
@@ -46,15 +48,15 @@ const canonical = (value: unknown): unknown =>
       : value;
 
 /**
- * CMDeck ties trust to what the project's settings would run when the person trusted it: the
- * complete hooks, helper commands, `env` and `.mcp.json` servers as the files hold them, not the
- * list shown, so a server's `env`, headers or argument boundaries count too. Anything else
- * (CLAUDE.md, deny and ask rules, skills, commands, agents) is left out, so changing it never asks again.
+ * Trust covers the complete hooks, helper commands, `env` and `.mcp.json` servers as the files
+ * hold them (not the list shown, so a server's `env` or headers count) and each skill's hash.
+ * CLAUDE.md, deny and ask rules, commands and agents are left out, so they never ask again.
  */
 export const fingerprint = (
   helperKeys: ReadonlyArray<string>,
   settings: ReadonlyArray<Settings | Unreadable | undefined>,
   mcp: Settings | Unreadable | undefined,
+  skills: Readonly<Record<string, string>>,
 ) => {
   const runs = (file: Settings | Unreadable | undefined, pick: (file: Settings) => unknown) =>
     file === undefined ? null : file instanceof Unreadable ? { unreadable: file.text } : pick(file);
@@ -70,6 +72,8 @@ export const fingerprint = (
             })),
           ),
           mcp: runs(mcp, (read) => read.mcpServers),
+          // Absent without skills, so trust given before skills counted still holds there.
+          ...(Object.keys(skills).length === 0 ? {} : { skills }),
         }),
       ),
     )
@@ -139,6 +143,23 @@ export const leftOutList = (commands: ReadonlyArray<ClaudeProjectCommand>) =>
           return `env ${command.event}`;
         case "unreadable":
           return `unreadable ${command.event}`;
+        case "skill":
+          return `skill ${command.event}`;
       }
     })
     .join(", ")}.`;
+
+// Case-insensitive: on Windows and macOS a `Settings.JSON` or `.MCP.json` linked into the
+// substitute is the file Claude Code reads under its lower-case name.
+const lowerCaseNotIn = (names: ReadonlyArray<string>) => (entry: string) =>
+  !names.includes(entry.toLowerCase());
+
+/** The `.claude` entries an untrusted session's substitute links in: not settings, not skills. */
+export const linkedIntoClaudeFolder = lowerCaseNotIn([
+  "settings.json",
+  "settings.local.json",
+  SKILLS_FOLDER,
+]);
+
+/** The folder entries the substitute links in: not `.claude`, `.git` or `.mcp.json`. */
+export const linkedIntoRoot = lowerCaseNotIn([".claude", ".git", ".mcp.json"]);

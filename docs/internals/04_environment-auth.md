@@ -171,9 +171,15 @@ model.
   keyed on trust and the managed policy only, never on Full access, and reads such a folder
   unless the project is trusted. Where the caller names no project, the folder is matched against
   project folders and thread worktrees, and a folder of no project is not trusted. Recording
-  trust is a client RPC only, under the same lint rule as the layout commands. Skills, agents and
+  trust is a client RPC only, under the same lint rule as the layout commands. Agents and
   commands stay available to an untrusted session; what they run goes through the session's
-  permission checks.
+  permission checks. Skills in `.claude/skills` do not (issue #232): they are instructions the
+  model follows, so each counts as an entry to trust, its hash covers every file it holds as read
+  through links (the bytes Claude Code would load), the substitute leaves the folder out, and a
+  folder too large or deep to hash gets a fresh hash on every read so it can never be trusted.
+  The substitute compares entry names case-insensitively, since on Windows and macOS a
+  `Settings.JSON` or `.MCP.json` linked in is the file Claude Code reads. Other providers' CLIs
+  load their repo skills themselves, outside any folder CMDeck substitutes, so they are not gated.
 - **Peer-link client pairing.** Only a full-access peer link may mint a one-time client pairing on
   the linked environment (since full-access agents can already run `t3 auth pairing create`). The
   linked side enforces this itself, and the operation stays a human-triggered RPC/HTTP route rather

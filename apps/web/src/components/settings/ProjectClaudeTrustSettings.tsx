@@ -60,8 +60,9 @@ function CheckoutClaudeTrust({
           <T>
             A trusted project runs everything its Claude Code settings name in Claude threads:
             hooks, helper commands, MCP servers and environment variables, on this environment's
-            machine with your permissions. Until you trust it, threads in every permission mode run
-            without them. When they change, the project needs to be trusted again.
+            machine with your permissions. Its skills load too. Until you trust it, threads in every
+            permission mode run without them. When they change, the project needs to be trusted
+            again.
           </T>
         )}
         {showCheckout ? (
