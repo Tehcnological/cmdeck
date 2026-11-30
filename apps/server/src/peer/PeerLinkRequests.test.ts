@@ -33,7 +33,10 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 
+import type { TailscalePeer } from "@t3tools/tailscale";
+
 import * as ServerConfig from "../config.ts";
+import * as LinkSuggestions from "../fork/linkSuggestions/LinkSuggestions.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
@@ -129,6 +132,9 @@ const scope: McpInvocationContext.McpInvocationScope = {
 /** A real orchestrator and links; the wrapper can hold a link in progress. */
 const makeLaptopWith = (
   wrapLinks?: (links: PeerLinks.PeerLinks["Service"]) => PeerLinks.PeerLinks["Service"],
+  tailnet: { readonly peers: ReadonlyArray<TailscalePeer>; readonly reads?: { count: number } } = {
+    peers: [],
+  },
 ) =>
   Effect.gen(function* () {
     const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
@@ -165,7 +171,11 @@ const makeLaptopWith = (
     );
     const layerHere = McpHttpServer.layerOrchestratorToolkit.pipe(
       Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-      Layer.provideMerge(PeerLinkRequests.layer),
+      Layer.provideMerge(
+        PeerLinkRequests.layerWithoutSuggestions.pipe(
+          Layer.provide(LinkSuggestions.layerOf(tailnet.peers, tailnet.reads)),
+        ),
+      ),
       Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
       Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
       Layer.provide(Layer.succeedContext(answering)),
@@ -459,11 +469,14 @@ const afterLinksExpire = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     );
   });
 
-const withBoth = <A, E, R>(body: (a: Laptop, b: ServedPeer) => Effect.Effect<A, E, R>) =>
+const withBoth = <A, E, R>(
+  body: (a: Laptop, b: ServedPeer) => Effect.Effect<A, E, R>,
+  laptop: typeof makeLaptop = makeLaptop,
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       const b = yield* serveBox;
-      const a = yield* makeLaptop;
+      const a = yield* laptop;
       return yield* body(a, b);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest));
@@ -1035,6 +1048,78 @@ it.live(
         expect((yield* outcomeMessages(a)).messages[0]!.text).toContain("linked Box");
       }),
     ),
+);
+
+const vpsPeer: TailscalePeer = { name: "vps", hostName: "ubuntu", ipv4: "100.101.102.103" };
+
+it.live("a hint naming a tailnet machine offers its address, and the card still waits", () =>
+  withBoth(
+    (a, b) =>
+      Effect.gen(function* () {
+        yield* seedThread(a);
+        const asked = yield* a.call({ reason: "Delegate the build.", hint: "my VPS" });
+        expect(asked.structuredContent).toMatchObject({ status: "pending" });
+        const card = yield* pendingCard(a);
+        expect(card).toMatchObject({
+          hint: "my VPS",
+          suggestedUrl: "http://100.101.102.103:3783",
+          linkStatus: "pending",
+        });
+        expect(card.url).toBeUndefined();
+        expect(yield* b.linkedSessions).toEqual([]);
+      }),
+    makeLaptopWith(undefined, { peers: [vpsPeer] }),
+  ),
+);
+
+it.live("a hint no tailnet machine answers to leaves the address for the user", () =>
+  withBoth(
+    (a) =>
+      Effect.gen(function* () {
+        yield* seedThread(a);
+        yield* a.call({ hint: "desk" });
+        expect((yield* pendingCard(a)).suggestedUrl).toBeUndefined();
+      }),
+    makeLaptopWith(undefined, { peers: [vpsPeer] }),
+  ),
+);
+
+const tailnetReads = { count: 0 };
+
+it.live("an agent's own address reads no tailnet and still waits for the user", () =>
+  withBoth(
+    (a, b) =>
+      Effect.gen(function* () {
+        tailnetReads.count = 0;
+        yield* seedThread(a);
+        const asked = yield* a.call({ url: b.url, hint: "vps" });
+        expect(asked.structuredContent).toMatchObject({ status: "pending" });
+        const card = yield* pendingCard(a);
+        expect(card).toMatchObject({ url: b.url, linkStatus: "pending" });
+        expect(card.suggestedUrl).toBeUndefined();
+        expect(tailnetReads.count).toBe(0);
+        expect(Option.isNone(yield* a.links.get(box.environmentId))).toBe(true);
+        expect(yield* b.linkedSessions).toEqual([]);
+      }),
+    makeLaptopWith(undefined, { peers: [vpsPeer], reads: tailnetReads }),
+  ),
+);
+
+it.live("with Linked environments off, a hint reads no tailnet", () =>
+  withBoth(
+    (a) =>
+      Effect.gen(function* () {
+        tailnetReads.count = 0;
+        yield* seedThread(a);
+        const refused = yield* a.call({ hint: "vps" });
+        expect(errorOf(refused)).toMatchObject({ code: "capability_denied" });
+        expect(tailnetReads.count).toBe(0);
+      }),
+    makeLaptopWith((links) => ({ ...links, enabled: Effect.succeed(false) }), {
+      peers: [vpsPeer],
+      reads: tailnetReads,
+    }),
+  ),
 );
 
 it.live("naming a machine that is already linked returns the link at once, with no card", () =>

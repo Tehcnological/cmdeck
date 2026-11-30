@@ -218,21 +218,38 @@ export function rankMachinesByHint<T extends { readonly label: string }>(
     .map(({ machine }) => machine);
 }
 
-/** The machine a card opens on: the one it names, else the hint's best match. */
+/** The machine choice for linking by an address typed in. */
+export const ANOTHER_ADDRESS = "another-address";
+
+/** Whether the agent left the machine for the user to pick. */
+export const linkRequestPicksMachine = (item: Pick<LinkRequestItem, "environmentId" | "url">) =>
+  item.environmentId === undefined && item.url === undefined;
+
+/**
+ * The machine a card opens on: the one it names, else the hint's best match, else an
+ * address when the server suggested one for the hint.
+ */
 export function linkRequestInitialMachine(
-  item: Pick<LinkRequestItem, "environmentId" | "hint">,
+  item: Pick<LinkRequestItem, "environmentId" | "hint" | "suggestedUrl">,
   machines: ReadonlyArray<LinkableMachine>,
-): EnvironmentId | null {
+): string | null {
   if (item.environmentId !== undefined) return item.environmentId;
   if (item.hint === undefined) return null;
   const [best] = rankMachinesByHint(machines, item.hint);
-  return best !== undefined && hintRank(best.label, item.hint) < NO_MATCH
-    ? best.environmentId
-    : null;
+  if (best !== undefined && hintRank(best.label, item.hint) < NO_MATCH) return best.environmentId;
+  return item.suggestedUrl === undefined ? null : ANOTHER_ADDRESS;
 }
 
-/** The machine choice for linking by an address typed in. */
-export const ANOTHER_ADDRESS = "another-address";
+/**
+ * The address a card fills in before the user types: the agent's, else the server's
+ * suggestion while the machine the hint chose is still picked. It is only filled in:
+ * the user checks it, may edit it, and it gets the same warnings as one typed.
+ */
+export const linkRequestPrefilledAddress = (
+  item: Pick<LinkRequestItem, "url" | "suggestedUrl">,
+  selected: string | null,
+  initial: string | null,
+): string => item.url ?? (selected === initial ? item.suggestedUrl : undefined) ?? "";
 
 /**
  * What a link request links: a machine from the client's catalog, or an address.
@@ -284,6 +301,22 @@ export function linkRequestTarget(
     linked: machine?.linked ?? false,
   };
 }
+
+/** Whether the user must give an address: this app knows none for the target. */
+export const linkRequestNeedsAddress = (target: LinkRequestTarget): boolean =>
+  target.kind === "address" || (target.kind === "machine" && target.urls.length === 0);
+
+/**
+ * The dialog's steps. Any address goes through the machine step, the agent's too,
+ * so the user sees and confirms where the pairing code goes.
+ */
+export const linkRequestSteps = (
+  item: Pick<LinkRequestItem, "environmentId" | "url">,
+  target: LinkRequestTarget,
+): ReadonlyArray<"machine" | "access"> =>
+  linkRequestPicksMachine(item) || linkRequestNeedsAddress(target)
+    ? ["machine", "access"]
+    : ["access"];
 
 /** What a link request card shows: the actions while pending, otherwise a one-line outcome. */
 export type LinkRequestDisplay =

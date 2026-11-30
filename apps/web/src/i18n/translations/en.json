@@ -4178,6 +4178,7 @@
   "a5d211c810f56b07": "Decline",
   "481373fbd4042755": "Only a session that manages access here can answer this.",
   "474774458cbb272c": "Address",
+  "06e21682725d581a": "Filled in for you. Check the address and port before you continue.",
   "89a68ae66d9266dc": "This app has no address for a machine that another machine can reach. Enter its https or Tailscale address.",
   "71a4002c45077fe2": [
     "This app has no address for ",
