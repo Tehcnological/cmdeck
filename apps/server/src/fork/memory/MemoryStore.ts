@@ -1,4 +1,6 @@
 import {
+  MEMORY_CONTENT_MAX_LENGTH,
+  MEMORY_LIST_PAGE_SIZE,
   type MemoryBulkEditInput,
   type MemoryBulkEditResult,
   type MemoryInjection,
@@ -22,6 +24,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
@@ -94,7 +97,6 @@ export class MemorySelectionStaleError extends Schema.TaggedError<MemorySelectio
 
 export type MemoryActor = "user" | "agent";
 
-const LIST_LIMIT = 1_000;
 const INJECTION_LIMIT = 200;
 // A thread's parent chain is short; the cap only stops a corrupt cycle.
 const LINEAGE_DEPTH_LIMIT = 16;
@@ -169,18 +171,27 @@ export class MemoryStore extends Context.Service<
       readonly itemId: string;
     }) => Effect.Effect<
       MemoryItem,
-      MemoryAccessDeniedError | MemoryItemNotFoundError | MemoryStoreError
+      | MemoryAccessDeniedError
+      | MemoryItemNotFoundError
+      | MemorySelectionStaleError
+      | MemoryStoreError
     >;
     /** A person accepts a pending proposal; it is injected from the next turn on. */
     readonly accept: (
       itemId: string,
-    ) => Effect.Effect<MemoryItem, MemoryItemNotFoundError | MemoryStoreError>;
+    ) => Effect.Effect<
+      MemoryItem,
+      MemoryItemNotFoundError | MemorySelectionStaleError | MemoryStoreError
+    >;
     /** Puts an item back as it was after `revision`, as a new revision. */
     readonly revert: (input: {
       readonly itemId: string;
       readonly revision: number;
       readonly actor: MemoryActor;
-    }) => Effect.Effect<MemoryItem, MemoryItemNotFoundError | MemoryStoreError>;
+    }) => Effect.Effect<
+      MemoryItem,
+      MemoryItemNotFoundError | MemorySelectionStaleError | MemoryStoreError
+    >;
     readonly get: (itemId: string) => Effect.Effect<Option.Option<MemoryItem>, MemoryStoreError>;
     readonly revisions: (
       itemId: string,
@@ -206,7 +217,10 @@ export class MemoryStore extends Context.Service<
       readonly itemId: string;
       readonly content?: string | undefined;
       readonly kind?: MemoryKind | undefined;
-    }) => Effect.Effect<MemoryItem, MemoryItemNotFoundError | MemoryStoreError>;
+    }) => Effect.Effect<
+      MemoryItem,
+      MemoryItemNotFoundError | MemorySelectionStaleError | MemoryStoreError
+    >;
     /**
      * A person's edit of many items at once. `apply: false` previews it and writes nothing;
      * applying the same input writes the previewed changes, one revision each, or nothing.
@@ -287,20 +301,26 @@ const make = Effect.gen(function* () {
         ${before === null ? null : JSON.stringify(before)}, ${JSON.stringify(after)}, ${after.updatedAt}
       FROM memory_revisions WHERE item_id = ${after.id}`;
 
+  // Writes only over the row as `before` read it, so a change saved in between (a retire, an
+  // accept, a forget) is never undone and the revision never records a wrong prior state.
   const saveItem = (before: MemoryItem, after: MemoryItem, actor: MemoryActor) =>
-    sql
-      .withTransaction(
-        sql`UPDATE memory_items SET scope = ${after.scope}, kind = ${after.kind},
+    sql.withTransaction(
+      Effect.gen(function* () {
+        const rows =
+          yield* sql`UPDATE memory_items SET scope = ${after.scope}, kind = ${after.kind},
           content = ${after.content}, provenance = ${after.provenance}, status = ${after.status},
           updated_at = ${after.updatedAt}
-          WHERE id = ${after.id} RETURNING id`.pipe(
-          // An item forgotten since it was read gets no new revision, which would bring its text back.
-          Effect.flatMap((rows) =>
-            rows.length > 0 ? writeRevision(before, after, actor) : Effect.void,
-          ),
-        ),
-      )
-      .pipe(Effect.as(after));
+          WHERE id = ${before.id} AND scope = ${before.scope} AND kind = ${before.kind}
+            AND content = ${before.content} AND provenance = ${before.provenance}
+            AND status = ${before.status} AND updated_at = ${before.updatedAt}
+          RETURNING id`;
+        if (rows.length === 0) {
+          return yield* new MemorySelectionStaleError({ itemIds: [before.id] });
+        }
+        yield* writeRevision(before, after, actor);
+        return after;
+      }),
+    );
 
   const requireItem = (itemId: string) =>
     findItem(itemId).pipe(
@@ -311,6 +331,34 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+
+  /** Reads, changes and saves one item; a write landing in between makes it start over from that. */
+  const updateItem = Effect.fnUntraced(
+    function* <E>(
+      itemId: string,
+      actor: MemoryActor,
+      change: (before: MemoryItem) => Effect.Effect<MemoryItem | null, E>,
+    ) {
+      const before = yield* requireItem(itemId).pipe(
+        Effect.catchTags({
+          SqlError: (cause) =>
+            Effect.fail(new MemoryStoreError({ operation: "read the item", cause })),
+        }),
+      );
+      const after = yield* change(before);
+      if (after === null) return before;
+      return yield* saveItem(before, after, actor).pipe(
+        Effect.catchTags({
+          SqlError: (cause) =>
+            Effect.fail(new MemoryStoreError({ operation: "save the item", cause })),
+        }),
+      );
+    },
+    Effect.retry({
+      while: (error) => Predicate.isTagged(error, "MemorySelectionStaleError"),
+      times: 3,
+    }),
+  );
 
   const storedMode = (threadId: ThreadId) =>
     sql<{
@@ -567,49 +615,37 @@ const make = Effect.gen(function* () {
     return { rules, facts };
   }, failsTo("read memory for the turn"));
 
-  const forget: MemoryStore["Service"]["forget"] = Effect.fn("MemoryStore.forget")(
-    function* (input) {
-      const before = yield* requireItem(input.itemId).pipe(
-        Effect.catchTags({
-          SqlError: (cause) =>
-            Effect.fail(new MemoryStoreError({ operation: "read the item", cause })),
-        }),
-      );
-      if (!MemoryAccess.allows(input.context, "write", before.scope)) {
-        // An item the thread cannot see answers as missing, so its existence does not leak.
-        return yield* MemoryAccess.allows(input.context, "read", before.scope)
-          ? new MemoryAccessDeniedError({
-              access: "write",
-              mode: input.context.mode,
-              scope: before.scope,
-            })
-          : new MemoryItemNotFoundError({ itemId: input.itemId });
-      }
-      if (before.status === "retired") return before;
-      return yield* saveItem(
-        before,
-        { ...before, status: "retired", updatedAt: yield* now },
-        "agent",
-      ).pipe(failsTo("retire the item"));
-    },
-  );
+  const forget: MemoryStore["Service"]["forget"] = (input) =>
+    updateItem(
+      input.itemId,
+      "agent",
+      Effect.fnUntraced(function* (before) {
+        if (!MemoryAccess.allows(input.context, "write", before.scope)) {
+          // An item the thread cannot see answers as missing, so its existence does not leak.
+          return yield* MemoryAccess.allows(input.context, "read", before.scope)
+            ? new MemoryAccessDeniedError({
+                access: "write",
+                mode: input.context.mode,
+                scope: before.scope,
+              })
+            : new MemoryItemNotFoundError({ itemId: input.itemId });
+        }
+        if (before.status === "retired") return null;
+        return { ...before, status: "retired" as const, updatedAt: yield* now };
+      }),
+    ).pipe(Effect.withSpan("MemoryStore.forget"));
 
-  const accept: MemoryStore["Service"]["accept"] = Effect.fn("MemoryStore.accept")(
-    function* (itemId) {
-      const before = yield* requireItem(itemId).pipe(
-        Effect.catchTags({
-          SqlError: (cause) =>
-            Effect.fail(new MemoryStoreError({ operation: "read the item", cause })),
-        }),
-      );
-      if (before.status !== "pending") return before;
-      return yield* saveItem(
-        before,
-        { ...before, status: "active", provenance: "user_confirmed", updatedAt: yield* now },
-        "user",
-      ).pipe(failsTo("accept the item"));
-    },
-  );
+  const accept: MemoryStore["Service"]["accept"] = (itemId) =>
+    updateItem(itemId, "user", (before) =>
+      before.status !== "pending"
+        ? Effect.succeed(null)
+        : Effect.map(now, (updatedAt) => ({
+            ...before,
+            status: "active" as const,
+            provenance: "user_confirmed" as const,
+            updatedAt,
+          })),
+    ).pipe(Effect.withSpan("MemoryStore.accept"));
 
   const revisions: MemoryStore["Service"]["revisions"] = Effect.fn("MemoryStore.revisions")(
     function* (itemId) {
@@ -638,31 +674,33 @@ const make = Effect.gen(function* () {
     function* (input) {
       const history = yield* revisions(input.itemId);
       const target = history.find((entry) => entry.revision === input.revision);
-      const before = yield* findItem(input.itemId).pipe(failsTo("read the item"));
-      if (target === undefined || Option.isNone(before)) {
+      if (target === undefined) {
         return yield* new MemoryItemNotFoundError({
           itemId: input.itemId,
           revision: input.revision,
         });
       }
-      return yield* saveItem(
-        before.value,
-        { ...target.after, updatedAt: yield* now },
-        input.actor,
-      ).pipe(failsTo("revert the item"));
+      return yield* updateItem(input.itemId, input.actor, () =>
+        Effect.map(now, (updatedAt) => ({ ...target.after, updatedAt })),
+      );
     },
   );
 
   const retireScope: MemoryStore["Service"]["retireScope"] = Effect.fn("MemoryStore.retireScope")(
     function* (scope) {
-      const live = yield* sql<ItemRow>`${selectItems}
-        WHERE scope = ${scope} AND status IN ('active', 'pending')`;
-      const at = yield* now;
-      for (const row of live) {
-        const before = toItem(row);
-        yield* saveItem(before, { ...before, status: "retired", updatedAt: at }, "user");
-      }
-      return live.map((row) => row.id);
+      // One write, so every item is saved over the state it was read in.
+      return yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const live = yield* sql<ItemRow>`${selectItems}
+            WHERE scope = ${scope} AND status IN ('active', 'pending')`;
+          const at = yield* now;
+          for (const row of live) {
+            const before = toItem(row);
+            yield* saveItem(before, { ...before, status: "retired", updatedAt: at }, "user");
+          }
+          return live.map((row) => row.id);
+        }),
+      );
     },
     failsTo("retire the scope"),
   );
@@ -670,14 +708,20 @@ const make = Effect.gen(function* () {
   const restoreRetired: MemoryStore["Service"]["restoreRetired"] = Effect.fn(
     "MemoryStore.restoreRetired",
   )(function* (itemIds) {
-    for (const itemId of itemIds) {
-      const current = Option.getOrUndefined(yield* findItem(itemId));
-      if (current?.status !== "retired") continue;
-      const history = yield* revisions(itemId);
-      const status = history.findLast((entry) => entry.after.status === "retired")?.before?.status;
-      if (status === undefined || status === "retired") continue;
-      yield* saveItem(current, { ...current, status, updatedAt: yield* now }, "user");
-    }
+    // One write, so every item is saved over the state it was read in.
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        for (const itemId of itemIds) {
+          const current = Option.getOrUndefined(yield* findItem(itemId));
+          if (current?.status !== "retired") continue;
+          const history = yield* revisions(itemId);
+          const status = history.findLast((entry) => entry.after.status === "retired")?.before
+            ?.status;
+          if (status === undefined || status === "retired") continue;
+          yield* saveItem(current, { ...current, status, updatedAt: yield* now }, "user");
+        }
+      }),
+    );
   }, failsTo("restore the items"));
 
   const list: MemoryStore["Service"]["list"] = Effect.fn("MemoryStore.list")(function* (input) {
@@ -685,7 +729,8 @@ const make = Effect.gen(function* () {
         WHERE 1 = 1
           ${input.scopeKind === undefined ? sql`` : input.scopeKind === "global" ? sql`AND scope = 'global'` : sql`AND scope LIKE ${`${input.scopeKind}:%`}`}
           ${input.status === undefined ? sql`` : sql`AND status = ${input.status}`}
-        ORDER BY updated_at DESC, seq DESC LIMIT ${LIST_LIMIT}`;
+        ORDER BY updated_at DESC, seq DESC
+        LIMIT ${MEMORY_LIST_PAGE_SIZE} OFFSET ${input.offset ?? 0}`;
     return rows.map(toItem);
   }, failsTo("list items"));
 
@@ -704,26 +749,28 @@ const make = Effect.gen(function* () {
         cause: "the content is blank",
       });
     }
+    // Checked on the final text: a bulk replace can grow a short item far past what an edit allows.
+    if (cleaned.length > MEMORY_CONTENT_MAX_LENGTH) {
+      return yield* new MemoryStoreError({
+        operation: `save an item longer than ${MEMORY_CONTENT_MAX_LENGTH} characters`,
+        cause: `the content is ${cleaned.length} characters`,
+      });
+    }
     return cleaned;
   });
 
-  const edit: MemoryStore["Service"]["edit"] = Effect.fn("MemoryStore.edit")(function* (input) {
-    const before = yield* requireItem(input.itemId).pipe(
-      Effect.catchTags({
-        SqlError: (cause) =>
-          Effect.fail(new MemoryStoreError({ operation: "read the item", cause })),
-      }),
-    );
-    const content =
-      input.content === undefined ? before.content : yield* cleanContent(input.content);
-    const kind = input.kind ?? before.kind;
-    if (content === before.content && kind === before.kind) return before;
-    return yield* saveItem(
-      before,
-      { ...before, content, kind, updatedAt: yield* now },
+  const edit: MemoryStore["Service"]["edit"] = (input) =>
+    updateItem(
+      input.itemId,
       "user",
-    ).pipe(failsTo("edit the item"));
-  });
+      Effect.fnUntraced(function* (before) {
+        const content =
+          input.content === undefined ? before.content : yield* cleanContent(input.content);
+        const kind = input.kind ?? before.kind;
+        if (content === before.content && kind === before.kind) return null;
+        return { ...before, content, kind, updatedAt: yield* now };
+      }),
+    ).pipe(Effect.withSpan("MemoryStore.edit"));
 
   // The status an item had before it was last retired, so restoring a rejected proposal
   // brings it back as a proposal, not as an accepted item.

@@ -83,14 +83,21 @@ export type MemoryScopeKind = typeof MemoryScopeKind.Type;
 export const MemoryTargetScope = Schema.Literals(["project", "repo", "thread", "global"]);
 export type MemoryTargetScope = typeof MemoryTargetScope.Type;
 
+/** The most items one list call returns; `offset` reaches the rest. */
+export const MEMORY_LIST_PAGE_SIZE = 500;
+
 export const MemoryListInput = Schema.Struct({
   scopeKind: Schema.optionalKey(MemoryScopeKind),
   status: Schema.optionalKey(MemoryStatus),
+  offset: Schema.optionalKey(NonNegativeInt),
 });
 export type MemoryListInput = typeof MemoryListInput.Type;
 
 export const MemoryItemIdInput = Schema.Struct({ itemId: TrimmedNonEmptyString });
 export type MemoryItemIdInput = typeof MemoryItemIdInput.Type;
+
+/** The longest an item's saved content may be, checked on the final text of every edit. */
+export const MEMORY_CONTENT_MAX_LENGTH = 4_000;
 
 /**
  * A person's edit of one item's content or kind. Scope and provenance are protected: they say
@@ -98,7 +105,7 @@ export type MemoryItemIdInput = typeof MemoryItemIdInput.Type;
  */
 export const MemoryEditInput = Schema.Struct({
   itemId: TrimmedNonEmptyString,
-  content: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4_000))),
+  content: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MEMORY_CONTENT_MAX_LENGTH))),
   kind: Schema.optionalKey(MemoryKind),
 });
 export type MemoryEditInput = typeof MemoryEditInput.Type;
@@ -109,8 +116,8 @@ export const MemoryRevertInput = Schema.Struct({
 });
 export type MemoryRevertInput = typeof MemoryRevertInput.Type;
 
-/** The most items one bulk edit may select, as in Kiro. */
-const MEMORY_BULK_EDIT_MAX_ITEMS = 500;
+/** The most items one bulk edit may select, as in Kiro: one list page, so "select all" fits. */
+const MEMORY_BULK_EDIT_MAX_ITEMS = MEMORY_LIST_PAGE_SIZE;
 
 /** What a bulk edit does to each selected item. Each one can be undone. */
 export const MemoryBulkOperation = Schema.Union([
@@ -160,7 +167,10 @@ export type SetThreadMemoryModeInput = typeof SetThreadMemoryModeInput.Type;
 /** `/remember` in a thread: saved as the person's own and used at once, unless the mode refuses. */
 export const MemoryRememberInput = Schema.Struct({
   threadId: ThreadId,
-  content: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4_000)),
+  content: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MEMORY_CONTENT_MAX_LENGTH),
+  ),
   kind: Schema.optionalKey(MemoryKind),
   scope: Schema.optionalKey(MemoryTargetScope),
 });

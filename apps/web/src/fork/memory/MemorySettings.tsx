@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   type EnvironmentId,
+  MEMORY_LIST_PAGE_SIZE,
   type MemoryBulkOperation,
   type MemoryItem,
   type MemoryKind,
@@ -168,6 +169,7 @@ function MemoryItems({
   const gt = useGT();
   const [status, setStatus] = useState<StatusFilter>("all");
   const [scopeKind, setScopeKind] = useState<ScopeFilter>("all");
+  const [offset, setOffset] = useState(0);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [bulk, setBulk] = useState<MemoryBulkOperationType | null>(null);
   const [editing, setEditing] = useState<MemoryItem | null>(null);
@@ -179,6 +181,7 @@ function MemoryItems({
       input: {
         ...(status === "all" ? {} : { status }),
         ...(scopeKind === "all" ? {} : { scopeKind }),
+        ...(offset === 0 ? {} : { offset }),
       },
     }),
   );
@@ -239,7 +242,14 @@ function MemoryItems({
           )}
           description={gt("Agents proposed these. Review and accept the ones you want used.")}
           control={
-            <Button size="sm" variant="outline" onClick={() => setStatus("pending")}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setStatus("pending");
+                setOffset(0);
+              }}
+            >
               <T>Review proposals</T>
             </Button>
           }
@@ -249,7 +259,9 @@ function MemoryItems({
         <Select
           value={status}
           onValueChange={(next: StatusFilter | null) => {
-            if (next !== null) setStatus(next);
+            if (next === null) return;
+            setStatus(next);
+            setOffset(0);
           }}
         >
           <SelectTrigger size="sm" className="w-40" aria-label={gt("Status")}>
@@ -266,7 +278,9 @@ function MemoryItems({
         <Select
           value={scopeKind}
           onValueChange={(next: ScopeFilter | null) => {
-            if (next !== null) setScopeKind(next);
+            if (next === null) return;
+            setScopeKind(next);
+            setOffset(0);
           }}
         >
           <SelectTrigger size="sm" className="w-40" aria-label={gt("Scope")}>
@@ -332,6 +346,33 @@ function MemoryItems({
           ))}
         </ul>
       )}
+      {offset > 0 || items.length === MEMORY_LIST_PAGE_SIZE ? (
+        <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2.5 sm:px-4">
+          {items.length === 0 ? null : (
+            <span className="text-muted-foreground text-sm">
+              {gt("Items {from} to {to}", { from: offset + 1, to: offset + items.length })}
+            </span>
+          )}
+          <div className="ms-auto flex gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - MEMORY_LIST_PAGE_SIZE))}
+            >
+              {gt("Newer", { $context: "previous page of memory items" })}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={items.length < MEMORY_LIST_PAGE_SIZE}
+              onClick={() => setOffset(offset + MEMORY_LIST_PAGE_SIZE)}
+            >
+              {gt("Older", { $context: "next page of memory items" })}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {bulk === null ? null : (
         <BulkEditDialog
           environmentId={environmentId}
