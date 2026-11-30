@@ -179,8 +179,9 @@ const toJson = (value: unknown, indent?: number): string => JSON.stringify(value
 const stableId = (kind: string, key: string) =>
   `kiro:${kind}:${NodeCrypto.createHash("sha256").update(key).digest("hex").slice(0, 32)}`;
 
+// Redact first: a cut-off secret no longer matches its pattern, and labels are printed.
 const preview = (text: string, max = 48) => {
-  const line = text.replace(/\s+/g, " ").trim();
+  const line = redactSecrets(text).replace(/\s+/g, " ").trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 };
 
@@ -561,7 +562,7 @@ const readSessions = (root: string, importedAt: string): Array<KiroRecord | Skip
       type: "thread",
       id: stableId("chat", entry.name),
       label,
-      title: preview(redactSecrets(str(meta.title)), 120) || entry.name.replace(/\.jsonl$/, ""),
+      title: preview(str(meta.title), 120) || entry.name.replace(/\.jsonl$/, ""),
       createdAt: messages[0]!.createdAt,
       updatedAt: messages.at(-1)!.createdAt,
       messages,

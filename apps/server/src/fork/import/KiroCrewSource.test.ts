@@ -283,6 +283,9 @@ it.layer(
         const line = (text: string) => plan.split("\n").find((row) => row.includes(text)) ?? "";
 
         assert.match(line("preferences.md: Use pnpm"), /^\s+add .*pending rule for every project/);
+        // The listing is redacted before it is shortened, so no prefix of the token survives.
+        assert.include(line("preferences.md: Deploy with [redacted]"), "pending rule");
+        assert.notInclude(plan, "ghp_");
         assert.include(line("fact editor"), "pending fact for every project");
         assert.include(line("lesson Run tests before pushing"), "pending rule for every project");
         assert.include(
@@ -350,6 +353,7 @@ it.layer(
       ];
       const first = yield* runCli(args);
       assert.include(first, "Imported 11 items from Kiro Crew");
+      assert.notInclude(first, "ghp_");
 
       const memory = query(
         dbPath,
