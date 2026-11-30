@@ -77,6 +77,43 @@ it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+// regression: #304 our own spawners bypass the SDK's stderr callback, so the usage error line was lost
+it.live.each(
+  HostProcess.Platform.defaultValue() === "win32"
+    ? (["launcher-thread"] as const)
+    : (["env", "launcher-thread"] as const),
+)("hands the CLI's stderr to the probe through the %s spawner", (spawnVia) =>
+  Effect.gen(function* () {
+    let onLine: (line: string) => void = () => {};
+    const received = new Promise<string>((resolve) => (onLine = resolve));
+    let stderr = "";
+    // @effect-diagnostics-next-line abortControllerInEffect:off - The child exits on its own.
+    const abortController = new AbortController();
+    const options = buildClaudeCapabilitiesProbeQueryOptions({
+      executablePath: process.execPath,
+      abortController,
+      environment: {},
+      cwd: undefined,
+      managedMcpConfig: false,
+      spawnVia,
+      onStderr: (data) => {
+        stderr += data;
+        if (stderr.includes("\n")) onLine(stderr);
+      },
+    });
+    // No abort on teardown: with no SDK attached, nothing would handle the child's AbortError.
+    options.spawnClaudeCodeProcess?.({
+      command: process.execPath,
+      args: ["-e", "process.stderr.write('[ERROR] Failed to load usage data: x\\n')"],
+      cwd: process.cwd(),
+      env: { PATH: hostPath },
+      signal: abortController.signal,
+    });
+    const line = yield* Effect.promise(() => received).pipe(Effect.timeout("10 seconds"));
+    assert.equal(line, "[ERROR] Failed to load usage data: x\n");
+  }).pipe(Effect.scoped),
+);
+
 it.effect("reports a deleted worktree's scan as finished, not pending", () =>
   Effect.gen(function* () {
     const snapshot = yield* probeClaudeWorkspaceSnapshot(
@@ -264,5 +301,39 @@ it.effect("keeps the usage error Claude Code logs when get_usage has no rate lim
       capabilities.usageFetchError,
       "Failed to load usage data: Request failed with status code 429",
     );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+// regression: #304 a CLI that rejects the deprecated --debug-to-stderr failed the whole machine probe
+it.effect("probes again without the debug log when Claude Code rejects its flag", () =>
+  Effect.gen(function* () {
+    const calls: Array<ClaudeSdk.Options["extraArgs"]> = [];
+    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation((input) => {
+      const options = input.options;
+      calls.push(options?.extraArgs);
+      const rejected = options?.extraArgs?.["debug-to-stderr"] !== undefined;
+      if (rejected) options?.stderr?.("error: unknown option '--debug-to-stderr'\n");
+      return {
+        initializationResult: async () => {
+          if (rejected) throw new Error("Claude Code process exited with code 1");
+          return {
+            account: { email: "dev@example.com", subscriptionType: "max", tokenSource: "oauth" },
+            commands: [],
+          };
+        },
+        usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => ({
+          rate_limits_available: false,
+          rate_limits: null,
+        }),
+      } as unknown as ReturnType<typeof ClaudeSdk.query>;
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
+    const capabilities = yield* probeClaudeCapabilities(
+      yield* decodeClaudeSettings({ binaryPath: "claude" }),
+      { PATH: (yield* HostProcess.Environment).PATH },
+    );
+    assert.deepEqual(calls, [{ "debug-to-stderr": null }, undefined]);
+    assert.equal(capabilities.email, "dev@example.com");
+    assert.deepEqual(capabilities.usage, { rate_limits_available: false, rate_limits: null });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

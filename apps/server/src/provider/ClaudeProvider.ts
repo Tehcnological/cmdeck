@@ -601,24 +601,31 @@ const probeClaudeCapabilities = (
           : undefined;
     return yield* Effect.tryPromise({
       try: async () => {
-        const q = claudeQuery({
-          // oxlint-disable-next-line require-yield -- never yields, so no prompt reaches the API
-          prompt: (async function* (): AsyncGenerator<SDKUserMessage> {
-            await waitForAbortSignal(abort.signal);
-          })(),
-          options: buildClaudeCapabilitiesProbeQueryOptions({
-            executablePath,
-            abortController: abort,
-            environment: claudeEnvironment,
-            cwd,
-            projectConfigRoot,
-            managedMcpConfig,
-            spawnVia,
-            onStderr,
-          }),
+        const start = async (readUsageErrors: boolean) => {
+          const q = claudeQuery({
+            // oxlint-disable-next-line require-yield -- never yields, so no prompt reaches the API
+            prompt: (async function* (): AsyncGenerator<SDKUserMessage> {
+              await waitForAbortSignal(abort.signal);
+            })(),
+            options: buildClaudeCapabilitiesProbeQueryOptions({
+              executablePath,
+              abortController: abort,
+              environment: claudeEnvironment,
+              cwd,
+              projectConfigRoot,
+              managedMcpConfig,
+              spawnVia,
+              onStderr: readUsageErrors ? onStderr : undefined,
+            }),
+          });
+          return { q, init: await q.initializationResult() };
+        };
+        // Claude Code 2.1.332 deprecates `--debug-to-stderr`; a CLI that drops it must not fail the probe.
+        const started = await start(true).catch((cause: unknown) => {
+          if (!onStderr || !stderrTail.includes("unknown option '--debug-to-stderr'")) throw cause;
+          return start(false);
         });
-        const init = await q.initializationResult();
-        return { q, init, graceMs };
+        return { ...started, graceMs };
       },
       catch: (cause) => new ClaudeCapabilitiesProbeSdkError({ operation: "initialize", cause }),
     });
