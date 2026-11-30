@@ -18,6 +18,7 @@ import {
   readWorkflowQuestion,
   workflowAgentSummary,
   isOwnWorkflowAnswer,
+  workflowAgentApprovals,
   workflowAnswer,
   workflowWithdrawal,
   workflowChip,
@@ -203,6 +204,66 @@ describe("the list of runs", () => {
     const parent = allWorkflowRunNodes(groups)[0]!;
     expect(workflowRunState(parent).word).toBe("Needs you");
     expect(workflowRunNow(parent)).toBe("Check web: Asks: Ship?");
+  });
+
+  it("lists a run whose agent step waits for approval as needing you, until it is answered or the run ends", () => {
+    const shell = (runId: string, step: string, hasPendingApprovals: boolean) => ({
+      workflowRun: { environmentId: "laptop", runId, step },
+      hasPendingApprovals,
+    });
+    const approvals = workflowAgentApprovals([
+      shell("incident", "investigate", true),
+      shell("incident", "summarize", false),
+      shell("stopped", "investigate", true),
+      { workflowRun: null, hasPendingApprovals: true },
+    ]);
+    expect(approvals).toEqual([
+      { environmentId: "laptop", runId: "incident", step: "investigate" },
+      { environmentId: "laptop", runId: "stopped", step: "investigate" },
+    ]);
+    const runs = [
+      run("incident", { status: "waiting", detail: "agent investigate", updatedAt: at(1) }),
+      run("stopped", { status: "stopped", endedAt: at(2), updatedAt: at(2) }),
+    ];
+    const groups = groupWorkflowRuns([], runs, [], approvals);
+    expect(groups.needsYou.map((node) => node.run.runId)).toEqual(["incident"]);
+    expect(defaultWorkflowListTab(groups)).toBe("needs-you");
+    expect(defaultWorkflowRunId(groups)).toBe("incident");
+    const incident = groups.needsYou[0]!;
+    expect(`${workflowRunState(incident).word}: ${workflowRunNow(incident)}`).toBe(
+      "Needs you: investigate waits for your approval",
+    );
+    // Answered: the thread no longer waits, and the run is just working again.
+    const answered = groupWorkflowRuns([], runs, [], []);
+    expect(answered.needsYou).toEqual([]);
+    expect(workflowRunNow(allWorkflowRunNodes(answered)[0]!)).toBe("investigate is working");
+    // A run that invoked it says what holds it up.
+    const nested = groupWorkflowRuns(
+      [],
+      [
+        run("child", { parentRunId: "parent", status: "waiting", title: "Check db-1" }),
+        run("parent", { status: "waiting", detail: "check" }),
+      ],
+      [],
+      [{ runId: "child", step: "investigate" }],
+    );
+    expect(nested.needsYou.map((node) => node.run.runId)).toEqual(["parent"]);
+    expect(workflowRunNow(nested.needsYou[0]!)).toBe(
+      "Check db-1: investigate waits for your approval",
+    );
+    // The flow opens on the step that waits, not on another one under way beside it.
+    const feed = buildWorkflowFeed(
+      buildWorkflowTimeline({
+        run: run("incident", { startedAt: at(0) }),
+        children: [],
+        nowMs: Date.parse(at(5)),
+        steps: [step("investigate", "agent", at(1), null), step("notify", "agent", at(2), null)],
+      }),
+    );
+    const focus = (approvals: ReadonlyArray<string>) =>
+      workflowFlowFocus({ rows: feed, status: "waiting", ended: false, questions: [], approvals });
+    expect(focus([])).toBe("step:notify");
+    expect(focus(["investigate"])).toBe("step:investigate");
   });
 
   it("sorts runs into what waits on a person, what is under way, and everything", () => {

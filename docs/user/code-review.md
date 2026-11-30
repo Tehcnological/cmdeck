@@ -4,7 +4,7 @@ The Code Review is a ready-made [workflow](./workflows.md) that reviews pull req
 
 1. It reads the pull request and works out what to review: the whole change the first time, and only the new commits after that. A force push that rewrote the reviewed commits is reviewed whole again.
 2. It rates the change from the diff alone, without a model: sensitive paths (auth, sessions, secrets, migrations, infrastructure), CI configuration, lockfiles, binary files, very large files, removed guard checks and new imports.
-3. An agent reviews the change in its own checkout of the pull request's head. It runs with the most restrictive permission mode, so it asks before running a command or changing a file. When checks fail, it reads their logs, which can ask for your approval first.
+3. An agent reviews the change in its own checkout of the pull request's head. It runs with the most restrictive permission mode, so it asks before running a command or changing a file. When checks fail, it reads their logs, which can ask for your approval first. A run waiting on such an approval shows under **Needs you**; open it and choose **Watch live** on the step to answer.
 4. You get a question under **Needs you** with the review exactly as it would be posted. Choose **post** to add it to the pull request as one comment, or **discard**. Nothing is posted until you choose **post**, unless you turn on auto-post. A review with no findings is not posted or asked about.
 
 ## Add it

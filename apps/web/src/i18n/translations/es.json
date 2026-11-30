@@ -421,6 +421,7 @@
   "b2074e9bd23049a6": "Cancelada",
   "5bb7401807ee2fb5": "Pregunta: {question} y {more} más",
   "9e4286183d5f9e34": "Pregunta: {question}",
+  "c75fa4253e00a7e4": "{step} espera tu aprobación",
   "474c18d001bd6717": "Falló un paso",
   "d3890f4eb1508781": "Ejecuta sus propios pasos",
   "3e7ced10c9482af0": "{step} está trabajando",
@@ -13646,7 +13647,6 @@
   "7dac32cc3efb0034": "No se pudieron leer los motores locales.",
   "b190a8a798441e97": "Puerto {port}",
   "bcc9a4b1c42d2680": "Iniciar",
-  "7b82e33e3135289f": "Añadir como servidor de inferencia",
   "8e49509c1c41252e": "{engine} rechazó la clave de API. Configura la clave en el servidor de inferencia correspondiente.",
   "85067876d74ddcdd": "Otro servicio está usando el puerto {port}. Elige otro puerto en la configuración de inicio.",
   "ec6ee190b7e3596b": "Descargar de memoria",
@@ -14086,6 +14086,7 @@
     },
     ")."
   ],
+  "7b82e33e3135289f": "Añadir como servidor de inferencia",
   "3b46f0db017e9c25": "Iniciar una ejecución de flujo de trabajo",
   "2b8718086b42062b": "La entrada es la carga útil de la ejecución, en JSON. El servidor la comprueba con el flujo de trabajo antes de que empiece la ejecución.",
   "838d234e3d1f9ac2": "La entrada no es un JSON válido.",

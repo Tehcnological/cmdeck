@@ -421,6 +421,7 @@
   "b2074e9bd23049a6": "Annulée",
   "5bb7401807ee2fb5": "Demande : {question} et {more} de plus",
   "9e4286183d5f9e34": "Demande : {question}",
+  "c75fa4253e00a7e4": "{step} attend ton approbation",
   "474c18d001bd6717": "Une étape a échoué",
   "d3890f4eb1508781": "Exécute ses propres étapes",
   "3e7ced10c9482af0": "{step} est en cours",
@@ -13651,7 +13652,6 @@
   "7dac32cc3efb0034": "Impossible de lire les moteurs locaux.",
   "b190a8a798441e97": "Port {port}",
   "bcc9a4b1c42d2680": "Démarrer",
-  "7b82e33e3135289f": "Ajouter comme serveur d’inférence",
   "8e49509c1c41252e": "{engine} a refusé la clé d’API. Définissez sa clé sur le serveur d’inférence correspondant.",
   "85067876d74ddcdd": "Un autre service utilise le port {port}. Choisissez un autre port dans les paramètres de lancement.",
   "ec6ee190b7e3596b": "Décharger",
@@ -14091,6 +14091,7 @@
     },
     ")."
   ],
+  "7b82e33e3135289f": "Ajouter comme serveur d’inférence",
   "3b46f0db017e9c25": "Lancer une exécution de workflow",
   "2b8718086b42062b": "L'entrée est la charge utile de l'exécution, en JSON. Le serveur la vérifie par rapport au workflow avant le début de l'exécution.",
   "838d234e3d1f9ac2": "L'entrée n'est pas du JSON valide.",

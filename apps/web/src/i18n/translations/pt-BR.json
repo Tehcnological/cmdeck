@@ -421,6 +421,7 @@
   "b2074e9bd23049a6": "Cancelada",
   "5bb7401807ee2fb5": "Pergunta: {question} e mais {more}",
   "9e4286183d5f9e34": "Pergunta: {question}",
+  "c75fa4253e00a7e4": "{step} aguarda sua aprovação",
   "474c18d001bd6717": "Uma etapa falhou",
   "d3890f4eb1508781": "Executando as próprias etapas",
   "3e7ced10c9482af0": "{step} está trabalhando",
@@ -13651,7 +13652,6 @@
   "7dac32cc3efb0034": "Não foi possível ler os motores locais.",
   "b190a8a798441e97": "Porta {port}",
   "bcc9a4b1c42d2680": "Iniciar",
-  "7b82e33e3135289f": "Adicionar como servidor de inferência",
   "8e49509c1c41252e": "{engine} recusou a chave de API. Defina a chave no servidor de inferência correspondente.",
   "85067876d74ddcdd": "Outro serviço está usando a porta {port}. Escolha outra porta nas configurações de inicialização.",
   "ec6ee190b7e3596b": "Descarregar",
@@ -14091,6 +14091,7 @@
     },
     ") da máquina."
   ],
+  "7b82e33e3135289f": "Adicionar como servidor de inferência",
   "3b46f0db017e9c25": "Iniciar uma execução de workflow",
   "2b8718086b42062b": "A entrada é o payload da execução, em JSON. O servidor a verifica em relação ao workflow antes de a execução começar.",
   "838d234e3d1f9ac2": "A entrada não é um JSON válido.",

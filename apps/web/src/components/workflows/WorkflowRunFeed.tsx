@@ -404,6 +404,7 @@ export function WorkflowRunFeed({
               status: run.status,
               ended,
               questions: node.questions.map((question) => question.name),
+              approvals: node.approvals,
             });
   const pick = (key: string) => {
     const asks =

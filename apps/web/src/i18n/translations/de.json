@@ -421,6 +421,7 @@
   "b2074e9bd23049a6": "Abgebrochen",
   "5bb7401807ee2fb5": "Fragt: {question} und {more} weitere",
   "9e4286183d5f9e34": "Fragt: {question}",
+  "c75fa4253e00a7e4": "{step} wartet auf deine Freigabe",
   "474c18d001bd6717": "Ein Schritt ist fehlgeschlagen",
   "d3890f4eb1508781": "Führt eigene Schritte aus",
   "3e7ced10c9482af0": "{step} arbeitet",
@@ -13653,7 +13654,6 @@
   "7dac32cc3efb0034": "Die lokalen Engines konnten nicht gelesen werden.",
   "b190a8a798441e97": "Port {port}",
   "bcc9a4b1c42d2680": "Starten",
-  "7b82e33e3135289f": "Als Inferenzserver hinzufügen",
   "8e49509c1c41252e": "{engine} hat den API-Schlüssel abgelehnt. Hinterlege den Schlüssel beim passenden Inferenzserver.",
   "85067876d74ddcdd": "Ein anderer Dienst belegt Port {port}. Wähle in den Starteinstellungen einen anderen Port.",
   "ec6ee190b7e3596b": "Entladen",
@@ -14091,6 +14091,7 @@
     },
     ")."
   ],
+  "7b82e33e3135289f": "Als Inferenzserver hinzufügen",
   "3b46f0db017e9c25": "Workflow-Ausführung starten",
   "2b8718086b42062b": "Die Eingabe ist die Nutzlast der Ausführung, als JSON. Der Server prüft sie gegen den Workflow, bevor die Ausführung beginnt.",
   "838d234e3d1f9ac2": "Die Eingabe ist kein gültiges JSON.",
