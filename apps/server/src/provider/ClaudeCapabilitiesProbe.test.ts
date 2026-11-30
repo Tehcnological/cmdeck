@@ -233,3 +233,36 @@ it.effect("says when Claude Code did not report usage in time", () =>
     });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+// regression: #245 get_usage drops the endpoint's error, so the probe reads Claude Code's error log
+it.effect("keeps the usage error Claude Code logs when get_usage has no rate limits", () =>
+  Effect.gen(function* () {
+    let options: ClaudeSdk.Options | undefined;
+    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation((input) => {
+      options = input.options;
+      return {
+        initializationResult: async () => ({
+          account: { email: "dev@example.com", subscriptionType: "max", tokenSource: "oauth" },
+          commands: [],
+        }),
+        usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => {
+          options?.stderr?.(
+            "2026-11-30T10:55:00.000Z [ERROR] Failed to load usage data: Request failed with status code 429.\n",
+          );
+          return { rate_limits_available: true, rate_limits: null };
+        },
+      } as unknown as ReturnType<typeof ClaudeSdk.query>;
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
+    const capabilities = yield* probeClaudeCapabilities(
+      yield* decodeClaudeSettings({ binaryPath: "claude" }),
+      { PATH: (yield* HostProcess.Environment).PATH },
+    );
+    assert.deepEqual(options?.extraArgs, { "debug-to-stderr": null });
+    assert.equal(options?.env?.CLAUDE_CODE_DEBUG_LOG_LEVEL, "error");
+    assert.equal(
+      capabilities.usageFetchError,
+      "Failed to load usage data: Request failed with status code 429",
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);

@@ -64,6 +64,7 @@ import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/dr
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 import {
   type ClaudeScopedLimitNames,
+  claudeUsageFetchError,
   claudeUsageResponseToLimits,
   recordClaudeUsageResponse,
 } from "./claudeUsageLimits.ts";
@@ -233,6 +234,7 @@ function claudeAuthStatus(
 const CAPABILITIES_PROBE_TIMEOUT_MS = 25_000;
 // Native CLI startup on Windows can exceed the shared probe deadline.
 const CLAUDE_VERSION_CHECK_TIMEOUT_MS = 20_000;
+const USAGE_LOG_GRACE_MS = 250;
 
 const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
   "user",
@@ -245,28 +247,30 @@ const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
  * that stops answering freezes the server. `env` enters the cwd and finds the CLI in the child.
  * A shell would not do: dash drops the exported Bash functions a launcher may call.
  */
-export function spawnClaudeProbeThroughEnv({
-  command,
-  args,
-  cwd,
-  env,
-  signal,
-}: ClaudeSpawnOptions) {
+export function spawnClaudeProbeThroughEnv(
+  { command, args, cwd, env, signal }: ClaudeSpawnOptions,
+  onStderr: (data: string) => void = () => {},
+) {
   const launch = envTrampoline(command, args, cwd) ?? { command, args, cwd };
-  return NodeChildProcess.spawn(launch.command, launch.args, {
+  const child = NodeChildProcess.spawn(launch.command, launch.args, {
     ...("cwd" in launch ? { cwd: launch.cwd } : {}),
     env,
     signal,
-    // The probe ignores stderr.
-    stdio: ["pipe", "pipe", "ignore"],
+    stdio: ["pipe", "pipe", "pipe"],
   });
+  // Reading stderr also drains it, so a full pipe cannot stall the CLI.
+  child.stderr.setEncoding("utf8").on("data", onStderr);
+  return child;
 }
 
 /** Windows runs CreateProcess on the calling thread, so the probe launches from a launcher thread. */
-function spawnClaudeProbeOffThread({ command, args, cwd, env, signal }: ClaudeSpawnOptions) {
+function spawnClaudeProbeOffThread(
+  { command, args, cwd, env, signal }: ClaudeSpawnOptions,
+  onStderr: (data: string) => void,
+) {
   const child = SpawnWorker.spawnPiped(command, args, { cwd, env, signal, windowsHide: true });
-  // The probe ignores stderr; drain it so a full pipe cannot stall the CLI.
-  child.stderr.resume();
+  // Reading stderr also drains it, so a full pipe cannot stall the CLI.
+  child.stderr.setEncoding("utf8").on("data", onStderr);
   return child;
 }
 
@@ -279,12 +283,20 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
   readonly projectConfigRoot?: string | undefined;
   readonly managedMcpConfig: boolean;
   readonly spawnVia: "env" | "launcher-thread" | undefined;
+  /** Receives Claude Code's error-level debug log, which says why `get_usage` came back empty. */
+  readonly onStderr?: ((data: string) => void) | undefined;
 }): ClaudeQueryOptions {
+  const { onStderr } = input;
+  const stderr = onStderr ?? (() => {});
   return {
-    ...(input.spawnVia === "env" ? { spawnClaudeCodeProcess: spawnClaudeProbeThroughEnv } : {}),
-    ...(input.spawnVia === "launcher-thread"
-      ? { spawnClaudeCodeProcess: spawnClaudeProbeOffThread }
+    ...(input.spawnVia === "env"
+      ? { spawnClaudeCodeProcess: (options) => spawnClaudeProbeThroughEnv(options, stderr) }
       : {}),
+    ...(input.spawnVia === "launcher-thread"
+      ? { spawnClaudeCodeProcess: (options) => spawnClaudeProbeOffThread(options, stderr) }
+      : {}),
+    // Accepted since at least Claude Code 1.0.100; older CLIs ignore the level and log everything.
+    ...(onStderr ? { extraArgs: { "debug-to-stderr": null } } : {}),
     persistSession: false,
     pathToClaudeCodeExecutable: input.executablePath,
     abortController: input.abortController,
@@ -303,10 +315,11 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
       FORCE_CODE_TERMINAL: undefined,
       CLAUDE_CODE_AUTO_CONNECT_IDE: "0",
       CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: "1",
+      ...(onStderr ? { CLAUDE_CODE_DEBUG_LOG_LEVEL: "error" } : {}),
     },
     ...(input.cwd ? { cwd: input.cwd } : {}),
     ...(input.projectConfigRoot ? { projectConfigRoot: input.projectConfigRoot } : {}),
-    stderr: () => {},
+    stderr,
   };
 }
 
@@ -330,6 +343,8 @@ export type ClaudeCapabilitiesProbe = {
   readonly usageCheckedAt?: string;
   /** Why get_usage failed, shown in place of the limits. */
   readonly usageFailure?: ClaudeUsageFailure;
+  /** Why Claude Code's own usage fetch failed, when `usage` came back without rate limits. */
+  readonly usageFetchError?: string;
   /** Each settings source's `maxEffortLevel` caps; Claude Code clamps every higher effort. */
   readonly effortCapSources?: ReadonlyArray<ClaudeEffortCapSource>;
 };
@@ -557,6 +572,12 @@ const probeClaudeCapabilities = (
   const abortProbe = Effect.sync(() => {
     if (!abort.signal.aborted) abort.abort();
   });
+  let stderrTail = "";
+  const onStderr = includeStatus
+    ? (data: string) => {
+        stderrTail = (stderrTail + data).slice(-8_192);
+      }
+    : undefined;
   return Effect.gen(function* () {
     const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
     const executablePath = yield* resolveClaudeSdkExecutablePath(
@@ -593,6 +614,7 @@ const probeClaudeCapabilities = (
             projectConfigRoot,
             managedMcpConfig,
             spawnVia,
+            onStderr,
           }),
         });
         const init = await q.initializationResult();
@@ -645,6 +667,12 @@ const probeClaudeCapabilities = (
           usageResult && Result.isFailure(usageResult)
             ? claudeUsageFailure(usageResult.failure)
             : undefined;
+        const fetchFailed = usage?.rate_limits_available === true && !usage.rate_limits;
+        // The log line travels on stderr and can trail the answer on stdout.
+        if (fetchFailed && !claudeUsageFetchError(stderrTail)) {
+          yield* Effect.sleep(USAGE_LOG_GRACE_MS);
+        }
+        const usageFetchError = fetchFailed ? claudeUsageFetchError(stderrTail) : undefined;
         const effortCapSources = parseClaudeEffortCapSources(
           settingsResult && Result.isSuccess(settingsResult) ? settingsResult.success : undefined,
         );
@@ -667,6 +695,7 @@ const probeClaudeCapabilities = (
           ...(init.models?.length ? { models: init.models } : {}),
           ...(usage ? { usage, usageCheckedAt } : {}),
           ...(usageFailure ? { usageFailure } : {}),
+          ...(usageFetchError ? { usageFetchError } : {}),
           ...(effortCapSources ? { effortCapSources } : {}),
         } satisfies ClaudeCapabilitiesProbe;
       }).pipe(
@@ -959,10 +988,12 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
       ? yield* recordClaudeUsageResponse(scopedLimitNames, {
           response: capabilities.usage,
           checkedAt: usageCheckedAt,
+          fetchError: capabilities.usageFetchError,
         })
       : claudeUsageResponseToLimits({
           response: capabilities.usage,
           checkedAt: usageCheckedAt,
+          fetchError: capabilities.usageFetchError,
         }).limits;
   const resetCredits =
     resolveResetCredits &&

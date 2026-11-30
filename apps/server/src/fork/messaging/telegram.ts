@@ -92,6 +92,7 @@ const toEvent = (update: typeof Update.Type): InboundEvent | null => {
   if (message !== undefined && message.from !== undefined && message.text !== undefined) {
     return {
       type: "text",
+      eventId: String(update.update_id),
       chatId: String(message.chat.id),
       senderId: String(message.from.id),
       senderName: message.from.username ?? message.from.first_name ?? String(message.from.id),

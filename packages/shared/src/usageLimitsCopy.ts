@@ -60,8 +60,11 @@ export function collectExternalUsageLinks(
   presentations: LimitPresentations,
   resolve: MFunctionType = mFallback,
 ) {
-  return collectExternalUsageLinksWith(presentations, (provider, environment) =>
-    resolve(msg("{provider} on {environment}", { provider, environment })),
+  return collectExternalUsageLinksWith(
+    presentations,
+    (provider, environment) =>
+      resolve(msg("{provider} on {environment}", { provider, environment })),
+    (unavailable) => unavailableMessage(unavailable, resolve),
   );
 }
 
@@ -76,8 +79,13 @@ const UNAVAILABLE_COPY: Readonly<Record<string, (detail: string | undefined) => 
       ? msg("Claude Code could not report usage: {error}", { error })
       : msg("Claude Code could not report usage."),
   "claude.updateRequired": () => msg("Update Claude Code to see its limits."),
-  "claude.fetchFailed": () =>
-    msg("Claude Code could not fetch usage from Anthropic. It retries on the next refresh."),
+  "claude.fetchFailed": (error) =>
+    error
+      ? msg(
+          "Claude Code could not fetch usage from Anthropic: {error}. It retries on the next refresh.",
+          { error },
+        )
+      : msg("Claude Code could not fetch usage from Anthropic. It retries on the next refresh."),
   "codex.statusFailed": () =>
     msg("Codex did not finish its status check, so its limits were not read."),
   "codex.customEndpoint": () =>
@@ -89,6 +97,10 @@ const UNAVAILABLE_COPY: Readonly<Record<string, (detail: string | undefined) => 
   "codex.apiKey": () => msg("Codex signs in with an API key, which has no subscription limits."),
   "codex.configUnread": () =>
     msg("Codex did not return its settings, so its limits were not read."),
+  "codex.chatGptSharing": () =>
+    msg(
+      "CMDeck does not read limits for a connected ChatGPT account: ChatGPT tracks that plan's usage across all connected apps. Open Usage settings in ChatGPT with the account you connected to Codex.",
+    ),
   "codex.otherProvider": () =>
     msg("Codex does not use an OpenAI model provider, so it has no ChatGPT limits."),
   "codex.usageRpcError": (code) =>
