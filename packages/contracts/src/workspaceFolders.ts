@@ -146,16 +146,27 @@ export const ClaudeProjectCommand = Schema.Struct({
    * - `hook` / `helper`: `event` is the Claude Code event (`SessionStart`) or the settings key.
    * - `mcp` / `env`: a server Claude Code starts, or a session variable; `event` is its name.
    * - `unreadable` (CMDeck): a file that is not JSON; `event` is its path, `detail` its start.
-   * - `skill` (CMDeck): a `.claude/skills` entry; `event` is its name, `detail` its files and SKILL.md.
+   * - `skill` / `command` / `agent` (CMDeck): a `.claude` entry; `detail` its files and text.
    */
-  kind: Schema.Literals(["hook", "helper", "mcp", "env", "unreadable", "skill"]),
-  /** `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`, or `.claude/skills`. */
-  source: Schema.Literals(["project", "local", "mcp", "skills"]),
+  kind: Schema.Literals([
+    "hook",
+    "helper",
+    "mcp",
+    "env",
+    "unreadable",
+    "skill",
+    "command",
+    "agent",
+  ]),
+  /** `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`, or a `.claude` folder. */
+  source: Schema.Literals(["project", "local", "mcp", "skills", "commands", "agents"]),
   event: Schema.String,
   /** The tools or sources a hook is limited to, when the file names any. */
   matcher: Schema.optional(Schema.String),
   /** What runs or is set: the command, URL, prompt, or value. */
   detail: Schema.String,
+  /** CMDeck: `detail` shows only the start of a longer text. */
+  truncated: Schema.optional(Schema.Boolean),
 });
 export type ClaudeProjectCommand = typeof ClaudeProjectCommand.Type;
 

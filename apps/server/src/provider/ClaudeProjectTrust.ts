@@ -32,7 +32,7 @@ import { claudeLocalSettingsDirectory } from "./Drivers/ClaudeHome.ts";
 export interface ClaudeUntrustedSessionConfig {
   /**
    * Claude Code's `projectConfigRoot`: a folder T3 Code wrote that holds the folder's deny and
-   * ask rules and links to its commands, agents and files, and nothing that runs by itself.
+   * ask rules and links to its files, and nothing that runs by itself.
    */
   readonly projectConfigRoot: string;
   /** The line the thread shows about what was left out. */
@@ -80,7 +80,7 @@ export const failed = (detail: string) => (cause: unknown) =>
   new ClaudeProjectTrustError({ detail, cause });
 
 const LEFT_OUT =
-  "This session runs without the project's skills, hooks, helper commands, MCP servers and environment variables.";
+  "This session runs without the project's skills, slash commands, subagents, hooks, helper commands, MCP servers and environment variables.";
 const UNTRUSTED_NOTICE = `This project's Claude Code settings are not trusted. ${LEFT_OUT} Trust the project in this thread or in the project's settings; that applies from the next session on.`;
 
 type Settings = Readonly<Record<string, unknown>>;
@@ -334,8 +334,8 @@ const make = Effect.gen(function* () {
       fileSystem
         .readDirectory(directory)
         .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    // Commands, agents and rules files; skills follow trust (fork/claudeProjectTrust). Where links
-    // are not allowed, as on Windows without developer mode, the session reads a copy taken now.
+    // Rules files and the like; skills, commands and agents follow trust (fork/claudeProjectTrust).
+    // Where links are not allowed, as on Windows without developer mode, the session reads a copy.
     yield* Effect.forEach(
       (yield* listed(path.join(cwd, ".claude"))).filter(TrustedSettings.linkedIntoClaudeFolder),
       (entry) => {

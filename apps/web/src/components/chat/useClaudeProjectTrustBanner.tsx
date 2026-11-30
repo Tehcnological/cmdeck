@@ -46,7 +46,7 @@ export function useClaudeProjectTrustBanner(input: {
     icon: <ShieldAlertIcon />,
     title: gt("Trust this project's Claude Code settings?"),
     description: gt(
-      "Until you do, Claude sessions here run without the project's skills, hooks, helper commands, MCP servers and environment variables.",
+      "Until you do, Claude sessions here run without the project's skills, slash commands, subagents, hooks, helper commands, MCP servers and environment variables.",
     ),
     actions: <ReviewClaudeProjectTrust trust={trust} />,
   };
@@ -77,9 +77,9 @@ function ReviewClaudeProjectTrust({ trust }: { trust: Trust }) {
                 A trusted project runs everything its Claude Code settings name, in every Claude
                 thread of the project: hooks, helper commands, MCP servers and environment
                 variables. They run on this environment's machine with your permissions, outside any
-                agent sandbox. Its skills load too. You are asked again when the hooks, helper
-                commands, MCP servers, environment variables or skills change. This is what they
-                hold now. Trust applies from the next session on.
+                agent sandbox. Its skills, slash commands and subagents load too. You are asked
+                again when any of them change. This is what they hold now. Trust applies from the
+                next session on.
               </T>
             </DialogDescription>
           </DialogHeader>

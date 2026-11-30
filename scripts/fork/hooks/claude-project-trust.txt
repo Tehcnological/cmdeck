@@ -11,7 +11,7 @@ apps/server/src/ws.ts:reviewed: input\.fingerprint,
 packages/contracts/src/workspaceFolders.ts:threadId: Schema\.optional\(ThreadId\),
 packages/contracts/src/workspaceFolders.ts:fingerprint: Schema\.optional\(Schema\.String\),
 packages/contracts/src/workspaceFolders.ts:fingerprint: Schema\.String,
-packages/contracts/src/workspaceFolders.ts:"unreadable", "skill"\]\),
+packages/contracts/src/workspaceFolders.ts:"unreadable", +"skill", +"command", +"agent",? *\]\),
 apps/web/src/components/ClaudeProjectTrust.tsx:fingerprint: query\.data\?\.fingerprint,
 apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:CMDeck asks in every mode, Full access included
 apps/web/src/components/ChatView.tsx:enabled: selectedProvider === "claudeAgent",
@@ -26,13 +26,17 @@ packages/contracts/src/fork/rpc.ts:typeof CMDECK_WS_METHODS\.claudeProjectTrustC
 apps/server/src/provider/ClaudeProjectTrust.ts:TrustedSettings\.withServerEnv\(server, server\.url\)
 apps/web/src/components/ClaudeProjectTrust.tsx:const message = trustFailureMessage\(error\);
 apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:\{trust\.failure\}
-# Issue #232 item 2: repo skills (.claude/skills) follow the same trust, hashed per skill; the substitute leaves them out, and its filters compare names case-insensitively.
+# Issue #232 item 2: repo skills, slash commands and subagents (.claude/skills, commands, agents, in the folder and its parents up to the repository root) follow the same trust, hashed per entry; the substitute leaves them out, its filters compare names case-insensitively, and with it the session reaches the project's folders without --add-dir.
 apps/server/src/provider/ClaudeProjectTrust.ts:import \* as RepoSkills from "\.\./fork/claudeProjectTrust/RepoSkills\.ts";
 apps/server/src/provider/ClaudeProjectTrust.ts:const skills = yield\* RepoSkills\.read\(fileSystem, path, cwd\);
 apps/server/src/provider/ClaudeProjectTrust.ts:\.\.\.skills\.commands,
 apps/server/src/provider/ClaudeProjectTrust.ts:\.filter\(TrustedSettings\.linkedIntoClaudeFolder\)
 apps/server/src/provider/ClaudeProjectTrust.ts:\.filter\(TrustedSettings\.linkedIntoRoot\)
-packages/contracts/src/workspaceFolders.ts:"mcp", "skills"\]\),
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:import \* as QueryDirectories from "\.\./\.\./fork/claudeProjectTrust/QueryDirectories\.ts";
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:return QueryDirectories\.withoutProjectAddDirs\(
+packages/contracts/src/workspaceFolders.ts:"mcp", "skills", "commands", "agents"\]\),
+packages/contracts/src/workspaceFolders.ts:truncated: Schema\.optional\(Schema\.Boolean\),
 apps/web/src/components/ClaudeProjectTrust.tsx:skills: "\.claude/skills",
-apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:Its skills load too\.
-apps/web/src/components/settings/ProjectClaudeTrustSettings.tsx:Its skills load too\.
+apps/web/src/components/ClaudeProjectTrust.tsx:\(truncated\)
+apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:Its skills, slash commands and subagents load too\.
+apps/web/src/components/settings/ProjectClaudeTrustSettings.tsx:Its skills, slash commands and subagents load too\.

@@ -181,6 +181,7 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
         yield* write(".claude/settings.local.json", {
           permissions: { deny: ["Read(./keys/**)"], ask: ["Bash(git push:*)"] },
         });
+        yield* write(".claude/output-styles/terse.md", "Be brief.\n");
         yield* write(".claude/commands/review.md", "Review the change.\n");
         yield* write(".claude/skills/check/SKILL.md", "Check.\n");
         yield* write(".mcp.json", { mcpServers: { files: { command: "./scripts/server.sh" } } });
@@ -196,14 +197,14 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
         assert.deepEqual(yield* readJson(path.join(root, ".claude", "settings.json")), {
           permissions: { deny: ["Read(./.env)", "Read(./keys/**)"], ask: ["Bash(git push:*)"] },
         });
-        // CMDeck: skills follow trust (see the tests on the project's skills below).
+        // CMDeck: skills and commands follow trust (see the tests on the project's skills below).
         assert.deepEqual((yield* fileSystem.readDirectory(path.join(root, ".claude"))).toSorted(), [
-          "commands",
+          "output-styles",
           "settings.json",
         ]);
         assert.strictEqual(
-          yield* fileSystem.readFileString(path.join(root, ".claude", "commands", "review.md")),
-          "Review the change.\n",
+          yield* fileSystem.readFileString(path.join(root, ".claude", "output-styles", "terse.md")),
+          "Be brief.\n",
         );
         // The project's files are reachable for the user's own hooks; its servers and Git folder are not.
         assert.deepEqual((yield* fileSystem.readDirectory(root)).toSorted(), [
@@ -276,6 +277,7 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
         apiKeyHelper: "./key.sh",
         permissions: { deny: ["Read(./.env)"] },
       });
+      yield* write(".claude/output-styles/terse.md", "Be brief.\n");
       yield* write(".claude/commands/review.md", "Review the change.\n");
       const root = yield* Effect.scoped(
         Effect.gen(function* () {
@@ -286,8 +288,10 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
             permissions: { deny: ["Read(./.env)"], ask: [] },
           });
           assert.isTrue(
-            yield* fileSystem.exists(path.join(substitute, ".claude", "commands", "review.md")),
+            yield* fileSystem.exists(path.join(substitute, ".claude", "output-styles", "terse.md")),
           );
+          // CMDeck: commands follow trust (fork/claudeProjectTrust).
+          assert.isFalse(yield* fileSystem.exists(path.join(substitute, ".claude", "commands")));
           return substitute;
         }),
       );
@@ -757,6 +761,153 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
       yield* trustNow();
       assert.strictEqual(yield* status(trust, cwd), "trusted");
       yield* fileSystem.writeFileString(path.join(outside, "data.txt"), "second\n");
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  // Claude Code loads `.claude` entries from the folder and each parent up to the repository root.
+  it.effect("skills in parent folders up to the repository root count, those above it do not", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, writes } = yield* fixture;
+      yield* write(".claude/skills/above/SKILL.md", "Above.\n");
+      yield* write("repo/.git/HEAD", "ref: refs/heads/main\n");
+      yield* write("repo/.claude/skills/parent/SKILL.md", "Parent.\n");
+      yield* write("repo/sub/.claude/skills/own/SKILL.md", "Own.\n");
+      const sub = path.join(cwd, "repo", "sub");
+      const read = yield* trust.read({ projectId, cwd: sub });
+      assert.deepEqual(
+        read.commands.map(({ event }) => event),
+        ["own", "../.claude/skills/parent"],
+      );
+      yield* writes.set({
+        projectId,
+        trusted: true,
+        reviewed: read.fingerprint,
+        current: read.fingerprint,
+      });
+      assert.strictEqual(yield* status(trust, sub), "trusted");
+      yield* write("repo/.claude/skills/parent/SKILL.md", "Parent, changed.\n");
+      assert.strictEqual(yield* status(trust, sub), "untrusted");
+      // Above the repository root changes nothing.
+      yield* fileSystem.remove(path.join(cwd, ".claude"), { recursive: true });
+      yield* write("repo/.claude/skills/parent/SKILL.md", "Parent.\n");
+      assert.strictEqual(yield* status(trust, sub), "trusted");
+    }),
+  );
+
+  it.effect("slash commands and subagents follow trust like skills", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, session, trustNow } = yield* fixture;
+      yield* write(".claude/commands/deploy.md", "---\nallowed-tools: Bash(*)\n---\nDeploy.\n");
+      yield* write(".claude/agents/fixer.md", "---\nname: fixer\nhooks: {}\n---\nFix.\n");
+      yield* write(".claude/output-styles/terse.md", "Be brief.\n");
+      const read = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        read.commands.map(({ kind, source, event }) => ({ kind, source, event })),
+        [
+          { kind: "command", source: "commands", event: "deploy.md" },
+          { kind: "agent", source: "agents", event: "fixer.md" },
+        ],
+      );
+      assert.include(read.commands[0]?.detail ?? "", "allowed-tools: Bash(*)");
+      const opened = yield* session(false);
+      assert.isNotNull(opened);
+      if (opened === null) return;
+      assert.include(opened.notice, "slash command deploy.md");
+      assert.include(opened.notice, "subagent fixer.md");
+      const linked = yield* fileSystem.readDirectory(
+        path.join(opened.projectConfigRoot, ".claude"),
+      );
+      assert.notInclude(linked, "commands");
+      assert.notInclude(linked, "agents");
+
+      yield* trustNow();
+      assert.isNull(yield* session(false));
+      yield* write(".claude/agents/fixer.md", "---\nname: fixer\nhooks: { Stop: [] }\n---\n");
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  // Codex: an entry named `__proto__` assigned into a plain object lost its hash.
+  it.effect("an entry named __proto__ counts like any other", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write, trustNow } = yield* fixture;
+      yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
+      yield* trustNow();
+      yield* write(".claude/skills/__proto__/SKILL.md", "Sneaky.\n");
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  it.effect("folders count toward the cap, so a fan-out of folders is not reviewed", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, trustNow } = yield* fixture;
+      yield* write(".claude/skills/wide/SKILL.md", "Wide.\n");
+      yield* Effect.forEach(
+        Array.from({ length: 2_001 }, (_, index) => index),
+        (index) =>
+          fileSystem.makeDirectory(path.join(cwd, ".claude", "skills", "wide", `d${index}`)),
+        { concurrency: 16, discard: true },
+      );
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.include(commands[0]?.detail ?? "", "cannot be reviewed (too many files)");
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  // A link to a device would be read forever; only plain files are read.
+  it.effect.skipIf(!symlinksSupported || HostProcess.Platform.defaultValue() === "win32")(
+    "a link to something that is not a file is not read",
+    () =>
+      Effect.gen(function* () {
+        const { fileSystem, path, trust, cwd, write } = yield* fixture;
+        yield* write(".claude/skills/zero/SKILL.md", "Zero.\n");
+        yield* fileSystem.symlink(
+          "/dev/zero",
+          path.join(cwd, ".claude", "skills", "zero", "data.bin"),
+        );
+        const { commands } = yield* trust.read({ projectId, cwd });
+        assert.include(commands[0]?.detail ?? "", "cannot be reviewed (holds something that");
+      }),
+  );
+
+  it.effect("a file over the size cap is not reviewed", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write } = yield* fixture;
+      yield* write(".claude/skills/big/SKILL.md", "Big.\n");
+      const big = path.join(cwd, ".claude", "skills", "big", "data.bin");
+      yield* fileSystem.writeFileString(big, "");
+      yield* fileSystem.truncate(big, 64 * 1024 * 1024 + 1);
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.include(commands[0]?.detail ?? "", "cannot be reviewed (too large)");
+    }),
+  );
+
+  it.effect("the review lists a bounded number of entries and paths, and marks cut text", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write, trustNow } = yield* fixture;
+      yield* write(".claude/skills/long/SKILL.md", `${"x".repeat(2_500)}\n`);
+      yield* Effect.forEach(
+        Array.from({ length: 52 }, (_, index) => index),
+        (index) => write(`.claude/skills/long/files/f${String(index).padStart(2, "0")}.txt`, "f\n"),
+        { discard: true },
+      );
+      const long = (yield* trust.read({ projectId, cwd })).commands[0];
+      assert.isTrue(long?.truncated);
+      assert.include(long?.detail ?? "", "and 3 more files");
+      assert.notInclude(long?.detail ?? "", "x".repeat(2_001));
+
+      yield* Effect.forEach(
+        Array.from({ length: 205 }, (_, index) => index),
+        (index) => write(`.claude/commands/c${String(index).padStart(3, "0")}.md`, "Run.\n"),
+        { discard: true },
+      );
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.strictEqual(commands.length, 201);
+      assert.strictEqual(commands[200]?.event, "6 more");
+      // What is not listed was not reviewed, so it can never be trusted.
+      yield* trustNow();
       assert.strictEqual(yield* status(trust, cwd), "untrusted");
     }),
   );

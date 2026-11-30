@@ -21,6 +21,8 @@ const SOURCE_FILES: Record<ClaudeProjectCommand["source"], string> = {
   local: ".claude/settings.local.json",
   mcp: ".mcp.json",
   skills: ".claude/skills",
+  commands: ".claude/commands",
+  agents: ".claude/agents",
 };
 
 const KIND_LABELS: Record<ClaudeProjectCommand["kind"], string> = {
@@ -32,6 +34,12 @@ const KIND_LABELS: Record<ClaudeProjectCommand["kind"], string> = {
     $context: "a settings file that is not valid JSON, so what it would run is unknown",
   }),
   skill: msg("Skill", { $context: "a Claude Code skill: instructions and files the agent loads" }),
+  command: msg("Slash command", {
+    $context: "a Claude Code custom slash command: a prompt file the agent can run",
+  }),
+  agent: msg("Subagent", {
+    $context: "a Claude Code subagent definition: instructions and tools for a helper agent",
+  }),
 };
 
 /** Everything a folder's Claude Code configuration would run, as the files hold it, grouped by file. */
@@ -41,9 +49,10 @@ export function ClaudeProjectCommandList({
   commands: ReadonlyArray<ClaudeProjectCommand>;
 }) {
   const m = useMessages();
+  const gt = useGT();
   return (
     <div className="flex min-w-0 flex-col gap-3 text-left">
-      {(["project", "local", "mcp", "skills"] as const).map((source) => {
+      {(["project", "local", "mcp", "skills", "commands", "agents"] as const).map((source) => {
         const declared = commands.filter((command) => command.source === source);
         if (declared.length === 0) return null;
         return (
@@ -66,6 +75,11 @@ export function ClaudeProjectCommandList({
                 <pre className="max-h-40 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
                   {command.detail}
                 </pre>
+                {command.truncated === true ? (
+                  <span className="text-muted-foreground text-xs">
+                    {gt("(truncated)", { $context: "only the start of a longer text is shown" })}
+                  </span>
+                ) : null}
               </div>
             ))}
           </div>
