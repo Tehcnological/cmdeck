@@ -28,6 +28,7 @@ const CREATION_LOCK_TARGET = "secrets.key";
 class SecretsKeyLockError extends Schema.TaggedError<SecretsKeyLockError>()("SecretsKeyLockError", {
   cause: Schema.Defect(),
 }) {}
+const isSecretsKeyLockError = Schema.is(SecretsKeyLockError);
 
 /** Holds the key creation lock shared with the server and CLI (proper-lockfile, stale after 10s). */
 const withCreationLock = <A, E, R>(file: string, task: Effect.Effect<A, E, R>) =>
@@ -92,16 +93,18 @@ export const make = Effect.gen(function* () {
       if (found !== undefined) return found;
       if (!(yield* usable)) return Option.none<string>();
 
+      // Seal before locking: encryptString can block on a keychain prompt, and a lock that stops
+      // being refreshed goes stale after 10s, letting a CLI command publish its own key meanwhile.
+      const key = Buffer.from(yield* random.randomBytes(KEY_BYTES)).toString("base64url");
+      const sealed = yield* safeStorage.encryptString(key);
       yield* fileSystem.makeDirectory(keysDir, { recursive: true, mode: 0o700 });
       yield* fileSystem.chmod(keysDir, 0o700);
       return yield* withCreationLock(
         path.join(keysDir, CREATION_LOCK_TARGET),
         Effect.gen(function* () {
-          // A CLI command may have created a key while this start checked.
+          // A CLI command may have created a key while this start checked; drop the sealed one.
           const raced = yield* existing;
           if (raced !== undefined) return raced;
-          const key = Buffer.from(yield* random.randomBytes(KEY_BYTES)).toString("base64url");
-          const sealed = yield* safeStorage.encryptString(key);
           yield* fileSystem.writeFile(wrappedPath, sealed, { flag: "wx", mode: 0o600 });
           return Option.some(key);
         }),
@@ -110,9 +113,12 @@ export const make = Effect.gen(function* () {
     (effect) =>
       effect.pipe(
         Effect.catch((cause) =>
-          Effect.logWarning("Could not prepare the secrets key for the local backend.", {
-            cause,
-          }).pipe(Effect.as(Option.none<string>())),
+          Effect.logWarning(
+            isSecretsKeyLockError(cause)
+              ? "Could not take the secrets key creation lock, so no keychain-wrapped key was created; the local backend will create its own key file instead."
+              : "Could not prepare the secrets key for the local backend.",
+            { cause },
+          ).pipe(Effect.as(Option.none<string>())),
         ),
       ),
   );

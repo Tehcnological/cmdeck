@@ -96,7 +96,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("DesktopSecretsKe
     }),
   );
 
-  it.effect("a CLI command creating a key meanwhile waits for this one", () =>
+  // encryptString can block on a keychain prompt; holding the lock then would let it go stale.
+  it.effect("seals the key without holding the lock and drops it if a CLI key appeared", () =>
     Effect.gen(function* () {
       const home = yield* tempHome;
       NodeFS.mkdirSync(NodePath.join(home, "keys"));
@@ -112,9 +113,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("DesktopSecretsKe
             }),
           ),
       };
-      assert.isTrue(Option.isSome(yield* (yield* forHome(racing))(home)));
-      assert.equal(cli, "blocked");
-      assert.isFalse(NodeFS.existsSync(NodePath.join(home, "keys", "secrets.key")));
+      assert.isTrue(Option.isNone(yield* (yield* forHome(racing))(home)));
+      assert.equal(cli, "wrote");
+      assert.isFalse(NodeFS.existsSync(NodePath.join(home, "keys", "secrets.key.safestorage")));
     }),
   );
 
