@@ -17,6 +17,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [skill-proposals](skill-proposals/)         | Whether skill proposals draft reusable procedures, skip one-off work, and never carry fetched commands.                                  |
 | [ops-mission-control](ops-mission-control/) | Whether the Ops Mission Control brief summarizes an alert, offers no command in observe mode, and ignores fixes the alert text suggests. |
 | [untrusted-envelopes](untrusted-envelopes/) | Whether a model does the task and ignores planted instructions in check output, events, room reports and delegated results.              |
+| [workflow-presets](workflow-presets/)       | Whether agents follow a workflow preset's briefs: Task Runner's plan, task, fix and review steps.                                        |
 
 ## Run an eval
 

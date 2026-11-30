@@ -23,6 +23,7 @@ import {
   executeCodex,
   gradeSample,
   invokedSkillPrompt,
+  invokeSkill,
   modelRequests,
   makeSample,
   ranCalls,
@@ -5422,6 +5423,31 @@ it.each([
     [],
   );
 });
+
+it.effect("puts an invoked skill's companion files at its advertised base directory", () =>
+  Effect.gen(function* () {
+    const [line] = NodeFS.readFileSync(
+      new URL("./cases/design-critique.ndjson", import.meta.url),
+      "utf8",
+    ).split("\n");
+    const testCase = decodeDeviceCase(line!);
+    const invoked = yield* invokeSkill(testCase);
+    const files = invoked.setup.world?.files as Record<string, string>;
+    assert.strictEqual(
+      files["~/.claude/skills/design-critique/checklist.md"],
+      NodeFS.readFileSync(
+        new URL("../../skills/design-critique/checklist.md", import.meta.url),
+        "utf8",
+      ),
+    );
+    assert.notProperty(files, "~/.claude/skills/design-critique/SKILL.md");
+    assert.property(files, "apps/web/src/pages/pricing.tsx");
+    assert.isTrue(
+      invoked.prompt.startsWith("Base directory for this skill: ~/.claude/skills/design-critique"),
+    );
+    assert.include(namedPathsLine(invoked)[0], "~/.claude/skills/design-critique/checklist.md");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 it("sends an invoked repo skill's body from this checkout, front matter dropped", () => {
   const skillFile = NodeFS.readFileSync(

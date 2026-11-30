@@ -56,9 +56,19 @@ A rendered page gives facts. Report them instead of hunches.
 
   ```js
   (() => {
+    // Computed colors can be oklch(), lab() or color(): paint each on a 1x1 canvas to read sRGB.
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext(
+      "2d",
+      { willReadFrequently: true },
+    );
+    const rgba = (c) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data];
+    };
     const lum = (c) => {
-      const [r, g, b] = c
-        .match(/[\d.]+/g)
+      const [r, g, b] = rgba(c)
         .slice(0, 3)
         .map((v) => {
           v /= 255;
@@ -69,7 +79,7 @@ A rendered page gives facts. Report them instead of hunches.
     const bg = (el) => {
       for (; el; el = el.parentElement) {
         const c = getComputedStyle(el).backgroundColor;
-        if (!/rgba\(.*,\s*0\)$/.test(c) && c !== "transparent") return c;
+        if (rgba(c)[3] > 0) return c;
       }
       return "rgb(255, 255, 255)";
     };
