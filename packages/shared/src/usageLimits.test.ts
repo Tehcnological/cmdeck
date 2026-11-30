@@ -2106,6 +2106,27 @@ describe("limitsNotice", () => {
     );
   });
 
+  // regression: #304 an older server sends the ChatGPT reason without a code, so it stayed English
+  it("drops an uncoded ChatGPT reason so the card shows its translated line", () => {
+    const managed = provider({
+      usageLimits: {
+        checkedAt: "2026-11-30T00:00:00.000Z",
+        windows: [],
+        unavailable: { reason: "unsupported", message: "Older English text." },
+        externalUsage: { label: "ChatGPT usage", url: "https://chatgpt.com/#settings/Usage" },
+      },
+    });
+    const presentations = new Map([
+      [
+        EnvironmentId.make("a"),
+        { entry: { target: { label: "A" } }, serverConfig: { providers: [managed] } },
+      ],
+    ]);
+    expect(
+      collectTranslatedExternalUsageLinks(presentations, translated)[0]?.message,
+    ).toBeUndefined();
+  });
+
   it("shows the server's message for an unknown code or a missing detail", () => {
     expect(notice({ reason: "probeFailed", code: "future.reason", message: "Newer text." })).toBe(
       "Newer text.",
