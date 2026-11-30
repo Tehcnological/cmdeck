@@ -34,8 +34,11 @@ server; they do not introduce a different execution model. T3 Connect is removed
 - **Pinned LAN fallback (fork, opt-in).** A `lan-tls` direct endpoint carries the SHA-256 of the
   server's self-signed certificate. Only a client that enforces the pin itself (desktop main's
   certificate verify proc, fed from the saved catalog) learns it; it ranks behind every paired route,
-  and a pin never makes a plain HTTP, tailnet or public address usable. The listener hands its TLS
-  sockets to the primary HTTP server, so auth and transport classification see an ordinary LAN peer.
+  and a pin never makes a plain HTTP, tailnet or public address usable. Desktop main's own Node
+  sockets (preview tunnels) never see that verify proc, so they check the pin on their TLS socket
+  before sending the ticketed upgrade. The listener hands its TLS sockets to the primary HTTP server,
+  so auth and transport classification see an ordinary LAN peer; that server's private-network guard
+  is IPv4-only, so a `privateNetworkOnly` server advertises no ULA endpoints.
 
 ## Peer links
 

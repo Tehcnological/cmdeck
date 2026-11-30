@@ -1,10 +1,14 @@
 // LAN fallback: a self-signed LAN certificate is trusted only by the pin its server advertised over
 // the paired route, read from the saved catalog. Chromium verifies per host, not per port, so a
 // pinned address accepts only its pins on every port and refuses any other certificate, publicly
-// trusted ones too. Preview browsers use their own sessions.
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- hashes the PEM Electron hands the verify proc.
+// trusted ones too. Preview browsers use their own sessions; the main process's own Node TLS
+// connections (preview tunnels) take the same pins through `pinnedWsOptions`.
+// @effect-diagnostics nodeBuiltinImport:off -- hashes certificates and opens the pinned Node TLS socket.
 import * as NodeCrypto from "node:crypto";
+import type * as NodeNet from "node:net";
+import * as NodeTls from "node:tls";
 
+import type * as NodeWS from "@effect/platform-node/NodeWS";
 import * as Effect from "effect/Effect";
 import * as Electron from "electron";
 
@@ -60,13 +64,50 @@ export function verifyPinnedCertificate(
 }
 
 let installed = false;
+let currentPins: LanPins = new Map();
+
+/**
+ * `ws` options for a WebSocket to a pinned host, or undefined to keep Node's own verification.
+ * Node never consults Electron's verifier, so the pin is checked here before the socket reaches
+ * `ws`: the upgrade request, and the ticket in its URL, go only to the pinned server.
+ */
+export function pinnedWsOptions(
+  url: URL,
+  pins: LanPins = currentPins,
+): NodeWS.ClientOptions | undefined {
+  const allowed = pins.get(hostKey(url.hostname));
+  if (allowed === undefined || url.protocol !== "wss:") return undefined;
+  // Node's ClientRequest passes `oncreate` and waits for it when nothing is returned.
+  const createConnection = (
+    options: NodeTls.ConnectionOptions,
+    oncreate: (error: Error | null, socket?: NodeNet.Socket) => void,
+  ) => {
+    // `path` is the request path here; `tls.connect` would read it as an IPC socket path.
+    const socket = NodeTls.connect({ ...options, path: undefined, rejectUnauthorized: false });
+    const onError = (error: Error) => oncreate(error);
+    socket.once("error", onError);
+    socket.once("secureConnect", () => {
+      socket.off("error", onError);
+      const raw = socket.getPeerCertificate().raw;
+      const pin = raw && NodeCrypto.createHash("sha256").update(raw).digest("hex");
+      if (pin && allowed.has(pin)) return oncreate(null, socket);
+      socket.destroy();
+      oncreate(new Error(`The certificate of ${url.host} does not match its LAN pin`));
+    });
+    return undefined;
+  };
+  return {
+    createConnection: createConnection as unknown as NodeWS.ClientOptions["createConnection"],
+  };
+}
 
 /** Hook from the connection catalog IPC: applies the catalog's pins to the app window's session. */
 export const syncLanPins = (catalog: string | null) =>
   Effect.sync(() => {
+    const pins = pinsFromCatalog(catalog);
+    currentPins = pins;
     const session = Electron.session?.defaultSession;
     if (session === undefined) return;
-    const pins = pinsFromCatalog(catalog);
     if (pins.size === 0) {
       // Without pins every certificate keeps Chromium's verdict, as before this feature.
       if (installed) session.setCertificateVerifyProc(null);

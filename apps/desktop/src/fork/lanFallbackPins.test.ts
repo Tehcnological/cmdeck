@@ -8,12 +8,21 @@ import {
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
 } from "@t3tools/client-runtime/platform";
 import { EnvironmentId } from "@t3tools/contracts";
+import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as Schema from "effect/Schema";
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
+import * as NodeHttps from "node:https";
+import type * as NodeNet from "node:net";
 import * as NodeTls from "node:tls";
 import { describe, expect, it } from "vite-plus/test";
 
-import { pemSha256, pinsFromCatalog, verifyPinnedCertificate } from "./lanFallbackPins.ts";
+import {
+  pemSha256,
+  pinnedWsOptions,
+  pinsFromCatalog,
+  verifyPinnedCertificate,
+} from "./lanFallbackPins.ts";
 
 const [PINNED_PEM, PUBLIC_CA_PEM] = NodeTls.rootCertificates;
 const PIN = pemSha256(PINNED_PEM!);
@@ -76,5 +85,66 @@ describe("LAN fallback pins", () => {
     expect(verifyPinnedCertificate(pins, "192.168.1.11", PINNED_PEM!)).toBe(-3);
     expect(verifyPinnedCertificate(pins, "box.example.ts.net", PINNED_PEM!)).toBe(-3);
     expect(verifyPinnedCertificate(new Map(), "192.168.1.10", PINNED_PEM!)).toBe(-3);
+  });
+});
+
+describe("LAN fallback pins on Node WebSockets", () => {
+  // A self-signed certificate, like the LAN fallback's; Node's CA store does not trust it.
+  const fixture = (name: string) =>
+    NodeFS.readFileSync(new URL(`../../../server/src/peer/fixtures/${name}`, import.meta.url));
+  const cert = fixture("localhost-cert.pem");
+
+  const withServer = async (run: (url: URL, upgrades: () => number) => Promise<void>) => {
+    const server = NodeHttps.createServer({ key: fixture("localhost-key.pem"), cert });
+    const sockets = new NodeWS.WebSocketServer({ noServer: true });
+    let upgrades = 0;
+    server.on("upgrade", (request, socket, head) => {
+      upgrades += 1;
+      sockets.handleUpgrade(request, socket, head, (ws) => ws.close());
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as NodeNet.AddressInfo;
+    try {
+      await run(
+        new URL(`wss://127.0.0.1:${port}/api/preview/tunnel?ticket=secret`),
+        () => upgrades,
+      );
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  };
+
+  const dial = (url: URL, options?: NodeWS.ClientOptions) =>
+    new Promise<"open" | "error">((resolve) => {
+      const socket = new NodeWS.WebSocket(url, options);
+      socket.once("open", () => {
+        socket.terminate();
+        resolve("open");
+      });
+      socket.once("error", () => resolve("error"));
+    });
+
+  it("opens a tunnel to a pinned host that Node alone refuses", async () => {
+    await withServer(async (url) => {
+      const pins = new Map([["127.0.0.1", new Set([pemSha256(cert.toString())])]]);
+      expect(await dial(url)).toBe("error");
+      expect(await dial(url, pinnedWsOptions(url, pins))).toBe("open");
+    });
+  });
+
+  it("refuses another certificate before the request and its ticket are sent", async () => {
+    await withServer(async (url, upgrades) => {
+      const pins = new Map([["127.0.0.1", new Set(["0".repeat(64)])]]);
+      expect(await dial(url, pinnedWsOptions(url, pins))).toBe("error");
+      expect(upgrades()).toBe(0);
+    });
+  });
+
+  it("leaves unpinned hosts and plain WebSockets to Node", () => {
+    const pins = pinsFromCatalog(catalog);
+    expect(pinnedWsOptions(new URL("wss://192.168.1.11:4000/"), pins)).toBeUndefined();
+    expect(pinnedWsOptions(new URL("ws://192.168.1.10:4000/"), pins)).toBeUndefined();
+    expect(pinnedWsOptions(new URL("wss://[fd12::10]:4000/"), pins)).toBeDefined();
   });
 });

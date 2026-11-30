@@ -63,6 +63,15 @@ describe("lanAddresses", () => {
     );
     assert.deepStrictEqual(addresses, ["192.168.1.20", "fd12::20"]);
   });
+
+  it("drops ULA addresses for a private-network-only server, whose guard serves IPv4 only", () => {
+    const addresses = LanFallback.lanAddresses(
+      { eth0: [entry("192.168.1.20"), entry("fd12::20")] },
+      "linux",
+      true,
+    );
+    assert.deepStrictEqual(addresses, ["192.168.1.20"]);
+  });
 });
 
 describe("certificate", () => {
