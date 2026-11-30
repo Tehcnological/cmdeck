@@ -8,6 +8,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ModelInfo } from "@anthropic-ai/claude-agent-sdk";
 import { describe, it, assert, expect } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -56,7 +57,12 @@ import {
   type CodexAppServerProviderSnapshot,
 } from "./CodexProvider.ts";
 import { BUNDLED_CLAUDE_MODEL_CATALOG } from "./ClaudeModelCatalog.ts";
-import { checkClaudeProviderStatus } from "./ClaudeProvider.ts";
+import {
+  CLAUDE_STATUS_CHECK_FAILED,
+  checkClaudeProviderStatus,
+  claudeCapabilitiesWithoutUsage,
+  type ClaudeUsageFailure,
+} from "./ClaudeProvider.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import * as ModelManifest from "./ModelManifest.ts";
@@ -330,7 +336,7 @@ type TestClaudeCapabilities = {
   readonly apiProvider: string | undefined;
   readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
   readonly models?: ReadonlyArray<ModelInfo>;
-  readonly usageFailure?: string;
+  readonly usageFailure?: ClaudeUsageFailure;
 };
 
 function claudeCapabilities(overrides: Partial<TestClaudeCapabilities> = {}) {
@@ -667,6 +673,23 @@ it.layer(
       }),
     );
 
+    // regression: #245 a Codex status check that never finished left Codex out of Limits silently
+    it.effect("says why Codex limits were not read when the status check times out", () =>
+      Effect.gen(function* () {
+        const fiber = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
+          Effect.never.pipe(Effect.as(makeCodexProbeSnapshot())),
+        ).pipe(Effect.forkChild);
+        yield* TestClock.adjust("30 seconds");
+        const status = yield* Fiber.join(fiber);
+        assert.strictEqual(status.status, "error");
+        assert.deepStrictEqual(status.usageLimits?.unavailable, {
+          reason: "probeFailed",
+          code: "codex.statusFailed",
+          message: "Codex did not finish its status check, so its limits were not read.",
+        });
+      }),
+    );
+
     it.effect("labels the plan the usage read reports over the cached login plan", () =>
       Effect.gen(function* () {
         const statusWithUsagePlan = (planType: string | null) =>
@@ -720,6 +743,7 @@ it.layer(
         });
         assert.deepStrictEqual(apiKey?.unavailable, {
           reason: "unsupported",
+          code: "codex.apiKey",
           message: "Codex signs in with an API key, which has no subscription limits.",
         });
 
@@ -730,9 +754,11 @@ it.layer(
             requiresOpenaiAuth: true,
           },
         });
+        // Unsupported keeps live rate-limit updates on an unconfirmed route out of the bars.
         assert.deepStrictEqual(unreadConfig?.unavailable, {
-          reason: "probeFailed",
-          message: "Codex did not return its settings in time, so its limits were not read.",
+          reason: "unsupported",
+          code: "codex.configUnread",
+          message: "Codex did not return its settings, so its limits were not read.",
         });
 
         const otherProvider = yield* usageLimitsFor({ daybreakEnabled: false });
@@ -762,6 +788,7 @@ it.layer(
         );
         assert.deepStrictEqual(status.usageLimits?.unavailable, {
           reason: "probeFailed",
+          code: "codex.signIn",
           message: "Codex CLI is not authenticated. Run `codex login` and try again.",
         });
       }),
@@ -5066,12 +5093,18 @@ it.layer(
             subscriptionType: "max",
             tokenSource: "claude.ai",
             apiProvider: "firstParty",
-            usageFailure: "Claude Code did not report usage within 4s.",
+            usageFailure: {
+              code: "claude.usageTimeout",
+              detail: "4",
+              message: "Claude Code did not report usage within 4s.",
+            },
           }),
           { ANTHROPIC_BASE_URL: "" },
         );
         assert.deepStrictEqual(status.usageLimits?.unavailable, {
           reason: "probeFailed",
+          code: "claude.usageTimeout",
+          detail: "4",
           message: "Claude Code did not report usage within 4s.",
         });
       }).pipe(
@@ -5083,6 +5116,75 @@ it.layer(
           }),
         ),
       ),
+    );
+
+    // regression: #245 a failed account check left Claude out of Usage → Limits with no reason
+    it.effect("says why Claude limits were not read when the account check fails", () =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          () => Effect.fail(new Cause.TimeoutError()),
+          { ANTHROPIC_BASE_URL: "" },
+        );
+        assert.strictEqual(status.status, "warning");
+        assert.deepStrictEqual(status.usageLimits?.unavailable, {
+          reason: "probeFailed",
+          ...CLAUDE_STATUS_CHECK_FAILED,
+        });
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
+    );
+
+    it.effect("says why Claude limits were not read when the last good account is reused", () =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          () =>
+            Effect.succeed(
+              claudeCapabilitiesWithoutUsage({
+                email: "dev@example.com",
+                subscriptionType: "max",
+                tokenSource: "claude.ai",
+                apiKeySource: undefined,
+                apiProvider: "firstParty",
+                slashCommands: [],
+                usage: { rate_limits_available: true, rate_limits: null },
+              }),
+            ),
+          { ANTHROPIC_BASE_URL: "" },
+        );
+        assert.strictEqual(status.status, "ready");
+        assert.deepStrictEqual(status.usageLimits?.unavailable, {
+          reason: "probeFailed",
+          ...CLAUDE_STATUS_CHECK_FAILED,
+        });
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
+    );
+
+    it.effect("says why Claude limits were not read when the CLI fails to run", () =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          claudeCapabilities(),
+        );
+        assert.strictEqual(status.status, "error");
+        assert.strictEqual(status.usageLimits?.unavailable?.code, "claude.statusFailed");
+      }).pipe(Effect.provide(layerMockSpawner(() => ({ stdout: "", stderr: "", code: 1 })))),
     );
 
     it.effect("reports a logged-out CLI as unauthenticated", () =>

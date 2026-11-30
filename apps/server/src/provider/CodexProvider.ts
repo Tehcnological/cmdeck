@@ -53,10 +53,12 @@ import {
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 import {
+  CODEX_USAGE_NO_ANSWER,
   codexRateLimitsFailureMessage,
   codexRateLimitsToLimits,
   type CodexRateLimitSnapshot,
   type CodexResetCreditsSummary,
+  type CodexUsageFailure,
 } from "./codexUsageLimits.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import packageJson from "../../package.json" with { type: "json" };
@@ -72,7 +74,7 @@ type CodexRateLimitsProbe =
       readonly resetCredits: CodexResetCreditsSummary | null | undefined;
       readonly accountId?: string | null | undefined;
     }
-  | { readonly failure: string };
+  | { readonly failure: CodexUsageFailure };
 
 const CodexRoutingConfig = Schema.Struct({
   model_provider: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -718,7 +720,7 @@ const readCodexRateLimits = (
             resetCredits: response.rateLimitResetCredits,
             accountId: response.accountId,
           }
-        : { failure: "Codex did not answer the usage request." },
+        : { failure: CODEX_USAGE_NO_ANSWER },
     ),
     Effect.catch((error) =>
       Effect.logDebug("Codex rate-limit read failed.", { cause: error }).pipe(
@@ -977,6 +979,7 @@ function accountProbeStatus(
   readonly status: Exclude<ServerProviderState, "disabled">;
   readonly auth: ServerProvider["auth"];
   readonly message?: string;
+  readonly usageFailure?: CodexUsageFailure;
 } {
   const authLabel = codexAccountAuthLabel(
     account.account,
@@ -998,12 +1001,21 @@ function accountProbeStatus(
   }
 
   if (account.requiresOpenaiAuth) {
+    const usageFailure: CodexUsageFailure = codexHome
+      ? {
+          code: "codex.signInHome",
+          detail: quotePath(codexHome),
+          message: `Codex CLI is not authenticated. Run \`codex login\` with CODEX_HOME set to ${quotePath(codexHome)} and try again.`,
+        }
+      : {
+          code: "codex.signIn",
+          message: "Codex CLI is not authenticated. Run `codex login` and try again.",
+        };
     return {
       status: "error",
       auth: { status: "unauthenticated" },
-      message: codexHome
-        ? `Codex CLI is not authenticated. Run \`codex login\` with CODEX_HOME set to ${quotePath(codexHome)} and try again.`
-        : "Codex CLI is not authenticated. Run `codex login` and try again.",
+      message: usageFailure.message,
+      usageFailure,
     };
   }
 
@@ -1101,6 +1113,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
             (codexSettings.binaryPath === "codex"
               ? " Installing ChatGPT or Codex desktop may not add codex to PATH."
               : " Make sure the configured executable exists and can be run."),
+        ...(managedAuth ? {} : { usageLimits: codexLimitsNotRead(checkedAt) }),
       },
     });
   }
@@ -1118,13 +1131,14 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         status: "error",
         auth: { status: "unknown" },
         message: "Timed out while checking Codex app-server provider status.",
+        ...(managedAuth ? {} : { usageLimits: codexLimitsNotRead(checkedAt) }),
       },
     });
   }
 
   const snapshot = probeResult.success.value;
   const accountStatus = managedAuth
-    ? { status: "ready" as const, auth: managedAuth, message: undefined }
+    ? { status: "ready" as const, auth: managedAuth, message: undefined, usageFailure: undefined }
     : accountProbeStatus(
         snapshot,
         codexSettings.homePath
@@ -1139,8 +1153,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         ? makeUnavailableUsageLimits({
             checkedAt,
             reason: "probeFailed",
-            ...(accountStatus.message ? { message: accountStatus.message } : {}),
-            ...(snapshot.rateLimits ? { message: snapshot.rateLimits.failure } : {}),
+            ...(snapshot.rateLimits ? snapshot.rateLimits.failure : accountStatus.usageFailure),
           })
         : codexRateLimitsToLimits({
             snapshot: snapshot.rateLimits.snapshot,
@@ -1190,6 +1203,14 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   });
 });
 
+const codexLimitsNotRead = (checkedAt: string) =>
+  makeUnavailableUsageLimits({
+    checkedAt,
+    reason: "probeFailed",
+    code: "codex.statusFailed",
+    message: "Codex did not finish its status check, so its limits were not read.",
+  });
+
 // Adapted from pingdotgg/t3code#38718 (MIT): a bare "unsupported" is hidden from Usage, so every skip says why.
 function codexSkippedUsageLimits(
   snapshot: CodexAppServerProviderSnapshot,
@@ -1201,11 +1222,16 @@ function codexSkippedUsageLimits(
       ...makeUnavailableUsageLimits({
         checkedAt,
         reason: "unsupported",
-        message:
-          "Codex uses a custom endpoint. Check your proxy or provider for its limits." +
-          (chatGptLogin
-            ? " To view your Codex account limits in ChatGPT, sign in with the same account you use for Codex."
-            : ""),
+        ...(chatGptLogin
+          ? {
+              code: "codex.customEndpointChatGpt",
+              message:
+                "Codex uses a custom endpoint. Check your proxy or provider for its limits. To view your Codex account limits in ChatGPT, sign in with the same account you use for Codex.",
+            }
+          : {
+              code: "codex.customEndpoint",
+              message: "Codex uses a custom endpoint. Check your proxy or provider for its limits.",
+            }),
       }),
       ...(chatGptLogin
         ? {
@@ -1221,19 +1247,23 @@ function codexSkippedUsageLimits(
     return makeUnavailableUsageLimits({
       checkedAt,
       reason: "unsupported",
+      code: "codex.apiKey",
       message: "Codex signs in with an API key, which has no subscription limits.",
     });
   }
   // daybreakEnabled is undefined only when `config/read` failed, so the route is unknown.
+  // Unsupported, not probeFailed: live updates on an unconfirmed route could be a proxy pool's.
   return snapshot.daybreakEnabled === undefined
     ? makeUnavailableUsageLimits({
         checkedAt,
-        reason: "probeFailed",
-        message: "Codex did not return its settings in time, so its limits were not read.",
+        reason: "unsupported",
+        code: "codex.configUnread",
+        message: "Codex did not return its settings, so its limits were not read.",
       })
     : makeUnavailableUsageLimits({
         checkedAt,
         reason: "unsupported",
+        code: "codex.otherProvider",
         message: "Codex does not use an OpenAI model provider, so it has no ChatGPT limits.",
       });
 }

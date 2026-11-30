@@ -4,9 +4,12 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
+  type ServerProviderUsageLimits,
   type UsageLimitSourceAccount,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
+import { mFallback } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -26,7 +29,7 @@ import {
   usesChatGptSharing,
   resolveNewThreadModelSelection,
 } from "./usageLimits.ts";
-import { collectLimitNotices } from "./usageLimitsCopy.ts";
+import { collectLimitNotices, limitsNotice } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -2032,5 +2035,40 @@ describe("ChatGPT sharing presentation", () => {
         auth: { status: "unauthenticated", subscriptionSharing: true },
       }),
     ).toBe(false);
+  });
+});
+
+describe("limitsNotice", () => {
+  const translated = ((message: string, variables?: Record<string, unknown>) =>
+    `[fr] ${mFallback(message, variables)}`) as MFunctionType;
+  const notice = (unavailable: NonNullable<ServerProviderUsageLimits["unavailable"]>) =>
+    limitsNotice({ checkedAt: "2026-11-30T00:00:00.000Z", windows: [], unavailable }, translated);
+
+  // regression: #245 limit reasons came from the server in English only
+  it("translates a coded reason and keeps its untranslated detail", () => {
+    expect(
+      notice({
+        reason: "probeFailed",
+        code: "claude.usageError",
+        detail: "socket {closed}",
+        message: "Claude Code could not report usage: socket {closed}",
+      }),
+    ).toBe("[fr] Claude Code could not report usage: socket {closed}");
+    expect(
+      notice({
+        reason: "unsupported",
+        code: "codex.configUnread",
+        message: "Codex did not return its settings, so its limits were not read.",
+      }),
+    ).toBe("[fr] Codex did not return its settings, so its limits were not read.");
+  });
+
+  it("shows the server's message for an unknown code or a missing detail", () => {
+    expect(notice({ reason: "probeFailed", code: "future.reason", message: "Newer text." })).toBe(
+      "Newer text.",
+    );
+    expect(
+      notice({ reason: "probeFailed", code: "codex.usageRpcError", message: "Older text." }),
+    ).toBe("Older text.");
   });
 });

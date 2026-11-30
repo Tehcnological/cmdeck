@@ -65,16 +65,70 @@ export function collectExternalUsageLinks(
   );
 }
 
+// Keyed by the server's `unavailable.code`; each English text matches the server's `message`.
+const UNAVAILABLE_COPY: Readonly<Record<string, (detail: string | undefined) => string | null>> = {
+  "claude.statusFailed": () =>
+    msg("Claude Code did not finish its status check, so its limits were not read."),
+  "claude.usageTimeout": (seconds) =>
+    seconds ? msg("Claude Code did not report usage within {seconds}s.", { seconds }) : null,
+  "claude.usageError": (error) =>
+    error
+      ? msg("Claude Code could not report usage: {error}", { error })
+      : msg("Claude Code could not report usage."),
+  "claude.updateRequired": () => msg("Update Claude Code to see its limits."),
+  "claude.fetchFailed": () =>
+    msg("Claude Code could not fetch usage from Anthropic. It retries on the next refresh."),
+  "codex.statusFailed": () =>
+    msg("Codex did not finish its status check, so its limits were not read."),
+  "codex.customEndpoint": () =>
+    msg("Codex uses a custom endpoint. Check your proxy or provider for its limits."),
+  "codex.customEndpointChatGpt": () =>
+    msg(
+      "Codex uses a custom endpoint. Check your proxy or provider for its limits. To view your Codex account limits in ChatGPT, sign in with the same account you use for Codex.",
+    ),
+  "codex.apiKey": () => msg("Codex signs in with an API key, which has no subscription limits."),
+  "codex.configUnread": () =>
+    msg("Codex did not return its settings, so its limits were not read."),
+  "codex.otherProvider": () =>
+    msg("Codex does not use an OpenAI model provider, so it has no ChatGPT limits."),
+  "codex.usageRpcError": (code) =>
+    code ? msg("Codex could not read usage (JSON-RPC {code}).", { code }) : null,
+  "codex.usageSpawnFailed": () => msg("Codex could not be started to read usage."),
+  "codex.usageExited": () => msg("Codex exited before it could report usage."),
+  "codex.usageNoAnswer": () => msg("Codex did not answer the usage request."),
+  "codex.signIn": () => msg("Codex CLI is not authenticated. Run `codex login` and try again."),
+  "codex.signInHome": (path) =>
+    path
+      ? msg(
+          "Codex CLI is not authenticated. Run `codex login` with CODEX_HOME set to {path} and try again.",
+          { path },
+        )
+      : null,
+};
+
+function unavailableMessage(
+  unavailable: NonNullable<ServerProviderUsageLimits["unavailable"]>,
+  resolve: MFunctionType,
+): string | undefined {
+  const copy = unavailable.code ? UNAVAILABLE_COPY[unavailable.code]?.(unavailable.detail) : null;
+  return copy ? resolve(copy) : unavailable.message;
+}
+
 /** @public */
 export function limitsNotice(
   limits: ServerProviderUsageLimits,
   resolve: MFunctionType = mFallback,
 ): string | null {
   if (limits.unavailable?.reason === "unsupported") {
-    return limits.unavailable.message ?? resolve(msg("This account has no subscription limits."));
+    return (
+      unavailableMessage(limits.unavailable, resolve) ??
+      resolve(msg("This account has no subscription limits."))
+    );
   }
   if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? resolve(msg("Could not read limits."));
+    return (
+      unavailableMessage(limits.unavailable, resolve) ?? resolve(msg("Could not read limits."))
+    );
   }
   return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
 }
