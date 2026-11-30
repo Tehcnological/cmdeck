@@ -95,6 +95,13 @@ export const BotScheduleInput = Schema.Struct({
 });
 export type BotScheduleInput = typeof BotScheduleInput.Type;
 
+export const BotRestoreResult = Schema.Struct({
+  ...BotProfile.fields,
+  /** Schedules paused by the delete that refused to turn back on; they stay paused. */
+  unresumedScheduledTaskIds: Schema.Array(ScheduledTaskId),
+});
+export type BotRestoreResult = typeof BotRestoreResult.Type;
+
 export const BotWakeResult = Schema.Struct({ threadId: ThreadId });
 export type BotWakeResult = typeof BotWakeResult.Type;
 
