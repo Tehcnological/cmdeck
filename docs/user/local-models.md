@@ -318,8 +318,9 @@ While local models are off:
   keywords only.
 - CMDeck unloads the models it loaded through **Local engines** or used for background writing.
   Engines keep running, and models other apps loaded stay.
-- A thread on a local model can't send. The composer says local models are off; click the chip to
-  turn them back on.
+- A thread on a local model can't send, including a multi-model send with one local model. The
+  composer says local models are off; click the chip to turn them back on. A message from an agent
+  or a scheduled task to such a thread fails with the same reason.
 
 Turn them back on the same way. Models load again on first use.
 

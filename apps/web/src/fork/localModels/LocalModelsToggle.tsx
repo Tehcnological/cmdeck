@@ -12,13 +12,13 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { blocksLocalSend } from "./localModels.logic";
+import { blocksLocalSend, isLocalModelsOff } from "./localModels.logic";
 import { setLocalModels } from "./localModelsRpc";
 
 /** The environment's local models switch, shared by the composer, palette and Settings. */
 export function useLocalModelsSwitch(environmentId: EnvironmentId) {
   const gt = useGT();
-  const off = useEnvironmentSettings(environmentId, (settings) => settings.cmdeck.localModelsOff);
+  const off = useEnvironmentSettings(environmentId, isLocalModelsOff);
   const canChange = useAtomValue(setLocalModels.permissionAtom(environmentId));
   const set = useAtomCommand(setLocalModels);
   const setEnabled = async (enabled: boolean) => {

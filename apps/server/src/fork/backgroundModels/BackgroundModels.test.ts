@@ -335,7 +335,9 @@ describe("BackgroundModels", () => {
         provider,
         titleRun(Effect.die("the harness should not run")),
       );
-      expect(yield* service.usedLocalModels).toEqual(["prism-ml/bonsai-27b"]);
+      expect(yield* service.usedLocalModels).toEqual([
+        { baseUrl: "http://192.168.5.20:1234/v1", model: "prism-ml/bonsai-27b" },
+      ]);
     }).pipe(Effect.provide(layer));
   });
 

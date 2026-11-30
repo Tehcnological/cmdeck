@@ -284,6 +284,9 @@ const make = Effect.gen(function* () {
   ) {
     let embedded = 0;
     while (true) {
+      // Settings may change between batches, such as local models turned off: stop then.
+      const current = yield* resolved;
+      if (current._tag !== "Ready" || current.signature !== embedder.signature) return embedded;
       const batch = yield* missing(embedder.signature, BATCH);
       if (batch.length === 0) return embedded;
       const vectors = yield* embed(

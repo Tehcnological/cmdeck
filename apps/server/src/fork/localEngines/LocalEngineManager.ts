@@ -84,10 +84,12 @@ export class LocalEngineManager extends Context.Service<
       input: LocalEngineSaveConfigInput,
     ) => Effect.Effect<LocalEngineStatus, LocalEngineError>;
     /**
-     * Unloads loaded models CMDeck loaded (an engine's launch model, a Load here) or names in
-     * `used`, leaving other apps' models and the engines running. Returns the models unloaded.
+     * Unloads loaded models CMDeck loaded (an engine's launch model, a Load here) or used on that
+     * engine's address, leaving other apps' models and the engines running. Returns the models unloaded.
      */
-    readonly unloadOwn: (used: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>>;
+    readonly unloadOwn: (
+      used: ReadonlyArray<{ readonly baseUrl: string; readonly model: string }>,
+    ) => Effect.Effect<ReadonlyArray<string>>;
   }
 >()("t3/fork/localEngines/LocalEngineManager") {}
 
@@ -786,9 +788,15 @@ const make = Effect.gen(function* () {
   }).pipe(Effect.withSpan("LocalEngineManager.list"));
 
   const unloadOwn = Effect.fn("LocalEngineManager.unloadOwn")(function* (
-    used: ReadonlyArray<string>,
+    used: ReadonlyArray<{ readonly baseUrl: string; readonly model: string }>,
   ) {
     const { engines } = yield* list;
+    const usedOn = (engine: LocalEngineStatus, model: string) =>
+      used.some(
+        (entry) =>
+          entry.model === model &&
+          servesEngine(entry.baseUrl, Number(new URL(engine.baseUrl).port)),
+      );
     const targets = engines.flatMap((engine) =>
       engine.running && engine.capabilities.loadUnload
         ? engine.models
@@ -797,7 +805,7 @@ const make = Effect.gen(function* () {
                 candidate.loaded &&
                 (candidate.id === engine.launchConfig.model ||
                   loadedHere.get(engine.kind)?.has(candidate.id) === true ||
-                  used.includes(candidate.id)),
+                  usedOn(engine, candidate.id)),
             )
             .map((candidate) => ({ kind: engine.kind, model: candidate.id }))
         : [],

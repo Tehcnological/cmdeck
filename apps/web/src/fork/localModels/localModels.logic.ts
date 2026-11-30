@@ -1,21 +1,39 @@
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ModelSelection, ServerProvider } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
-/** A thread on a local chat model cannot send while local models are off. */
-export const blocksLocalSend = (
-  off: boolean,
-  provider: Pick<ServerProvider, "inference"> | null | undefined,
-): boolean => off && provider?.inference === "local";
+type Provider = Pick<ServerProvider, "inference"> | null | undefined;
 
-/** The composer's send-disabled reason for that case, or null. */
+/** Settings from an older server, or a test fixture, may have no `cmdeck` block. */
+export const isLocalModelsOff = (settings: {
+  readonly cmdeck?: { readonly localModelsOff?: boolean } | undefined;
+}): boolean => settings.cmdeck?.localModelsOff === true;
+
+/** A thread on a local chat model cannot send while local models are off. */
+export const blocksLocalSend = (off: boolean, provider: Provider): boolean =>
+  off && provider?.inference === "local";
+
+/**
+ * The composer's send-disabled reason for that case, or null. A multi-model send checks every
+ * selected model's provider.
+ */
 export function localModelsSendBlockReason(
-  settings: { readonly cmdeck: { readonly localModelsOff: boolean } },
-  provider: Pick<ServerProvider, "inference"> | null | undefined,
+  settings: Parameters<typeof isLocalModelsOff>[0],
+  provider: Provider,
+  multipleModelSelections: ReadonlyArray<Pick<ModelSelection, "instanceId">> | null,
+  providers: ReadonlyArray<Pick<ServerProvider, "inference" | "instanceId">>,
   resolve: MessageResolver = m,
 ): string | null {
-  return blocksLocalSend(settings.cmdeck.localModelsOff, provider)
-    ? resolve(msg("Local models are off. Turn them on to send."))
-    : null;
+  const off = isLocalModelsOff(settings);
+  const blocked =
+    multipleModelSelections === null
+      ? blocksLocalSend(off, provider)
+      : multipleModelSelections.some((selection) =>
+          blocksLocalSend(
+            off,
+            providers.find((candidate) => candidate.instanceId === selection.instanceId),
+          ),
+        );
+  return blocked ? resolve(msg("Local models are off. Turn them on to send.")) : null;
 }

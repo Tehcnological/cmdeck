@@ -1042,9 +1042,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? undefined
       : clampManagedRuntimeMode(managedPolicy, compatibleRuntimeMode, compatibleRuntimeModes);
 
-  const providerSendBlockReason =
-    localModelsSendBlockReason(settings, selectedProviderEntry?.snapshot, m) ??
-    getAntigravitySendBlockReason(selectedProviderEntry?.snapshot, selectedModel, m);
+  const providerSendBlockReason = getAntigravitySendBlockReason(
+    selectedProviderEntry?.snapshot,
+    selectedModel,
+    m,
+  );
   const sendDisabledReason =
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? gt("Select at least one model.") : null) ??
@@ -1052,6 +1054,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? attachmentBlockReason
       : (attachmentBlockReason ??
         runtimeModeCeilingDenial ??
+        localModelsSendBlockReason(
+          settings,
+          selectedProviderEntry?.snapshot,
+          multipleModelSelections,
+          providerStatuses,
+          m,
+        ) ??
         (multipleModelSelections === null ? providerSendBlockReason : null)));
   const isSendDisabled = sendDisabledReason !== null;
   const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;

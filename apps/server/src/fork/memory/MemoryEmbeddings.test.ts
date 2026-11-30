@@ -213,6 +213,41 @@ describe("memory search while local models are off", () => {
   });
 });
 
+describe("a backfill when local models turn off", () => {
+  const calls: Array<Recorded> = [];
+  let duringRequest: Effect.Effect<void> = Effect.void;
+  const answering = fakeServer(calls);
+  const server = HttpClient.make((request) =>
+    duringRequest.pipe(Effect.andThen(answering.execute(request))),
+  );
+  it.layer(layerMemoryTest({ memoryEnabled: true, settings: settings(), embedder: server }))(
+    (it) => {
+      it.effect("sends no further batch", () =>
+        Effect.gen(function* () {
+          const store = yield* MemoryStore.MemoryStore;
+          const context = yield* store.threadContext(threads.main);
+          for (let index = 0; index < 40; index++) {
+            yield* store.remember({
+              context,
+              scope: "global",
+              kind: "fact",
+              content: `Fact number ${index}`,
+              actor: "user",
+            });
+          }
+          const settingsService = yield* ServerSettings.ServerSettingsService;
+          duringRequest = settingsService
+            .updateSettings({ cmdeck: { localModelsOff: true } })
+            .pipe(Effect.orDie, Effect.asVoid);
+          const embeddings = yield* MemoryEmbeddings.MemoryEmbeddings;
+          expect(yield* embeddings.backfill).toBe(32);
+          expect(calls.map((call) => call.input.length)).toEqual([32]);
+        }),
+      );
+    },
+  );
+});
+
 describe("an item edited while it is embedded", () => {
   const calls: Array<Recorded> = [];
   let editDuringRequest: Effect.Effect<void> = Effect.void;

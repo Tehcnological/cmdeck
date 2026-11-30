@@ -107,7 +107,9 @@ export const make = Effect.gen(function* () {
     // A review guide reaches a text generator only through a fallback; it needs an agent instead.
     const textGeneratorId = requested.instanceId;
     const textGeneratorCannotRun =
-      textGenerator !== undefined && operation === "generateReviewGuide";
+      textGenerator !== undefined &&
+      (operation === "generateReviewGuide" ||
+        (yield* BackgroundModels.textGeneratorIsOff(serverSettings, textGeneratorId)));
     const snapshots = orderProviderSnapshots(
       yield* registry.listInstances.pipe(
         Effect.flatMap((instances) =>
@@ -217,6 +219,12 @@ export const make = Effect.gen(function* () {
         selection = fallback;
       } else if (localPolicy) return yield* noLocalModel;
     }
+    if (
+      textGeneratorCannotRun &&
+      selection.instanceId === textGeneratorId &&
+      operation !== "generateReviewGuide"
+    )
+      return yield* BackgroundModels.offError(operation);
     if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
       return yield* new TextGenerationError({
         operation,
