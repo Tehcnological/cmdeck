@@ -1,4 +1,8 @@
-import { type PreviewAnnotationPayload, ServerElementPickResultSchema } from "@t3tools/contracts";
+import {
+  type PreviewAnnotationPayload,
+  type ServerElementPickInput,
+  ServerElementPickResultSchema,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 interface Size {
@@ -33,8 +37,30 @@ export interface ServerElementPickBinding {
   readonly active: boolean;
   /** A pick is waiting for the server; pointer input stays away from the page meanwhile. */
   readonly pending: boolean;
-  readonly onPicking: () => void;
+  /** Starts a pick and returns the id its reply must carry. */
+  readonly onPicking: () => string;
   readonly onResult: (message: unknown) => void;
+}
+
+export interface ServerPickState {
+  readonly armedTab: string | null;
+  readonly pending: { readonly tabKey: string; readonly requestId: string } | null;
+}
+
+export const IDLE_SERVER_PICK: ServerPickState = { armedTab: null, pending: null };
+
+/** The pick button and Esc: end an armed or pending pick, otherwise arm `tabKey`. */
+export function toggleServerPick(state: ServerPickState, tabKey: string): ServerPickState {
+  return state.armedTab !== null || state.pending !== null
+    ? IDLE_SERVER_PICK
+    : { armedTab: tabKey, pending: null };
+}
+
+/** Only the reply to the pick still pending counts; one for a cancelled or timed-out pick is stale. */
+export function answersPendingPick(state: ServerPickState, message: unknown): boolean {
+  const requestId =
+    typeof message === "object" && message !== null ? Reflect.get(message, "requestId") : null;
+  return state.pending !== null && requestId === state.pending.requestId;
 }
 
 /** Returns true when the event belonged to the picker and must not reach the page. */
@@ -50,7 +76,7 @@ export function interceptElementPick(
   binding: ServerElementPickBinding | undefined,
   canvas: (Size & { getBoundingClientRect(): { left: number; top: number } & Size }) | null,
   viewport: Size | null,
-  send: (input: { readonly type: "pickElement"; readonly x: number; readonly y: number }) => void,
+  send: (input: ServerElementPickInput) => void,
 ): boolean {
   if (!binding || (!binding.active && !binding.pending)) return false;
   event.preventDefault();
@@ -66,8 +92,7 @@ export function interceptElementPick(
         )
       : null;
   if (!point) return true;
-  send({ type: "pickElement", x: point.x, y: point.y });
-  binding.onPicking();
+  send({ type: "pickElement", x: point.x, y: point.y, requestId: binding.onPicking() });
   return true;
 }
 

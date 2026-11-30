@@ -2,9 +2,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   annotationFromServerPick,
+  answersPendingPick,
+  IDLE_SERVER_PICK,
   interceptElementPick,
   type ServerElementPickBinding,
+  type ServerPickState,
   streamPointToPage,
+  toggleServerPick,
 } from "./elementPick.logic";
 
 describe("streamPointToPage", () => {
@@ -83,7 +87,7 @@ describe("interceptElementPick", () => {
   const binding = (state: Partial<ServerElementPickBinding> = {}): ServerElementPickBinding => ({
     active: true,
     pending: false,
-    onPicking: vi.fn(),
+    onPicking: vi.fn(() => "pick-1"),
     onResult: vi.fn(),
     ...state,
   });
@@ -109,7 +113,7 @@ describe("interceptElementPick", () => {
     const send = vi.fn();
     const armed = binding();
     expect(interceptElementPick(pointer("pointerdown"), armed, canvas, viewport, send)).toBe(true);
-    expect(send).toHaveBeenCalledWith({ type: "pickElement", x: 200, y: 100 });
+    expect(send).toHaveBeenCalledWith({ type: "pickElement", x: 200, y: 100, requestId: "pick-1" });
     expect(armed.onPicking).toHaveBeenCalledOnce();
   });
 
@@ -137,6 +141,40 @@ describe("interceptElementPick", () => {
   });
 });
 
+describe("server pick state", () => {
+  const pendingPick = (requestId: string): ServerPickState => ({
+    armedTab: null,
+    pending: { tabKey: "tab-1", requestId },
+  });
+  const reply = (requestId: string | null) => ({
+    type: "elementPicked",
+    requestId,
+    element: null,
+    rect: null,
+    screenshot: null,
+  });
+
+  it("arms an idle tab and disarms an armed one", () => {
+    const armed = toggleServerPick(IDLE_SERVER_PICK, "tab-1");
+    expect(armed).toEqual({ armedTab: "tab-1", pending: null });
+    expect(toggleServerPick(armed, "tab-1")).toEqual(IDLE_SERVER_PICK);
+  });
+
+  it("cancels a pending pick instead of arming the next click", () => {
+    const cancelled = toggleServerPick(pendingPick("pick-1"), "tab-1");
+    expect(cancelled).toEqual(IDLE_SERVER_PICK);
+    expect(answersPendingPick(cancelled, reply("pick-1"))).toBe(false);
+  });
+
+  it("drops a late reply to an earlier pick while a newer one waits", () => {
+    const newer = pendingPick("pick-2");
+    expect(answersPendingPick(newer, reply("pick-1"))).toBe(false);
+    expect(answersPendingPick(newer, reply(null))).toBe(false);
+    expect(answersPendingPick(newer, { type: "elementPicked" })).toBe(false);
+    expect(answersPendingPick(newer, reply("pick-2"))).toBe(true);
+  });
+});
+
 describe("annotationFromServerPick", () => {
   const element = {
     pageUrl: "http://localhost:5173/",
@@ -160,7 +198,10 @@ describe("annotationFromServerPick", () => {
       cropRect: rect,
     };
     expect(
-      annotationFromServerPick({ type: "elementPicked", element, rect, screenshot }, "pick-1"),
+      annotationFromServerPick(
+        { type: "elementPicked", requestId: "r", element, rect, screenshot },
+        "pick-1",
+      ),
     ).toEqual({
       id: "pick-1",
       pageUrl: element.pageUrl,
@@ -178,12 +219,15 @@ describe("annotationFromServerPick", () => {
   it("returns null for an empty pick or a malformed message", () => {
     expect(
       annotationFromServerPick(
-        { type: "elementPicked", element: null, rect: null, screenshot: null },
+        { type: "elementPicked", requestId: "r", element: null, rect: null, screenshot: null },
         "a",
       ),
     ).toBeNull();
     expect(
-      annotationFromServerPick({ type: "elementPicked", element: { tagName: 1 } }, "a"),
+      annotationFromServerPick(
+        { type: "elementPicked", requestId: "r", element: { tagName: 1 } },
+        "a",
+      ),
     ).toBeNull();
   });
 });

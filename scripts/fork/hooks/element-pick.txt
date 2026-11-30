@@ -4,7 +4,8 @@ apps/server/src/preview/ServerBrowser.ts:import \{ pickServerElement \} from "\.
 apps/server/src/preview/ServerBrowser.ts:\| Awaited<ReturnType<typeof pickServerElement>>
 apps/server/src/preview/ServerBrowser.ts:case "pickElement": +return void viewer\.push\( +await pickServerElement\(session, message, \(run\) => withCaptureLock\(tab, run\)\)
 apps/server/src/preview/ServerBrowserStream.ts:case "elementPicked":
-packages/client-runtime/src/preview/serverBrowserStream.ts:\| \{ readonly type: "pickElement"; readonly x: number; readonly y: number \}
+packages/client-runtime/src/preview/serverBrowserStream.ts:type ServerElementPickInput,
+packages/client-runtime/src/preview/serverBrowserStream.ts:\| ServerElementPickInput
 packages/client-runtime/src/preview/serverBrowserStream.ts:readonly onElementPicked\?: \(message: unknown\) => void;
 packages/client-runtime/src/preview/serverBrowserStream.ts:if \(type === "elementPicked"\) return events\.onElementPicked\?\.\(message\);
 apps/web/src/browser/ServerBrowserSurface.tsx:import \{ interceptElementPick, type ServerElementPickBinding \} from "~/fork/elementPick\.logic";
