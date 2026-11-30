@@ -34,3 +34,5 @@ CMDeck refuses to start, rather than lose or replace your secrets, and says what
 - **The TPM2 could not unseal the key.** The disk moved to another machine, or the TPM was reset.
 
 If the key is truly lost, move `userdata/secrets` aside and start CMDeck again. It creates a new key and empty secrets: sign in to your providers again, re-enter any keys you typed into Settings, and pair your devices again.
+
+When the key itself is unusable (a key file of the wrong length, a TPM that cannot unseal it, or a desktop key the OS keychain cannot unwrap), also move that key file aside: `secrets.key`, `secrets.key.cred` or `secrets.key.safestorage` in `keys`. The error names the file. CMDeck keeps reading an existing key file, so without this step the same error comes back on every start.
