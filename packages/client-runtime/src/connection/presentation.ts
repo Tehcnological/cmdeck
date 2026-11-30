@@ -3,11 +3,7 @@ import * as Option from "effect/Option";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
-import {
-  isLocalLoopbackHost,
-  isSharedAddressSpaceHost,
-  isTailnetHost,
-} from "@t3tools/shared/hostClassification";
+import { isLocalLoopbackHost, isTailscaleHost } from "@t3tools/shared/hostClassification";
 import { decodeIdentityKey, identityFingerprint } from "@t3tools/shared/socketE2ee";
 
 import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
@@ -64,9 +60,6 @@ export interface ConnectionSecurityBadge {
   readonly kind: ConnectionSecurityBadgeKind;
 }
 
-const isTailscaleUrlHost = (url: URL): boolean =>
-  isTailnetHost(url.hostname) || isSharedAddressSpaceHost(url.hostname);
-
 /**
  * Derives the security badge for an environment's active connection. The app
  * layer wins over the transport: a verified E2EE session protects the traffic
@@ -111,7 +104,7 @@ export function connectionSecurityBadge(input: {
         return null;
       }
       if (isLocalLoopbackHost(url.hostname)) return { kind: "local" };
-      if (isTailscaleUrlHost(url)) return { kind: "e2ee-transport" };
+      if (isTailscaleHost(url.hostname)) return { kind: "e2ee-transport" };
       return url.protocol === "https:" ? { kind: "tls-tunnel" } : { kind: "unencrypted" };
     }
   }

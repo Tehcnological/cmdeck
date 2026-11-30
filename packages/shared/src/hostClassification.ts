@@ -4,12 +4,14 @@ export const normalizeHostname = (host: string): string =>
     .replace(/^\[|\]$/g, "")
     .replace(/\.+$/u, "");
 
+// Dotted decimal only: `Number` would also read "1e0", " 1" or "" and turn a DNS name into an IP.
 const parseIpv4Address = (host: string): readonly number[] | null => {
-  const parts = normalizeHostname(host).split(".").map(Number);
-  return parts.length === 4 &&
-    parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)
-    ? parts
-    : null;
+  const labels = normalizeHostname(host).split(".");
+  if (labels.length !== 4 || !labels.every((label) => /^(?:0|[1-9]\d{0,2})$/u.test(label))) {
+    return null;
+  }
+  const parts = labels.map(Number);
+  return parts.every((part) => part <= 255) ? parts : null;
 };
 
 const parseIpv4MappedIpv6Address = (host: string): readonly number[] | null => {
@@ -91,6 +93,13 @@ export const isSharedAddressSpaceHost = (host: string): boolean => {
   const parts = parseIpv4Address(host);
   return parts !== null && parts[0] === 100 && parts[1]! >= 64 && parts[1]! <= 127;
 };
+
+/**
+ * A Tailscale name or address: MagicDNS, fd7a:115c:a1e0::/48, or 100.64.0.0/10. Other CGNAT VPNs
+ * and some ISPs use that IPv4 block too; such peers count as Tailscale.
+ */
+export const isTailscaleHost = (host: string): boolean =>
+  isTailnetHost(host) || isSharedAddressSpaceHost(host);
 
 export const isPrivateNetworkHost = (host: string): boolean => {
   const normalized = normalizeHostname(host);

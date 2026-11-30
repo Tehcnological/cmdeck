@@ -8588,6 +8588,9 @@
   "6d8afa770f773281": "Add direct route",
   "90aadd4da681521f": "Turn on Network access to detect Tailscale.",
   "2ed13ae3a2e16654": "Start Tailscale to set up HTTPS access through MagicDNS.",
+  "c7ec948ed034f7fa": "Tailscale HTTPS certificates are off for this tailnet. Turn on HTTPS Certificates on the DNS page of the Tailscale admin console. CMDeck retries on its own.",
+  "9c34f66268884949": "Another app already serves Tailscale HTTPS port {port} on this machine. Turn this off and pick another port, or remove that app's route (see {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve is on but not answering yet. The first HTTPS certificate can take a minute. If this stays, run {command} on this machine.",
   "bfd23dab48cdc7a8": "Downloading update {version}",
   "aa3172300d041a08": "Update {version} downloaded",
   "32ed25345c0b469c": "Update {version} available",
@@ -8705,6 +8708,7 @@
     }
   ],
   "2b382086196fdd96": "Default distro",
+  "3ab3f3bca71c83d6": "Open the Tailscale admin console",
   "dd2ebe5b11195240": "Network exposure changes restart the backend and must be controlled where the server process is launched.",
   "5efa21c55ba2ac54": "This connection can create access links but cannot view authorized clients.",
   "40335d08877bc746": "Applying…",
@@ -9616,6 +9620,22 @@
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
   "4474db19bf5700c9": "Another address…",
   "791d30fae1b05310": "Choose a machine",
+  "a32b1e20365878bb": "This address is plain http",
+  "3ed305f1e2aaf936": [
+    "It would send the pairing code and the link's credentials unencrypted, so linking there is refused. Use its https address, its Tailscale name (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), or its Tailscale IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ],
   "9cab5bd6475291cf": "Check this address",
   "03ce9bea5f88ddbd": "This app cannot confirm it is one of your machines. The pairing code you paste is sent there.",
   "30b696434167411f": "Linked",

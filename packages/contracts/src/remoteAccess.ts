@@ -39,6 +39,14 @@ export const AdvertisedEndpointSource = Schema.Literals([
 ]);
 export type AdvertisedEndpointSource = typeof AdvertisedEndpointSource.Type;
 
+/** Why an endpoint the user turned on does not answer, so clients can name the next step. */
+export const AdvertisedEndpointIssue = Schema.Literals([
+  "tailscale-https-disabled",
+  "tailscale-serve-port-in-use",
+  "tailscale-serve-not-answering",
+]);
+export type AdvertisedEndpointIssue = typeof AdvertisedEndpointIssue.Type;
+
 export const AdvertisedEndpointProvider = Schema.Struct({
   id: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
@@ -65,6 +73,7 @@ export const AdvertisedEndpoint = Schema.Struct({
   status: AdvertisedEndpointStatus,
   isDefault: Schema.optional(Schema.Boolean),
   description: Schema.optional(TrimmedNonEmptyString),
+  issue: Schema.optional(AdvertisedEndpointIssue),
 });
 export type AdvertisedEndpoint = typeof AdvertisedEndpoint.Type;
 

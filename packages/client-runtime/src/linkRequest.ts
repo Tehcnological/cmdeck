@@ -10,7 +10,7 @@ import {
   resolveEnvironmentMachineKind,
   type ServerConfig,
 } from "@t3tools/contracts";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { isLocalLoopbackHost, isTailscaleHost } from "@t3tools/shared/hostClassification";
 import * as Option from "effect/Option";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
@@ -69,6 +69,16 @@ const originOf = (url: string) => {
 
 /** Where a link to `address` sends its pairing code, which a username or path in it can hide. */
 export const linkDestination = (address: string): string => originOf(address) ?? address.trim();
+
+/** Whether the linking server refuses `address` for sending its credentials over plain http. */
+export const linkAddressIsPlainHttp = (address: string): boolean => {
+  const parsed = parsedUrl(address.trim());
+  return (
+    parsed?.protocol === "http:" &&
+    !isLocalLoopbackHost(parsed.hostname) &&
+    !isTailscaleHost(parsed.hostname)
+  );
+};
 
 /** What the card calls the other environment: where the address asked for leads, never a name it answers with. */
 export const linkRequestTargetName = (

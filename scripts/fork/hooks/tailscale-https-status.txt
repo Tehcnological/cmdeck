@@ -1,0 +1,6 @@
+# Tailscale HTTPS says why Serve does not answer, and its switch follows the saved setting (#247).
+packages/contracts/src/remoteAccess.ts:issue: Schema.optional\(AdvertisedEndpointIssue\)
+packages/shared/src/advertisedEndpoint.ts:input.issue === undefined \? \{\} : \{ issue: input.issue \}
+apps/desktop/src/backend/tailscaleEndpointProvider.ts:yield\* diagnoseTailscaleServe\(
+apps/web/src/components/settings/ConnectionsSettings.tsx:checked=\{tailscaleHttpsRow.checked\}
+apps/web/src/components/settings/AuthorizedClientsSettings.tsx:isTailscaleHttpsEndpoint\(endpoint\) && \(isAvailable \|\| tailscaleServeNotAnswering\)
