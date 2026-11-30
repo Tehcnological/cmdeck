@@ -1,0 +1,3 @@
+# #91: Sharing & access warns when no Tailscale Serve route reaches this server and offers to add one.
+apps/web/src/components/settings/ConnectionsSettings.tsx:import \{ TailscaleServeCheckRow \} from "\.\./\.\./fork/TailscaleServeCheckRow";
+apps/web/src/components/settings/ConnectionsSettings.tsx:<TailscaleServeCheckRow environmentId=\{accessEnvironmentId\} />

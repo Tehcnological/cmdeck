@@ -14111,5 +14111,11 @@
   "21ddbb1754af3089": "Start",
   "6c377145b095ea79": "This server has no workflows yet. Add one under Definitions.",
   "ae7ee6f779b85709": "Workflow",
-  "e376ac22b46a5256": "Input"
+  "e376ac22b46a5256": "Input",
+  "8a43a87844af1986": "Tailscale Serve route missing",
+  "feae0e3e28cc2330": "Other machines on your tailnet, including linked environments, cannot reach this CMDeck. It listens only on this machine, on port {port}, and Tailscale Serve has no route to it. Fix it adds a route that stays after a restart.",
+  "421ece30562ac2ce": "Fix it",
+  "cf69c7ec6892a5b4": "Tailscale Serve route added by CMDeck",
+  "2d1984539e349fdf": "Fix it published this CMDeck on Tailscale Serve port {servePort}, so other machines on your tailnet can reach it. Remove takes the route away. Turning off Linked environments removes it too.",
+  "fee786b8d377a205": "Remove"
 }

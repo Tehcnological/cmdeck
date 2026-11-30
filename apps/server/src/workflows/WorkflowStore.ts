@@ -19,6 +19,7 @@ import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { prunableEnd, skipsQuietly } from "../fork/presets/quietSkips.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 
 export { WorkflowRun, WorkflowRunStatus, WorkflowStep };
@@ -1097,7 +1098,7 @@ export const make = Effect.gen(function* () {
     prunable: Effect.fn("WorkflowStore.prunable")(function* (before, limit) {
       return yield* sql<{ run_id: string; engine_tag: string }>`
         SELECT run_id, engine_tag FROM workflow_runs r
-        WHERE ended_at IS NOT NULL AND ended_at < ${before} AND engine_pruned_at IS NULL
+        WHERE ended_at IS NOT NULL AND ${prunableEnd(sql, before)} AND engine_pruned_at IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id AND s.status = 'running'
           )
@@ -1124,7 +1125,7 @@ export const make = Effect.gen(function* () {
           if (deleted >= limit) break;
           // rowid breaks ties: a burst of runs can share one started_at across the boundary.
           const [newest] =
-            kept === 0
+            kept === 0 || skipsQuietly(workflow)
               ? [{ started_at: "\u{10FFFF}", id: 0 }]
               : yield* sql<{ started_at: string; id: number }>`
                   SELECT started_at, rowid AS id FROM workflow_runs

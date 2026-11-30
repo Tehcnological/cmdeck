@@ -31,3 +31,4 @@ export * from "./agentRooms.ts";
 export * from "./backgroundModels.ts";
 export * from "./localModels.ts";
 export * from "./transportPolicy.ts";
+export * from "./tailscaleServeCheck.ts";

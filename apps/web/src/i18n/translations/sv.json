@@ -14109,5 +14109,11 @@
   "21ddbb1754af3089": "Starta",
   "6c377145b095ea79": "Den här servern har inga arbetsflöden ännu. Lägg till ett under Definitioner.",
   "ae7ee6f779b85709": "Arbetsflöde",
-  "e376ac22b46a5256": "Indata"
+  "e376ac22b46a5256": "Indata",
+  "8a43a87844af1986": "Tailscale Serve-rutt saknas",
+  "feae0e3e28cc2330": "Andra datorer i ditt tailnet, även länkade miljöer, kan inte nå denna CMDeck. Den lyssnar bara på den här datorn, på port {port}, och Tailscale Serve har ingen rutt till den. ”Åtgärda” lägger till en rutt som finns kvar efter en omstart.",
+  "421ece30562ac2ce": "Åtgärda",
+  "cf69c7ec6892a5b4": "Tailscale Serve-rutt tillagd av CMDeck",
+  "2d1984539e349fdf": "”Åtgärda” publicerade denna CMDeck på Tailscale Serve-port {servePort} så att andra datorer i ditt tailnet kan nå den. ”Ta bort” tar bort rutten. Den tas också bort när Länkade miljöer stängs av.",
+  "fee786b8d377a205": "Ta bort"
 }

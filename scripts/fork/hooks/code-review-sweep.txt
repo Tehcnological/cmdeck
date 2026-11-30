@@ -3,3 +3,7 @@ apps/server/src/workflows/WorkflowForge.ts:import \{ followPullRequestPages \} f
 apps/server/src/workflows/WorkflowForge.ts:const result = yield\* followPullRequestPages\(query\.limit, \(page\) =>
 apps/server/src/workflows/stepServices.ts:SELECT key, value_json, updated_at FROM workflow_store
 apps/server/src/workflows/stepServices.ts:onSuccess: \(value\) => \(\{ key: row\.key, value, updatedAt: row\.updatedAt \}\),
+# #290: the sweep's skipped runs are deleted a minute after they end, not kept.
+apps/server/src/workflows/WorkflowStore.ts:import \{ prunableEnd, skipsQuietly \} from "\.\./fork/presets/quietSkips\.ts";
+apps/server/src/workflows/WorkflowStore.ts:WHERE ended_at IS NOT NULL AND \$\{prunableEnd\(sql, before\)\} AND engine_pruned_at IS NULL
+apps/server/src/workflows/WorkflowStore.ts:kept === 0 \|\| skipsQuietly\(workflow\)
