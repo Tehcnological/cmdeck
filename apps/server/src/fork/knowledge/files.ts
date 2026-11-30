@@ -97,11 +97,22 @@ export const resolveSourcePath = async (input: {
       }
       existing = NodePath.dirname(existing);
     }
-    const existingReal = await NodeFS.promises.realpath(existing).catch(() => null);
-    if (existingReal === null || !isWithin(input.env, projectReal, existingReal)) {
+    let parentReal = await NodeFS.promises.realpath(existing).catch(() => null);
+    if (parentReal === null || !isWithin(input.env, projectReal, parentReal)) {
       return outsideProject;
     }
-    await NodeFS.promises.mkdir(requested, { recursive: true });
+    // One level at a time, each confirmed to resolve to itself: a folder swapped for a link after
+    // its check stops the climb before any folder below it is made outside the project.
+    for (const segment of NodePath.relative(existing, requested).split(NodePath.sep)) {
+      if (segment === "") continue;
+      const next = NodePath.join(parentReal, segment);
+      await NodeFS.promises.mkdir(next).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "EEXIST") throw error;
+      });
+      const nextReal = await NodeFS.promises.realpath(next).catch(() => null);
+      if (!samePath(input.env, nextReal, next)) return outsideProject;
+      parentReal = next;
+    }
   }
   const real = await NodeFS.promises.realpath(requested).catch(() => null);
   if (real === null) return { _tag: "Refused", message: "Nothing exists at that path." };
