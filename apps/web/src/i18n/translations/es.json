@@ -14084,5 +14084,12 @@
       "v": "v"
     },
     ")."
-  ]
+  ],
+  "3b46f0db017e9c25": "Iniciar una ejecución de flujo de trabajo",
+  "2b8718086b42062b": "La entrada es la carga útil de la ejecución, en JSON. El servidor la comprueba con el flujo de trabajo antes de que empiece la ejecución.",
+  "838d234e3d1f9ac2": "La entrada no es un JSON válido.",
+  "21ddbb1754af3089": "Iniciar",
+  "6c377145b095ea79": "Este servidor aún no tiene flujos de trabajo. Añade uno en Definiciones.",
+  "ae7ee6f779b85709": "Flujo de trabajo",
+  "e376ac22b46a5256": "Entrada"
 }

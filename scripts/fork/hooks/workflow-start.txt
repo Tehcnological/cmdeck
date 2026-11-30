@@ -1,2 +1,7 @@
 # #271: workflow start reads its payload from a file, for Windows PowerShell.
 apps/server/src/cli/workflow.ts:inputFile: Flag\.String\("input-file"\)
+# #271: workflow store set and signal read their value from a file, for Windows PowerShell.
+apps/server/src/cli/workflow.ts:Flag\.String\("value-file"\)
+# #271: Start a workflow run from the workflows page.
+apps/web/src/components/workflows/WorkflowsPage.tsx:import \{ WorkflowStart \} from "~/fork/WorkflowStart";
+apps/web/src/components/workflows/WorkflowsPage.tsx:<WorkflowStart
