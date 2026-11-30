@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import {
   SettingsRow,
+  SettingsSearchTarget,
   SettingsSection,
   useSettingsSearchTargetId,
 } from "../components/settings/settingsLayout";
@@ -52,7 +53,7 @@ function Bots({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const refresh = useAtomRefresh(list);
   const canChange = useAtomValue(createBot.permissionAtom(environmentId));
   const [creating, setCreating] = useState(false);
-  // The palette's "New bot" lands here; keep the form open once the hash is cleared.
+  // The palette's "New bot" lands here; the form consumes the hash, so Cancel can close it.
   if (useSettingsSearchTargetId() === NEW_BOT_TARGET && canChange && !creating) setCreating(true);
 
   return (
@@ -124,7 +125,7 @@ function NewBotForm(props: {
   };
 
   return (
-    <div id={NEW_BOT_TARGET} className={FORM_CLASS}>
+    <SettingsSearchTarget id={NEW_BOT_TARGET} className={FORM_CLASS}>
       <Input
         value={name}
         placeholder={gt("Name, such as Release Watcher")}
@@ -172,7 +173,7 @@ function NewBotForm(props: {
           <T>Cancel</T>
         </Button>
       </div>
-    </div>
+    </SettingsSearchTarget>
   );
 }
 

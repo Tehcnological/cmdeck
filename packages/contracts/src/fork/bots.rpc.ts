@@ -25,6 +25,7 @@ export const methods = {
   botsRestore: "cmdeck.bots.restore",
   botsSchedule: "cmdeck.bots.schedule",
   botsWake: "cmdeck.bots.wake",
+  botsChanges: "cmdeck.bots.changes",
 } as const;
 
 const BotsRpcError = Schema.Union([BotsError, EnvironmentAuthorizationError]);
@@ -65,10 +66,17 @@ export const rpcs = [
     success: BotWakeResult,
     error: BotsRpcError,
   }),
+  Rpc.make(methods.botsChanges, {
+    payload: Schema.Struct({}),
+    success: Schema.Number,
+    error: BotsRpcError,
+    stream: true,
+  }),
 ] as const;
 
 export const readScopes = {
   [methods.botsList]: AuthOrchestrationReadScope,
+  [methods.botsChanges]: AuthOrchestrationReadScope,
 } as const;
 
 export const scopes = {
