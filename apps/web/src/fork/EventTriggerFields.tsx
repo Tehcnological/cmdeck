@@ -12,10 +12,11 @@ import {
 import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
 import {
   EVENT_KIND_LABELS,
-  EVENT_OUTCOME_LABELS,
   type EventProjectScope,
   type EventTriggerDraft,
   eventKindLabel,
+  eventOutcomeChoices,
+  eventOutcomeLabel,
 } from "./eventTriggers.logic";
 
 /** The "On event" choice in the scheduled task editor's schedule type group (WI-2.13). */
@@ -90,9 +91,9 @@ export function EventTriggerFields<D extends { readonly eventTrigger: EventTrigg
           value={[...trigger.outcomes]}
           onValueChange={(values) => update({ outcomes: values as string[] })}
         >
-          {EVENT_OUTCOME_LABELS.map(([outcome, label]) => (
+          {eventOutcomeChoices(trigger.outcomes).map((outcome) => (
             <Toggle key={outcome} value={outcome}>
-              {messages(label)}
+              {eventOutcomeLabel(outcome, messages)}
             </Toggle>
           ))}
         </ToggleGroup>

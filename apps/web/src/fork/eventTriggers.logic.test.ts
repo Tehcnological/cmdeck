@@ -3,6 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   EVENT_TRIGGER_DRAFT_DEFAULT,
+  eventOutcomeChoices,
+  eventOutcomeLabel,
   eventScheduleFromDraft,
   eventScheduleLabel,
   eventTriggerDraft,
@@ -52,6 +54,15 @@ describe("event trigger drafts", () => {
     expect(eventScheduleFromDraft(empty, "project:a")).toBeNull();
     expect(eventTriggerDraftErrors(empty)).toHaveLength(1);
     expect(eventTriggerDraftErrors(draft)).toEqual([]);
+  });
+
+  it("shows a saved outcome the form does not offer, so it can be removed", () => {
+    const draft = eventTriggerDraft(stored({ outcomes: ["stopped", "failed"] }), "project:a");
+    const choices = eventOutcomeChoices(draft.outcomes);
+    expect(choices).toEqual(["completed", "failed", "interrupted", "cancelled", "stopped"]);
+    expect(eventOutcomeLabel("stopped")).toBe("stopped");
+    const cleared = { ...draft, outcomes: draft.outcomes.filter((o) => o !== "stopped") };
+    expect(eventScheduleFromDraft(cleared, "project:a")?.outcomes).toEqual(["failed"]);
   });
 
   it("another schedule type opens with the default trigger", () => {
