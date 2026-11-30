@@ -5,14 +5,17 @@ import {
   TextGenerationError,
 } from "@t3tools/contracts";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import type { DeepPartial } from "@t3tools/shared/Struct";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { HttpClient, HttpClientResponse } from "effect/http";
 
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
+import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
 import * as Decisions from "./Decisions.ts";
 
 export const LOCAL_GENERATOR = ProviderInstanceId.make("local-gen");
@@ -63,13 +66,30 @@ export const makeFakeModel = () => {
   };
 };
 
-/** Decisions over a fresh database, a fake model and the given settings. */
+/** Slow-model tracking whose local servers answer no native API, so requests stay on the runner. */
+const layerBackgroundModels = Layer.effect(
+  BackgroundModels.BackgroundModels,
+  BackgroundModels.make,
+).pipe(
+  Layer.provide(
+    Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }))),
+      ),
+    ),
+  ),
+  Layer.provide(Layer.mock(SecretResolver.SecretResolver)({})),
+);
+
+/** Decisions with slow-model tracking over a fresh database, a fake model and the given settings. */
 export const layerDecisionsTest = (options: {
   readonly model: ReturnType<typeof makeFakeModel>;
   readonly settings?: DeepPartial<ServerSettingsSchema>;
   readonly providers?: ReadonlyArray<ServerProvider>;
 }) =>
   Decisions.layer.pipe(
+    Layer.provideMerge(layerBackgroundModels),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provide(options.model.layer),
     Layer.provide(ServerSettings.layerTest({ textGenerators: generators, ...options.settings })),

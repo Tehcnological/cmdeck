@@ -50,6 +50,15 @@ t3 workflow start ops-mission-control --key disk-1 --input '{
 }'
 ```
 
+Windows PowerShell strips the quotes from `--input`. Save the input in a file and pass `--input-file` instead:
+
+```powershell
+@'
+{ "source": "manual", "title": "Disk 91% full on db-1", "evidence": "df -h output..." }
+'@ | Set-Content input.json -Encoding UTF8
+t3 workflow start ops-mission-control --key disk-1 --input-file input.json
+```
+
 A start may also set `project`, `autonomy`, `runtimeMode`, `interactionMode` and `model` for that incident; otherwise the config applies.
 
 ## Which signals are one incident

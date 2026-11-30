@@ -47,6 +47,7 @@ export const SPECIALIST_BLOCKED_TOOLS: ReadonlySet<string> = new Set([
   "t3_thread_transfer",
   "t3_thread_update",
   "t3_workflow",
+  "t3_workflow_start",
   "t3_workflow_stop",
   "task_cancel",
   "work_ledger_record",

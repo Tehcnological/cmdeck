@@ -29,6 +29,15 @@ t3 workflow start auto-improvement --key app-bench-1 --input '{
 }'
 ```
 
+Windows PowerShell strips the quotes from `--input`. Save the input in a file and pass `--input-file` instead:
+
+```powershell
+@'
+{ "project": "C:/Users/user/app", "objective": "Make the parser faster.", "metric": "node bench/parse.mjs --seed {seed}", "direction": "lower", "allow": ["src/parser/**"] }
+'@ | Set-Content input.json -Encoding UTF8
+t3 workflow start auto-improvement --key app-bench-1 --input-file input.json
+```
+
 | Input           | Meaning                                                                                                                                         |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `project`       | The project's folder. Git and the commands run there.                                                                                           |
