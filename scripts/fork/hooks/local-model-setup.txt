@@ -1,5 +1,6 @@
 # #243: "Use a local model" installs its agent through full setup's terminal, and setup lists an agent awaiting install once.
 apps/web/src/components/onboarding/WelcomePage.tsx:export function AgentInstallTerminal\(
 apps/web/src/components/onboarding/WelcomePage.tsx:export interface AgentTerminalSession
+apps/web/src/components/onboarding/WelcomePage.tsx:export const AGENT_ONBOARDING_THREAD_ID
 apps/web/src/onboarding/providerReadiness.logic.ts:npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 apps/web/src/onboarding/welcomePage.logic.ts:const awaitingInstall = new Set

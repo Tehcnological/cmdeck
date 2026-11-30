@@ -28,6 +28,7 @@ import {
 } from "../../onboarding/providerReadiness.logic";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
@@ -45,7 +46,11 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
-import { AgentInstallTerminal, type AgentTerminalSession } from "../onboarding/WelcomePage";
+import {
+  AGENT_ONBOARDING_THREAD_ID,
+  AgentInstallTerminal,
+  type AgentTerminalSession,
+} from "../onboarding/WelcomePage";
 import { normalizeInferenceServerBaseUrl } from "./InferenceSettings.logic";
 import {
   describeBackgroundWriting,
@@ -126,6 +131,10 @@ export function UseLocalModelDialog({
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const [installSession, setInstallSession] = useState<AgentTerminalSession | null>(null);
+  // Try again and closing unmount the install terminal, which closes its PTY mid-install.
+  const installRunning =
+    useThreadRunningTerminalIds({ environmentId, threadId: AGENT_ONBOARDING_THREAD_ID }).length >
+      0 && installSession !== null;
 
   const [search, setSearch] = useState<Search>({ status: "searching" });
   const [address, setAddress] = useState("");
@@ -345,11 +354,12 @@ export function UseLocalModelDialog({
         };
 
   const busy = progress.step === "connecting";
+  const locked = busy || installRunning;
   return (
     <Dialog
       open
       onOpenChange={(next) => {
-        if (!next && !busy) onClose();
+        if (!next && !locked) onClose();
       }}
     >
       <DialogPopup className="max-w-xl">
@@ -604,11 +614,11 @@ export function UseLocalModelDialog({
             </Button>
           ) : (
             <>
-              <Button variant="outline" disabled={busy} onClick={onClose}>
+              <Button variant="outline" disabled={locked} onClick={onClose}>
                 <T>Cancel</T>
               </Button>
               <Button
-                disabled={busy || plan === null || selectedServer?.status !== "ready"}
+                disabled={locked || plan === null || selectedServer?.status !== "ready"}
                 onClick={() => void connect()}
               >
                 {busy ? <Spinner className="size-3.5" /> : <CpuIcon className="size-3.5" />}
