@@ -20,6 +20,8 @@ import { Knowledge, type KnowledgeHit } from "./Knowledge.ts";
 /** The whole answer stays under this, however many chunks match. */
 export const MAX_RESULT_CHARS = 40_000;
 const DEFAULT_LIMIT = 8;
+/** `clip`'s truncation marker, rounded up. */
+const CLIP_MARK_CHARS = 16;
 
 const shared = {
   failure: OrchestratorMcpFailure,
@@ -89,9 +91,14 @@ export const renderHits = (hits: ReadonlyArray<KnowledgeHit>) => {
   let budget = MAX_RESULT_CHARS;
   for (const hit of hits) {
     const path = breakMentions(hit.path);
-    const room = budget - path.length - 64;
-    if (room < 200) break;
-    const excerpt = fenced(clip(breakMentions(hit.content), room));
+    const room = budget - path.length;
+    const text = breakMentions(hit.content);
+    // The fences outgrow the longest backtick run they hold, so price them on the most text that
+    // could be kept; any shorter cut needs fences no longer.
+    const head = text.slice(0, room);
+    const keep = room - (fenced(head).length - head.length) - CLIP_MARK_CHARS;
+    if (keep < 200) continue;
+    const excerpt = fenced(clip(text, keep));
     budget -= path.length + excerpt.length;
     results.push({ path, line: hit.lineStart, excerpt });
   }

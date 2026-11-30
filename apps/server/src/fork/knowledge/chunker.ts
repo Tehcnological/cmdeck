@@ -109,13 +109,24 @@ export const chunkText = (text: string, target = CHUNK_TOKEN_SIZE): ReadonlyArra
   const pieces = recursiveSplit(text, SEPARATORS, target).slice(0, MAX_CHUNKS_PER_FILE);
   let cursor = 0;
   let line = 1;
+  const advanceTo = (end: number) => {
+    for (; cursor < end; cursor++) if (text.charCodeAt(cursor) === 10) line++;
+  };
   return pieces.map((content) => {
-    const first = content.split(/\s/u, 1)[0] ?? "";
-    const at = text.indexOf(first, cursor);
-    if (at >= cursor) {
-      for (let index = cursor; index < at; index++) if (text.charCodeAt(index) === 10) line++;
-      cursor = at;
+    // A chunk's words appear in the text in order: find its first, then move past its last so
+    // the next chunk cannot match a word this one already used.
+    const words = content.split(/\s+/u).filter((word) => word !== "");
+    const at = text.indexOf(words[0] ?? "", cursor);
+    if (at === -1) return { lineStart: line, content };
+    advanceTo(at);
+    const lineStart = line;
+    let end = at;
+    for (const word of words) {
+      const found = text.indexOf(word, end);
+      if (found === -1) break;
+      end = found + word.length;
     }
-    return { lineStart: line, content };
+    advanceTo(end);
+    return { lineStart, content };
   });
 };
