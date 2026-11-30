@@ -161,10 +161,13 @@ const make = Effect.gen(function* () {
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const reports = yield* PubSub.unbounded<CheckReport>();
 
-  const hashOf = (row: Pick<CheckRow, "interpreter" | "script">) =>
+  const hexDigest = (text: string) =>
     digester
-      .digest(Digest.sha256, new TextEncoder().encode(`${row.interpreter}\n${row.script}`))
+      .digest(Digest.sha256, new TextEncoder().encode(text))
       .pipe(Effect.orDie, Effect.map(Hex.encode));
+  const hashOf = (row: Pick<CheckRow, "interpreter" | "script">) =>
+    hexDigest(`${row.interpreter}\n${row.script}`);
+  const exists = (file: string) => fileSystem.exists(file).pipe(Effect.orElseSucceed(() => false));
   const approvalOf = (taskId: string) =>
     sql<{ readonly sha256: string }>`SELECT sha256 FROM workflow_trust
       WHERE path = ${checkTrustPath(taskId)}`.pipe(Effect.map((rows) => rows[0]?.sha256));
@@ -231,11 +234,14 @@ const make = Effect.gen(function* () {
           counts: true,
         } satisfies GateResult;
       }
-      const taskStateDir = path.join(
-        stateDir,
-        "check-state",
-        task.id.replace(/[^A-Za-z0-9_-]/g, "_"),
-      );
+      // A hash of the whole id: ids that differ only in punctuation or case (Windows folds it)
+      // get their own folder, and no id becomes a reserved Windows name such as CON.
+      const stateRoot = path.join(stateDir, "check-state");
+      const taskStateDir = path.join(stateRoot, yield* hexDigest(task.id));
+      const legacyDir = path.join(stateRoot, task.id.replace(/[^A-Za-z0-9_-]/g, "_"));
+      if (!(yield* exists(taskStateDir)) && (yield* exists(legacyDir))) {
+        yield* fileSystem.rename(legacyDir, taskStateDir).pipe(Effect.ignore);
+      }
       yield* fileSystem.makeDirectory(taskStateDir, { recursive: true }).pipe(Effect.ignore);
       const firedAt = DateTime.formatIso(yield* DateTime.now);
       const events = yield* CurrentEvents;

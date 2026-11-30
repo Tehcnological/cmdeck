@@ -1,4 +1,6 @@
 import { ScheduledTaskId, type ScheduledTaskCheckState } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -6,6 +8,7 @@ import {
   checkFromDraft,
   checkStatus,
   draftMatches,
+  readCurrentCheck,
 } from "./scheduledTaskCheck.logic";
 
 const stored: ScheduledTaskCheckState = {
@@ -59,5 +62,28 @@ describe("draftMatches", () => {
     expect(draftMatches({ ...draft, script: `${draft.script};` }, stored)).toBe(false);
     expect(draftMatches({ ...draft, interpreter: "bash" }, stored)).toBe(false);
     expect(draftMatches(draft, undefined)).toBe(false);
+  });
+});
+
+describe("readCurrentCheck", () => {
+  it("reads the server again, so the editor opens on a check added after the list loaded", async () => {
+    let server: ReadonlyArray<ScheduledTaskCheckState> = [];
+    const registry = AtomRegistry.make();
+    const list = Atom.make(Effect.sync(() => ({ checks: server })));
+    const unmount = registry.mount(list);
+    expect(AsyncResult.getOrThrow(registry.get(list)).checks).toEqual([]);
+
+    server = [stored];
+    expect(await readCurrentCheck(registry, list, stored.taskId)).toEqual(stored);
+    expect(await readCurrentCheck(registry, list, ScheduledTaskId.make("scheduled-task:b"))).toBe(
+      undefined,
+    );
+    unmount();
+  });
+
+  it("answers null when the read fails, so the caller falls back to what it has", async () => {
+    const registry = AtomRegistry.make();
+    const list = Atom.make(Effect.fail("offline"));
+    expect(await readCurrentCheck(registry, list, stored.taskId)).toBe(null);
   });
 });

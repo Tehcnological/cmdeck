@@ -160,8 +160,10 @@ export function renderWebhookPrompt(
 
   const tag = `webhook-data-${frameId}`;
   let framed = false;
-  const prompt = template.replace(PLACEHOLDER, (_match, rawExpression: string) => {
+  const prompt = template.replace(PLACEHOLDER, (match, rawExpression: string) => {
     const expression = rawExpression.trim();
+    // Fork: a check script's output fills this after the check runs; a replay key cannot hold it.
+    if (!raw && expression === "check_output") return match;
     const value = resolve(expression);
     const text = value === undefined || value === null ? undefined : stringify(value);
     if (text === undefined || (raw && text === "")) {
