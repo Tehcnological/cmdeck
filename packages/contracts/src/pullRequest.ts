@@ -165,6 +165,7 @@ export const PullRequestComment = Schema.Struct({
   reviewState: Schema.NullOr(Schema.String),
   reactions: Schema.optional(Schema.Array(PullRequestReaction)),
   canEdit: Schema.optional(Schema.Boolean),
+  reviewUrl: Schema.optional(Schema.NullOr(Schema.String)), // CMDeck: an inline comment's review
 });
 export type PullRequestComment = typeof PullRequestComment.Type;
 

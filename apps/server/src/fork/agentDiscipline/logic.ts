@@ -2,7 +2,8 @@ import {
   type AgentDisciplineSettings,
   BUDGET_JUSTIFICATION_PREFIX,
   hasBudgetJustification,
-  isReviewBotRemark,
+  type PullRequestComment,
+  reviewBotSubmission,
   type ThreadPullRequestWatch,
 } from "@t3tools/contracts";
 
@@ -80,10 +81,21 @@ export function applyReviewRoundCap(
   cap: number | null,
 ): ReviewRoundOutcome {
   const before = watch.reviewRounds ?? 0;
-  const reviewed = report.changes.some(
-    (change) => change.kind === "remarks" && change.remarks.some(isReviewBotRemark),
+  const through = Date.parse(watch.remarksThrough);
+  // An edit only moves editedAt, so a review is a new submission only if created after the last read.
+  const submitted = (remark: PullRequestComment) => {
+    const at = Date.parse(remark.createdAt);
+    return at > through || (at === through && !watch.remarkIds.includes(remark.id));
+  };
+  const submissions = new Set(
+    report.changes
+      .flatMap((change) => (change.kind === "remarks" ? change.remarks : []))
+      .filter(submitted)
+      .map(reviewBotSubmission)
+      .filter((key) => key !== undefined),
   );
-  const rounds = before + (reviewed ? 1 : 0);
+  const reviewed = submissions.size > 0;
+  const rounds = before + submissions.size;
   const counted = { ...report, next: { ...report.next, reviewRounds: rounds } };
   if (!reviewed || cap === null || cap === 0) {
     return { report: counted, note: undefined, capEnded: false };

@@ -13,3 +13,5 @@ apps/web/src/components/chat/ChatHeader.tsx:<AgentBudgetIndicator threadRef=\{ac
 apps/web/src/components/settings/ProviderSettingsPanel.tsx:<AgentDisciplineSection
 apps/server/src/mcp/OrchestratorMcpService.ts:RemoteDelegation\.remoteDelegateCommandId\(scope\.requestNamespace
 apps/server/src/peer/RemoteDelegation.ts:export const remoteDelegateCommandId =
+packages/contracts/src/pullRequest.ts:reviewUrl: Schema\.optional\(Schema\.NullOr\(Schema\.String\)\), // CMDeck: an inline comment's review
+packages/source-control-github/src/server/gitHubPullRequestJson.ts:\.\.\.\(comment\.reviewUrl != null && \{ reviewUrl: comment\.reviewUrl \}\),

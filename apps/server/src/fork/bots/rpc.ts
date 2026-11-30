@@ -1,6 +1,7 @@
 import { BotsError, CMDECK_WS_METHODS, type ForkRpcModuleHandlers } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 
 import { Bots, type BotActor } from "./Bots.ts";
 
@@ -22,5 +23,7 @@ export const handlers = Effect.gen(function* () {
       Option.isSome(bots) ? bots.value.schedule(input, asPerson) : noBots,
     [CMDECK_WS_METHODS.botsWake]: (input) =>
       Option.isSome(bots) ? bots.value.wake(input.id) : noBots,
+    [CMDECK_WS_METHODS.botsChanges]: () =>
+      Option.isSome(bots) ? Stream.unwrap(bots.value.changes) : Stream.empty,
   } satisfies ForkRpcModuleHandlers<"bots">;
 });

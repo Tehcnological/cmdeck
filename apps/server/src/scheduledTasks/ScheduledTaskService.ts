@@ -1200,30 +1200,33 @@ export const layer = Layer.effect(
         const result =
           active.threadId === null
             ? yield* dispatchExit(
-                threadLaunch
-                  .launch({
-                    commandId,
-                    projectId: active.projectId,
-                    title: active.title,
-                    modelSelection: yield* Decisions.routeScheduledTask(active),
-                    runtimeMode: active.runtimeMode,
-                    interactionMode: active.interactionMode,
-                    workspaceStrategy: active.workspaceStrategy,
-                    initialMessage: {
-                      messageId,
-                      scheduledTaskId: active.id,
-                      text: prompt,
-                      attachments: [],
-                    },
-                    createdBy: active.createdBy,
-                    creationSource: active.creationSource,
-                  })
-                  .pipe(
-                    Effect.map((launched) => launched.threadId),
-                    Effect.tap((threadId) =>
-                      threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
-                    ),
-                  ),
+                // Routing can call a model, so it runs only once the check lets the run through.
+                Effect.gen(function* () {
+                  return yield* threadLaunch
+                    .launch({
+                      commandId,
+                      projectId: active.projectId,
+                      title: active.title,
+                      modelSelection: yield* Decisions.routeScheduledTask(active),
+                      runtimeMode: active.runtimeMode,
+                      interactionMode: active.interactionMode,
+                      workspaceStrategy: active.workspaceStrategy,
+                      initialMessage: {
+                        messageId,
+                        scheduledTaskId: active.id,
+                        text: prompt,
+                        attachments: [],
+                      },
+                      createdBy: active.createdBy,
+                      creationSource: active.creationSource,
+                    })
+                    .pipe(
+                      Effect.map((launched) => launched.threadId),
+                      Effect.tap((threadId) =>
+                        threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
+                      ),
+                    );
+                }),
               )
             : yield* dispatchExit(
                 // The stored selection only seeds fresh threads. A bound run
@@ -1853,7 +1856,15 @@ export const layer = Layer.effect(
     )(function* (input) {
       if (input.threadIds.length === 0) return;
       const moved = yield* sql<{ task_id: ScheduledTaskId }>`
-        UPDATE scheduled_tasks SET project_id = ${input.projectId}
+        UPDATE scheduled_tasks SET project_id = ${input.projectId},
+          -- An event filter of exactly the task's own project means "this task's project", so it moves too.
+          schedule_json = CASE
+            WHEN json_extract(schedule_json, '$.type') = 'event'
+              AND json_array_length(schedule_json, '$.projectIds') = 1
+              AND json_extract(schedule_json, '$.projectIds[0]') = project_id
+            THEN json_set(schedule_json, '$.projectIds[0]', ${input.projectId})
+            ELSE schedule_json
+          END
         WHERE project_id != ${input.projectId} AND thread_id IN ${sql.in(input.threadIds)}
         RETURNING task_id
       `.pipe(

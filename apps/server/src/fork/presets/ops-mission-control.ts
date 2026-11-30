@@ -338,7 +338,7 @@ const remediationBody = (incident, proposal) =>
 
 // The workflow file's text. No backticks or `${` inside: it is a template string.
 const BODY = String.raw`
-const { workflow, step, agent, ask, title, tags, subject, stop, skip, webhook, store, start, signal } = T3;
+const { workflow, step, agent, ask, title, tags, subject, stop, skip, webhook, store, start, signal, runs, cancel } = T3;
 
 const CONFIG_KEY = "ops-mission-control/config";
 const INCIDENTS = "ops-mission-control/incident/";
@@ -621,12 +621,14 @@ workflow(
       Effect.map(store.entry(CONFIG_KEY, Config).get, (found) => Option.getOrElse(found, () => ({}))),
     );
     // A webhook's sender never picks the project, autonomy or modes: only the owner's config does.
-    const settings = settingsOf(hook ? {} : payload, config);
-    if (settings.project === "") {
+    const chosen = settingsOf(hook ? {} : payload, config);
+    if (chosen.project === "") {
       return yield* stop(
         "No project to investigate in. Set one: t3 workflow store set " + CONFIG_KEY + " '{\"project\":\"/path/to/project\"}'",
       );
     }
+    // A project set by id becomes its folder: briefs name it, and an approved fix runs there.
+    const settings = { ...chosen, project: yield* presetFolder(chosen.project) };
     const now = yield* step("now", { returns: Schema.String }, nowIso);
     const counts = { opened: [], coalesced: 0, resolved: 0, ignored: 0 };
     for (let i = 0; i < signals.length; i++) {
@@ -649,26 +651,43 @@ workflow(
         yield* step(
           "open-" + i,
           { returns: Schema.String },
-          Effect.map(
-            start(
+          Effect.gen(function* () {
+            const started = yield* start(
               incident,
               { key, generation: decided.generation, settings, signal: signalNow, previous: decided.previous },
               { key: "ops-incident:" + key + "#" + decided.generation },
-            ),
-            (started) => started.runId,
-          ),
+            );
+            // Known before its first question, so a resolve can stop an investigation under way.
+            yield* incidentEntry(key).update((current) =>
+              Option.isSome(current) && current.value.generation === decided.generation && current.value.runId === null
+                ? { ...current.value, runId: started.runId }
+                : Option.getOrUndefined(current),
+            );
+            return started.runId;
+          }),
         );
         counts.opened.push(signalNow.title);
       } else if (decided.action === "resolved") {
-        if (decided.runId !== null && decided.asking !== null) {
-          // Answers the incident's open question, or waits for it to open; any question it asks has resolve.
+        if (decided.runId !== null) {
+          const runId = decided.runId;
+          const reason = "The source reported it resolved.";
+          // A run waiting on its question gets resolve as the answer (each question offers it). One
+          // whose agent is at work, maybe stuck on an approval nobody gives, is cancelled.
           yield* step(
             "resolve-" + i,
             { returns: Schema.Boolean },
-            signal({ runId: decided.runId, wait: decided.asking }, { choice: "resolve", reason: "The source reported it resolved." }).pipe(
-              Effect.as(true),
-              Effect.orElseSucceed(() => false),
-            ),
+            Effect.gen(function* () {
+              const found = (yield* runs({ workflow: incident, keyPrefix: "ops-incident:" + key + "#" })).find((run) => run.id === runId);
+              if (found === undefined || found.endedAt !== null) return false;
+              if (found.status === "waiting" && found.detail !== null && found.detail === decided.asking) {
+                return yield* signal({ runId, wait: decided.asking }, { choice: "resolve", reason }).pipe(
+                  Effect.as(true),
+                  Effect.orElseSucceed(() => false),
+                );
+              }
+              yield* cancel(runId, reason);
+              return true;
+            }),
           );
         }
         counts.resolved++;
@@ -693,5 +712,5 @@ export const OPS_MISSION_CONTROL: WorkflowPreset = {
   id: "ops-mission-control",
   name: "ops-mission-control.ts",
   title: "Ops Mission Control",
-  source: presetSteps("check") + OPS_LIB + BODY,
+  source: presetSteps("check", "folder") + OPS_LIB + BODY,
 };

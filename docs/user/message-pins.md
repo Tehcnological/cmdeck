@@ -6,6 +6,7 @@ Pin a message to keep it one click away: a plan you agreed on, a command that wo
 
 - Hover a message (tap on touch screens) and click the pin in its actions. Click it again to unpin.
 - Your finished messages and agent responses can be pinned. A thread holds up to 50 pins.
+- In a forked thread you can also pin the messages it shows from before the fork. The pin belongs to the fork, not to the thread it came from.
 
 ## Find your pins
 

@@ -73,6 +73,21 @@ describe("promptWithCheckOutput", () => {
     expect(prompt.length).toBeLessThanOrEqual(1000);
     expect(prompt).toContain("[… truncated]");
   });
+
+  it("keeps a prompt near the limit within it, framing included", () => {
+    const near = "x".repeat(990);
+    expect(promptWithCheckOutput(near, "v2", 1000)).toBe(near);
+  });
+
+  it("splits the room between several placeholders", () => {
+    const prompt = promptWithCheckOutput(
+      Array.from({ length: 7 }, () => "{{check_output}}").join("\n"),
+      "x".repeat(20_000),
+      5000,
+    );
+    expect(prompt.length).toBeLessThanOrEqual(5000);
+    expect(prompt.match(/^<<<BEGIN_UNTRUSTED_CHECK_OUTPUT_/gm)).toHaveLength(7);
+  });
 });
 
 describe("interpreterCommand", () => {

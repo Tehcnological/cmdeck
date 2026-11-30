@@ -89,11 +89,18 @@ const LIVE_SUBAGENT_STATUSES = new Set(["idle", "pending", "running", "waiting"]
 
 export const isLiveSubagentStatus = (status: string) => LIVE_SUBAGENT_STATUSES.has(status);
 
-/** A review a bot account submitted, such as Codex's; its inline comments ride on the review. */
-export const isReviewBotRemark = (remark: Pick<PullRequestComment, "kind" | "author">) =>
-  remark.kind === "review" &&
-  remark.author !== null &&
-  (remark.author.isBot === true || /\[bot\]$/iu.test(remark.author.login));
+/**
+ * The review a bot account submitted with this remark, such as Codex's, or undefined. An inline
+ * comment names its review, so an inline-only review counts once with no summary of its own.
+ */
+export const reviewBotSubmission = (
+  remark: Pick<PullRequestComment, "id" | "kind" | "author" | "url" | "reviewUrl">,
+): string | undefined => {
+  if (remark.author === null) return undefined;
+  if (remark.author.isBot !== true && !/\[bot\]$/iu.test(remark.author.login)) return undefined;
+  if (remark.kind === "review") return remark.url ?? remark.id;
+  return remark.kind === "review-comment" ? (remark.reviewUrl ?? undefined) : undefined;
+};
 
 /** The most review rounds any of the thread's pull requests has had. */
 export const threadReviewRounds = (

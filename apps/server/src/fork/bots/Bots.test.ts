@@ -15,16 +15,22 @@ import {
   ScheduledTaskError,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import { McpServer } from "effect/ai";
 
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
+import { OrchestratorDispatchError } from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import { nextScheduledRunAt } from "../../scheduledTasks/Schedule.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as MemoryStore from "../memory/MemoryStore.ts";
@@ -45,12 +51,17 @@ interface Modes {
 const FULL: Modes = { runtimeMode: "full-access", interactionMode: "default" };
 
 /** Bots over the memory test world, with the thread commands and scheduled tasks it made. */
-const makeWorld = Effect.gen(function* () {
+const makeWorld = Effect.fnUntraced(function* (
+  managedPolicy?: Parameters<typeof ServerSettings.layerTest>[1],
+) {
   const commands = yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]);
   const tasks = yield* Ref.make<ReadonlyArray<ScheduledTask>>([]);
   const ranNow = yield* Ref.make<ReadonlyArray<ScheduledTaskId>>([]);
   // Each thread's modes; an MCP caller's limits are its own thread's modes.
   const threadModes = yield* Ref.make<ReadonlyMap<string, Modes>>(new Map());
+  const archived = yield* Ref.make<ReadonlySet<string>>(new Set());
+  // Threads the orchestrator refuses to archive, as it does while delegated work runs.
+  const busy = yield* Ref.make<ReadonlySet<string>>(new Set());
 
   const taskFrom = (input: ScheduledTaskUpsertInput, index: number): ScheduledTask => ({
     id: ScheduledTaskId.make(`task-${index}`),
@@ -88,27 +99,47 @@ const makeWorld = Effect.gen(function* () {
 
   const threadManagement = Layer.mock(ThreadManagementService.ThreadManagementService)({
     dispatch: (command) =>
-      Ref.update(commands, (all) => [...all, command]).pipe(
-        Effect.andThen(
-          command.type === "thread.create"
-            ? Ref.update(threadModes, (all) =>
-                new Map(all).set(command.threadId, {
-                  runtimeMode: command.runtimeMode,
-                  interactionMode: command.interactionMode,
-                }),
-              )
-            : Effect.void,
-        ),
-        Effect.as({ sequence: 1, storedEvents: [] }),
-      ),
+      Effect.gen(function* () {
+        if (command.type === "thread.archive" && (yield* Ref.get(busy)).has(command.threadId)) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "Thread has running delegated tasks.",
+          });
+        }
+        // Lets a concurrent caller run between the check and the change, as the real one can.
+        yield* Effect.yieldNow;
+        yield* Ref.update(commands, (all) => [...all, command]);
+        if (command.type === "thread.create") {
+          yield* Ref.update(threadModes, (all) =>
+            new Map(all).set(command.threadId, {
+              runtimeMode: command.runtimeMode,
+              interactionMode: command.interactionMode,
+            }),
+          );
+        }
+        if (command.type === "thread.archive" || command.type === "thread.unarchive") {
+          const archive = command.type === "thread.archive";
+          yield* Ref.update(archived, (all) => {
+            const next = new Set(all);
+            if (archive) next.add(command.threadId);
+            else next.delete(command.threadId);
+            return next;
+          });
+        }
+        return { sequence: 1, storedEvents: [] };
+      }),
     getThreadShell: (threadId) =>
-      Ref.get(threadModes).pipe(
-        Effect.map((all) => liveThreadShell(threadId, all.get(threadId) ?? FULL)),
+      Effect.all([Ref.get(threadModes), Ref.get(archived)]).pipe(
+        Effect.map(([modes, archivedIds]) => ({
+          ...liveThreadShell(threadId, modes.get(threadId) ?? FULL),
+          archivedAt: archivedIds.has(threadId) ? DateTime.makeUnsafe(0) : null,
+        })),
       ),
   });
 
   const layer = botsLayer.pipe(
-    Layer.provideMerge(layerMemoryTest({ memoryEnabled: true })),
+    Layer.provideMerge(layerMemoryTest({ memoryEnabled: true, managedPolicy })),
     Layer.provideMerge(threadManagement),
     Layer.provide(
       Layer.mock(ScheduledTaskService.ScheduledTaskService)({
@@ -120,6 +151,17 @@ const makeWorld = Effect.gen(function* () {
           }),
         setEnabled: (input) =>
           requireTask(input.id).pipe(
+            // As the real service does, refuse to turn on a one-time task whose time passed.
+            Effect.tap((task) =>
+              input.enabled && task.schedule.type === "once"
+                ? DateTime.now.pipe(
+                    Effect.filterOrFail(
+                      (now) => nextScheduledRunAt(task.schedule, now) !== null,
+                      () => new ScheduledTaskError({ message: "The run time has passed." }),
+                    ),
+                  )
+                : Effect.void,
+            ),
             Effect.map((task) => ({ ...task, enabled: input.enabled })),
             Effect.tap((task) =>
               Ref.update(tasks, (all) => all.map((other) => (other.id === task.id ? task : other))),
@@ -157,28 +199,29 @@ const makeWorld = Effect.gen(function* () {
     // The check-script toolkit in the same registry needs upstream's orchestrator services.
     Layer.provide(layerOrchestratorMcpStubs()),
   );
-  return { commands, tasks, ranNow, threadModes, layer, mcpLayer };
+  return { commands, tasks, ranNow, threadModes, busy, layer, mcpLayer };
 });
+
+type World = Omit<Effect.Success<ReturnType<typeof makeWorld>>, "layer" | "mcpLayer">;
 
 /** Runs a test against a fresh world, with that world's records in reach. */
 const inWorld = <A, E>(
   test: (
-    world: Omit<Effect.Success<typeof makeWorld>, "layer" | "mcpLayer">,
+    world: World,
   ) => Effect.Effect<A, E, Bots | MemoryStore.MemoryStore | TurnContext.TurnContext>,
+  managedPolicy?: Parameters<typeof ServerSettings.layerTest>[1],
 ) =>
   Effect.gen(function* () {
-    const { layer, mcpLayer: _, ...world } = yield* makeWorld;
+    const { layer, mcpLayer: _, ...world } = yield* makeWorld(managedPolicy);
     return yield* test(world).pipe(Effect.provide(layer));
   });
 
 /** The same, with the fork MCP tools served in process. */
 const inMcpWorld = <A, E>(
-  test: (
-    world: Omit<Effect.Success<typeof makeWorld>, "layer" | "mcpLayer">,
-  ) => Effect.Effect<A, E, Bots | McpServer.McpServer>,
+  test: (world: World) => Effect.Effect<A, E, Bots | McpServer.McpServer>,
 ) =>
   Effect.gen(function* () {
-    const { layer: _, mcpLayer, ...world } = yield* makeWorld;
+    const { layer: _, mcpLayer, ...world } = yield* makeWorld();
     return yield* test(world).pipe(Effect.provide(mcpLayer));
   });
 
@@ -316,6 +359,38 @@ describe("Bots", () => {
       ),
   );
 
+  it.effect("a long instruction paragraph reaches the turn whole, in several entries", () =>
+    inWorld(() =>
+      Effect.gen(function* () {
+        const paragraph = `${"Check the release notes and the open issues. ".repeat(30)}Then report.`;
+        const bot = yield* createBot("Triage", paragraph);
+        const block = yield* (yield* TurnContext.TurnContext).contribute({
+          thread: botThread(bot),
+          runId: RunId.make("run-long"),
+          message: { text: "Anything new?", createdBy: "system" },
+          inject: true,
+        });
+        expect(block).not.toContain("…");
+        expect(block.replaceAll("\n- ", " ")).toContain(paragraph);
+      }),
+    ),
+  );
+
+  it.effect("a bot made without a mode stays within the administrator's ceiling", () =>
+    inWorld(
+      ({ commands }) =>
+        Effect.gen(function* () {
+          const bot = yield* createBot();
+          expect(bot.runtimeMode).toBe("auto-accept-edits");
+          expect((yield* Ref.get(commands))[0]).toMatchObject({
+            type: "thread.create",
+            runtimeMode: "auto-accept-edits",
+          });
+        }),
+      { organization: "Acme", lockedSettings: [], limits: { maxRuntimeMode: "auto-accept-edits" } },
+    ),
+  );
+
   it.effect("schedules continue the bot's own thread, and wake runs one now", () =>
     inWorld(({ tasks, ranNow }) =>
       Effect.gen(function* () {
@@ -421,6 +496,104 @@ describe("Bots", () => {
         expect(yield* statusOf(proposal.id)).toBe("pending");
         expect((yield* store.threadContext(botThread(bot))).botId).toBe(bot.id);
       }),
+    ),
+  );
+
+  it.effect("two deletes at once keep what restoring needs", () =>
+    inWorld(({ tasks }) =>
+      Effect.gen(function* () {
+        const bots = yield* Bots;
+        const store = yield* MemoryStore.MemoryStore;
+        const bot = yield* createBot();
+        yield* bots.schedule(
+          { id: bot.id, prompt: "Check.", schedule: { type: "interval", everyMs: 3_600_000 } },
+          asPerson,
+        );
+        const fact = yield* store.remember({
+          context: yield* store.threadContext(botThread(bot)),
+          scope: bot.memoryScope,
+          kind: "fact",
+          content: "Releases ship on Tuesdays",
+          actor: "user",
+        });
+
+        yield* Effect.all([bots.delete(bot.id), bots.delete(bot.id)], {
+          concurrency: "unbounded",
+        });
+        yield* bots.restore(bot.id);
+        expect((yield* Ref.get(tasks)).map((task) => task.enabled)).toEqual([true]);
+        const item = Option.getOrThrow(yield* store.get(fact.id));
+        expect(item.status).toBe("active");
+      }),
+    ),
+  );
+
+  it.effect("restoring finishes when a one-time schedule passed while deleted", () =>
+    inWorld(({ tasks }) =>
+      Effect.gen(function* () {
+        const bots = yield* Bots;
+        const bot = yield* createBot();
+        yield* bots.schedule(
+          { id: bot.id, prompt: "Check.", schedule: { type: "interval", everyMs: 3_600_000 } },
+          asPerson,
+        );
+        yield* bots.delete(bot.id);
+        // The run time passed while the bot was deleted; enabling the task again is refused.
+        yield* Ref.update(tasks, (all) =>
+          all.map((task) => ({
+            ...task,
+            schedule: { type: "once" as const, runAt: "1970-01-02T09:00:00.000Z" },
+          })),
+        );
+        yield* TestClock.adjust("3 days");
+
+        const restored = yield* bots.restore(bot.id);
+        expect(restored.status).toBe("active");
+        expect((yield* Ref.get(tasks)).map((task) => task.enabled)).toEqual([false]);
+      }),
+    ),
+  );
+
+  it.effect("a bot whose thread won't archive stays as it was", () =>
+    inWorld(({ tasks, busy }) =>
+      Effect.gen(function* () {
+        const bots = yield* Bots;
+        const store = yield* MemoryStore.MemoryStore;
+        const bot = yield* createBot();
+        yield* bots.schedule(
+          { id: bot.id, prompt: "Check.", schedule: { type: "interval", everyMs: 3_600_000 } },
+          asPerson,
+        );
+        const fact = yield* store.remember({
+          context: yield* store.threadContext(botThread(bot)),
+          scope: bot.memoryScope,
+          kind: "fact",
+          content: "Releases ship on Tuesdays",
+          actor: "user",
+        });
+        yield* Ref.set(busy, new Set([bot.threadId]));
+
+        const error = yield* bots.delete(bot.id).pipe(Effect.flip);
+        expect(error.message).toContain("archive the bot's thread");
+        const [after] = yield* bots.list;
+        expect(after?.status).toBe("active");
+        expect((yield* Ref.get(tasks)).map((task) => task.enabled)).toEqual([true]);
+        expect(Option.getOrThrow(yield* store.get(fact.id)).status).toBe("active");
+      }),
+    ),
+  );
+
+  it.effect("every change ticks the change stream", () =>
+    inWorld(() =>
+      Effect.gen(function* () {
+        const bots = yield* Bots;
+        const changes = yield* bots.changes;
+        const ticks = yield* changes.pipe(Stream.take(3), Stream.runCollect, Effect.forkScoped);
+        const bot = yield* createBot();
+        yield* bots.update({ id: bot.id, instructions: "Watch tags." });
+        yield* bots.delete(bot.id);
+        expect(Array.from(yield* Fiber.join(ticks))).toHaveLength(3);
+      }).pipe(Effect.scoped),
     ),
   );
 

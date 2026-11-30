@@ -6,7 +6,10 @@ import {
   MIN_CHECK_TIMEOUT_SECONDS,
   type ScheduledTaskCheck,
   type ScheduledTaskCheckState,
+  type ScheduledTaskId,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import { type AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
 
 export interface CheckDraft {
   readonly interpreter: CheckInterpreter;
@@ -74,5 +77,26 @@ export function draftMatches(draft: CheckDraft, state: ScheduledTaskCheckState |
     draft.script === saved.script &&
     draft.timeoutSeconds.trim() === saved.timeoutSeconds &&
     draft.reportOnly === saved.reportOnly
+  );
+}
+
+/**
+ * The task's check as the server holds it now, for the editor to open on: an agent or another
+ * device may have changed it since the list loaded. `undefined` is no check; `null`, no answer.
+ */
+export function readCurrentCheck<E>(
+  registry: AtomRegistry.AtomRegistry,
+  list: Atom.Atom<
+    AsyncResult.AsyncResult<{ readonly checks: ReadonlyArray<ScheduledTaskCheckState> }, E>
+  >,
+  taskId: ScheduledTaskId,
+): Promise<ScheduledTaskCheckState | undefined | null> {
+  registry.refresh(list);
+  return Effect.runPromise(
+    AtomRegistry.getResult(registry, list, { suspendOnWaiting: true }).pipe(
+      Effect.map(({ checks }) => checks.find((check) => check.taskId === taskId)),
+      Effect.timeout("10 seconds"),
+      Effect.orElseSucceed(() => null),
+    ),
   );
 }

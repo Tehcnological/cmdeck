@@ -32,6 +32,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { useProjects } from "../state/entities";
 import { useAtomCommand } from "../state/use-atom-command";
 import {
+  formAfterSave,
   formFromRecipe,
   optionalOciRuntimes,
   type RecipeForm,
@@ -98,7 +99,7 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
       return;
     }
     setMessage(null);
-    setForm(null);
+    setForm((draft) => formAfterSave(draft, input));
     refresh();
   };
 

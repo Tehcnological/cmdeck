@@ -180,15 +180,15 @@ export class TurnContext extends Context.Service<
 >()("t3/fork/memory/TurnContext") {}
 
 const make = Effect.gen(function* () {
-  // Working rules, the conductor's role and a bot's instructions come first, so nothing later can
-  // crowd them out. The state card (automated and post-compaction turns, 1,600 characters at most)
-  // precedes memory, which fills what is left: on a cold resume the card is the authority. Notes
-  // append their contributors here, after memory.
+  // The conductor's role and a bot's instructions come first, so nothing later can crowd them out;
+  // the generic working rules take what they leave. The state card (automated and post-compaction
+  // turns, 1,600 characters at most) precedes memory, which fills what is left: on a cold resume
+  // the card is the authority. Notes append their contributors here, after memory.
   const contributors: ReadonlyArray<Contributor> = [
-    yield* disciplineContributor,
     yield* conductorContributor,
     yield* roomContributor,
     yield* botInstructionsContributor,
+    yield* disciplineContributor,
     yield* sessionStateContributor,
     yield* memoryContributor,
   ];

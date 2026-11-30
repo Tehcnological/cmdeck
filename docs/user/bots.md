@@ -38,7 +38,11 @@ type in its thread instead.
 
 **Delete** archives the bot's thread, pauses its schedules and retires its private memory. Nothing
 is erased: **Restore** unarchives the thread, resumes the schedules it paused and brings each memory
-item back as it was. A new bot with the same name starts empty.
+item back as it was. A one-time schedule whose time passed while the bot was deleted stays paused;
+pick a new time in **Settings → Scheduled tasks**. A new bot with the same name starts empty.
+
+A bot can't be deleted while its thread has delegated work still running. Wait for it or cancel it,
+then delete the bot.
 
 ## On the mobile app
 

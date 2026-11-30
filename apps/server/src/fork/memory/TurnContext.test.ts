@@ -1,8 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
-import { RunId } from "@t3tools/contracts";
+import { DEFAULT_AGENT_DISCIPLINE, ProjectId, RunId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as AgentDiscipline from "../agentDiscipline/AgentDiscipline.ts";
+import { guidanceEntries } from "../agentDiscipline/logic.ts";
+import * as WorkLedger from "../workLedger/WorkLedger.ts";
+import { layerWorkLedgerTest, threads as ledgerThreads } from "../workLedger/workLedger.testkit.ts";
 import * as MemoryStore from "./MemoryStore.ts";
 import { layerMemoryTest, threads } from "./memory.testkit.ts";
 import * as TurnContext from "./TurnContext.ts";
@@ -100,6 +105,61 @@ describe("TurnContext", () => {
             .text,
         ).toBe("");
       }),
+    );
+  });
+});
+
+describe("TurnContext budget", () => {
+  const layer = TurnContext.layer.pipe(
+    Layer.provideMerge(Layer.mock(MemoryStore.MemoryStore)({ enabled: Effect.succeed(false) })),
+    Layer.provideMerge(
+      Layer.mock(AgentDiscipline.AgentDiscipline)({
+        claudeHooks: () => ({}),
+        guidance: () =>
+          Effect.succeed(
+            guidanceEntries({
+              settings: DEFAULT_AGENT_DISCIPLINE,
+              cap: DEFAULT_AGENT_DISCIPLINE.subagentCap,
+              running: 0,
+              reviewRounds: 0,
+            }),
+          ),
+      }),
+    ),
+    Layer.provideMerge(layerWorkLedgerTest),
+  );
+
+  it.layer(layer)((it) => {
+    it.effect(
+      "keeps a conducting bot's instructions whole ahead of the generic working rules",
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const threadId = ledgerThreads.stranger;
+          // Four lines, 1,955 characters: within the 2,000 a bot's instructions may hold.
+          const lines = [480, 490, 490, 492].map((size, index) =>
+            `Instruction ${index + 1}: `.padEnd(size, "x"),
+          );
+          const instructions = lines.join("\n");
+          expect(instructions.length).toBe(1_955);
+          yield* sql`INSERT INTO bot_profiles (id, name, instructions, project_id, thread_id,
+          model_selection_json, runtime_mode, status, created_at, updated_at)
+          VALUES ('bot-1', 'Watcher', ${instructions}, 'project-app', ${threadId}, '{}',
+            'full-access', 'active', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`;
+          yield* (yield* WorkLedger.WorkLedger).setConductor(threadId, true);
+
+          const block = yield* TurnContext.TurnContext.use((turnContext) =>
+            turnContext.contribute({
+              thread: { id: threadId, projectId: ProjectId.make("project-app") },
+              runId: RunId.make("run-1"),
+              message: { text: "Anything new?", createdBy: "system" },
+              inject: true,
+            }),
+          );
+          for (const line of lines) expect(block).toContain(line);
+          expect(block).toContain("## Conductor");
+          expect(block.length).toBeLessThanOrEqual(4_000);
+        }),
     );
   });
 });

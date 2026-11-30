@@ -1,11 +1,12 @@
 # WI-2.11: a scheduled task's check script decides whether its run wakes the agent.
-apps/server/src/scheduledTasks/webhookTemplate.ts:export const MENTION = 
+apps/server/src/scheduledTasks/webhookTemplate.ts:export const MENTION =
+apps/server/src/scheduledTasks/webhookTemplate.ts:if \(!raw && expression === "check_output"\) return match;
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:import \* as CheckScripts from "\.\./fork/checkScripts/CheckScripts\.ts";
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:const checkScripts = yield\* CheckScripts\.CheckScripts;
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:const checked = yield\* checkScripts\.gate\(
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:checked\?\._tag === "Wake" \? checked\.prompt : \(webhook\?\.prompt \?\? active\.prompt\)
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:const dispatchExit = CheckScripts\.exitAfter\(checked\);
-apps/server/src/scheduledTasks/ScheduledTaskService.ts:\? yield\* dispatchExit\( +threadLaunch
+apps/server/src/scheduledTasks/ScheduledTaskService.ts:\? yield\* dispatchExit\( +// Routing can call a model, so it runs only once the check
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:: yield\* dispatchExit\( +// The stored selection
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:\(checked\?\._tag !== "Failed" \|\| checked\.counts\) &&
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:runTask\(task, "scheduled"\)\.pipe\(checkScripts\.runsAside\(task\.id, serviceScope\)\)
