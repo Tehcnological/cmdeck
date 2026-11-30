@@ -4178,6 +4178,7 @@
   "a5d211c810f56b07": "Refuser",
   "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",
   "474774458cbb272c": "Adresse",
+  "06e21682725d581a": "Pré-remplie pour vous. Vérifiez l’adresse et le port avant de continuer.",
   "89a68ae66d9266dc": "Cette app n’a pas d’adresse de machine joignable par une autre machine. Saisissez son adresse https ou Tailscale.",
   "71a4002c45077fe2": [
     "Cette app n’a pour ",

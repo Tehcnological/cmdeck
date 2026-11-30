@@ -16,6 +16,9 @@ import {
   linkRequestDisplay,
   linkRequestFailureMessage,
   linkRequestInitialMachine,
+  type LinkRequestItem,
+  linkRequestPrefilledAddress,
+  linkRequestSteps,
   linkRequestTarget,
   linkRequestTargetName,
   rankMachinesByHint,
@@ -473,6 +476,63 @@ describe("linkRequestTarget", () => {
     expect(linkRequestTarget({}, [box], box.environmentId)).toMatchObject({ kind: "machine" });
     expect(linkRequestTarget({}, [box], ANOTHER_ADDRESS)).toEqual({ kind: "address" });
     expect(linkRequestTarget({}, [box], null)).toEqual({ kind: "none" });
+  });
+});
+
+describe("prefilled link addresses", () => {
+  type Card = Pick<LinkRequestItem, "environmentId" | "url" | "hint" | "suggestedUrl">;
+  const cmd2 = {
+    environmentId: EnvironmentId.make("environment-cmd2"),
+    label: "cmd2",
+    machine: "server",
+    connected: false,
+    connectOnly: false,
+    linked: false,
+    // A LAN fallback route saved for it.
+    urls: ["http://192.168.5.20:3783"],
+  } as const;
+  const tailnet = "http://100.101.102.103:3783";
+
+  it("opens on a saved machine the hint names, by any case, before the tailnet's address", () => {
+    const card: Card = { hint: "CMD2", suggestedUrl: tailnet };
+    const initial = linkRequestInitialMachine(card, [cmd2]);
+    expect(initial).toBe(cmd2.environmentId);
+    const target = linkRequestTarget(card, [cmd2], initial);
+    // This app reaches it at its own addresses, so nothing is typed or filled in.
+    expect(target).toMatchObject({ kind: "machine", urls: cmd2.urls });
+    expect(linkRequestSteps(card, target)).toEqual(["machine", "access"]);
+  });
+
+  it("fills in the tailnet's address when no saved machine matches, until the user picks another", () => {
+    const card: Card = { hint: "vps", suggestedUrl: tailnet };
+    const initial = linkRequestInitialMachine(card, [cmd2]);
+    expect(initial).toBe(ANOTHER_ADDRESS);
+    expect(linkRequestTarget(card, [cmd2], initial)).toEqual({ kind: "address" });
+    expect(linkRequestPrefilledAddress(card, initial, initial)).toBe(tailnet);
+    expect(linkRequestPrefilledAddress(card, cmd2.environmentId, initial)).toBe("");
+    // A saved machine the hint names but this app has no address for gets it too.
+    const unreachable = { ...cmd2, label: "vps", urls: [] };
+    const named = linkRequestInitialMachine(card, [unreachable]);
+    expect(named).toBe(unreachable.environmentId);
+    expect(linkRequestPrefilledAddress(card, named, named)).toBe(tailnet);
+  });
+
+  it("fills in nothing for a hint that matches nothing the server or this app knows", () => {
+    const card: Card = { hint: "desk" };
+    const initial = linkRequestInitialMachine(card, [cmd2]);
+    expect(initial).toBeNull();
+    expect(linkRequestPrefilledAddress(card, initial, initial)).toBe("");
+  });
+
+  it("shows the agent's address on the machine step, to check or edit before linking", () => {
+    const card = { url: "http://100.101.102.103:3783" };
+    const target = linkRequestTarget(card, [cmd2], null);
+    expect(target).toEqual({ kind: "address" });
+    expect(linkRequestSteps(card, target)).toEqual(["machine", "access"]);
+    expect(linkRequestPrefilledAddress(card, null, null)).toBe(card.url);
+    // One of this app's own addresses for a machine needs no typing, only the access.
+    const known = { url: "http://192.168.5.20:3783" };
+    expect(linkRequestSteps(known, linkRequestTarget(known, [cmd2], null))).toEqual(["access"]);
   });
 });
 

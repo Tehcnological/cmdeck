@@ -4178,6 +4178,7 @@
   "a5d211c810f56b07": "Avböj",
   "481373fbd4042755": "Bara en session som hanterar åtkomst här kan svara på det här.",
   "474774458cbb272c": "Adress",
+  "06e21682725d581a": "Ifyllt åt dig. Kontrollera adressen och porten innan du fortsätter.",
   "89a68ae66d9266dc": "Den här appen har ingen adress som en annan dator kan nå. Ange dess https- eller Tailscale-adress.",
   "71a4002c45077fe2": [
     "Den här appen har ingen adress till ",

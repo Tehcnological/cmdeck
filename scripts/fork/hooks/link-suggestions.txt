@@ -1,0 +1,7 @@
+# Link cards prefill the machine's address: an agent's own, or the tailnet's for a hint (#248).
+packages/contracts/src/orchestrationV2.ts:suggestedUrl: Schema\.optional\(TrimmedNonEmptyString\)
+packages/tailscale/src/tailscale.ts:export const readTailscalePeers
+apps/server/src/peer/PeerLinkRequests.ts:yield\* linkSuggestions\.forHint\(input\.hint\)
+apps/server/src/peer/PeerLinkRequests.ts:layerWithoutSuggestions\.pipe\(Layer\.provide\(LinkSuggestions\.layer\)\)
+packages/client-runtime/src/linkRequest.ts:export const linkRequestPrefilledAddress
+apps/web/src/components/chat/LinkRequestCard.tsx:linkRequestPrefilledAddress\(item, selected, initial\)

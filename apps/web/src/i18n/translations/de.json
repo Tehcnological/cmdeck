@@ -4179,6 +4179,7 @@
   "a5d211c810f56b07": "Ablehnen",
   "481373fbd4042755": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
   "474774458cbb272c": "Adresse",
+  "06e21682725d581a": "Für dich ausgefüllt. Prüfe Adresse und Port, bevor du fortfährst.",
   "89a68ae66d9266dc": "Diese App hat keine Adresse für einen Rechner, die ein anderer Rechner erreichen kann. Gib seine HTTPS- oder Tailscale-Adresse ein.",
   "71a4002c45077fe2": [
     "Diese App hat keine Adresse für ",
