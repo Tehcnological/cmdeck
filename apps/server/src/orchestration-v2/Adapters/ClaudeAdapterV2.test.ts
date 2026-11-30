@@ -1825,6 +1825,8 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
           projectTrust: {
             read: () => Effect.die("unused"),
             forFolder: () => Effect.die("unused"),
+            changes: Effect.die("unused"),
+            changed: Effect.void,
             forSession: (input) =>
               Effect.acquireRelease(
                 Effect.sync(() => {

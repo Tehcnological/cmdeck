@@ -1,5 +1,6 @@
 import {
   AuthFilesystemReadScope,
+  CMDECK_WS_METHODS,
   type FilesystemBrowseEntry,
   WS_METHODS,
   sessionGrantsScope,
@@ -25,7 +26,11 @@ import {
   hasTrailingPathSeparator,
   isFilesystemBrowseQuery,
 } from "./projects.ts";
-import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
+} from "./runtime.ts";
 
 const BROWSE_IDLE_TTL_MS = 5_000;
 
@@ -229,6 +234,11 @@ export function canPreloadBrowsePath(
 export function createFilesystemEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  // cmdeck: ticks on each Claude session decision and each trust or revoke.
+  const claudeProjectTrustChanges = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:cmdeck:claude-project-trust-changes",
+    tag: CMDECK_WS_METHODS.claudeProjectTrustChanges,
+  });
   return {
     getMetadata: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:filesystem:get-metadata",
@@ -284,6 +294,8 @@ export function createFilesystemEnvironmentAtoms<R, E>(
       label: "environment-data:workspace:claude-project-trust",
       tag: WS_METHODS.workspaceClaudeProjectTrust,
       staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) =>
+        claudeProjectTrustChanges({ environmentId, input: {} }),
     }),
     setClaudeProjectTrust: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:workspace:set-claude-project-trust",

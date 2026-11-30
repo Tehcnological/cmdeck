@@ -15,8 +15,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
+import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
@@ -67,6 +69,9 @@ export class ClaudeProjectTrust extends Context.Service<
       readonly cwd: string;
       readonly projectId?: ProjectId | null | undefined;
     }) => Effect.Effect<string | null, ClaudeProjectTrustError, Scope.Scope>;
+    /** CMDeck: ticks at each session decision and each trust or revoke, so open clients read again. */
+    readonly changes: Effect.Effect<Stream.Stream<number>, never, Scope.Scope>;
+    readonly changed: Effect.Effect<void>;
   }
 >()("t3/provider/ClaudeProjectTrust") {}
 
@@ -193,6 +198,9 @@ const make = Effect.gen(function* () {
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
   const offBy = ManagedPolicy.deniedBy(managedPolicy, "claudeProjectHooks");
+  const changedHub = yield* PubSub.unbounded<void>();
+  let changeCount = 0;
+  const changed = PubSub.publish(changedHub, undefined).pipe(Effect.asVoid);
 
   const findTrust = SqlSchema.findOneOption({
     Request: ProjectId,
@@ -360,6 +368,8 @@ const make = Effect.gen(function* () {
       return { status: yield* statusOf(projectId, fingerprint), commands, fingerprint };
     }),
     forSession: Effect.fn("ClaudeProjectTrust.forSession")(function* ({ projectId, cwd, session }) {
+      // cmdeck: a banner read before the settings changed reads them again (fork/claudeProjectTrust).
+      yield* changed;
       // cmdeck: Full access follows trust like every other mode (fork/claudeProjectTrust).
       const folder = yield* readFolder(cwd);
       if ((yield* statusOf(projectId, folder.fingerprint)) === "trusted") return null;
@@ -402,6 +412,12 @@ const make = Effect.gen(function* () {
       if (yield* folderIsTrusted(cwd, projectId, folder.fingerprint)) return null;
       return yield* writeConfigRoot(cwd, yield* scopedConfigRoot("folder-"), folder.settings);
     }),
+    changes: PubSub.subscribe(changedHub).pipe(
+      Effect.map((subscription) =>
+        Stream.fromSubscription(subscription).pipe(Stream.map(() => ++changeCount)),
+      ),
+    ),
+    changed,
   });
 });
 
