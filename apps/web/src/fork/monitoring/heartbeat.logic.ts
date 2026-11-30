@@ -23,7 +23,8 @@ export function parseProbeLines(text: string): ProbeLinesResult {
   for (const [index, raw] of lines.entries()) {
     const line = raw.trim();
     if (line === "") continue;
-    const split = line.indexOf("=");
+    // A bare target first: a URL's query (`?full=true`) holds an `=` that is no name separator.
+    const split = typeof parseHeartbeatProbeTarget(line) === "string" ? line.indexOf("=") : -1;
     const name = (split < 0 ? line : line.slice(0, split)).trim();
     const target = (split < 0 ? line : line.slice(split + 1)).trim();
     if (name === "" || name.length > 80) return { ok: false, line: index + 1, reason: "name" };

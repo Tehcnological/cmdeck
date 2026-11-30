@@ -10,7 +10,10 @@ import {
 
 describe("compilerArgs", () => {
   it.each([
-    ["tectonic", ["--untrusted", "--only-cached", "--outdir", "/tmp/out", "--", "main.tex"]],
+    [
+      "tectonic",
+      ["--untrusted", "--only-cached", "--keep-logs", "--outdir", "/tmp/out", "--", "main.tex"],
+    ],
     [
       "pdflatex",
       [
@@ -76,6 +79,17 @@ describe("needsBibtex and asksForRerun", () => {
       ),
     ).toBe(true);
     expect(asksForRerun("Output written on main.pdf (1 page).")).toBe(false);
+  });
+
+  it.each(["No file main.toc.", "No file chapter-1.lof.", "No file main.lot."])(
+    "reruns when the first pass had no %s",
+    (output) => {
+      expect(asksForRerun(`${output}\nOutput written on main.pdf (2 pages).`)).toBe(true);
+    },
+  );
+
+  it("does not rerun for a missing input file", () => {
+    expect(asksForRerun("No file main.bbl.")).toBe(false);
   });
 });
 

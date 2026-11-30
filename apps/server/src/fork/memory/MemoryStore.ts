@@ -197,6 +197,10 @@ export class MemoryStore extends Context.Service<
     readonly list: (
       input: MemoryListInput,
     ) => Effect.Effect<ReadonlyArray<MemoryItem>, MemoryStoreError>;
+    /** The content of every item in one scope, whatever its status. */
+    readonly scopeContents: (
+      scope: MemoryScope,
+    ) => Effect.Effect<ReadonlyArray<string>, MemoryStoreError>;
     /** A person's edit of content or kind. An unchanged edit writes no revision. */
     readonly edit: (input: {
       readonly itemId: string;
@@ -685,6 +689,12 @@ const make = Effect.gen(function* () {
     return rows.map(toItem);
   }, failsTo("list items"));
 
+  const scopeContents: MemoryStore["Service"]["scopeContents"] = (scope) =>
+    sql<{ readonly content: string }>`SELECT content FROM memory_items WHERE scope = ${scope}`.pipe(
+      Effect.map((rows) => rows.map((row) => row.content)),
+      failsTo("read the scope"),
+    );
+
   const cleanContent = Effect.fn("MemoryStore.cleanContent")(function* (content: string) {
     // Saved memory reaches later provider prompts, so secrets never enter it.
     const cleaned = redactSecrets(content.trim());
@@ -883,6 +893,7 @@ const make = Effect.gen(function* () {
     retireScope,
     restoreRetired,
     list,
+    scopeContents,
     edit,
     bulkEdit,
     threadMode: Effect.fn("MemoryStore.threadMode")(

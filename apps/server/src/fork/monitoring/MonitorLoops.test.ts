@@ -167,11 +167,12 @@ const seedThread = Effect.fn(function* (threadId: string) {
       '2026-11-28T00:00:00.000Z', '2026-11-28T00:00:00.000Z', '{}')`;
 });
 
-const seedRun = Effect.fn(function* (status: string) {
+const seedRun = Effect.fn(function* (status: string, ordinal = 1) {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`INSERT INTO orchestration_v2_projection_runs
     (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
-    VALUES ('run:busy', ${OWN}, 1, 'codex', ${status}, '2026-11-28T00:00:00.000Z', '{}')`;
+    VALUES (${`run:${ordinal}`}, ${OWN}, ${ordinal}, 'codex', ${status},
+      '2026-11-28T00:00:00.000Z', '{}')`;
 });
 
 const tick = (task: { readonly id: string; readonly createdAt: string }) =>
@@ -202,7 +203,11 @@ const loopRow = (taskId: string) =>
     Effect.map((rows) => rows[0]),
   );
 
-const settledEvent = (runId: string, occurredAt: string): MilestoneEvent => ({
+const settledEvent = (
+  runId: string,
+  occurredAt: string,
+  outcome: "completed" | "failed" = "completed",
+): MilestoneEvent => ({
   id: MilestoneId.make(`settled:${runId}`),
   occurredAt,
   projectId: PROJECT,
@@ -212,7 +217,7 @@ const settledEvent = (runId: string, occurredAt: string): MilestoneEvent => ({
   isSubagentChild: false,
   type: "thread.run_settled",
   runId: RunId.make(runId),
-  outcome: "completed",
+  outcome,
 });
 
 describe("monitor loops", () => {
@@ -248,6 +253,11 @@ describe("monitor loops", () => {
         expect(yield* loopRow(task.id)).toMatchObject({ cycles: 0, stopped_reason: null });
 
         const sql = yield* SqlClient.SqlClient;
+        // A queued message cancelled above the running turn does not make the thread idle.
+        yield* seedRun("cancelled", 2);
+        expect(yield* tick(task)).toEqual({ _tag: "Done" });
+        expect((yield* loopRow(task.id))?.cycles).toBe(0);
+
         yield* sql`UPDATE orchestration_v2_projection_threads
           SET archived_at = '2026-11-28T01:00:00.000Z' WHERE thread_id = ${OWN}`;
         expect(yield* tick(task)).toEqual({ _tag: "Done" });
@@ -269,12 +279,21 @@ describe("monitor loops", () => {
     ),
   );
 
-  it.effect("an unchanged check output skips; a changed one wakes", () =>
-    run(() =>
+  it.effect("a handled output skips; a new one or one whose wake failed wakes", () =>
+    run((runs) =>
       Effect.gen(function* () {
         yield* seedThread(OWN);
-        const task = yield* armLoop({ maxCycles: 5 });
+        const task = yield* armLoop({ maxCycles: 6 });
         const gate = yield* MonitorGate.MonitorGate;
+        const loops = yield* MonitorLoops.MonitorLoops;
+        const wakeRun = { prompt: { scheduledTaskId: task.id, createdBy: "agent" as const } };
+        yield* Ref.set(
+          runs,
+          new Map([
+            ["run:red", { ...wakeRun, reply: "Red." }],
+            ["run:green", { ...wakeRun, reply: "Limit reached." }],
+          ]),
+        );
         const input = {
           task: { ...(task as never as CheckScripts.CheckedTask), id: task.id as never },
           prompt: "Check CI on acme/app.",
@@ -288,9 +307,15 @@ describe("monitor loops", () => {
           output,
         });
         expect(yield* gate.gate(input, wake("red"))).toMatchObject({ _tag: "Wake" });
+        yield* loops.settled(settledEvent("run:red", "2026-11-28T01:00:00.000Z"));
         expect(yield* gate.gate(input, wake("red"))).toEqual({ _tag: "Done" });
         expect(yield* gate.gate(input, wake("green"))).toMatchObject({ _tag: "Wake" });
-        expect((yield* loopRow(task.id))?.cycles).toBe(2);
+        // The wake never reached the thread (a failed dispatch): green is still news.
+        expect(yield* gate.gate(input, wake("green"))).toMatchObject({ _tag: "Wake" });
+        // Its turn failed (a usage limit): still news.
+        yield* loops.settled(settledEvent("run:green", "2026-11-28T01:05:00.000Z", "failed"));
+        expect(yield* gate.gate(input, wake("green"))).toMatchObject({ _tag: "Wake" });
+        expect((yield* loopRow(task.id))?.cycles).toBe(4);
       }),
     ),
   );

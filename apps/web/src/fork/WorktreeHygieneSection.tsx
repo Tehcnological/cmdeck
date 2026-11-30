@@ -30,6 +30,7 @@ function AutoArchiveToggle({ environmentId }: { readonly environmentId: Environm
   return (
     <SettingsSection id="worktree-auto-archive" title={gt("After merge")}>
       <SettingsRow
+        serverScoped
         {...searchableSetting("worktree-auto-archive")}
         title={gt("Archive merged worktree threads")}
         description={gt(

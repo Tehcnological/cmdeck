@@ -17,11 +17,17 @@ export const ensureMonitoringSchema = Effect.fn("ensureMonitoringSchema")(functi
     expires_at INTEGER NOT NULL,
     stop_sentinel TEXT,
     last_output_hash TEXT,
+    pending_output_hash TEXT,
     stopped_reason TEXT,
     stopped_at INTEGER,
     created_at INTEGER NOT NULL
   )`;
   yield* sql`CREATE INDEX IF NOT EXISTS monitor_loops_thread_idx ON monitor_loops(thread_id)`;
+  // A wake's output stays pending until its run settles; tables made before that lack the column.
+  const loopColumns = yield* sql<{ name: string }>`PRAGMA table_info(monitor_loops)`;
+  if (!loopColumns.some((column) => column.name === "pending_output_hash")) {
+    yield* sql`ALTER TABLE monitor_loops ADD COLUMN pending_output_hash TEXT`;
+  }
   // Runs an agent closed with nothing_to_report: no one is notified about them.
   yield* sql`CREATE TABLE IF NOT EXISTS quiet_turns (
     thread_id TEXT NOT NULL,
