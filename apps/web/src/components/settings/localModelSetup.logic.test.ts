@@ -1,4 +1,9 @@
-import { InferenceServerId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  InferenceServerId,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -93,7 +98,11 @@ describe("planLocalModelSetup", () => {
   it("names a new server for its engine and links an unconfigured default instance", () => {
     const configuredCodex = { [ProviderInstanceId.make("codex")]: { driver: codex } };
     const plan = planLocalModelSetup({
-      settings: { inferenceServers: {}, providerInstances: configuredCodex },
+      settings: {
+        inferenceServers: {},
+        providerInstances: configuredCodex,
+        projectSettingsOverrides: {},
+      },
       server: { baseUrl: "http://localhost:1234/v1", engine: "LM Studio" },
       driver: pi,
       agentLabel: "Pi",
@@ -120,6 +129,7 @@ describe("planLocalModelSetup", () => {
           },
           // The user's own Pi is kept as it is.
           providerInstances: { [ProviderInstanceId.make("pi")]: { driver: pi } },
+          projectSettingsOverrides: {},
         },
         server: moved,
         driver: pi,
@@ -156,6 +166,7 @@ describe("planLocalModelSetup", () => {
         [rtx]: { baseUrl: "http://localhost:8030/v1", apiKey: "", enabled: true },
       },
       providerInstances: { [linkedPi]: { driver: pi, inferenceServerId: rtx } },
+      projectSettingsOverrides: {},
     };
     // The second also covers a retry whose search ran before the first attempt saved the server.
     for (const server of [{ ...moved, registeredServerId: rtx }, moved]) {
@@ -179,6 +190,7 @@ describe("planLocalModelSetup", () => {
           [rtx]: { baseUrl: "http://localhost:8030/v1", apiKey: "", enabled: false },
         },
         providerInstances: { [linkedPi]: { driver: pi, inferenceServerId: rtx, enabled: false } },
+        projectSettingsOverrides: {},
       },
       server: { ...moved, registeredServerId: rtx },
       driver: pi,
@@ -190,6 +202,68 @@ describe("planLocalModelSetup", () => {
       operation: "upsert",
       instanceId: linkedPi,
       instance: { driver: pi, inferenceServerId: rtx, enabled: true },
+    });
+  });
+
+  // regression: cmdeck#254 a Pi turned on for one project was linked to the server, changing its threads
+  it("leaves a default instance alone when a project override configures it", () => {
+    const plan = planLocalModelSetup({
+      settings: {
+        inferenceServers: {},
+        providerInstances: {},
+        projectSettingsOverrides: {
+          [ProjectId.make("project")]: {
+            providerInstances: { [ProviderInstanceId.make("pi")]: { enabled: true } },
+          },
+        },
+      },
+      server: { baseUrl: "http://localhost:1234/v1", engine: "LM Studio" },
+      driver: pi,
+      agentLabel: "Pi",
+      machineLabel: "CMD2",
+    });
+    expect(plan).toMatchObject({
+      instanceId: "pi-lm-studio",
+      instanceMutation: { operation: "create", instanceId: "pi-lm-studio" },
+    });
+  });
+
+  // regression: cmdeck#254 two remote LM Studio servers became "LM Studio" and "LM Studio :1234"
+  it("names a remote server for its engine and host", () => {
+    const plan = (baseUrl: string) =>
+      planLocalModelSetup({
+        settings: { inferenceServers: {}, providerInstances: {}, projectSettingsOverrides: {} },
+        server: { baseUrl, engine: "LM Studio" },
+        driver: pi,
+        agentLabel: "Pi",
+        machineLabel: "CMD2",
+      });
+    expect(plan("http://192.168.1.20:1234/v1")).toMatchObject({
+      serverId: "lm-studio-192-168-1-20",
+      serverName: "LM Studio (192.168.1.20)",
+    });
+    expect(plan("http://gpu-box:1234/v1")?.serverName).toBe("LM Studio (gpu-box)");
+  });
+
+  it("fits the agent's id under the limit when a long host fills the server id", () => {
+    const host = "workstation-development-desktop.tail1234567890abcdef.ts.net";
+    const plan = planLocalModelSetup({
+      settings: {
+        inferenceServers: {},
+        providerInstances: { [ProviderInstanceId.make("pi")]: { driver: pi } },
+        projectSettingsOverrides: {},
+      },
+      server: { baseUrl: `http://${host}:1234/v1`, engine: "LM Studio" },
+      driver: pi,
+      agentLabel: "Pi",
+      machineLabel: "CMD2",
+    });
+    expect(plan?.serverName).toBe(`LM Studio (${host})`);
+    expect(plan?.instanceId.startsWith("pi-lm-studio-workstation")).toBe(true);
+    expect(plan?.instanceId.length).toBeLessThanOrEqual(64);
+    expect(plan?.instanceMutation).toMatchObject({
+      operation: "create",
+      instance: { displayName: `Pi · LM Studio (${host})` },
     });
   });
 });
