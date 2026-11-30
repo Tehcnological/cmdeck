@@ -155,6 +155,7 @@ import {
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
+import { TailscaleServeCheckRow } from "../../fork/TailscaleServeCheckRow";
 import { CloudflareTunnelSettings, RemoteMcpSettings } from "./RemoteAccessSettings";
 import {
   pairingEndpointsAllowedByTransportPolicy,
@@ -1471,6 +1472,7 @@ function ConnectionsSettingsContent({
             ) : canManageLocalBackend ? (
               renderDisabledNetworkAccessRow()
             ) : null}
+            <TailscaleServeCheckRow environmentId={accessEnvironmentId} />
             <TransportSecurityRows
               environmentId={accessEnvironmentId}
               transportSecurity={

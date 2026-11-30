@@ -14112,5 +14112,11 @@
   "21ddbb1754af3089": "启动",
   "6c377145b095ea79": "此服务器还没有工作流。请在“定义”中添加一个。",
   "ae7ee6f779b85709": "工作流",
-  "e376ac22b46a5256": "输入"
+  "e376ac22b46a5256": "输入",
+  "8a43a87844af1986": "缺少 Tailscale Serve 路由",
+  "feae0e3e28cc2330": "你的 tailnet 中的其他机器（包括已关联的环境）无法访问此 CMDeck。它只在本机的端口 {port} 上监听，而 Tailscale Serve 没有指向它的路由。点击“修复”会添加一条重启后仍保留的路由。",
+  "421ece30562ac2ce": "修复",
+  "cf69c7ec6892a5b4": "CMDeck 添加的 Tailscale Serve 路由",
+  "2d1984539e349fdf": "“修复”已将此 CMDeck 发布到 Tailscale Serve 端口 {servePort}，让你 tailnet 中的其他设备可以访问它。“移除”会删除该路由。关闭关联环境也会删除它。",
+  "fee786b8d377a205": "移除"
 }
