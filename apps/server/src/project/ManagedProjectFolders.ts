@@ -199,7 +199,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [CMDeck](https://t3.codes).",
+    "Created in [CMDeck](https://github.com/Tehcnological/cmdeck).",
     "",
   ].join("\n");
 }
