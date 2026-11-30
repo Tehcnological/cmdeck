@@ -412,6 +412,58 @@ describe("start-up reaper", () => {
         }),
     ),
   );
+
+  it.effect("holds a launch until containers from an earlier run are removed", () =>
+    withSandbox(
+      {
+        listed: "cmdeck-claude-old\tthread-1\told-boot\n",
+        sandboxedBefore: [THREAD],
+        holdList: true,
+      },
+      ({ host }) =>
+        Effect.gen(function* () {
+          yield* wrapAs("claude", {}, THREAD);
+          expect(host.order.slice(0, 2)).toEqual(["rm", "workspace"]);
+        }),
+    ),
+  );
+
+  it.effect("reaps every local runtime, not only the one the recipe names", () =>
+    withSandbox({ platform: "darwin", apple: true, sandboxedBefore: [THREAD] }, ({ host }) =>
+      Effect.gen(function* () {
+        yield* wrapAs("claude", {}, THREAD);
+        expect(host.calls).toContainEqual(expect.arrayContaining(["docker", "ps", "-a"]));
+        expect(host.calls).toContainEqual(["container", "list", "--all", "--format", "json"]);
+      }),
+    ),
+  );
+});
+
+describe("mount order", () => {
+  it.effect("counts a path's real depth, so a parent with trailing slashes mounts first", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      return yield* withSandbox({ sandboxedBefore: [THREAD] }, ({ workspace }) =>
+        Effect.gen(function* () {
+          const parent = `${path.dirname(workspace)}///`;
+          yield* (yield* ContainerSandbox).configure(
+            {
+              recipe: {
+                ...(yield* (yield* ContainerSandbox).status({})).recipe,
+                mounts: [{ hostPath: parent, readOnly: true }],
+              },
+            },
+            "user",
+          );
+          const mounts = valuesOf((yield* wrapAs("claude", {}, THREAD)).args, "--mount");
+          const at = (source: string) =>
+            mounts.findIndex((mount) => mount.startsWith(`type=bind,source=${source},`));
+          expect(at(parent)).toBeGreaterThanOrEqual(0);
+          expect(at(parent)).toBeLessThan(at(workspace));
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
 
 describe("disabled with a reason", () => {
@@ -550,6 +602,19 @@ describe("disabled with a reason", () => {
           );
           expect(acting).toEqual([]);
         }),
+    ),
+  );
+
+  it.effect("a local DOCKER_HOST outranks the context, as rootless Docker sets it", () =>
+    withSandbox({ env: { DOCKER_HOST: "unix:///run/user/1000/docker.sock" } }, ({ host }) =>
+      Effect.gen(function* () {
+        const status = yield* (yield* ContainerSandbox).status({ refresh: true });
+        expect(status.ready).toBe(true);
+        expect(host.calls).toContainEqual(
+          expect.arrayContaining(["docker", "-H", "unix:///run/user/1000/docker.sock", "info"]),
+        );
+        expect(host.calls.some((call) => call.includes("context"))).toBe(false);
+      }),
     ),
   );
 

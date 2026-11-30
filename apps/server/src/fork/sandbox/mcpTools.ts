@@ -8,7 +8,7 @@ import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
-import { ContainerSandbox } from "./ContainerSandbox.ts";
+import { ContainerSandbox, recipeRefusal } from "./ContainerSandbox.ts";
 
 const shared = {
   failure: OrchestratorMcpFailure,
@@ -85,17 +85,13 @@ export const layer = McpToolAccess.toLayer(
         Effect.gen(function* () {
           const { sandbox, threadId } = yield* callerThread;
           const status = yield* sandbox.status({ threadId });
-          const runtime = status.runtimes.find((entry) => entry.kind === status.recipe.runtime);
           return {
             sandboxed: status.thread?.sandboxed ?? false,
             ready: status.ready,
             runtime: status.recipe.runtime,
             network: status.recipe.network,
-            reason: status.ready
-              ? null
-              : status.recipe.image === ""
-                ? "No container image is configured."
-                : (runtime?.reason ?? null),
+            // The same reason a launch would refuse with.
+            reason: status.ready ? null : recipeRefusal(status.runtimes, status.recipe),
           };
         }).pipe(asFailure),
       ),
