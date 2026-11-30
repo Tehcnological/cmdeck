@@ -9606,6 +9606,22 @@
   "dc9a0b68d101e904": "Ya está vinculado. Vincularlo de nuevo lo renueva con el acceso que elijas.",
   "4474db19bf5700c9": "Otra dirección…",
   "791d30fae1b05310": "Elige una máquina",
+  "a32b1e20365878bb": "Esta dirección usa http sin cifrar",
+  "3ed305f1e2aaf936": [
+    "Enviaría el código de emparejamiento y las credenciales del vínculo sin cifrar, así que se rechaza vincular ahí. Usa su dirección https, su nombre de Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), o su IP de Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ],
   "9cab5bd6475291cf": "Comprobar esta dirección",
   "03ce9bea5f88ddbd": "Esta app no puede confirmar que sea una de tus máquinas. El código de emparejamiento que pegues se envía allí.",
   "30b696434167411f": "Vinculado",

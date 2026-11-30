@@ -10,6 +10,7 @@ import type { RelayDiscoveredEnvironment } from "./relay/discovery.ts";
 import {
   ANOTHER_ADDRESS,
   linkableMachines,
+  linkAddressIsPlainHttp,
   linkedEnvironmentNames,
   linkRequestAnswerInput,
   linkRequestDisplay,
@@ -483,5 +484,31 @@ describe("linkRequestFailureMessage", () => {
     expect(linkRequestFailureMessage({ _tag: "SchemaError", message: "code=abc" })).toBe(
       "Could not answer the request. Try again.",
     );
+  });
+});
+
+describe("linkAddressIsPlainHttp", () => {
+  it("refuses plain http off this machine and the tailnet, as the linking server does", () => {
+    for (const address of [
+      "http://192.168.1.20:3773",
+      "http://100.63.255.255:3783",
+      "http://100.128.0.0:3783",
+      "http://100.64.0.1.example.com:3783",
+      "http://box.ts.net.example.com",
+    ]) {
+      expect(linkAddressIsPlainHttp(address), address).toBe(true);
+    }
+    for (const address of [
+      " http://100.67.200.33:3783 ",
+      "http://100.64.0.0:3783",
+      "http://100.127.255.255",
+      "http://[fd7a:115c:a1e0::1]:3773",
+      "http://box.tail1234.ts.net:3773",
+      "http://localhost:3773",
+      "https://192.168.1.20:3773",
+      "not an address",
+    ]) {
+      expect(linkAddressIsPlainHttp(address), address).toBe(false);
+    }
   });
 });
