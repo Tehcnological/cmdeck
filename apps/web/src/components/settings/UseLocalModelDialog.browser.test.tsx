@@ -75,7 +75,9 @@ vi.mock(import("../../state/terminalSessions"), async (original) => {
 });
 vi.mock(import("../ThreadTerminalDrawer"), async (original) => ({
   ...(await original()),
-  TerminalViewport: () => <div />,
+  TerminalViewport: ({ terminalLabel }: { readonly terminalLabel: string }) => (
+    <div data-terminal-label>{terminalLabel}</div>
+  ),
 }));
 vi.mock(import("../../fork/localEngines/StartLmStudioServer"), () => ({
   StartLmStudioServer: () => null,
@@ -110,7 +112,7 @@ function button(label: string) {
   return found;
 }
 
-it("keeps a running agent install open: Try again and closing wait until the command exits", async () => {
+async function renderAfterMissingAgent() {
   state.runningTerminalIds = Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive);
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]).pipe(Atom.keepAlive);
   state.config = Atom.make({
@@ -136,16 +138,34 @@ it("keeps a running agent install open: Try again and closing wait until the com
   }
   const onClose = vi.fn();
 
-  await using _screen = await render(
-    <RegistryContext.Provider value={appAtomRegistry}>
-      <UseLocalModelDialog environmentId={environmentId} machineLabel="This PC" onClose={onClose} />
-    </RegistryContext.Provider>,
+  await using stack = new AsyncDisposableStack();
+  stack.use(
+    await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <UseLocalModelDialog
+          environmentId={environmentId}
+          machineLabel="This PC"
+          onClose={onClose}
+        />
+      </RegistryContext.Provider>,
+    ),
   );
   await vi.waitFor(() => expect(button("Use this model").disabled).toBe(false));
   await act(async () => button("Use this model").click());
   await vi.waitFor(() => button("Install"));
+  const owned = stack.move();
+  return { onClose, [Symbol.asyncDispose]: () => owned.disposeAsync() };
+}
+
+it("keeps a running agent install open: Try again and closing wait until the command exits", async () => {
+  await using screen = await renderAfterMissingAgent();
+  const { onClose } = screen;
   await act(async () => button("Install").click());
   await vi.waitFor(() => expect(state.writeTerminal).toHaveBeenCalledOnce());
+  // regression: cmdeck#254 the terminal was labelled with the raw driver id ("Install pi")
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-terminal-label]")?.textContent).toBe("Install Pi"),
+  );
   expect(state.writeTerminal.mock.calls[0]![0].input.data).toMatch(/^npm\.cmd install /);
   const { terminalId } = state.openTerminal.mock.calls[0]![0].input;
   const running = state.runningTerminalIds as Atom.Writable<ReadonlyArray<string>>;
@@ -164,4 +184,14 @@ it("keeps a running agent install open: Try again and closing wait until the com
   await act(async () => appAtomRegistry.set(running, []));
   expect(button("Try again").disabled).toBe(false);
   expect(button("Cancel").disabled).toBe(false);
+});
+
+// regression: cmdeck#254 Install still installed Pi after the user picked another agent
+it("offers Install only while the agent that is missing stays chosen", async () => {
+  await using _screen = await renderAfterMissingAgent();
+  const openCode = [...document.querySelectorAll("label")].find((label) =>
+    label.textContent?.includes("OpenCode"),
+  );
+  await act(async () => openCode!.click());
+  expect(() => button("Install")).toThrow("Missing button: Install");
 });

@@ -2,9 +2,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import type { InferenceServerId, LocalEngineKind } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { WindowsShellEnvironment } from "@t3tools/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSettings from "../../serverSettings.ts";
@@ -14,7 +17,11 @@ import { makeWorld, type World } from "./localEngines.testkit.ts";
 const withWorld = <A, E>(
   body: (
     world: World,
-  ) => Effect.Effect<A, E, LocalEngineManager | ServerSettings.ServerSettingsService>,
+  ) => Effect.Effect<
+    A,
+    E,
+    LocalEngineManager | ServerSettings.ServerSettingsService | FileSystem.FileSystem | Path.Path
+  >,
 ) =>
   Effect.gen(function* () {
     const world = yield* makeWorld;
@@ -184,6 +191,10 @@ describe("LocalEngineManager", () => {
           "http://127.0.0.1:11434/api/ps",
           JSON.stringify({ models: [{ name: "qwen3:8b" }] }),
         );
+        world.serving.set(
+          "http://127.0.0.1:11434/api/version",
+          JSON.stringify({ version: "0.9.0" }),
+        );
         const settings = yield* ServerSettings.ServerSettingsService;
         yield* settings.updateSettings({
           inferenceServers: {
@@ -247,6 +258,9 @@ describe("LocalEngineManager", () => {
         const url = "http://127.0.0.1:8080/v1/models";
         world.serving.set(url, JSON.stringify({ data: [{ id: "q.gguf" }] }));
         world.requiredKeys.set(url, "sk-local");
+        const props = "http://127.0.0.1:8080/props";
+        world.serving.set(props, JSON.stringify({ default_generation_settings: { n_ctx: 4096 } }));
+        world.requiredKeys.set(props, "sk-local");
         const settings = yield* ServerSettings.ServerSettingsService;
         const registerKey = (apiKey: string) =>
           settings.updateSettings({
@@ -301,9 +315,70 @@ describe("LocalEngineManager", () => {
             expect(started.failure.detail).toContain("not found");
           }
           expect(world.refreshed).toEqual(["local-lm-studio"]);
+          expect((yield* engine("lm-studio")).lastError).toContain("could not load qwen/missing");
         }),
       ),
   );
+
+  it.effect("does not take another engine on its port for itself", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const engines = yield* LocalEngineManager;
+        yield* engines.saveConfig({ kind: "llama-cpp", launchConfig: { port: 11434 } });
+        // Ollama answers the OpenAI model list like llama.cpp, but not llama.cpp's /props.
+        world.serving.set(
+          "http://127.0.0.1:11434/v1/models",
+          JSON.stringify({ object: "list", data: [{ id: "smollm:135m" }] }),
+        );
+        world.serving.set(
+          "http://127.0.0.1:11434/api/version",
+          JSON.stringify({ version: "0.40.19" }),
+        );
+        expect(yield* engine("llama-cpp")).toMatchObject({
+          running: false,
+          portIssue: "otherService",
+          models: [],
+        });
+        expect((yield* engine("ollama")).running).toBe(true);
+        const start = yield* control("llama-cpp", "start");
+        expect(start._tag).toBe("Failure");
+        if (start._tag === "Failure") {
+          expect(start.failure.detail).toContain("in use by another service");
+        }
+        expect(serverStarts(world)).toEqual([]);
+        expect(world.refreshed).toEqual([]);
+      }),
+    ),
+  );
+
+  it.effect("finds an engine added to the Windows PATH after the server started", () => {
+    let registryPath = "";
+    return withWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const later = path.join(world.dir, "llama.cpp");
+        yield* fs.makeDirectory(later);
+        yield* fs.rename(
+          path.join(world.dir, "llama-server.exe"),
+          path.join(later, "llama-server.exe"),
+        );
+        registryPath = world.dir;
+        expect((yield* engine("llama-cpp")).installed).toBe(false);
+        // The user adds the folder to their PATH and presses Refresh.
+        registryPath = `${world.dir};${later}`;
+        yield* TestClock.adjust("1 minute");
+        const found = yield* engine("llama-cpp");
+        expect(found.installed).toBe(true);
+        expect(found.binaryPath?.toLowerCase()).toBe(
+          path.join(later, "llama-server.exe").toLowerCase(),
+        );
+      }),
+    ).pipe(
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provideService(WindowsShellEnvironment, () => Effect.succeed({ PATH: registryPath })),
+    );
+  });
 
   it.effect("pulls an Ollama model in the background on its configured port", () =>
     withWorld((world) =>
@@ -312,13 +387,24 @@ describe("LocalEngineManager", () => {
         yield* engines.saveConfig({ kind: "ollama", launchConfig: { port: 11500 } });
         const release = yield* Deferred.make<number>();
         const drained = yield* Deferred.make<void>();
+        // Ollama redraws every state line in place: up to the first line, column 1, erase each.
+        let drawn = 0;
+        const frame = (...states: Array<string>) => {
+          const up = "\u001b[A".repeat(Math.max(0, drawn - 1));
+          drawn = states.length;
+          const body = states.map((state) => `${state}\u001b[K`).join("\n");
+          return `\u001b[?2026h\u001b[?25l${up}\u001b[1G${body}\u001b[?25h\u001b[?2026l`;
+        };
+        const layer = "pulling 6a0746a1ec1a";
         const progress = [
-          "\u001b[?25lpulling manifest",
-          "pulling 6a0746a1ec1a:  10% 0.4 GB/4.7 GB\rpulling 6a0746a1ec1a:  55% 2.6 GB/4.7 GB",
-          "pulling 6a0746a1ec1a: 100% 4.7 GB/4.7 GB",
-          "verifying sha256 digest",
-          "",
-        ].join("\n");
+          frame("pulling manifest ⠋"),
+          frame("pulling manifest ⠙"),
+          frame("pulling manifest", `${layer}:  10% 0.4 GB/4.7 GB`),
+          frame("pulling manifest", `${layer}:  55% 2.6 GB/4.7 GB`),
+          frame("pulling manifest", `${layer}: 100% 4.7 GB/4.7 GB`, "verifying sha256 digest ⠋"),
+          frame("pulling manifest", `${layer}: 100% 4.7 GB/4.7 GB`, "verifying sha256 digest"),
+          "\n",
+        ].join("");
         world.setReply((_name, args) =>
           args[0] === "pull" ? { release, drained, output: progress } : { exitCode: 0 },
         );
@@ -339,7 +425,7 @@ describe("LocalEngineManager", () => {
         expect((yield* engine("ollama")).logs).toEqual([
           "[cmdeck] pulling qwen3:8b",
           "pulling manifest",
-          "pulling 6a0746a1ec1a: 100% 4.7 GB/4.7 GB",
+          `${layer}: 100% 4.7 GB/4.7 GB`,
           "verifying sha256 digest",
         ]);
 
