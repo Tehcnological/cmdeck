@@ -8,6 +8,7 @@ import {
   SessionStateError,
   ThreadId,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -106,53 +107,92 @@ describe("the state card in the turn context", () => {
     inject: options.inject ?? true,
   });
 
-  const compact = (at: string) =>
+  const compact = (at: string, threadId: ThreadId = thread) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`INSERT INTO orchestration_v2_projection_turn_items
           (turn_item_id, thread_id, ordinal, type, status, updated_at, payload_json)
-        VALUES (${`compaction-${at}`}, ${thread}, 1, 'compaction', 'completed', ${at}, '{}')`;
+        VALUES (${`compaction-${threadId}-${at}`}, ${threadId}, 1, 'compaction', 'completed',
+          ${at}, '{}')`;
     });
+
+  /** A turn whose prompt the provider accepted. */
+  const sent = (input: TurnContext.TurnContextInput) =>
+    TurnContext.TurnContext.use((turnContext) => turnContext.contribute(input)).pipe(
+      Effect.tap(({ accepted }) => accepted),
+      Effect.map(({ text }) => text),
+    );
 
   it.layer(layerMemoryTest({ memoryEnabled: false }))((it) => {
     it.effect("goes only on automated turns and on the first turn after a compaction", () =>
       Effect.gen(function* () {
         const state = yield* SessionState.SessionState;
-        const turnContext = yield* TurnContext.TurnContext;
         yield* state.record(thread, { goal: "Watch CI", phase: "polling", next: "Check run 42" });
 
-        expect(yield* turnContext.contribute(turn())).toBe("");
-        expect(yield* turnContext.contribute(turn({ automated: true, inject: false }))).toBe("");
-        const automated = yield* turnContext.contribute(turn({ automated: true }));
+        expect(yield* sent(turn())).toBe("");
+        expect(yield* sent(turn({ automated: true, inject: false }))).toBe("");
+        const automated = yield* sent(turn({ automated: true }));
         expect(automated).toContain(
           `## ${SESSION_STATE_TITLE}\n- goal: Watch CI\n- phase: polling\n- next: Check run 42`,
         );
         // An automated turn again carries it again; an ordinary one still does not.
-        expect(yield* turnContext.contribute(turn({ automated: true }))).toContain("Watch CI");
-        expect(yield* turnContext.contribute(turn())).toBe("");
+        expect(yield* sent(turn({ automated: true }))).toContain("Watch CI");
+        expect(yield* sent(turn())).toBe("");
 
         yield* TestClock.adjust("1 second");
         yield* compact("1970-01-01T00:00:00.500Z");
-        expect(yield* turnContext.contribute(turn({ inject: false }))).toBe("");
-        expect(yield* turnContext.contribute(turn())).toContain("Watch CI");
+        expect(yield* sent(turn({ inject: false }))).toBe("");
+        expect(yield* sent(turn())).toContain("Watch CI");
         // Once it reached the provider after the compaction, ordinary turns go without it again.
-        expect(yield* turnContext.contribute(turn())).toBe("");
+        expect(yield* sent(turn())).toBe("");
 
         // A card written after the compaction is already in the conversation.
         yield* compact("1970-01-01T00:00:01.500Z");
         yield* TestClock.adjust("1 second");
         yield* state.record(thread, { next: "Merge" });
-        expect(yield* turnContext.contribute(turn())).toBe("");
+        expect(yield* sent(turn())).toBe("");
 
         yield* state.record(thread, { phase: "Done" });
-        expect(yield* turnContext.contribute(turn({ automated: true }))).toBe("");
+        expect(yield* sent(turn({ automated: true }))).toBe("");
+      }).pipe(Effect.provide(SessionState.layer)),
+    );
+
+    it.effect("stays due until the provider accepts a prompt carrying it", () =>
+      Effect.gen(function* () {
+        const state = yield* SessionState.SessionState;
+        const turnContext = yield* TurnContext.TurnContext;
+        const refused = { id: ThreadId.make("thread-refused"), projectId: threads.main.projectId };
+        const refusedTurn = { ...turn(), thread: refused };
+        // This layer's clock already moved, so compactions happen "now", a second after a record.
+        const compactLater = TestClock.adjust("1 second").pipe(
+          Effect.andThen(DateTime.now),
+          Effect.flatMap((at) => compact(DateTime.formatIso(at), refused.id)),
+          Effect.andThen(TestClock.adjust("1 second")),
+        );
+        yield* state.record(refused.id, { goal: "Fix the build" });
+        yield* compactLater;
+
+        // The provider refused the first prompt, so the next turn carries the card again.
+        expect((yield* turnContext.contribute(refusedTurn)).text).toContain("Fix the build");
+        const retry = yield* turnContext.contribute(refusedTurn);
+        expect(retry.text).toContain("Fix the build");
+        expect((yield* state.get(refused.id))?.injectedAt).toBeNull();
+
+        // A card recorded before the acceptance was not in that prompt, so it is not marked shown.
+        yield* state.record(refused.id, { next: "Rerun CI" });
+        yield* retry.accepted;
+        expect((yield* state.get(refused.id))?.injectedAt).toBeNull();
+
+        yield* compactLater;
+        expect(yield* sent(refusedTurn)).toContain("Rerun CI");
+        expect((yield* state.get(refused.id))?.injectedAt).not.toBeNull();
+        expect(yield* sent(refusedTurn)).toBe("");
       }).pipe(Effect.provide(SessionState.layer)),
     );
 
     it.effect("caps the assembled section and keeps agent text inert", () =>
       Effect.gen(function* () {
         const state = yield* SessionState.SessionState;
-        const turnContext = yield* TurnContext.TurnContext;
         const other = ThreadId.make("thread-other");
         const long = "word ".repeat(400);
         yield* state.record(other, {
@@ -163,7 +203,7 @@ describe("the state card in the turn context", () => {
         for (let n = 0; n < 4; n += 1) {
           yield* state.record(other, { triedApproach: `${n} ${long}`, triedRejectedBecause: long });
         }
-        const block = yield* turnContext.contribute({
+        const block = yield* sent({
           ...turn({ automated: true }),
           thread: threads.other,
         });

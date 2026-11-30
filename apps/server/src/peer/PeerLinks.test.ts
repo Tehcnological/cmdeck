@@ -23,6 +23,8 @@ import { Tool, Toolkit } from "effect/ai";
 import {
   FetchHttpClient,
   HttpClient,
+  HttpClientError,
+  HttpClientRequest,
   HttpServer,
   HttpServerRequest,
   HttpServerResponse,
@@ -401,7 +403,9 @@ it.effect("never sends a link's token to an address that stops answering as that
       const failed = yield* probe(a).pipe(Effect.flip);
       expect(failed.message).toContain("Box did not answer");
       expect(yield* Ref.get(b.bearers)).toEqual([]);
-      expect((yield* a.links.list).map((link) => link.status)).toEqual(["unreachable"]);
+      expect(yield* a.links.list).toMatchObject([
+        { status: "unreachable", lastError: `${b.url} answers as another CMDeck environment now.` },
+      ]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -431,6 +435,7 @@ it.effect("lists a peer asleep at every address as unreachable within one probe 
       yield* TestClock.adjust(Duration.seconds(3));
       const listed = yield* Fiber.join(listing);
       expect(listed.map((link) => link.status)).toEqual(["unreachable"]);
+      expect(listed[0]?.lastError).toContain(`${b.url} did not answer within 3 seconds.`);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -896,12 +901,63 @@ it.live("linking an address with nothing listening says so, unlike one that is n
         a.links.link({ url, pairingCode: "unused", access: "auto" }).pipe(Effect.flip);
       expect((yield* linking(closed)).message).toBe(`${closed} did not answer (ECONNREFUSED).`);
       expect((yield* linking(notT3)).message).toBe(
-        `${notT3} answered, but not as a CMDeck environment this version understands.`,
+        `${notT3} answered with HTTP 404, not as a CMDeck environment this version understands.`,
       );
       expect(yield* a.links.list).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
+
+it.live("lists an unreachable link with each address's reason, without storing it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const closed = "http://127.0.0.1:2";
+      // Tailscale Serve answers this way while nothing listens behind its route.
+      const badGateway = yield* serveRaw(() =>
+        Effect.succeed(HttpServerResponse.empty({ status: 502 })),
+      );
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop);
+      const pairing = yield* b.auth.issuePairingCredential();
+      yield* a.links.link({ url: b.url, pairingCode: pairing.credential, access: "auto" });
+      yield* a.sql`
+        UPDATE peer_environment_links SET urls_json = ${JSON.stringify([closed, badGateway])}
+        WHERE environment_id = ${box.environmentId}
+      `;
+      const [listed] = yield* a.links.list;
+      expect(listed?.status).toBe("unreachable");
+      expect(listed?.lastError).toContain(`${closed} did not answer (ECONNREFUSED).`);
+      expect(listed?.lastError).toContain(`${badGateway} answered with HTTP 502`);
+      const stored = yield* a.links.get(box.environmentId);
+      expect(Option.map(stored, (link) => link.lastError)).toEqual(Option.some(null));
+
+      const failed = yield* a.links.resolve(box.environmentId).pipe(Effect.flip);
+      expect(failed.message).toContain(`Box did not answer. `);
+      expect(failed.message).toContain(`${closed} did not answer (ECONNREFUSED).`);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it("points a refused Tailscale HTTPS address at its Serve route", () => {
+  const refused = (origin: string) =>
+    PeerLinks.probeFailure(
+      origin,
+      new HttpClientError.HttpClientError({
+        reason: new HttpClientError.TransportError({
+          request: HttpClientRequest.get(origin),
+          cause: { cause: { code: "ECONNREFUSED" } },
+        }),
+      }),
+      Duration.seconds(3),
+    ).message;
+  expect(refused("https://box.tail1234.ts.net")).toContain("Tailscale Serve");
+  expect(refused("http://box.tail1234.ts.net:3773")).toBe(
+    "http://box.tail1234.ts.net:3773 did not answer (ECONNREFUSED).",
+  );
+  expect(refused("https://box.example.com")).toBe(
+    "https://box.example.com did not answer (ECONNREFUSED).",
+  );
+});
 
 /** An https listener whose certificate this machine does not trust. */
 const serveUntrusted = Layer.build(

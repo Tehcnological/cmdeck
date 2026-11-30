@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -62,6 +63,10 @@ const makeWorld = Effect.fnUntraced(function* (
   const archived = yield* Ref.make<ReadonlySet<string>>(new Set());
   // Threads the orchestrator refuses to archive, as it does while delegated work runs.
   const busy = yield* Ref.make<ReadonlySet<string>>(new Set());
+  // Tasks the scheduler refuses to turn back on, as it does for a webhook the policy now blocks.
+  const refused = yield* Ref.make<ReadonlySet<string>>(new Set());
+  // What Scheduled tasks' own clients hear: any change to the task list.
+  const taskListChanged = yield* PubSub.unbounded<void>();
 
   const taskFrom = (input: ScheduledTaskUpsertInput, index: number): ScheduledTask => ({
     id: ScheduledTaskId.make(`task-${index}`),
@@ -144,6 +149,18 @@ const makeWorld = Effect.fnUntraced(function* (
     Layer.provide(
       Layer.mock(ScheduledTaskService.ScheduledTaskService)({
         list: () => Ref.get(tasks).pipe(Effect.map((all) => ({ tasks: all }))),
+        subscribeList: () =>
+          Stream.unwrap(
+            PubSub.subscribe(taskListChanged).pipe(
+              Effect.map((subscription) =>
+                Stream.concat(Stream.make(undefined), Stream.fromSubscription(subscription)).pipe(
+                  Stream.mapEffect(() =>
+                    Ref.get(tasks).pipe(Effect.map((all) => ({ tasks: all }))),
+                  ),
+                ),
+              ),
+            ),
+          ),
         upsert: (input) =>
           Ref.modify(tasks, (all) => {
             const task = taskFrom(input, all.length + 1);
@@ -151,6 +168,14 @@ const makeWorld = Effect.fnUntraced(function* (
           }),
         setEnabled: (input) =>
           requireTask(input.id).pipe(
+            Effect.tap((task) =>
+              Ref.get(refused).pipe(
+                Effect.filterOrFail(
+                  (ids) => !(input.enabled && ids.has(task.id)),
+                  () => new ScheduledTaskError({ message: "Blocked by the managed policy." }),
+                ),
+              ),
+            ),
             // As the real service does, refuse to turn on a one-time task whose time passed.
             Effect.tap((task) =>
               input.enabled && task.schedule.type === "once"
@@ -199,7 +224,17 @@ const makeWorld = Effect.fnUntraced(function* (
     // The check-script toolkit in the same registry needs upstream's orchestrator services.
     Layer.provide(layerOrchestratorMcpStubs()),
   );
-  return { commands, tasks, ranNow, threadModes, busy, layer, mcpLayer };
+  return {
+    commands,
+    tasks,
+    ranNow,
+    threadModes,
+    busy,
+    refused,
+    taskListChanged,
+    layer,
+    mcpLayer,
+  };
 });
 
 type World = Omit<Effect.Success<ReturnType<typeof makeWorld>>, "layer" | "mcpLayer">;
@@ -338,12 +373,14 @@ describe("Bots", () => {
             readonly id: BotProfile["threadId"];
             readonly projectId: ProjectId;
           }) =>
-            turnContext.contribute({
-              thread,
-              runId: RunId.make(`run-${thread.id}`),
-              message: { text: "Anything new?", createdBy: "system" },
-              inject: true,
-            });
+            turnContext
+              .contribute({
+                thread,
+                runId: RunId.make(`run-${thread.id}`),
+                message: { text: "Anything new?", createdBy: "system" },
+                inject: true,
+              })
+              .pipe(Effect.map(({ text }) => text));
 
           const block = yield* turn(botThread(bot));
           expect(block).toContain('## Bot "Triage"');
@@ -362,7 +399,7 @@ describe("Bots", () => {
       Effect.gen(function* () {
         const paragraph = `${"Check the release notes and the open issues. ".repeat(30)}Then report.`;
         const bot = yield* createBot("Triage", paragraph);
-        const block = yield* (yield* TurnContext.TurnContext).contribute({
+        const { text: block } = yield* (yield* TurnContext.TurnContext).contribute({
           thread: botThread(bot),
           runId: RunId.make("run-long"),
           message: { text: "Anything new?", createdBy: "system" },
@@ -370,6 +407,22 @@ describe("Bots", () => {
         });
         expect(block).not.toContain("…");
         expect(block.replaceAll("\n- ", " ")).toContain(paragraph);
+      }),
+    ),
+  );
+
+  it.effect("a long line with no spaces is never cut inside an emoji", () =>
+    inWorld(() =>
+      Effect.gen(function* () {
+        const bot = yield* createBot("Triage", `${"x".repeat(599)}\u{1F600}${"y".repeat(100)}`);
+        const block = yield* (yield* TurnContext.TurnContext).contribute({
+          thread: botThread(bot),
+          runId: RunId.make("run-emoji"),
+          message: { text: "Anything new?", createdBy: "system" },
+          inject: true,
+        });
+        expect(block.isWellFormed()).toBe(true);
+        expect(block).toContain(`- \u{1F600}${"y".repeat(100)}`);
       }),
     ),
   );
@@ -547,7 +600,60 @@ describe("Bots", () => {
 
         const restored = yield* bots.restore(bot.id);
         expect(restored.status).toBe("active");
+        expect(restored.unresumedScheduledTaskIds).toEqual(restored.scheduledTaskIds);
         expect((yield* Ref.get(tasks)).map((task) => task.enabled)).toEqual([false]);
+      }),
+    ),
+  );
+
+  it.effect("restoring finishes and names the schedules that refuse to turn back on", () =>
+    inWorld(({ tasks, refused }) =>
+      Effect.gen(function* () {
+        const bots = yield* Bots;
+        const bot = yield* createBot();
+        const every = { type: "interval", everyMs: 3_600_000 } as const;
+        yield* bots.schedule({ id: bot.id, prompt: "Check.", schedule: every }, asPerson);
+        const scheduled = yield* bots.schedule(
+          { id: bot.id, prompt: "On push.", schedule: every },
+          asPerson,
+        );
+        const [kept, blocked] = scheduled.scheduledTaskIds;
+        yield* bots.delete(bot.id);
+        yield* Ref.set(refused, new Set([blocked!]));
+
+        const restored = yield* bots.restore(bot.id);
+        expect(restored.status).toBe("active");
+        expect(restored.unresumedScheduledTaskIds).toEqual([blocked]);
+        const enabled = (yield* Ref.get(tasks)).map((task) => [task.id, task.enabled]);
+        expect(enabled).toEqual([
+          [kept, true],
+          [blocked, false],
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("a schedule or wake that arrives during a delete waits for it, then refuses", () =>
+    inWorld(({ tasks, ranNow }) =>
+      Effect.gen(function* () {
+        const bots = yield* Bots;
+        const bot = yield* createBot();
+        const every = { type: "interval", everyMs: 3_600_000 } as const;
+        yield* bots.schedule({ id: bot.id, prompt: "Check.", schedule: every }, asPerson);
+
+        const [, scheduled, woken] = yield* Effect.all(
+          [
+            bots.delete(bot.id),
+            Effect.exit(bots.schedule({ id: bot.id, prompt: "Again.", schedule: every }, asPerson)),
+            Effect.exit(bots.wake(bot.id)),
+          ],
+          { concurrency: "unbounded" },
+        );
+        // Nothing may run or stay switched on in the thread of a bot that is now deleted.
+        expect((yield* Ref.get(tasks)).filter((task) => task.enabled)).toEqual([]);
+        expect(yield* Ref.get(ranNow)).toEqual([]);
+        expect(scheduled._tag).toBe("Failure");
+        expect(woken._tag).toBe("Failure");
       }),
     ),
   );
@@ -591,6 +697,27 @@ describe("Bots", () => {
         yield* bots.update({ id: bot.id, instructions: "Watch tags." });
         yield* bots.delete(bot.id);
         expect(Array.from(yield* Fiber.join(ticks))).toHaveLength(3);
+      }).pipe(Effect.scoped),
+    ),
+  );
+
+  it.effect("a schedule added to a bot's thread outside Bots ticks the change stream", () =>
+    inWorld(({ tasks, taskListChanged }) =>
+      Effect.gen(function* () {
+        const bots = yield* Bots;
+        const bot = yield* createBot();
+        yield* bots.schedule(
+          { id: bot.id, prompt: "Check.", schedule: { type: "interval", everyMs: 3_600_000 } },
+          asPerson,
+        );
+        const changes = yield* bots.changes;
+        const tick = yield* changes.pipe(Stream.take(1), Stream.runCollect, Effect.forkScoped);
+        // As Scheduled tasks or schedule_task would: another task on the bot's thread.
+        const elsewhere = ScheduledTaskId.make("task-elsewhere");
+        yield* Ref.update(tasks, (all) => [...all, { ...all[0]!, id: elsewhere }]);
+        yield* PubSub.publish(taskListChanged, undefined);
+        expect(Array.from(yield* Fiber.join(tick))).toHaveLength(1);
+        expect((yield* bots.list)[0]?.scheduledTaskIds).toContain(elsewhere);
       }).pipe(Effect.scoped),
     ),
   );

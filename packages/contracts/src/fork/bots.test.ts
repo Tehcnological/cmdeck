@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { BOT_INSTRUCTIONS_MAX_CHARS, BotCreateInput, botNameProblem } from "./bots.ts";
+import {
+  BOT_INSTRUCTIONS_MAX_CHARS,
+  BotCreateInput,
+  BotRestoreResult,
+  botNameProblem,
+} from "./bots.ts";
 
 describe("botNameProblem", () => {
   it.each([["Release Watcher"], ["Triage-bot 2"], ["Café"], ["日報ボット"]])(
@@ -40,5 +45,14 @@ describe("BotCreateInput", () => {
 
   it("refuses a name the rules refuse", () => {
     expect(decode({ ...base, name: "Two\nlines" })._tag).toBe("Failure");
+  });
+});
+
+describe("BotRestoreResult", () => {
+  it("decodes a restore from a server that does not report unresumed schedules", () => {
+    const unresumed = Schema.Struct({
+      unresumedScheduledTaskIds: BotRestoreResult.fields.unresumedScheduledTaskIds,
+    });
+    expect(Schema.decodeExit(unresumed)({})._tag).toBe("Success");
   });
 });

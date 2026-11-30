@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { lock } from "proper-lockfile";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -66,6 +67,26 @@ const failure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       return Exit.isFailure(exit) ? String(exit.cause) : "";
     }),
   );
+
+/** Another process taking `<file>.lock` once, as RemoteMcpTokens or the desktop app does. */
+const otherProcessWrites = (file: string, write: () => void) =>
+  Effect.promise(() =>
+    lock(file, { realpath: false, retries: 0 }).then(
+      async (release) => {
+        write();
+        await release();
+        return "wrote" as const;
+      },
+      () => "blocked" as const,
+    ),
+  );
+
+/** Follows a SecretsKeyError's "move X and Y aside" step. */
+const moveAside = (message: string) => {
+  const match = /move (.+?) and (.+?) aside/.exec(message);
+  assert.isNotNull(match, message);
+  for (const target of [match![1]!, match![2]!]) NodeFS.renameSync(target, `${target}.aside`);
+};
 
 /** A TPM stand-in: "seals" by XOR with a pad the fake keeps, and records every argv. */
 const fakeSystemdCreds = (options: {
@@ -291,6 +312,116 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("EncryptedSecretS
       );
       assert.isTrue(NodeFS.existsSync(NodePath.join(keysDir, SecretsKey.KEY_FILE)));
       assert.isFalse(NodeFS.existsSync(NodePath.join(keysDir, SecretsKey.TPM_KEY_FILE)));
+    }),
+  );
+
+  it.effect("a token write during the migration waits for it instead of being overwritten", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* tempBase;
+      const { secretsDir } = paths(baseDir);
+      NodeFS.mkdirSync(secretsDir, { recursive: true });
+      const tokenFile = NodePath.join(secretsDir, "remote-mcp-tokens.bin");
+      NodeFS.writeFileSync(tokenFile, "[old]");
+      const fs = yield* FileSystem.FileSystem;
+      let writer: "blocked" | "wrote" | undefined;
+      // A running server revokes a token just as the migration writes the encrypted copy.
+      const racing: FileSystem.FileSystem = {
+        ...fs,
+        rename: (from, to) =>
+          (to === tokenFile && writer === undefined
+            ? otherProcessWrites(tokenFile, () => NodeFS.writeFileSync(tokenFile, "[]")).pipe(
+                Effect.map((result) => {
+                  writer = result;
+                }),
+              )
+            : Effect.void
+          ).pipe(Effect.andThen(fs.rename(from, to))),
+      };
+
+      const store = yield* start(baseDir).pipe(
+        Effect.provideService(FileSystem.FileSystem, racing),
+      );
+      assert.equal(writer, "blocked");
+      assert.equal(decode(Option.getOrThrow(yield* store.get("remote-mcp-tokens"))), "[old]");
+      assert.isFalse(NodeFS.existsSync(`${tokenFile}.lock`));
+    }),
+  );
+
+  it.effect("a desktop app keying the folder at the same time waits, then finds this key", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* tempBase;
+      const { keysDir } = paths(baseDir);
+      let desktop: "blocked" | "wrote" | undefined;
+      // No TPM: the desktop app tries to create its key while this start creates one.
+      const racing = (args: ReadonlyArray<string>) =>
+        (args[0] === "has-tpm2"
+          ? otherProcessWrites(NodePath.join(keysDir, SecretsKey.KEY_FILE), () =>
+              NodeFS.writeFileSync(NodePath.join(keysDir, SecretsKey.DESKTOP_KEY_FILE), "wrapped"),
+            ).pipe(
+              Effect.map((result) => {
+                desktop = result;
+              }),
+            )
+          : Effect.void
+        ).pipe(
+          Effect.andThen(
+            Effect.fail(new SecretsKey.SystemdCredsError({ command: args[0] ?? "", exitCode: 1 })),
+          ),
+        );
+
+      yield* start(baseDir).pipe(
+        Effect.provideService(SecretsKey.SystemdCreds, racing),
+        Effect.provideService(HostProcess.Platform, "linux"),
+      );
+      assert.equal(desktop, "blocked");
+      assert.isTrue(NodeFS.existsSync(NodePath.join(keysDir, SecretsKey.KEY_FILE)));
+      assert.isFalse(NodeFS.existsSync(NodePath.join(keysDir, SecretsKey.DESKTOP_KEY_FILE)));
+    }),
+  );
+
+  it.effect("following the reset steps for an unusable key lets CMDeck start", () =>
+    Effect.gen(function* () {
+      const tpm = fakeSystemdCreds({ hasTpm2: true }).run;
+      const unusable = [
+        {
+          name: "wrong-length key file",
+          setup: (keysDir: string) =>
+            NodeFS.writeFileSync(NodePath.join(keysDir, SecretsKey.KEY_FILE), "short"),
+          start: start,
+        },
+        {
+          name: "TPM that cannot unseal",
+          setup: (keysDir: string) =>
+            NodeFS.writeFileSync(NodePath.join(keysDir, SecretsKey.TPM_KEY_FILE), "not sealed"),
+          start: (baseDir: string) =>
+            start(baseDir).pipe(
+              Effect.provideService(SecretsKey.SystemdCreds, tpm),
+              Effect.provideService(HostProcess.Platform, "linux"),
+            ),
+        },
+        {
+          name: "desktop key the keychain cannot unwrap",
+          setup: (keysDir: string) =>
+            NodeFS.writeFileSync(NodePath.join(keysDir, SecretsKey.DESKTOP_KEY_FILE), "wrapped"),
+          start: start,
+        },
+      ];
+      for (const { name, setup, start: startHere } of unusable) {
+        const baseDir = yield* tempBase;
+        const { secretsDir, keysDir } = paths(baseDir);
+        NodeFS.mkdirSync(secretsDir, { recursive: true });
+        NodeFS.mkdirSync(keysDir, { recursive: true });
+        NodeFS.writeFileSync(
+          NodePath.join(secretsDir, "token.bin"),
+          Envelope.seal(Buffer.alloc(32, 1), "token", text("value")),
+        );
+        setup(keysDir);
+
+        moveAside(yield* failure(startHere(baseDir)));
+        const store = yield* startHere(baseDir);
+        yield* store.set("token", text("new value"));
+        assert.equal(decode(Option.getOrThrow(yield* store.get("token"))), "new value", name);
+      }
     }),
   );
 

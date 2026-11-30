@@ -259,15 +259,20 @@ export const layer = McpToolAccess.toLayer(
                 return change(yield* service.delete(id), "Deleted. The user can restore it.");
               }
               const restored = deleted === false ? yield* service.restore(id) : undefined;
+              const unresumed = restored?.unresumedScheduledTaskIds ?? [];
+              const paused =
+                unresumed.length === 0
+                  ? ""
+                  : ` These schedules could not resume and stay paused: ${unresumed.join(", ")}.`;
               if (name !== undefined || instructions !== undefined) {
                 const bot = yield* service.update({
                   id,
                   ...(name === undefined ? {} : { name }),
                   ...(instructions === undefined ? {} : { instructions }),
                 });
-                return change(bot, "Updated.");
+                return change(bot, `Updated.${paused}`);
               }
-              if (restored !== undefined) return change(restored, "Restored.");
+              if (restored !== undefined) return change(restored, `Restored.${paused}`);
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",
                 message: "Pass name, instructions or deleted.",
