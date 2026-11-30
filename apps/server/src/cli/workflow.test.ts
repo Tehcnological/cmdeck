@@ -264,3 +264,50 @@ it.effect("list --tag and questions --kind ask the server for only those", () =>
     assert.include((yield* TestConsole.logLines).join("\n"), "run-1  wanted  feature");
   }),
 );
+
+it.effect("start reads its payload from --input-file, as PowerShell writes it", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-workflow-input-" });
+    const payload = { project: "acme-app", url: "https://github.com/acme/app/pull/5" };
+    const json = JSON.stringify(payload);
+    const utf8Bom = path.join(dir, "utf8.json");
+    yield* fs.writeFile(utf8Bom, new Uint8Array([0xef, 0xbb, 0xbf, ...Buffer.from(json)]));
+    // What `$json | Out-File input.json` writes in Windows PowerShell.
+    const utf16 = path.join(dir, "utf16.json");
+    yield* fs.writeFile(utf16, new Uint8Array([0xff, 0xfe, ...Buffer.from(json, "utf16le")]));
+
+    for (const file of [utf8Bom, utf16]) {
+      const { error, calls } = yield* runCli(
+        ["start", "code-review", "--key", "pr-5", "--input-file", file],
+        serving("running"),
+      );
+      assert.isUndefined(error, file);
+      assert.deepStrictEqual(calls, [
+        { action: "start", workflow: "code-review", input: payload, idempotencyKey: "pr-5" },
+      ]);
+    }
+
+    const both = yield* runCli([
+      "start",
+      "code-review",
+      "--key",
+      "pr-5",
+      "--input",
+      "{}",
+      "--input-file",
+      utf16,
+    ]);
+    assert.strictEqual(both.error?.message, "Pass --input or --input-file, not both.");
+    const missing = yield* runCli([
+      "start",
+      "code-review",
+      "--key",
+      "pr-5",
+      "--input-file",
+      path.join(dir, "missing.json"),
+    ]);
+    assert.strictEqual(missing.error?._tag, "ThreadUsageError");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
