@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
+import { lock } from "proper-lockfile";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -27,6 +28,19 @@ const fakeSafeStorage = (options: {
         : Effect.succeed(new TextDecoder().decode(value).replace(/^wrapped:/, "")),
     selectedStorageBackend: Effect.succeed(Option.fromNullishOr(options.backend)),
   });
+
+/** A CLI command creating `secrets.key` under the server's key creation lock, without waiting. */
+const cliCreatesKey = (home: string) =>
+  Effect.promise(() =>
+    lock(NodePath.join(home, "keys", "secrets.key"), { realpath: false, retries: 0 }).then(
+      async (release) => {
+        NodeFS.writeFileSync(NodePath.join(home, "keys", "secrets.key"), Buffer.alloc(32));
+        await release();
+        return "wrote" as const;
+      },
+      () => "blocked" as const,
+    ),
+  );
 
 const forHome = (safeStorage: ElectronSafeStorage.ElectronSafeStorage["Service"]) =>
   DesktopSecretsKey.make.pipe(
@@ -58,6 +72,49 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("DesktopSecretsKe
       NodeFS.writeFileSync(NodePath.join(home, "keys", "secrets.key"), Buffer.alloc(32));
       assert.isTrue(Option.isNone(yield* (yield* forHome(fakeSafeStorage({})))(home)));
       assert.isFalse(NodeFS.existsSync(NodePath.join(home, "keys", "secrets.key.safestorage")));
+    }),
+  );
+
+  it.effect("adopts a key a CLI command created while this start checked the folder", () =>
+    Effect.gen(function* () {
+      const home = yield* tempHome;
+      NodeFS.mkdirSync(NodePath.join(home, "keys"));
+      let cli: "blocked" | "wrote" | undefined;
+      const safeStorage = fakeSafeStorage({});
+      const racing = {
+        ...safeStorage,
+        isEncryptionAvailable: cliCreatesKey(home).pipe(
+          Effect.map((result) => {
+            cli = result;
+            return true;
+          }),
+        ),
+      };
+      assert.isTrue(Option.isNone(yield* (yield* forHome(racing))(home)));
+      assert.equal(cli, "wrote");
+      assert.isFalse(NodeFS.existsSync(NodePath.join(home, "keys", "secrets.key.safestorage")));
+    }),
+  );
+
+  it.effect("a CLI command creating a key meanwhile waits for this one", () =>
+    Effect.gen(function* () {
+      const home = yield* tempHome;
+      NodeFS.mkdirSync(NodePath.join(home, "keys"));
+      let cli: "blocked" | "wrote" | undefined;
+      const safeStorage = fakeSafeStorage({});
+      const racing = {
+        ...safeStorage,
+        encryptString: (value: string) =>
+          cliCreatesKey(home).pipe(
+            Effect.flatMap((result) => {
+              cli = result;
+              return safeStorage.encryptString(value);
+            }),
+          ),
+      };
+      assert.isTrue(Option.isSome(yield* (yield* forHome(racing))(home)));
+      assert.equal(cli, "blocked");
+      assert.isFalse(NodeFS.existsSync(NodePath.join(home, "keys", "secrets.key")));
     }),
   );
 
