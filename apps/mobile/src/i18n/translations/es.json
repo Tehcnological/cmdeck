@@ -516,6 +516,7 @@
   "7283ebfd16d09677": "La credencial del entorno no concede el acceso necesario.",
   "d3e9a9cb543b4b7b": "El entorno rechazó la solicitud de autenticación.",
   "0bf42b196261df62": "No se encontró el endpoint del entorno.",
+  "cfee7db2021147c3": "Este host solo acepta conexiones por Tailscale, SSH o desde el propio host. Conéctate por una de esas vías o desactiva «Solo transportes privados» en Ajustes → Compartir y acceso en el host.",
   "f5bf314f4bd18441": "Este dispositivo está esperando aprobación en el host.",
   "94c2caab0a9d17a6": "El entorno no pudo autorizar la conexión.",
   "d084f7f88e5bf041": "{host} se bloqueó durante {seconds} s",

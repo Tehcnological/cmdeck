@@ -516,6 +516,7 @@
   "7283ebfd16d09677": "The environment credential does not grant the required access.",
   "d3e9a9cb543b4b7b": "The environment rejected the authentication request.",
   "0bf42b196261df62": "The environment endpoint could not be found.",
+  "cfee7db2021147c3": "This host only accepts connections over Tailscale, SSH, or from the host itself. Connect over one of those, or turn off Private transports only in Settings → Sharing & access on the host.",
   "f5bf314f4bd18441": "This device is waiting for approval on the host.",
   "94c2caab0a9d17a6": "The environment could not authorize the connection.",
   "d084f7f88e5bf041": "{host} froze for {seconds}s",

@@ -1,0 +1,12 @@
+# Private transports only (#246): auth routes refuse a disallowed transport before any credential check.
+packages/contracts/src/environmentHttp.ts:import \{ EnvironmentRemoteTransportNotAllowedError \} from "\./fork/transportPolicy\.ts";
+apps/server/src/auth/http.ts:yield\* requireAllowedTransport\(serverSettings\);
+apps/server/src/auth/http.ts:yield\* requireAllowedTransport\(settingsService\.value\);
+# Clients name the policy instead of a generic failure.
+packages/client-runtime/src/rpc/http.ts:isRemoteTransportNotAllowedError\(cause\)
+packages/client-runtime/src/connection/errors.ts:case "EnvironmentRemoteTransportNotAllowedError":
+apps/web/src/environments/primary/auth.ts:throw new PrimaryEnvironmentTransportNotAllowedError\(\{ cause: error \}\);
+apps/web/src/routes/__root.tsx:isPrimaryEnvironmentTransportNotAllowedError\(error\)
+# Pairing links skip addresses the policy refuses.
+apps/web/src/components/settings/ConnectionsSettings.tsx:pairingEndpointsAllowedByTransportPolicy\(
+apps/web/src/components/settings/AuthorizedClientsSettings.tsx:shareablePairingUrl === null && privateTransportsOnly

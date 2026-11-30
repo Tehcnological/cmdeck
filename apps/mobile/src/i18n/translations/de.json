@@ -516,6 +516,7 @@
   "7283ebfd16d09677": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "d3e9a9cb543b4b7b": "Die Umgebung hat die Authentifizierungsanfrage abgelehnt.",
   "0bf42b196261df62": "Der Endpunkt der Umgebung wurde nicht gefunden.",
+  "cfee7db2021147c3": "Dieser Host akzeptiert nur Verbindungen über Tailscale, SSH oder vom Host selbst. Verbinde dich über einen dieser Wege oder schalte auf dem Host unter Einstellungen → Freigabe & Zugriff „Nur private Verbindungswege“ aus.",
   "f5bf314f4bd18441": "Dieses Gerät wartet auf die Genehmigung auf dem Host.",
   "94c2caab0a9d17a6": "Die Umgebung konnte die Verbindung nicht autorisieren.",
   "d084f7f88e5bf041": "{host} war {seconds} s lang eingefroren",

@@ -517,6 +517,7 @@
   "7283ebfd16d09677": "Les identifiants de l’environnement n’accordent pas l’accès requis.",
   "d3e9a9cb543b4b7b": "L’environnement a rejeté la demande d’authentification.",
   "0bf42b196261df62": "Le point de terminaison de l’environnement est introuvable.",
+  "cfee7db2021147c3": "Cet hôte n’accepte que les connexions via Tailscale, SSH ou depuis l’hôte lui-même. Connectez-vous par l’un de ces moyens, ou désactivez « Transports privés uniquement » dans Paramètres → Partage et accès sur l’hôte.",
   "f5bf314f4bd18441": "Cet appareil attend une approbation sur l’hôte.",
   "94c2caab0a9d17a6": "L’environnement n’a pas pu autoriser la connexion.",
   "d084f7f88e5bf041": "{host} a été figé pendant {seconds} s",
@@ -3453,6 +3454,7 @@
   "9c867852bab1ce60": "L’API Presse-papiers n’est pas disponible pour copier le rapport d’erreur.",
   "a270f51c3f95de49": "Impossible de copier le rapport d’erreur dans le presse-papiers.",
   "09675b4ac9f858dc": "Une erreur de routage inattendue s’est produite.",
+  "3e1736fa95e30946": "Cette connexion n’est pas autorisée",
   "0dacfa40a5cba9c0": "Une erreur s’est produite.",
   "734e1a4760896054": "Copier l’erreur",
   "f08afb1daf7281d0": "Page introuvable",
@@ -8086,6 +8088,7 @@
   "94289a28173e294d": "Désactiver",
   "568aae4a722512f5": "Portées accordées",
   "95e792b0c8b0121a": "Créez un nouveau lien à partager depuis ce client.",
+  "a158fa193caf89d3": "Cet hôte n’accepte que les connexions Tailscale ou SSH et n’a aucune adresse Tailscale à mettre dans le lien. Configurez Tailscale sur cet hôte, ou désactivez « Transports privés uniquement ».",
   "c70997735272aa6c": "Copiez le jeton et appairez-vous depuis un autre client avec l’hôte joignable de ce backend.",
   "13488d9b83ff07dc": "Partager",
   "be77eeb30301c795": "Copier le code",
@@ -8581,9 +8584,6 @@
   "6d8afa770f773281": "Ajouter une route directe",
   "90aadd4da681521f": "Activez l’accès réseau pour détecter Tailscale.",
   "2ed13ae3a2e16654": "Démarrez Tailscale pour configurer l’accès HTTPS via MagicDNS.",
-  "c7ec948ed034f7fa": "Les certificats HTTPS Tailscale sont désactivés pour ce tailnet. Activez HTTPS Certificates sur la page DNS de la console d’administration Tailscale. CMDeck réessaiera de lui-même.",
-  "9c34f66268884949": "Une autre application utilise déjà le port HTTPS Tailscale {port} sur cette machine. Désactivez ceci et choisissez un autre port, ou supprimez la route de cette application (voir {command}).",
-  "90dfe96552ca1f30": "Tailscale Serve est activé mais ne répond pas encore. Le premier certificat HTTPS peut prendre une minute. Si cela persiste, exécutez {command} sur cette machine.",
   "bfd23dab48cdc7a8": "Téléchargement de la mise à jour {version}",
   "aa3172300d041a08": "Mise à jour {version} téléchargée",
   "32ed25345c0b469c": "Mise à jour {version} disponible",
@@ -8701,7 +8701,6 @@
     }
   ],
   "2b382086196fdd96": "Distribution par défaut",
-  "3ab3f3bca71c83d6": "Ouvrir la console d’administration Tailscale",
   "dd2ebe5b11195240": "Les changements d’exposition réseau redémarrent le backend et doivent être gérés là où le processus serveur est lancé.",
   "5efa21c55ba2ac54": "Cette connexion peut créer des liens d’accès, mais ne peut pas voir les clients autorisés.",
   "40335d08877bc746": "Application…",
@@ -9612,22 +9611,6 @@
   "dc9a0b68d101e904": "Déjà associé. Associer à nouveau renouvelle l’association avec l’accès que vous choisissez.",
   "4474db19bf5700c9": "Autre adresse…",
   "791d30fae1b05310": "Choisir une machine",
-  "a32b1e20365878bb": "Cette adresse utilise http non chiffré",
-  "3ed305f1e2aaf936": [
-    "Le code d’appairage et les identifiants de l’association y seraient envoyés sans chiffrement, donc l’association y est refusée. Utilisez son adresse https, son nom Tailscale (",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    "), ou son IP Tailscale (",
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    },
-    ")."
-  ],
   "9cab5bd6475291cf": "Vérifier cette adresse",
   "03ce9bea5f88ddbd": "Cette app ne peut pas confirmer qu’il s’agit de l’une de vos machines. Le code d’appairage que vous collez y est envoyé.",
   "30b696434167411f": "Associé",
@@ -14062,5 +14045,25 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "c7ec948ed034f7fa": "Les certificats HTTPS Tailscale sont désactivés pour ce tailnet. Activez HTTPS Certificates sur la page DNS de la console d’administration Tailscale. CMDeck réessaiera de lui-même.",
+  "9c34f66268884949": "Une autre application utilise déjà le port HTTPS Tailscale {port} sur cette machine. Désactivez ceci et choisissez un autre port, ou supprimez la route de cette application (voir {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve est activé mais ne répond pas encore. Le premier certificat HTTPS peut prendre une minute. Si cela persiste, exécutez {command} sur cette machine.",
+  "3ab3f3bca71c83d6": "Ouvrir la console d’administration Tailscale",
+  "a32b1e20365878bb": "Cette adresse utilise http non chiffré",
+  "3ed305f1e2aaf936": [
+    "Le code d’appairage et les identifiants de l’association y seraient envoyés sans chiffrement, donc l’association y est refusée. Utilisez son adresse https, son nom Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), ou son IP Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ]
 }

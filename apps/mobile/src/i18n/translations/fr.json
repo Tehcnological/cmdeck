@@ -516,6 +516,7 @@
   "7283ebfd16d09677": "Les identifiants de l’environnement n’accordent pas l’accès requis.",
   "d3e9a9cb543b4b7b": "L’environnement a rejeté la demande d’authentification.",
   "0bf42b196261df62": "Le point de terminaison de l’environnement est introuvable.",
+  "cfee7db2021147c3": "Cet hôte n’accepte que les connexions via Tailscale, SSH ou depuis l’hôte lui-même. Connectez-vous par l’un de ces moyens, ou désactivez « Transports privés uniquement » dans Paramètres → Partage et accès sur l’hôte.",
   "f5bf314f4bd18441": "Cet appareil attend une approbation sur l’hôte.",
   "94c2caab0a9d17a6": "L’environnement n’a pas pu autoriser la connexion.",
   "d084f7f88e5bf041": "{host} a été figé pendant {seconds} s",

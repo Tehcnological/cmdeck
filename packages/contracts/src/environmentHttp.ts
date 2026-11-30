@@ -8,6 +8,7 @@ import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { EnvironmentRemoteTransportNotAllowedError } from "./fork/transportPolicy.ts";
 
 import {
   AuthAccessTokenResult,
@@ -308,6 +309,7 @@ export type EnvironmentHttpCommonError = typeof EnvironmentHttpCommonError.Type;
 const EnvironmentAuthenticationErrors = [
   EnvironmentAuthInvalidError,
   EnvironmentInternalError,
+  EnvironmentRemoteTransportNotAllowedError,
 ] as const;
 
 export class EnvironmentHttpBadRequestError extends Schema.TaggedError<EnvironmentHttpBadRequestError>()(
@@ -388,12 +390,14 @@ const EnvironmentSessionCreationErrors = [
   EnvironmentAuthInvalidError,
   EnvironmentConnectApprovalPendingError,
   EnvironmentInternalError,
+  EnvironmentRemoteTransportNotAllowedError,
 ] as const;
 const EnvironmentTokenExchangeErrors = [
   EnvironmentRequestInvalidError,
   EnvironmentAuthInvalidError,
   EnvironmentConnectApprovalPendingError,
   EnvironmentInternalError,
+  EnvironmentRemoteTransportNotAllowedError,
 ] as const;
 const EnvironmentScopedOperationErrors = [
   EnvironmentScopeRequiredError,
@@ -598,7 +602,7 @@ class EnvironmentAuthHttpApi extends HttpApiGroup.make("auth")
     HttpApiEndpoint.get("session", "/api/auth/session", {
       headers: OptionalBearerHeaders,
       success: AuthSessionState,
-      error: [EnvironmentInternalError],
+      error: [EnvironmentInternalError, EnvironmentRemoteTransportNotAllowedError],
     }),
   )
   .add(

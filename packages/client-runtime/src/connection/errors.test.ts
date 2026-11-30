@@ -3,18 +3,29 @@ import {
   RelayEnvironmentConnectNotAuthorizedError,
   RelayEnvironmentEndpointTimedOutError,
 } from "@t3tools/contracts/relay";
-import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
+import {
+  EnvironmentAuthInvalidError,
+  EnvironmentRemoteTransportNotAllowedError,
+  REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+  REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
   isHostCredentialRefusal,
   mapManagedRelayError,
   mapRemoteDpopEnvironmentError,
+  mapRemoteEnvironmentError,
 } from "./errors.ts";
 import { DPOP_UNKNOWN_HINT } from "../relay/errorPresentation.ts";
 import { ManagedRelayRequestFailedError } from "../relay/managedRelay.ts";
 import { NETWORK_BLOCKING_HINT } from "../errors/network.ts";
-import { RemoteEnvironmentAuthFetchError, RemoteEnvironmentAuthTimeoutError } from "../rpc/http.ts";
+import {
+  executeEnvironmentHttpRequest,
+  RemoteEnvironmentAuthFetchError,
+  RemoteEnvironmentAuthTimeoutError,
+} from "../rpc/http.ts";
 
 describe("mapManagedRelayError", () => {
   it("keeps a timeout reported by the relay distinct from a local network failure", () => {
@@ -123,4 +134,33 @@ describe("mapRemoteDpopEnvironmentError", () => {
     expect(mapped).toMatchObject({ via: "direct", failureCause: "clock_skew" });
     expect(isHostCredentialRefusal(mapped)).toBe(false);
   });
+});
+
+describe("remote transport policy refusal", () => {
+  it.effect("names the host's transport policy instead of a generic failure", () =>
+    Effect.gen(function* () {
+      const refusal = new EnvironmentRemoteTransportNotAllowedError({
+        code: REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+        message: REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
+      });
+      const failure = yield* Effect.flip(
+        executeEnvironmentHttpRequest(
+          "http://192.168.6.3:3783/oauth/token",
+          1_000,
+          Effect.fail(refusal),
+        ),
+      );
+      expect(failure).toBe(refusal);
+      const mapped = mapRemoteEnvironmentError(failure);
+      // Pairing again cannot fix a refused route, and the host's other routes still get tried.
+      expect(isHostCredentialRefusal(mapped)).toBe(false);
+      expect(mapped).toMatchObject({
+        _tag: "ConnectionBlockedError",
+        reason: "configuration",
+        hop: "server",
+        detail:
+          "This host only accepts connections over Tailscale, SSH, or from the host itself. Connect over one of those, or turn off Private transports only in Settings → Sharing & access on the host.",
+      });
+    }),
+  );
 });

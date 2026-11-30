@@ -147,6 +147,8 @@ type PairingLinkListRowProps = {
   onRevoke: (id: string) => void;
   canRevoke: boolean;
   readonly serverIdentityKey?: string | null | undefined;
+  /** The host refuses LAN and tunnel transports, so only loopback and Tailscale links work. */
+  readonly privateTransportsOnly: boolean;
 };
 
 const PairingLinkListRow = memo(function PairingLinkListRow({
@@ -161,6 +163,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   onRevoke,
   canRevoke,
   serverIdentityKey,
+  privateTransportsOnly,
 }: PairingLinkListRowProps) {
   const gt = useGT();
   const m = useMessages();
@@ -292,6 +295,13 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
           {!credential ? (
             <p className="text-2xs text-muted-foreground/70">
               <T>Create a new link to share from this client.</T>
+            </p>
+          ) : shareablePairingUrl === null && privateTransportsOnly ? (
+            <p className="text-2xs text-muted-foreground/70">
+              <T>
+                This host only accepts Tailscale or SSH connections and has no Tailscale address to
+                link to. Set up Tailscale on this host, or turn off Private transports only.
+              </T>
             </p>
           ) : shareablePairingUrl === null ? (
             <p className="text-2xs text-muted-foreground/70">
@@ -853,6 +863,7 @@ type PairingClientsListProps = {
   onRevokeClientSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
   canRevoke: boolean;
   readonly serverIdentityKey?: string | null | undefined;
+  readonly privateTransportsOnly: boolean;
 };
 
 export const PairingClientsList = memo(function PairingClientsList({
@@ -871,6 +882,7 @@ export const PairingClientsList = memo(function PairingClientsList({
   onRevokeClientSession,
   canRevoke,
   serverIdentityKey,
+  privateTransportsOnly,
 }: PairingClientsListProps) {
   return (
     <>
@@ -888,6 +900,7 @@ export const PairingClientsList = memo(function PairingClientsList({
           onRevoke={onRevokePairingLink}
           canRevoke={canRevoke}
           serverIdentityKey={serverIdentityKey}
+          privateTransportsOnly={privateTransportsOnly}
         />
       ))}
 
