@@ -1207,7 +1207,7 @@ export const layer = Layer.effect(
                       commandId,
                       projectId: active.projectId,
                       title: active.title,
-                      modelSelection: yield* Decisions.routeScheduledTask(active),
+                      modelSelection: yield* Decisions.routeScheduledTask(active, prompt),
                       runtimeMode: active.runtimeMode,
                       interactionMode: active.interactionMode,
                       workspaceStrategy: active.workspaceStrategy,
