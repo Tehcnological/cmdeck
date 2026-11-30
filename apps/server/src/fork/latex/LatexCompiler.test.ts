@@ -192,6 +192,104 @@ describe("compile", () => {
     }),
   );
 
+  // Plays pdflatex: the PDF on every pass, and each pass's output from `outputs` in turn.
+  const pdflatexRunner = (outputs: ReadonlyArray<string>, calls: Array<unknown>) =>
+    ProcessRunner.ProcessRunner.of({
+      run: (input) =>
+        Effect.sync(() => {
+          const outDir = input.args[input.args.indexOf("-output-directory") + 1]!;
+          NodeFS.writeFileSync(NodePath.join(outDir, "main.pdf"), "%PDF-1.7");
+          const stdout = outputs[Math.min(calls.length, outputs.length - 1)]!;
+          calls.push(input);
+          return {
+            stdout,
+            stderr: "",
+            code: 0 as never,
+            timedOut: false,
+            stdoutTruncated: false,
+            stderrTruncated: false,
+            stdoutInvalidUtf8: false,
+            stderrInvalidUtf8: false,
+          };
+        }),
+    });
+
+  it.effect("reruns pdflatex until a new table of contents and its page shifts settle", () =>
+    Effect.gen(function* () {
+      const { root } = workspace();
+      const bin = tempDir();
+      fakeCompiler(bin, "pdflatex");
+      const calls: Array<unknown> = [];
+      const runner = pdflatexRunner(
+        [
+          "No file main.toc.\nOutput written on main.pdf (3 pages).",
+          "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.",
+          "Output written on main.pdf (4 pages).",
+        ],
+        calls,
+      );
+      const result = yield* Effect.flatMap(LatexCompiler, (latex) =>
+        latex.compile({ cwd: root, relativePath: "paper/main.tex" }),
+      ).pipe(Effect.provide(layerLatexTest(runner, bin)));
+      expect(result.ok).toBe(true);
+      expect(calls).toHaveLength(3);
+    }),
+  );
+
+  it.effect("stops rerunning a document that asks for a rerun every time", () =>
+    Effect.gen(function* () {
+      const { root } = workspace();
+      const bin = tempDir();
+      fakeCompiler(bin, "pdflatex");
+      const calls: Array<unknown> = [];
+      const runner = pdflatexRunner(["Label(s) may have changed. Rerun"], calls);
+      const result = yield* Effect.flatMap(LatexCompiler, (latex) =>
+        latex.compile({ cwd: root, relativePath: "paper/main.tex" }),
+      ).pipe(Effect.provide(layerLatexTest(runner, bin)));
+      expect(result.ok).toBe(true);
+      expect(calls).toHaveLength(4);
+    }),
+  );
+
+  it.effect("reads late errors from the log's tail when the output was cut short", () =>
+    Effect.gen(function* () {
+      const { root, bin } = workspace();
+      const runner = ProcessRunner.ProcessRunner.of({
+        run: (input) =>
+          Effect.sync(() => {
+            expect(input.args).toContain("--keep-logs");
+            const outDir = input.args[input.args.indexOf("--outdir") + 1]!;
+            const filler = "Overfull \\hbox (1.0pt too wide) in paragraph\n".repeat(5_000);
+            NodeFS.writeFileSync(
+              NodePath.join(outDir, "main.log"),
+              `${filler}./main.tex:9000: Undefined control sequence.\n`,
+            );
+            return {
+              stdout: filler.slice(0, 100_000),
+              stderr: "",
+              code: 1 as never,
+              timedOut: false,
+              stdoutTruncated: true,
+              stderrTruncated: false,
+              stdoutInvalidUtf8: false,
+              stderrInvalidUtf8: false,
+            };
+          }),
+      });
+      const result = yield* Effect.flatMap(LatexCompiler, (latex) =>
+        latex.compile({ cwd: root, relativePath: "paper/main.tex" }),
+      ).pipe(Effect.provide(layerLatexTest(runner, bin)));
+      expect(result.ok).toBe(false);
+      expect(result.log.length).toBeLessThanOrEqual(20_000);
+      expect(result.diagnostics).toContainEqual({
+        level: "error",
+        message: "Undefined control sequence.",
+        line: 9000,
+        file: "./main.tex",
+      });
+    }),
+  );
+
   it.effect("refuses anything but a .tex file before running a compiler", () =>
     Effect.gen(function* () {
       const { root, bin } = workspace();
