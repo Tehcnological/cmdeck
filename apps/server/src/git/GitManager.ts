@@ -87,7 +87,7 @@ import {
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import { copyWorktreeIncludesQuietly } from "../fork/worktreeHygiene/worktreeInclude.ts";
+import { withWorktreeIncludes } from "../fork/worktreeHygiene/worktreeInclude.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { createdPullRequestKey } from "./linkCreatedPullRequest.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -4031,7 +4031,7 @@ export const make = Effect.gen(function* () {
       const createPullRequestWorktree = Effect.fn("createPullRequestWorktree")(function* (
         onWorktreeClaimed?: (path: string) => Effect.Effect<void>,
       ) {
-        const created = yield* gitCore.createWorktree(
+        return yield* withWorktreeIncludes(input.cwd, gitCore.createWorktree)(
           {
             cwd: input.cwd,
             refName: localPullRequestBranch,
@@ -4046,8 +4046,6 @@ export const make = Effect.gen(function* () {
             ),
           },
         );
-        yield* copyWorktreeIncludesQuietly(input.cwd, created.worktree.path);
-        return created;
       });
 
       const existingBranchBeforeFetch = yield* findLocalHeadBranch(input.cwd);
