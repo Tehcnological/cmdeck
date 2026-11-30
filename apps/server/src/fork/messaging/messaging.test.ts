@@ -3,7 +3,9 @@ import { expect, it } from "@effect/vitest";
 import {
   MessagingError,
   MilestoneId,
+  type OrchestrationV2StoredEvent,
   ProjectId,
+  RunId,
   RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -15,12 +17,18 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
+import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as AuditLog from "../audit/AuditLog.ts";
 import * as Notifications from "../notifications/Notifications.ts";
 import { ServerSecretStore } from "../secrets/EncryptedSecretStore.ts";
-import { type MessagingApp, makeDriverWith, type MessagingThreads } from "./driver.ts";
-import type { InboundEvent, MessagingAdapter, OutboundMessage } from "./MessagingAdapter.ts";
+import { type MessagingApp, makeDriverWith, type MessagingThreads, threadsPort } from "./driver.ts";
+import {
+  type InboundEvent,
+  type MessagingAdapter,
+  MessagingTransportError,
+  type OutboundMessage,
+} from "./MessagingAdapter.ts";
 import { makeSlackAdapter, type SlackTransport } from "./slack.ts";
 import { MessagingService } from "./MessagingService.ts";
 import * as Messaging from "./MessagingService.ts";
@@ -33,8 +41,10 @@ const STRANGER = "7";
 // 64-byte callback data.
 const THREAD = `thread:${"cHJvamVjdC0".repeat(5)}:0f8fad5b-d9cb-469f-a165-70867728950e`;
 
+let updates = 0;
 const text = (senderId: string, body: string, isPrivate = true): InboundEvent => ({
   type: "text",
+  eventId: String(++updates),
   chatId: senderId,
   senderId,
   senderName: `user-${senderId}`,
@@ -58,30 +68,70 @@ const makeFake = Effect.gen(function* () {
   const inbox = yield* Queue.unbounded<ReadonlyArray<InboundEvent>>();
   const sent = yield* Queue.unbounded<OutboundMessage>();
   const acks = yield* Queue.unbounded<string | undefined>();
-  const turns = yield* Queue.unbounded<{ readonly threadId: string; readonly text: string }>();
+  const turns = yield* Queue.unbounded<{
+    readonly threadId: string;
+    readonly text: string;
+    readonly key: string | undefined;
+  }>();
   const responses = yield* Queue.unbounded<{
     readonly requestId: string;
     readonly decision: string;
   }>();
-  const state = { receives: 0, tokens: [] as Array<string>, edits: [] as Array<string> };
+  /** An approval prompt's send that never returns, as when the chat app stops answering. */
+  const hung = yield* Queue.unbounded<string>();
+  const state = {
+    receives: 0,
+    tokens: [] as Array<string>,
+    edits: [] as Array<string>,
+    /** Every poll fails, as when Telegram is unreachable. */
+    down: false,
+    /** Chats whose sends fail, as when a user blocked the bot. */
+    failChats: new Set<string>(),
+    hangPrompts: false,
+    /** How many `respond` calls fail before one goes through. */
+    respondFailures: 0,
+    /** The approval policy turns every accept into a decline. */
+    policyDeclines: false,
+  };
   let messageIds = 0;
   const adapter: MessagingAdapter = {
     receive: (cursor) =>
-      Effect.sync(() => void (state.receives += 1)).pipe(
-        Effect.andThen(Queue.take(inbox)),
-        Effect.map((events) => ({ events, cursor: String(Number(cursor ?? 0) + 1) })),
-      ),
+      Effect.suspend(() => {
+        state.receives += 1;
+        return state.down
+          ? Effect.fail(new MessagingTransportError({ reason: "Telegram is unreachable" }))
+          : Queue.take(inbox).pipe(
+              Effect.map((events) => ({ events, cursor: String(Number(cursor ?? 0) + 1) })),
+            );
+      }),
     send: (message) =>
-      Queue.offer(sent, message).pipe(Effect.as({ messageId: String(++messageIds) })),
+      Effect.suspend(() => {
+        if (state.failChats.has(message.chatId)) {
+          return Effect.fail(new MessagingTransportError({ reason: "Telegram: Forbidden" }));
+        }
+        if (state.hangPrompts && message.buttons !== undefined) {
+          return Queue.offer(hung, message.chatId).pipe(Effect.andThen(Effect.never));
+        }
+        return Queue.offer(sent, message).pipe(Effect.as({ messageId: String(++messageIds) }));
+      }),
     edit: (_chatId, _messageId, body) => Effect.sync(() => void state.edits.push(body)),
     acknowledge: (_actionId, body) => Queue.offer(acks, body).pipe(Effect.asVoid),
   };
   const threads: MessagingThreads = {
-    send: (threadId, body) => Queue.offer(turns, { threadId, text: body }).pipe(Effect.asVoid),
+    send: (threadId, body, key) =>
+      Queue.offer(turns, { threadId, text: body, key }).pipe(Effect.asVoid),
     respond: (_threadId, requestId, decision) =>
-      Queue.offer(responses, { requestId, decision }).pipe(Effect.asVoid),
+      Effect.suspend(() => {
+        if (state.respondFailures > 0) {
+          state.respondFailures -= 1;
+          return Effect.fail(new MessagingError({ reason: "unavailable" }));
+        }
+        return Queue.offer(responses, { requestId, decision }).pipe(
+          Effect.as(state.policyDeclines ? ("decline" as const) : decision),
+        );
+      }),
   };
-  return { inbox, sent, acks, turns, responses, state, adapter, threads };
+  return { inbox, sent, acks, turns, responses, hung, state, adapter, threads };
 });
 type Fake = Effect.Success<typeof makeFake>;
 
@@ -181,10 +231,10 @@ const connect = (allowedUserIds: ReadonlyArray<string> = [OWNER]) =>
   );
 
 /** Connects and binds the owner's chat to the thread through the bot's own /bind picker. */
-const connectAndBind = (fake: Fake) =>
+const connectAndBind = (fake: Fake, allowedUserIds: ReadonlyArray<string> = [OWNER]) =>
   Effect.gen(function* () {
     yield* seedThread;
-    const channelId = yield* connect();
+    const channelId = yield* connect(allowedUserIds);
     yield* Queue.offer(fake.inbox, [text(OWNER, "/bind")]);
     const picker = yield* Queue.take(fake.sent);
     const data = picker.buttons?.flat().map((button) => button.data) ?? [];
@@ -276,6 +326,206 @@ it.effect("silence denies: an unanswered prompt is declined once its window pass
       expect(yield* auditKinds).toContain("messaging.approval_expired");
     }),
   ),
+);
+
+it.effect("silence denies even while the chat app cannot be reached", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      yield* connectAndBind(fake);
+      yield* seedApproval("request-u", "deploy prod");
+      yield* Queue.take(fake.sent);
+
+      fake.state.down = true;
+      // The poll in flight returns; every later one fails and backs off.
+      yield* Queue.offer(fake.inbox, []);
+      yield* TestClock.adjust("6 minutes");
+      expect(yield* Queue.take(fake.responses)).toEqual({
+        requestId: "request-u",
+        decision: "decline",
+      });
+    }),
+  ),
+);
+
+it.effect("an accept the approval policy turns down is reported as denied", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      fake.state.policyDeclines = true;
+      yield* connectAndBind(fake);
+      yield* seedApproval("request-p", "rm -rf build");
+      const prompt = yield* Queue.take(fake.sent);
+      yield* Queue.offer(fake.inbox, [press(prompt.buttons![0]![0]!.data)]);
+      expect(yield* Queue.take(fake.acks)).toBe("Your approval policy denied it.");
+      expect(fake.state.edits.at(-1)).toMatch(/Your approval policy denied it\.$/);
+    }),
+  ),
+);
+
+it.effect("an answer that could not be dispatched leaves the request open to another press", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      yield* connectAndBind(fake);
+      yield* seedApproval("request-r", "deploy prod");
+      const approve = (yield* Queue.take(fake.sent)).buttons![0]![0]!.data;
+
+      fake.state.respondFailures = 1;
+      yield* Queue.offer(fake.inbox, [press(approve)]);
+      expect(yield* Queue.take(fake.acks)).toBe(
+        "Could not answer it; it may be settled in CMDeck already.",
+      );
+      yield* Queue.offer(fake.inbox, [press(approve)]);
+      expect(yield* Queue.take(fake.acks)).toBe("Approved from Telegram.");
+      expect(yield* Queue.takeAll(fake.responses)).toEqual([
+        { requestId: "request-r", decision: "accept" },
+      ]);
+    }),
+  ),
+);
+
+it.effect("an expiry whose decline could not be dispatched declines on the next pass", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      yield* connectAndBind(fake);
+      yield* seedApproval("request-e", "git push --force");
+      yield* Queue.take(fake.sent);
+
+      fake.state.respondFailures = 1;
+      yield* TestClock.adjust("6 minutes");
+      yield* Queue.offer(fake.inbox, []);
+      yield* Queue.offer(fake.inbox, []);
+      expect(yield* Queue.take(fake.responses)).toEqual({
+        requestId: "request-e",
+        decision: "decline",
+      });
+      expect(fake.state.edits.at(-1)).toMatch(/No answer in time, so it was denied\.$/);
+    }),
+  ),
+);
+
+it.effect("an approval prompt cut off by the delivery timeout is asked again on the retry", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      yield* connectAndBind(fake);
+      fake.state.hangPrompts = true;
+      yield* seedApproval("request-h", "deploy prod");
+      expect(yield* Queue.take(fake.hung)).toBe(OWNER);
+      // Past the outbox's send timeout, which interrupts the send.
+      yield* TestClock.adjust("31 seconds");
+
+      fake.state.hangPrompts = false;
+      yield* TestClock.adjust("1 minute");
+      const prompt = yield* Queue.take(fake.sent);
+      expect(prompt.chatId).toBe(OWNER);
+      expect(prompt.buttons?.[0]?.map((button) => button.label)).toEqual(["Approve", "Deny"]);
+    }),
+  ),
+);
+
+it.effect("a chat that cannot be reached does not cost the other chats their copy", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      // "41" sorts before the owner's chat, so it is tried first.
+      yield* connectAndBind(fake, [OWNER, "41"]);
+      yield* Queue.offer(fake.inbox, [text("41", "/help")]);
+      expect((yield* Queue.take(fake.sent)).chatId).toBe("41");
+
+      fake.state.failChats.add("41");
+      yield* seedApproval("request-f", "deploy prod");
+      const prompt = yield* Queue.take(fake.sent);
+      expect(prompt.chatId).toBe(OWNER);
+      expect(prompt.buttons).toHaveLength(1);
+    }),
+  ),
+);
+
+it.effect("a replayed update reaches the thread under the same key", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      const channelId = yield* connectAndBind(fake);
+      const update = text(OWNER, "run the tests");
+      yield* Queue.offer(fake.inbox, [update]);
+      yield* Queue.offer(fake.inbox, [update]);
+      const first = yield* Queue.take(fake.turns);
+      const second = yield* Queue.take(fake.turns);
+      expect(first.key).toBe(`${channelId}:${update.type === "text" ? update.eventId : ""}`);
+      expect(second.key).toBe(first.key);
+    }),
+  ),
+);
+
+const settleRun = (runId: string) =>
+  Effect.flatMap(MilestoneHub.MilestoneHub, (hub) =>
+    hub.publish({
+      id: MilestoneId.make(`thread.run_settled:${runId}`),
+      occurredAt: "2026-11-28T00:00:00.000Z",
+      projectId: ProjectId.make("project-1"),
+      threadId: ThreadId.make(THREAD),
+      parentThreadId: null,
+      actor: { type: "agent" },
+      isSubagentChild: false,
+      type: "thread.run_settled",
+      runId: RunId.make(runId),
+      outcome: "completed",
+    }),
+  );
+
+it.effect("a run's notification carries that run's answer, never a later run's", () =>
+  run((fake) =>
+    Effect.gen(function* () {
+      yield* connectAndBind(fake);
+      const sql = yield* SqlClient.SqlClient;
+      for (const [id, runId, body, at] of [
+        ["message-1", "run-1", "First answer.", "2026-11-28T00:01:00.000Z"],
+        ["message-2", "run-2", "Second answer.", "2026-11-28T00:02:00.000Z"],
+      ] as const) {
+        yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id,
+            role, streaming, created_at, updated_at, payload_json)
+          VALUES (${id}, ${THREAD}, ${runId}, 'assistant', 0, ${at}, ${at},
+            ${JSON.stringify({ text: body })})`;
+      }
+
+      yield* settleRun("run-1");
+      const first = (yield* Queue.take(fake.sent)).text;
+      expect(first).toContain("First answer.");
+      expect(first).not.toContain("Second answer.");
+
+      // A run that gave no answer does not repeat an earlier one.
+      yield* settleRun("run-3");
+      expect((yield* Queue.take(fake.sent)).text).toBe("Run completed\nFix the build");
+    }),
+  ),
+);
+
+it.effect("the thread port keys replays alike and reports the decision that took effect", () =>
+  Effect.gen(function* () {
+    const commands: Array<{ readonly commandId: string; readonly messageId: string }> = [];
+    const declined = {
+      sequence: 1,
+      commandId: null,
+      event: { type: "runtime-request.updated", payload: { id: "request-1", decision: "decline" } },
+    } as unknown as OrchestrationV2StoredEvent;
+    const threads = yield* threadsPort.pipe(
+      Effect.provide(
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          sendToThread: (input) =>
+            Effect.sync(() => {
+              commands.push({ commandId: input.commandId, messageId: input.messageId });
+              return {} as unknown as ThreadManagementService.ThreadManagementSendResult;
+            }),
+          dispatch: () => Effect.succeed({ sequence: 1, storedEvents: [declined] }),
+        }),
+      ),
+    );
+    yield* seedThread;
+    yield* threads.send(THREAD, "hello", "channel-1:500");
+    yield* threads.send(THREAD, "hello", "channel-1:500");
+    expect(commands).toHaveLength(2);
+    expect(commands[1]).toEqual(commands[0]);
+    expect(commands[0]?.commandId).toBe("messaging:channel-1:500");
+
+    expect(yield* threads.respond(THREAD, "request-1", "accept")).toBe("decline");
+    expect(yield* threads.respond(THREAD, "request-2", "accept")).toBe("accept");
+  }).pipe(Effect.provide(Layer.mergeAll(Sqlite.layerMemory, NodeCrypto.layer))),
 );
 
 it.effect("disabling stops polling at once, enabling resumes, deleting drops the token", () =>

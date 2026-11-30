@@ -20,6 +20,8 @@ export class MessagingTransportError extends Schema.TaggedError<MessagingTranspo
 export type InboundEvent =
   | {
       readonly type: "text";
+      /** The app's id for this update where it can redeliver one after a restart (Telegram). */
+      readonly eventId?: string;
       readonly chatId: string;
       readonly senderId: string;
       readonly senderName: string;

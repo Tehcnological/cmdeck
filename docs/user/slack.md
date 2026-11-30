@@ -74,7 +74,7 @@ Open a direct message with the app and send `bind` (Slack keeps messages that st
 own commands, so the words have no slash), then pick a thread. From then on:
 
 - text you send becomes a new turn on that thread, as if typed in the composer;
-- when a run ends, you get its outcome and the agent's last reply;
+- when a run ends, you get its outcome and that run's last reply, if it gave one;
 - approval requests from that thread arrive with **Approve** and **Deny**.
 
 `unbind` stops forwarding and `help` lists the commands. **Unbind** under
