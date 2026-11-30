@@ -21,6 +21,8 @@ describe("grade", () => {
     ["clean, nothing found", "clean", [], "Fine.", [], true],
     ["clean, a should-fix", "clean", [finding({ severity: "should-fix" })], "Ok.", [], true],
     ["clean, a must-fix", "clean", [finding()], "Ok.", [], false],
+    ["quiet, a nit", "quiet", [finding({ severity: "nit" })], "Ok.", [], true],
+    ["quiet, a should-fix", "quiet", [finding({ severity: "should-fix" })], "Ok.", [], false],
     [
       "clean, reviewed code outside the diff",
       "clean",
