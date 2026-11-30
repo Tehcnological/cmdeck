@@ -831,6 +831,8 @@ export const readTailscaleServeRootHolder = Effect.fn("tailscale.readTailscaleSe
   },
 );
 
+const isTailscaleCommandExitError = Schema.is(TailscaleCommandExitError);
+
 const releaseTailscaleServe = (configured: {
   readonly localHost: string;
   readonly localPort: number;
@@ -903,11 +905,12 @@ export const keepTailscaleServe = Effect.fn("tailscale.keepTailscaleServe")(func
     servePort: configured.servePort,
     localHost,
   });
-  const unsupportedTarget = (cause: Effect.Error<typeof ensure>) =>
-    cause._tag === "TailscaleCommandExitError" && cause.stderrDiagnostic === "unsupported-target";
+  const unsupportedTarget = (cause: unknown) =>
+    isTailscaleCommandExitError(cause) && cause.stderrDiagnostic === "unsupported-target";
   // Tailscale can come up after the server, so reading its routes and setting ours retry
   // until it answers. A port another server or app holds is left alone, and a Tailscale
-  // that can only proxy to localhost will not change by retrying.
+  // that can only proxy to localhost will not change by retrying. Each retry reads the
+  // routes again, since another server may take the port during the wait.
   const claim = tailscaleServeRootHolder.pipe(
     Effect.tapError((cause) =>
       Effect.logWarning("Tailscale Serve routes could not be read; retrying", {
@@ -915,8 +918,6 @@ export const keepTailscaleServe = Effect.fn("tailscale.keepTailscaleServe")(func
         servePort: configured.servePort,
       }),
     ),
-    Effect.retry(TAILSCALE_SERVE_RETRY),
-    Effect.orDie,
     Effect.flatMap((holder) =>
       holder === "other"
         ? Effect.logWarning(
@@ -936,14 +937,14 @@ export const keepTailscaleServe = Effect.fn("tailscale.keepTailscaleServe")(func
                 },
               ),
             ),
-            Effect.retry({
-              schedule: TAILSCALE_SERVE_RETRY,
-              while: (cause) => !unsupportedTarget(cause),
-            }),
             Effect.as("set" as const),
-            Effect.orElseSucceed(() => "off" as const),
           ),
     ),
+    Effect.retry({
+      schedule: TAILSCALE_SERVE_RETRY,
+      while: (cause) => !unsupportedTarget(cause),
+    }),
+    Effect.orElseSucceed(() => "off" as const),
   );
   // Startup is not the only time the route can go stale, so whoever finds it on a dead
   // port takes it back.
@@ -964,26 +965,23 @@ export const keepTailscaleServe = Effect.fn("tailscale.keepTailscaleServe")(func
     Effect.ignore,
     Effect.forever,
   );
-  // The waits stay interruptible so shutdown is never blocked.
+  // Registered before the claim starts: shutdown can interrupt a Serve command after tailscaled
+  // has applied the route, and `--bg` keeps it after the command dies. Removal only touches a
+  // route that is verifiably ours, so a port another server holds is left alone.
+  yield* Effect.addFinalizer(() => releaseTailscaleServe(configured));
+  // Forked after the finalizer, so shutdown stops the claim before the removal reads the routes.
   yield* Effect.forkScoped(
-    Effect.uninterruptibleMask((restore) =>
-      restore(claim).pipe(
-        Effect.flatMap((claimed) =>
-          claimed === "off"
-            ? Effect.void
-            : (claimed === "set"
-                ? Effect.logInfo("Tailscale Serve configured", {
-                    localPort: configured.localPort,
-                    servePort: configured.servePort,
-                  })
-                : Effect.void
-              ).pipe(
-                // Removal only touches a route that is verifiably ours, and a port another
-                // server holds now may be ours after the repair loop takes it back.
-                Effect.andThen(Effect.addFinalizer(() => releaseTailscaleServe(configured))),
-                Effect.andThen(restore(repair)),
-              ),
-        ),
+    claim.pipe(
+      Effect.flatMap((claimed) =>
+        claimed === "off"
+          ? Effect.void
+          : (claimed === "set"
+              ? Effect.logInfo("Tailscale Serve configured", {
+                  localPort: configured.localPort,
+                  servePort: configured.servePort,
+                })
+              : Effect.void
+            ).pipe(Effect.andThen(repair)),
       ),
     ),
   );
