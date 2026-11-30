@@ -65,10 +65,15 @@ export default workflow(
 - Filenames may use letters, digits, `-`, `_`, and `.`. Dot-files and subfolders are ignored (put shared helpers in a subfolder; restart the server after editing imported helpers).
 - **Versioning**: Keep older workflow versions defined while they have unfinished runs; bump `version` to deploy new steps alongside active runs.
 
+## Start a run
+
+Choose **Start** on the Workflows page (or **Start a workflow run** in the command palette), pick the workflow, and type its input as JSON. The server checks the input against the workflow and says what is wrong before anything runs; a run that starts opens in the list. Starting a run needs terminal access to the server, since its agents can run with full access. Agents can also start runs with the `t3_workflow_start` tool, and a terminal with `t3 workflow start`.
+
 ## CLI commands
 
 ```sh
 t3 workflow start <name> --input '<json>' --key <key>
+t3 workflow start <name> --input-file input.json --key <key>
 t3 workflow list [--status paused] [--tag <tag>] [--subject <url or id>]
 t3 workflow show <run>
 t3 workflow resume <run>
@@ -80,6 +85,14 @@ t3 workflow withdraw --run <run> --wait <name> [--reason '<why>']
 t3 workflow hooks
 t3 workflow store list
 t3 workflow store set <key> '<json>'
+t3 workflow store set <key> --value-file value.json
+```
+
+Windows PowerShell drops the double quotes inside an argument, so `'{"choice":"yes"}'` reaches the command as `{choice:yes}`. Save the JSON in a file and pass `--input-file` to `start`, or `--value-file` to `signal` and `store set`:
+
+```powershell
+'{"choice":"yes"}' | Set-Content value.json -Encoding UTF8
+t3 workflow signal --value-file value.json --run <run> --wait <name>
 ```
 
 - `--key` deduplicates starts across retries and version bumps.

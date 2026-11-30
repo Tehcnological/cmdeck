@@ -4,7 +4,13 @@ import { CMDECK_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import { useGT } from "gt-react";
-import { FlaskConicalIcon, ListChecksIcon, SirenIcon, TrendingUpIcon } from "lucide-react";
+import {
+  FlaskConicalIcon,
+  ListChecksIcon,
+  PlayIcon,
+  SirenIcon,
+  TrendingUpIcon,
+} from "lucide-react";
 import { createElement, useContext } from "react";
 
 import { type CommandPaletteActionItem, ITEM_ICON_CLASS } from "../components/CommandPalette.logic";
@@ -18,6 +24,7 @@ import { useEnvironmentQuery } from "../state/query";
 import { workflowEnvironmentFor } from "./commands.logic";
 import { presetStatus, reopenedPresetAtom } from "./presetUpdates";
 import { reviewableUpdates } from "./presetUpdates.logic";
+import { workflowStartOpenAtom } from "./workflowStartCommand";
 
 const installPreset = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:cmdeck:workflow-preset-install",
@@ -92,6 +99,18 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
           },
         };
   return [
+    {
+      // Starting and installing both need full access, so one gate covers both.
+      kind: "action",
+      value: "action:cmdeck:workflow-start",
+      searchTerms: ["start workflow", "run workflow", "workflow", "start", "run"],
+      title: gt("Start a workflow run"),
+      icon: createElement(PlayIcon, { className: ITEM_ICON_CLASS }),
+      run: async () => {
+        registry.set(workflowStartOpenAtom, true);
+        await navigate({ to: "/workflows", search: { env: environmentId } });
+      },
+    },
     presetRow(environmentId, {
       id: "task-runner",
       title: gt("Add the Task Runner workflow"),

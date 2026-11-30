@@ -14090,5 +14090,12 @@
       "v": "v"
     },
     ") da máquina."
-  ]
+  ],
+  "3b46f0db017e9c25": "Iniciar uma execução de workflow",
+  "2b8718086b42062b": "A entrada é o payload da execução, em JSON. O servidor a verifica em relação ao workflow antes de a execução começar.",
+  "838d234e3d1f9ac2": "A entrada não é um JSON válido.",
+  "21ddbb1754af3089": "Iniciar",
+  "6c377145b095ea79": "Este servidor ainda não tem workflows. Adicione um em Definições.",
+  "ae7ee6f779b85709": "Workflow",
+  "e376ac22b46a5256": "Entrada"
 }
