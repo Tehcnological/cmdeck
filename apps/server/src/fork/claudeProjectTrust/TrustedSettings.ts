@@ -110,6 +110,20 @@ export const record = (sql: SqlClient.SqlClient, projectId: ProjectId, current: 
         ON CONFLICT (project_id) DO UPDATE SET settings_hash = excluded.settings_hash
       `;
 
+/**
+ * A `.mcp.json` server's `env` is part of what it runs (and of the fingerprint), so the review
+ * lists it under the server, `NAME=value` per line, as settings `env` entries show their values.
+ */
+export const withServerEnv = (server: unknown, detail: string) => {
+  const env = Predicate.isObject(server) ? server.env : undefined;
+  const lines = Predicate.isObject(env)
+    ? Object.entries(env).map(
+        ([name, value]) => `${name}=${typeof value === "string" ? value : JSON.stringify(value)}`,
+      )
+    : [];
+  return [detail, ...lines].join("\n");
+};
+
 /** Names what an untrusted session left out, for the thread notice. Env values stay out of it. */
 export const leftOutList = (commands: ReadonlyArray<ClaudeProjectCommand>) =>
   `Left out: ${commands

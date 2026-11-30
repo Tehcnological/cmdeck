@@ -2,10 +2,33 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcCommand,
 } from "@t3tools/client-runtime/state/runtime";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { CMDECK_WS_METHODS, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { environmentThreadShells } from "../../state/threads";
+
+/** Changes when the thread's latest run starts or ends, not while it streams. */
+export const latestRunKey = (shell: EnvironmentThreadShell | null) =>
+  shell?.latestRun == null ? null : `${shell.latestRun.runId}:${shell.latestRun.status}`;
+
+const latestRunSignal = Atom.family((key: string) => {
+  const [environmentId, threadId] = JSON.parse(key) as [EnvironmentId, ThreadId];
+  const ref = scopeThreadRef(environmentId, threadId);
+  return Atom.make((get) => latestRunKey(get(environmentThreadShells.quietThreadShellAtom(ref))));
+});
+
+/**
+ * A turn records the memory it was given as it starts and may teach some as it ends, so an open
+ * memory panel reads its thread again then.
+ */
+const onThreadRun = (target: {
+  readonly environmentId: EnvironmentId;
+  readonly input: { readonly threadId: ThreadId };
+}) => latestRunSignal(JSON.stringify([target.environmentId, target.input.threadId]));
 
 export const memoryList = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:memory-list",
@@ -29,6 +52,7 @@ export const threadMemoryInjections = createEnvironmentRpcQueryAtomFamily(connec
   label: "environment-data:cmdeck:memory-injections",
   tag: CMDECK_WS_METHODS.memoryInjections,
   staleTimeMs: 0,
+  refreshTrigger: onThreadRun,
 });
 
 export const editMemory = createEnvironmentRpcCommand(connectionAtomRuntime, {
@@ -68,10 +92,11 @@ export const threadForgetPreview = createEnvironmentRpcQueryAtomFamily(connectio
   label: "environment-data:cmdeck:memory-preview-forget-thread",
   tag: CMDECK_WS_METHODS.memoryPreviewForgetThread,
   staleTimeMs: 0,
+  refreshTrigger: onThreadRun,
 });
 
-/** After a forget, both the thread's taught list and the memory its turns were given changed. */
-export function refreshForgottenThread(environmentId: EnvironmentId, threadId: ThreadId) {
+/** After a forget or a /remember: the thread's taught list and its turns' memory changed. */
+export function refreshThreadMemory(environmentId: EnvironmentId, threadId: ThreadId) {
   appAtomRegistry.refresh(threadForgetPreview({ environmentId, input: { threadId } }));
   appAtomRegistry.refresh(threadMemoryInjections({ environmentId, input: { threadId } }));
 }

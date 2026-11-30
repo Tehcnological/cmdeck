@@ -16,6 +16,7 @@ import {
   ensureTailscaleServe,
   ensureTailscaleServeEventually,
   parseTailscaleExitNode,
+  parseTailscalePeers,
   parseTailscaleServeRootHolders,
   parseTailscaleServeRoutesTo,
   parseTailscaleSshEnabled,
@@ -314,6 +315,30 @@ describe("tailscale", () => {
       assert.deepEqual(unnamed, { name: null, online: false });
 
       assert.equal(yield* parseTailscaleExitNode(tailscaleStatusJson), null);
+    }),
+  );
+
+  it.effect("lists the peers with a tailnet IPv4 address, by tailnet machine name", () =>
+    Effect.gen(function* () {
+      const peers = yield* parseTailscalePeers(
+        JSON.stringify({
+          Self: { DNSName: "laptop.tail.ts.net.", TailscaleIPs: ["100.64.0.1"] },
+          Peer: {
+            "nodekey:a": {
+              HostName: "ubuntu",
+              DNSName: "cmd2.tail.ts.net.",
+              TailscaleIPs: ["fd7a:115c:a1e0::1", "100.101.102.103"],
+            },
+            "nodekey:b": { HostName: "phone", DNSName: "", TailscaleIPs: ["100.70.0.2"] },
+            "nodekey:c": { HostName: "no-ipv4", TailscaleIPs: ["fd7a:115c:a1e0::2"] },
+          },
+        }),
+      );
+      assert.deepEqual(peers, [
+        { name: "cmd2", hostName: "ubuntu", ipv4: "100.101.102.103" },
+        { name: "phone", hostName: "phone", ipv4: "100.70.0.2" },
+      ]);
+      assert.deepEqual(yield* parseTailscalePeers(tailscaleStatusJson), []);
     }),
   );
 

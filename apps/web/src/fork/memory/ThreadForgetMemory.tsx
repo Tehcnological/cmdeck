@@ -26,7 +26,7 @@ import { blockedByParent, forgetAction } from "./forgetThreadMemory.logic";
 import { clearForgetRequest, useForgetRequested } from "./forgetThreadRequest";
 import {
   forgetThreadMemory,
-  refreshForgottenThread,
+  refreshThreadMemory,
   threadForgetPreview,
   unblockThreadLearning,
 } from "./memoryRpc";
@@ -78,7 +78,7 @@ export function ForgetThreadMemoryDialog(props: {
       query.refresh();
       return;
     }
-    refreshForgottenThread(environmentId, threadId);
+    refreshThreadMemory(environmentId, threadId);
     props.onClose(true);
   };
 

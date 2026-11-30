@@ -62,7 +62,7 @@ describe("LocalEngineManager", () => {
         expect(byKind["lm-studio"]).toMatchObject({
           installed: true,
           running: false,
-          version: "43d4b26",
+          version: "0.3.15",
         });
         expect(byKind.ollama).toMatchObject({ installed: true, running: false, managed: false });
         expect(byKind["llama-cpp"]).toMatchObject({ installed: true, version: "5123" });
