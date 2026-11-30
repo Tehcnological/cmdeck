@@ -48,6 +48,11 @@ export const untrustedBlock = (input: UntrustedText, nonce: string = newNonce())
     .replace(LOOK_ALIKE, "<<⁠<")
     .replace(MENTION, "$&⁠");
   const overhead = notice.length + begin.length + end.length + 3;
+  if (input.maxChars !== undefined && input.maxChars < overhead) {
+    // No room for the markers: a short note instead, never the text without them.
+    const omitted = `[${input.label} omitted: no room left in the prompt]`;
+    return omitted.length <= input.maxChars ? omitted : "";
+  }
   const room = input.maxChars === undefined ? content.length : input.maxChars - overhead;
-  return `${notice}\n${begin}\n${clipContent(content, Math.max(0, room))}\n${end}`;
+  return `${notice}\n${begin}\n${clipContent(content, room)}\n${end}`;
 };
