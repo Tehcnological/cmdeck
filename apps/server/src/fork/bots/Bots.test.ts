@@ -373,12 +373,14 @@ describe("Bots", () => {
             readonly id: BotProfile["threadId"];
             readonly projectId: ProjectId;
           }) =>
-            turnContext.contribute({
-              thread,
-              runId: RunId.make(`run-${thread.id}`),
-              message: { text: "Anything new?", createdBy: "system" },
-              inject: true,
-            });
+            turnContext
+              .contribute({
+                thread,
+                runId: RunId.make(`run-${thread.id}`),
+                message: { text: "Anything new?", createdBy: "system" },
+                inject: true,
+              })
+              .pipe(Effect.map(({ text }) => text));
 
           const block = yield* turn(botThread(bot));
           expect(block).toContain('## Bot "Triage"');
@@ -397,7 +399,7 @@ describe("Bots", () => {
       Effect.gen(function* () {
         const paragraph = `${"Check the release notes and the open issues. ".repeat(30)}Then report.`;
         const bot = yield* createBot("Triage", paragraph);
-        const block = yield* (yield* TurnContext.TurnContext).contribute({
+        const { text: block } = yield* (yield* TurnContext.TurnContext).contribute({
           thread: botThread(bot),
           runId: RunId.make("run-long"),
           message: { text: "Anything new?", createdBy: "system" },

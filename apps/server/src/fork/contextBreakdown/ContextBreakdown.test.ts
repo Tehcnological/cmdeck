@@ -105,7 +105,7 @@ describe("ContextBreakdown", () => {
           content: "Use pnpm, not npm",
           actor: "user",
         });
-        const block = yield* (yield* TurnContext.TurnContext).contribute({
+        const { text: block } = yield* (yield* TurnContext.TurnContext).contribute({
           thread: threads.main,
           runId: RunId.make("run-measured"),
           message: { text: "How do I install?", createdBy: "user" },
