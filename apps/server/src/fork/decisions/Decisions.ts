@@ -13,11 +13,6 @@ import {
   textGeneratorForSelection,
 } from "@t3tools/contracts";
 import type * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
-import {
-  isPrivateNetworkHost,
-  isSharedAddressSpaceHost,
-  isTailnetHost,
-} from "@t3tools/shared/hostClassification";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -31,6 +26,8 @@ import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
 import * as AuditLog from "../audit/AuditLog.ts";
+import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
+import { isLocalModelAddress } from "../backgroundModels/localAddress.ts";
 import {
   type AutomationKind,
   type ModelRoute,
@@ -83,15 +80,7 @@ export class Decisions extends Context.Service<
   }
 >()("t3/fork/decisions/Decisions") {}
 
-/** On this machine, the local network or the tailnet: the places A5 counts as local inference. */
-export const isLocalModelAddress = (baseUrl: string): boolean => {
-  try {
-    const host = new URL(baseUrl).hostname;
-    return isPrivateNetworkHost(host) || isSharedAddressSpaceHost(host) || isTailnetHost(host);
-  } catch {
-    return false;
-  }
-};
+export { isLocalModelAddress };
 
 // The runner reports this name in errors; decisions are not one of upstream's text operations.
 const DECIDE_OPERATION = "decide" as TextGenerationOperations.Operation;
@@ -117,6 +106,7 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const textGenerators = yield* TextGenerators.TextGenerators;
+  const backgroundModels = yield* Effect.serviceOption(BackgroundModels.BackgroundModels);
   const providers = yield* ProviderRegistry.ProviderRegistry;
 
   const consentFor = Effect.fn("Decisions.consentFor")(function* (
@@ -157,7 +147,11 @@ const make = Effect.gen(function* () {
     state: string,
     questions: Parameters<typeof buildPrompt>[1],
   ) {
-    const runner = yield* textGenerators.runner(model.instanceId);
+    const runner = yield* BackgroundModels.textGeneratorRunner(
+      backgroundModels,
+      textGenerators,
+      model.instanceId,
+    );
     if (runner === undefined) return yield* Effect.fail("not a text generator");
     const reply = yield* runner({
       operation: DECIDE_OPERATION,

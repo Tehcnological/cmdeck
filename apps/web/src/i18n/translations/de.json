@@ -14018,5 +14018,8 @@
   ],
   "461a4aac10ca5e99": "LM Studio wurde nicht gestartet.",
   "77dd24ec964428bc": "LM Studio ist installiert, aber sein Server läuft nicht.",
-  "78473ac78e857342": "LM-Studio-Server starten"
+  "78473ac78e857342": "LM-Studio-Server starten",
+  "f80e5c359a712257": "{model} ist zu langsam für Hintergrundtexte",
+  "8284fd3a16934f24": "Auf {instance} hat das Modell {count, plural, one {{count}-mal} other {{count}-mal}} hintereinander beim Schreiben von Titeln, Branch-Namen oder Commit-Nachrichten das Zeitlimit überschritten. Schalte das Reasoning auf dem Modellserver aus oder wähle unter Einstellungen, Modelle ein schnelleres Modell für Hintergrundtexte.",
+  "c8a099a3332b70bd": "Ausblenden"
 }

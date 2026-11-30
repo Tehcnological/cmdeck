@@ -21,6 +21,7 @@ import * as Stream from "effect/Stream";
 
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
 import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
 import { Decisions } from "../decisions/Decisions.ts";
 import * as MemoryAccess from "../memory/MemoryAccess.ts";
@@ -62,6 +63,7 @@ export const make = Effect.gen(function* () {
   const memory = yield* MemoryStore;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const textGenerators = yield* TextGenerators.TextGenerators;
+  const backgroundModels = yield* Effect.serviceOption(BackgroundModels.BackgroundModels);
   const hub = yield* MilestoneHub.MilestoneHub;
   // One pass at a time, as Kiro's consolidation gate: a pass is a model call and several writes.
   const gate = yield* Semaphore.make(1);
@@ -92,7 +94,11 @@ export const make = Effect.gen(function* () {
     });
     const input = consolidationInput(messages, (yield* progress(threadId))?.through ?? null);
     if (input.messageCount < MIN_MESSAGES) return 0;
-    const runner = yield* textGenerators.runner(choice.model.instanceId);
+    const runner = yield* BackgroundModels.textGeneratorRunner(
+      backgroundModels,
+      textGenerators,
+      choice.model.instanceId,
+    );
     if (runner === undefined) return 0;
     const reply = yield* runner({
       operation: LESSONS_OPERATION,

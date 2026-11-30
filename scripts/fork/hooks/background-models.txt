@@ -1,0 +1,8 @@
+# #252: background writing on a local model runs with its use's profile, and Settings > Providers flags a model that keeps timing out.
+apps/server/src/textGeneration/TextGeneration.ts:import \* as BackgroundModels from "../fork/backgroundModels/BackgroundModels.ts";
+apps/server/src/textGeneration/TextGeneration.ts:const backgroundModels = yield\* Effect.serviceOption\(BackgroundModels.BackgroundModels\);
+apps/server/src/textGeneration/TextGeneration.ts:const textGenerator = yield\* BackgroundModels.textGeneratorRunner\(
+apps/server/src/textGeneration/TextGeneration.ts:return yield\* BackgroundModels.runBackground\(
+apps/server/src/textGeneration/TextGeneration.ts:Layer.provideMerge\(BackgroundModels.layer\),
+apps/web/src/components/settings/ProviderSettingsPanel.tsx:import \{ SlowModelNotices \} from "~/fork/SlowModelNotices";
+apps/web/src/components/settings/ProviderSettingsPanel.tsx:<SlowModelNotices environmentId=\{environmentId\} />

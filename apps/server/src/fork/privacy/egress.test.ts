@@ -77,6 +77,7 @@ import { asAgentIn, layerMemoryToolsTest, threads } from "../memory/memory.testk
 import * as TurnContext from "../memory/TurnContext.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
+import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
 import * as Decisions from "../decisions/Decisions.ts";
 import { generators, LOCAL_GENERATOR } from "../decisions/decisions.testkit.ts";
 import { narrower } from "../decisions/points/memoryNarrowing.ts";
@@ -882,6 +883,8 @@ describe("decisions", () => {
     Decisions.layer.pipe(
       Layer.provideMerge(SqlitePersistence.layerMemory),
       Layer.provide(Layer.effect(TextGenerators.TextGenerators, TextGenerators.make)),
+      // Tuning a local decision model may ask that same server which reasoning it allows.
+      Layer.provide(Layer.effect(BackgroundModels.BackgroundModels, BackgroundModels.make)),
       Layer.provide(
         Layer.succeed(
           HttpClient.HttpClient,

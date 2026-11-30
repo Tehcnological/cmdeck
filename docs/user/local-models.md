@@ -286,6 +286,24 @@ Pull request review guides need an agent that can investigate the checkout, whic
 means Codex or Claude. To keep them local, point a Claude instance at your server
 and mark it local.
 
+### Tuned for each job
+
+On a local model, CMDeck sizes each request it sends on its own. Titles, branch names,
+transcript cleanup and decisions ask for no reasoning; commit messages, pull request text,
+lessons and skill proposals ask for a little. Each also gets an output cap and a time limit
+(18 seconds for a branch name, since the new thread waits for it). Your chat turns keep the
+reasoning you chose, and a reasoning level you set on the background writing model stays.
+
+- **LM Studio** (0.4 or newer): CMDeck sends these requests to its native chat API with
+  reasoning off or low, when the model allows it, even if the instance runs Pi.
+- **Other servers**: CMDeck asks through the agent's own reasoning setting, where the model
+  offers one. A model that reasons on its own regardless may still be slow; turn its reasoning
+  off on the server.
+
+When one model times out on background writing 3 times in a row, **Settings → Providers**
+names it, with a suggestion to turn its reasoning off or pick a faster model. The notice
+goes away after its next success, or when you dismiss it, and starts again on CMDeck's restart.
+
 ## Voice input
 
 Dictation already runs on your own machine. See [Voice input](./voice-input.md).

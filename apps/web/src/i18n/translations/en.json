@@ -14027,5 +14027,8 @@
   ],
   "461a4aac10ca5e99": "LM Studio did not start.",
   "77dd24ec964428bc": "LM Studio is installed, but its server is not running.",
-  "78473ac78e857342": "Start LM Studio server"
+  "78473ac78e857342": "Start LM Studio server",
+  "f80e5c359a712257": "{model} is too slow for background writing",
+  "8284fd3a16934f24": "On {instance}, it timed out {count, plural, one {{count} time} other {{count} times}} in a row writing titles, branch names or commit messages. Turn its reasoning off on the model server, or pick a faster model for background writing in Settings, Models.",
+  "c8a099a3332b70bd": "Dismiss"
 }
