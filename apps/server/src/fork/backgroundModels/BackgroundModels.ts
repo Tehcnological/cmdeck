@@ -22,9 +22,19 @@ import * as SecretResolverLayer from "../../secrets/SecretResolver.ts";
 import { requireSettingsSecret } from "../../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import type * as TextGenerators from "../../textGeneration/TextGenerators.ts";
-import { type LmStudioServer, lmStudioReasoningOptions, lmStudioRunner } from "./lmStudio.ts";
+import {
+  fallsBackToHarness,
+  type LmStudioServer,
+  lmStudioReasoningOptions,
+  lmStudioRunner,
+} from "./lmStudio.ts";
 import { isLocalModelAddress } from "./localAddress.ts";
-import { BACKGROUND_PROFILES, backgroundUseOf, withBackgroundReasoning } from "./profiles.ts";
+import {
+  BACKGROUND_PROFILES,
+  backgroundUseOf,
+  hasReasoningChoice,
+  withBackgroundReasoning,
+} from "./profiles.ts";
 
 /** Timeouts in a row, on one model, before Settings flags it as too slow. */
 export const SLOW_MODEL_TIMEOUTS = 3;
@@ -168,9 +178,12 @@ export const make = Effect.gen(function* () {
       model: selection.model,
       label: provider.displayName ?? selection.instanceId,
     };
-    // Review guides need the agent's read-only tools, so they stay on the harness.
+    // Review guides need the agent's read-only tools, and a reasoning level the user chose is
+    // kept by the agent path, so both stay on the harness.
     const linked =
-      operation === "generateReviewGuide" ? undefined : yield* linkedServer(selection.instanceId);
+      operation === "generateReviewGuide" || hasReasoningChoice(selection, provider)
+        ? undefined
+        : yield* linkedServer(selection.instanceId);
     const native =
       linked === undefined
         ? undefined
@@ -179,12 +192,13 @@ export const make = Effect.gen(function* () {
       native === undefined || linked === undefined
         ? selection
         : { ...selection, model: servedModel(selection.model, linked.serverId) };
+    const harness = run(withBackgroundReasoning(selection, provider, operation));
     return yield* tracked(
       operation,
       target,
       native === undefined
-        ? run(withBackgroundReasoning(selection, provider, operation))
-        : run(served, native),
+        ? harness
+        : run(served, native).pipe(Effect.catchIf(fallsBackToHarness, () => harness)),
     );
   });
 
@@ -196,13 +210,18 @@ export const make = Effect.gen(function* () {
     const config = Option.isNone(settings)
       ? undefined
       : textGeneratorForSelection(settings.value, id);
-    if (config === undefined || !isLocalModelAddress(config.baseUrl)) return runner;
+    // A disabled generator keeps upstream's failing runner, so nothing reaches its server.
+    if (config === undefined || !config.enabled || !isLocalModelAddress(config.baseUrl))
+      return runner;
     const label = config.label ?? new URL(config.baseUrl).host;
     return ((request) =>
       Effect.gen(function* () {
         const key = yield* apiKey(config.apiKey);
+        // Attachments and a reasoning level the user chose only reach the model through the generator.
+        const plain =
+          (request.attachments?.length ?? 0) === 0 && !hasReasoningChoice(request.modelSelection);
         const native =
-          key === undefined
+          key === undefined || !plain
             ? undefined
             : yield* lmStudioReasoningOptions(
                 { baseUrl: config.baseUrl, apiKey: key, label },

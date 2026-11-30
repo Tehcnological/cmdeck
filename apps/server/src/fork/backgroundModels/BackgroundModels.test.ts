@@ -43,7 +43,10 @@ interface Sent {
   readonly body: unknown;
 }
 
-const setup = (respond: (url: string) => { status: number; body: unknown }) => {
+const setup = (
+  respond: (url: string) => { status: number; body: unknown },
+  extraSettings: Parameters<typeof ServerSettings.layerTest>[0] = {},
+) => {
   const sent: Array<Sent> = [];
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
@@ -70,6 +73,7 @@ const setup = (respond: (url: string) => { status: number; body: unknown }) => {
         inferenceServers: {
           [serverId]: { displayName: "cmd2", baseUrl: "http://192.168.5.20:1234/v1", apiKey: "" },
         },
+        ...extraSettings,
       }),
     ),
   );
@@ -185,6 +189,78 @@ describe("BackgroundModels", () => {
       expect(yield* service.notices).toHaveLength(1);
       yield* service.dismiss({ instanceId, model });
       expect(yield* service.notices).toEqual([]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("keeps a request with attached images on the harness", () => {
+    const { sent, layer } = setup(lmStudio);
+    return Effect.gen(function* () {
+      const service = yield* BackgroundModels.BackgroundModels;
+      const result = yield* service.runLocal(
+        "generateThreadTitle",
+        { instanceId, model },
+        provider,
+        (selection, native) =>
+          native === undefined
+            ? Effect.succeed({ title: "From Pi" })
+            : native.generateThreadTitle({
+                cwd: "",
+                message: "What is wrong here?",
+                modelSelection: selection,
+                attachments: [
+                  {
+                    type: "image",
+                    id: "shot-1",
+                    name: "shot.png",
+                    mimeType: "image/png",
+                    sizeBytes: 10,
+                  },
+                ],
+              }),
+      );
+      expect(result.title).toBe("From Pi");
+      expect(sent.map((request) => request.url)).not.toContain(
+        "http://192.168.5.20:1234/api/v1/chat",
+      );
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("keeps a reasoning level the user chose on the harness, unchanged", () => {
+    const { sent, layer } = setup(lmStudio);
+    return Effect.gen(function* () {
+      const service = yield* BackgroundModels.BackgroundModels;
+      const chosen = { instanceId, model, options: [{ id: "thinking", value: "high" }] };
+      const seen: Array<ModelSelection> = [];
+      yield* service.runLocal("generateCommitMessage", chosen, provider, (selection, native) =>
+        Effect.sync(() => {
+          expect(native).toBeUndefined();
+          seen.push(selection);
+        }),
+      );
+      expect(seen).toEqual([chosen]);
+      expect(sent).toEqual([]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("leaves a disabled text generator's failing runner in place", () => {
+    const generatorId = ProviderInstanceId.make("lmstudio_text");
+    const { sent, layer } = setup(lmStudio, {
+      textGenerators: {
+        [generatorId]: {
+          kind: "openaiCompatible",
+          baseUrl: "http://127.0.0.1:1234/v1",
+          apiKey: "",
+          enabled: false,
+        },
+      },
+    });
+    return Effect.gen(function* () {
+      const service = yield* BackgroundModels.BackgroundModels;
+      const runner = () =>
+        Effect.fail(new TextGenerationError({ operation: "generateThreadTitle", detail: "off" }));
+      const tuned = yield* service.tuneTextGenerator(generatorId, runner);
+      expect(tuned).toBe(runner);
+      expect(sent).toEqual([]);
     }).pipe(Effect.provide(layer));
   });
 

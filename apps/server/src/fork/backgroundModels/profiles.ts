@@ -68,6 +68,22 @@ export const pickReasoningLevel = (
   offered: ReadonlyArray<string>,
 ): string | undefined => LEVELS[reasoning].find((level) => offered.includes(level));
 
+/** Whether the selection already carries a reasoning level the user chose. */
+export function hasReasoningChoice(
+  selection: ModelSelection,
+  provider?: ServerProvider | undefined,
+): boolean {
+  const model = provider?.models.find((candidate) => candidate.slug === selection.model);
+  const roleIds = (model?.capabilities?.optionDescriptors ?? [])
+    .filter((descriptor) => descriptor.role === "reasoning")
+    .map((descriptor) => descriptor.id);
+  return (
+    selection.options?.some(
+      (option) => REASONING_OPTION_IDS.has(option.id) || roleIds.includes(option.id),
+    ) ?? false
+  );
+}
+
 /**
  * A local model's selection with the reasoning its use needs, through the driver's own option.
  * A reasoning value already on the selection is the user's choice and stays.

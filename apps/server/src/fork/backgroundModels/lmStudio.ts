@@ -87,6 +87,11 @@ export const lmStudioReasoningOptions = Effect.fn("BackgroundModels.lmStudioReas
   },
 );
 
+const HARNESS_FALLBACK = "Sent through the agent, since the native chat takes no attachments.";
+
+/** The native runner declined a request its caller should send through the agent instead. */
+export const fallsBackToHarness = (error: TextGenerationError) => error.detail === HARNESS_FALLBACK;
+
 /** One background request on LM Studio's native chat, tuned by its use's profile. */
 export const lmStudioRunner =
   (
@@ -95,6 +100,11 @@ export const lmStudioRunner =
     http: HttpClient.HttpClient,
   ): TextGenerationOperations.Runner =>
   (request) => {
+    // The native chat sends text only; the agent path forwards attached images.
+    if ((request.attachments?.length ?? 0) > 0)
+      return Effect.fail(
+        new TextGenerationError({ operation: request.operation, detail: HARNESS_FALLBACK }),
+      );
     const use = backgroundUseOf(request.operation);
     const profile = use === undefined ? undefined : BACKGROUND_PROFILES[use];
     const reasoning =
