@@ -59,6 +59,8 @@ export const CmdeckSettings = Schema.Struct({
   autoArchiveMergedWorktrees: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
+  /** Frees the GPU: CMDeck sends nothing of its own to a local model while this is true. */
+  localModelsOff: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
 });
 
 export const CmdeckSettingsPatch = Schema.Struct({
@@ -74,4 +76,5 @@ export const CmdeckSettingsPatch = Schema.Struct({
   lanFallback: Schema.optionalKey(Schema.Boolean),
   cloudflareAccess: Schema.optionalKey(CloudflareAccessSettingsPatch),
   autoArchiveMergedWorktrees: Schema.optionalKey(Schema.Boolean),
+  localModelsOff: Schema.optionalKey(Schema.Boolean),
 });

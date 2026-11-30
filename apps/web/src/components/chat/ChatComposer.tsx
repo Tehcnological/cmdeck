@@ -316,6 +316,8 @@ import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
 import { useFreshSessionArmed } from "./freshSessionArms";
 import { MemoryModeChip } from "../../fork/memory/MemoryModeChip";
+import { LocalModelsToggle } from "../../fork/localModels/LocalModelsToggle";
+import { localModelsSendBlockReason } from "../../fork/localModels/localModels.logic";
 
 function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
   const armed = Date.now() <= deadline.current;
@@ -1040,11 +1042,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? undefined
       : clampManagedRuntimeMode(managedPolicy, compatibleRuntimeMode, compatibleRuntimeModes);
 
-  const providerSendBlockReason = getAntigravitySendBlockReason(
-    selectedProviderEntry?.snapshot,
-    selectedModel,
-    m,
-  );
+  const providerSendBlockReason =
+    localModelsSendBlockReason(settings, selectedProviderEntry?.snapshot, m) ??
+    getAntigravitySendBlockReason(selectedProviderEntry?.snapshot, selectedModel, m);
   const sendDisabledReason =
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? gt("Select at least one model.") : null) ??
@@ -4122,6 +4122,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     environmentId={environmentId}
                     threadId={routeThreadRef.threadId}
                     isServerThread={activeThread !== undefined}
+                  />
+                )}
+                {dictationTakesFooter ? null : (
+                  <LocalModelsToggle
+                    environmentId={environmentId}
+                    provider={selectedProviderEntry?.snapshot}
                   />
                 )}
                 <div

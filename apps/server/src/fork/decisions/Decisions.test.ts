@@ -81,6 +81,24 @@ describe("Decisions", () => {
     }).pipe(Effect.provide(layerDecisionsTest({ model, settings: { cmdeck: localModel } })));
   });
 
+  it.effect("keeps every point on its rule while local models are off", () => {
+    const model = makeFakeModel();
+    model.replyWith(quiet);
+    return Effect.gen(function* () {
+      const decisions = yield* Decisions;
+      yield* decisions.setConsent({ point: "wakeSuppression", projectId: null, source: "local" });
+      expect(yield* decideWake(tick)).toBe("wake");
+      expect(model.prompts).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        layerDecisionsTest({
+          model,
+          settings: { cmdeck: { ...localModel, localModelsOff: true } },
+        }),
+      ),
+    );
+  });
+
   it.effect(
     "sends nothing to a model off this machine without the project's remote consent",
     () => {

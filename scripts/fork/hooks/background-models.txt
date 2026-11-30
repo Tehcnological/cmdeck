@@ -6,3 +6,6 @@ apps/server/src/textGeneration/TextGeneration.ts:return yield\* BackgroundModels
 apps/server/src/textGeneration/TextGeneration.ts:Layer.provideMerge\(BackgroundModels.layer\),
 apps/web/src/components/settings/ProviderSettingsPanel.tsx:import \{ SlowModelNotices \} from "~/fork/SlowModelNotices";
 apps/web/src/components/settings/ProviderSettingsPanel.tsx:<SlowModelNotices environmentId=\{environmentId\} />
+# #258: while local models are off, background writing skips local instances and falls back like any unusable one.
+apps/server/src/textGeneration/TextGeneration.ts:!BackgroundModels.localModelsOff\(settings, provider\) &&
+apps/server/src/textGeneration/TextGeneration.ts:BackgroundModels.localModelsOff\(settings, selected\) \|\|

@@ -187,6 +187,32 @@ describe("an embedder outside the local network", () => {
   });
 });
 
+describe("memory search while local models are off", () => {
+  const calls: Array<Recorded> = [];
+  const off = settings();
+  it.layer(
+    layerMemoryTest({
+      memoryEnabled: true,
+      settings: { ...off, cmdeck: { ...off.cmdeck, localModelsOff: true } },
+      embedder: fakeServer(calls),
+    }),
+  )((it) => {
+    it.effect("falls back to keywords and sends nothing to the local embedder", () =>
+      Effect.gen(function* () {
+        const { store, context } = yield* seed;
+        yield* store.search({ context, query: "pnpm please", limit: 5 });
+        const embeddings = yield* MemoryEmbeddings.MemoryEmbeddings;
+        expect(yield* embeddings.backfill).toBe(0);
+        expect(calls).toEqual([]);
+        expect(yield* embeddings.status).toMatchObject({
+          mode: "unavailable",
+          message: "Local models are off.",
+        });
+      }),
+    );
+  });
+});
+
 describe("an item edited while it is embedded", () => {
   const calls: Array<Recorded> = [];
   let editDuringRequest: Effect.Effect<void> = Effect.void;

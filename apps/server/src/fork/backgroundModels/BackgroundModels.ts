@@ -63,6 +63,8 @@ export class BackgroundModels extends Context.Service<
       id: ProviderInstanceId,
       runner: TextGenerationOperations.Runner,
     ) => Effect.Effect<TextGenerationOperations.Runner>;
+    /** Models CMDeck's own requests reached on a local instance since the server started. */
+    readonly usedLocalModels: Effect.Effect<ReadonlyArray<string>>;
     /** Models that timed out on background writing repeatedly, in this environment only. */
     readonly notices: Effect.Effect<ReadonlyArray<BackgroundModelNotice>>;
     readonly dismiss: (key: BackgroundModelNoticeKey) => Effect.Effect<void>;
@@ -76,11 +78,30 @@ const keyOf = (target: Pick<Target, "instanceId" | "model">) =>
 const servedModel = (model: string, serverId: string) =>
   model.startsWith(`t3-${serverId}/`) ? model.slice(`t3-${serverId}/`.length) : model;
 
+/** While local models are off, a local instance takes no background request. */
+export const localModelsOff = (
+  settings: { readonly cmdeck: { readonly localModelsOff: boolean } },
+  provider: Pick<ServerProvider, "inference"> | undefined,
+): boolean => settings.cmdeck.localModelsOff && provider?.inference === "local";
+
+const offError = (operation: string) =>
+  new TextGenerationError({
+    operation: operation as TextGenerationOperations.Operation,
+    detail: "Local models are off. Turn them on in the composer or in Settings, Inference.",
+  });
+
 export const make = Effect.gen(function* () {
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const secrets = yield* SecretResolver.SecretResolver;
   const http = yield* HttpClient.HttpClient;
   const slow = yield* Ref.make(new Map<string, BackgroundModelNotice>());
+  const used = yield* Ref.make(new Set<string>());
+  const markUsed = (model: string) =>
+    Ref.update(used, (current) => new Set(current).add(model.replace(/^t3-[^/]+\//, "")));
+  const isOff = settingsService.getSettings.pipe(
+    Effect.map((settings) => settings.cmdeck.localModelsOff),
+    Effect.orElseSucceed(() => false),
+  );
 
   const apiKey = (value: Parameters<typeof requireSettingsSecret>[1]) =>
     requireSettingsSecret(secrets, value).pipe(Effect.orElseSucceed(() => undefined));
@@ -173,6 +194,8 @@ export const make = Effect.gen(function* () {
       service?: ProviderTextGeneration,
     ) => Effect.Effect<A, TextGenerationError>,
   ) {
+    if (yield* isOff) return yield* offError(operation);
+    yield* markUsed(selection.model);
     const target = {
       instanceId: selection.instanceId,
       model: selection.model,
@@ -216,6 +239,8 @@ export const make = Effect.gen(function* () {
     const label = config.label ?? new URL(config.baseUrl).host;
     return ((request) =>
       Effect.gen(function* () {
+        if (yield* isOff) return yield* offError(request.operation);
+        yield* markUsed(request.modelSelection.model);
         const key = yield* apiKey(config.apiKey);
         // Attachments and a reasoning level the user chose only reach the model through the generator.
         const plain =
@@ -245,6 +270,7 @@ export const make = Effect.gen(function* () {
   return BackgroundModels.of({
     runLocal,
     tuneTextGenerator,
+    usedLocalModels: Ref.get(used).pipe(Effect.map((current) => [...current])),
     notices: Ref.get(slow).pipe(
       Effect.map((current) =>
         [...current.values()].filter((notice) => notice.timeouts >= SLOW_MODEL_TIMEOUTS),

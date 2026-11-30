@@ -134,6 +134,7 @@ export const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const canRun = (provider: ServerProvider, model: string) =>
       provider.enabled &&
+      !BackgroundModels.localModelsOff(settings, provider) &&
       resolveProjectProviderInstanceEnabled(settings, projectId ?? null, provider.instanceId) &&
       provider.installed &&
       provider.auth.status !== "unauthenticated" &&
@@ -168,6 +169,7 @@ export const make = Effect.gen(function* () {
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       textGeneratorCannotRun ||
+      BackgroundModels.localModelsOff(settings, selected) ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||

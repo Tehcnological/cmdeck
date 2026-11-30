@@ -94,6 +94,9 @@ type Resolved =
 const resolveEmbedder = (settings: ServerSettings): Resolved => {
   const setting = settings.cmdeck.memoryEmbedder;
   if (!settings.cmdeck.memoryEnabled || setting === null) return { _tag: "Off" };
+  if (settings.cmdeck.localModelsOff) {
+    return { _tag: "Unusable", setting, message: "Local models are off." };
+  }
   const server = settings.inferenceServers[setting.serverId];
   if (server === undefined) {
     return { _tag: "Unusable", setting, message: "The chosen inference server was removed." };

@@ -1,0 +1,8 @@
+# #258: the composer's local models switch, its send block on a local chat model, and its keybinding.
+apps/web/src/components/chat/ChatComposer.tsx:import \{ LocalModelsToggle \} from "../../fork/localModels/LocalModelsToggle";
+apps/web/src/components/chat/ChatComposer.tsx:import \{ localModelsSendBlockReason \} from "../../fork/localModels/localModels.logic";
+apps/web/src/components/chat/ChatComposer.tsx:localModelsSendBlockReason\(settings, selectedProviderEntry\?.snapshot, m\) \?\?
+apps/web/src/components/chat/ChatComposer.tsx:<LocalModelsToggle
+packages/contracts/src/keybindings.ts:"localModels.toggle",
+packages/shared/src/keybindings.ts:\{ key: "mod\+alt\+l", command: "localModels.toggle", when: "!terminalFocus" \},
+apps/web/src/components/settings/KeybindingsSettings.logic.ts:"localModels.toggle": msg\("Local Models: Turn On or Off"\),

@@ -304,6 +304,25 @@ When one model times out on background writing 3 times in a row, **Settings → 
 names it, with a suggestion to turn its reasoning off or pick a faster model. The notice
 goes away after its next success, or when you dismiss it, and starts again on CMDeck's restart.
 
+## Turn local models off to free the GPU
+
+Need the GPU for something else? Click the chip icon in the composer, press `mod+alt+l`, pick
+**Turn local models off** in the command palette, or switch off **Use local models** in
+**Settings → Inference**. It applies to the whole environment, and every connected client sees it.
+
+While local models are off:
+
+- Background writing (titles, branch names, commit and pull request text, review guides,
+  transcript cleanup, decisions, lessons and skill proposals) goes to a cloud model if your
+  **Background writing fallback** allows one, and is skipped otherwise. Memory search uses
+  keywords only.
+- CMDeck unloads the models it loaded through **Local engines** or used for background writing.
+  Engines keep running, and models other apps loaded stay.
+- A thread on a local model can't send. The composer says local models are off; click the chip to
+  turn them back on.
+
+Turn them back on the same way. Models load again on first use.
+
 ## Voice input
 
 Dictation already runs on your own machine. See [Voice input](./voice-input.md).

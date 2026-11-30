@@ -8,6 +8,7 @@ export * as defaultThreadEnvironment from "./defaultThreadEnvironment.search";
 export * as knowledge from "./knowledge/search";
 export * as lanFallback from "./lanFallback.search";
 export * as localEngines from "./localEngines/search";
+export * as localModels from "./localModels/search";
 export * as memory from "./memory/search";
 export * as messaging from "./messaging/search";
 export * as monitoring from "./monitoring/heartbeat.search";

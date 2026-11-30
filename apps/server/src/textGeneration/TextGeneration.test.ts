@@ -239,6 +239,23 @@ describe("TextGeneration local-first routing", () => {
     });
   });
 
+  it.effect("skips local models while they are off: the cloud when allowed, else nothing", () => {
+    const glm = { instanceId: piLocal, model: "tensorfold/GLM-5.3-Flash" };
+    const providers = [
+      snapshot(codex, "codex", ["gpt-6-luna"]),
+      snapshot(piLocal, "pi", ["tensorfold/GLM-5.3-Flash"], { inference: "local" as const }),
+    ];
+    const off = { ...markedLocal, cmdeck: { localModelsOff: true } };
+    const cloudAllowed = setup({ providers, settings: { ...off, textGenerationFallback: "any" } });
+    const localOnly = setup({ providers, settings: { ...off, textGenerationFallback: "local" } });
+    return Effect.gen(function* () {
+      yield* cloudAllowed.commit(glm);
+      expect(cloudAllowed.calls.map((call) => call.instanceId)).toEqual([codex]);
+      yield* Effect.flip(localOnly.commit(glm));
+      expect(localOnly.calls).toEqual([]);
+    });
+  });
+
   it.effect("keeps background writing local by default once a model server is registered", () => {
     const fixture = setup({
       providers: [snapshot(codex, "codex", ["gpt-6-luna"])],
