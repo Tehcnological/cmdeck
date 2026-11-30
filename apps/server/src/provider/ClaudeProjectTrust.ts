@@ -177,9 +177,14 @@ const listMcpServers = (config: Settings | undefined): ReadonlyArray<ClaudeProje
     event: name,
     detail:
       Predicate.isObject(server) && typeof server.command === "string"
-        ? [server.command, ...(Array.isArray(server.args) ? server.args.map(text) : [])].join(" ")
+        ? TrustedSettings.withServerEnv(
+            server,
+            [server.command, ...(Array.isArray(server.args) ? server.args.map(text) : [])].join(
+              " ",
+            ),
+          )
         : Predicate.isObject(server) && typeof server.url === "string"
-          ? server.url
+          ? TrustedSettings.withServerEnv(server, server.url)
           : encodeJson(server),
   }));
 

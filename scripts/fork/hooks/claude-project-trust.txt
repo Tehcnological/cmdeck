@@ -23,3 +23,6 @@ apps/server/src/provider/ClaudeProjectTrust.ts:readonly changes: Effect\.Effect<
 apps/server/src/provider/ClaudeProjectTrustWrites.ts:const \{ changed \} = yield\* ClaudeProjectTrust;
 packages/client-runtime/src/state/filesystem.ts:tag: CMDECK_WS_METHODS\.claudeProjectTrustChanges,
 packages/contracts/src/fork/rpc.ts:typeof CMDECK_WS_METHODS\.claudeProjectTrustChanges
+apps/server/src/provider/ClaudeProjectTrust.ts:TrustedSettings\.withServerEnv\(server, server\.url\)
+apps/web/src/components/ClaudeProjectTrust.tsx:const message = trustFailureMessage\(error\);
+apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:\{trust\.failure\}

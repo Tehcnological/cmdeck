@@ -20,6 +20,16 @@ export const parseMentions = (text: string): ReadonlyArray<string> => [
   ),
 ];
 
+/** The names a message opens with ("@coder, @reviewer and ..."), before its first other word. */
+const LEADING_MENTIONS = /^\s*(?:@[a-z][a-z0-9_-]{0,31}(?![a-z0-9_-])[\s,&]*(?:and\s+)?)+/iu;
+
+/**
+ * The user addresses members by opening with their names; "Ask @coder to ..." is a request to the
+ * orchestrator, not a message for the coder.
+ */
+const leadingMentions = (text: string): ReadonlyArray<string> =>
+  parseMentions(text.match(LEADING_MENTIONS)?.[0] ?? "");
+
 export interface RouteInput {
   readonly specialists: ReadonlyArray<AgentRoomSpecialist>;
   readonly from: RoomAuthor;
@@ -36,8 +46,8 @@ export interface Route {
 }
 
 /**
- * Named members get a message; the user's unnamed one goes to the orchestrator; an unnamed reply to
- * a request goes back to a member that asked. An unnamed answer to a returned reply goes nowhere,
+ * Named members get a message (the user names them at the start); the user's unnamed one goes to
+ * the orchestrator; an unnamed reply to a request goes back to a member that asked. An unnamed answer to a returned reply goes nowhere,
  * so two members never bounce replies until the hop limit. Non-member names are plain text.
  */
 export const route = (input: RouteInput): Route => {
@@ -45,9 +55,8 @@ export const route = (input: RouteInput): Route => {
     AGENT_ROOM_ORCHESTRATOR_NAME,
     ...input.specialists.map((specialist) => specialist.name),
   ]);
-  const named = parseMentions(input.text).filter(
-    (name) => members.has(name) && name !== input.from,
-  );
+  const mentioned = input.from === "user" ? leadingMentions(input.text) : parseMentions(input.text);
+  const named = mentioned.filter((name) => members.has(name) && name !== input.from);
   if (named.length > 0) return { to: named, returned: false };
   if (input.from === "user") return { to: [AGENT_ROOM_ORCHESTRATOR_NAME], returned: false };
   const askers = [...new Set(input.inReplyTo ?? [])].filter(

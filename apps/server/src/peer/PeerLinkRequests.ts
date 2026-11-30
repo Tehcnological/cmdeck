@@ -30,6 +30,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 
+import * as LinkSuggestions from "../fork/linkSuggestions/LinkSuggestions.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerLinks from "./PeerLinks.ts";
@@ -39,7 +40,14 @@ type LinkRequestItem = Extract<OrchestrationV2TurnItem, { readonly type: "link_r
 /** The request as it was asked, which every update of its card repeats. */
 type LinkRequestAsk = Pick<
   LinkRequestItem,
-  "id" | "threadId" | "url" | "reason" | "environmentId" | "hint" | "requestedAccess"
+  | "id"
+  | "threadId"
+  | "url"
+  | "reason"
+  | "environmentId"
+  | "hint"
+  | "suggestedUrl"
+  | "requestedAccess"
 > & { readonly runId: RunId; readonly nodeId: NodeId };
 
 /** The notification that tells the agent how its card ended. */
@@ -85,6 +93,7 @@ const make = Effect.gen(function* () {
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const peerLinks = yield* PeerLinks.PeerLinks;
   const random = yield* SecureRandom.SecureRandom;
+  const linkSuggestions = yield* LinkSuggestions.LinkSuggestions;
 
   const readCard = (threadId: ThreadId, turnItemId: TurnItemId) =>
     threadManagement
@@ -131,6 +140,7 @@ const make = Effect.gen(function* () {
       reason: card.reason,
       ...(card.environmentId === undefined ? {} : { environmentId: card.environmentId }),
       ...(card.hint === undefined ? {} : { hint: card.hint }),
+      ...(card.suggestedUrl === undefined ? {} : { suggestedUrl: card.suggestedUrl }),
       ...(card.requestedAccess === undefined ? {} : { requestedAccess: card.requestedAccess }),
       ...outcome,
       ...(wake === undefined ? {} : { wake }),
@@ -263,6 +273,11 @@ const make = Effect.gen(function* () {
             "Asking to link an environment requires an active run owned by this MCP provider session.",
         });
       }
+      // Only a hint names the machine: the card offers the tailnet's address for it to check.
+      const suggestedUrl =
+        input.url === undefined && input.environmentId === undefined && input.hint !== undefined
+          ? yield* linkSuggestions.forHint(input.hint)
+          : undefined;
       // Anything can answer at an address as any machine, so a card for an
       // address names none. The client names it from addresses it already has.
       yield* record(
@@ -275,6 +290,7 @@ const make = Effect.gen(function* () {
           reason: input.reason ?? "",
           ...(input.environmentId === undefined ? {} : { environmentId: input.environmentId }),
           ...(input.hint === undefined ? {} : { hint: input.hint }),
+          ...(suggestedUrl === undefined ? {} : { suggestedUrl }),
           ...(input.requestedAccess === undefined
             ? {}
             : { requestedAccess: input.requestedAccess }),
@@ -491,4 +507,7 @@ const outcomeNotice = (
   }
 };
 
-export const layer = Layer.effect(PeerLinkRequests, make);
+/** Without the tailnet lookup, for tests that supply their own. */
+export const layerWithoutSuggestions = Layer.effect(PeerLinkRequests, make);
+
+export const layer = layerWithoutSuggestions.pipe(Layer.provide(LinkSuggestions.layer));

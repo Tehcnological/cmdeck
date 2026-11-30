@@ -21,3 +21,4 @@ scripts/build-desktop-artifact.ts:owner: APP_RELEASE_OWNER, +repo: APP_RELEASE_R
 apps/server/src/bin.ts:applyAppHomeEnv
 # The star prompt stars CMDeck's repository, not upstream's.
 apps/web/src/components/GitHubStarPrompt.tsx:const REPOSITORY = APP_RELEASE_REPOSITORY;
+apps/web/src/legalLinks.ts:PRIVACY_POLICY_URL = "https://github\.com/Tehcnological/cmdeck#what-this-fork-adds"

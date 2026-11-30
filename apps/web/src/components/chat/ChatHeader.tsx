@@ -393,7 +393,7 @@ export const ChatHeader = memo(function ChatHeader({
           )}
           {renamingTitle === null && activeThreadLinkOrigin ? (
             <SharedTooltipTrigger
-              render={<Badge variant="info" size="sm" />}
+              render={<Badge variant="info" size="sm" className="min-w-0 shrink" />}
               label={
                 <>
                   <T>
@@ -403,9 +403,11 @@ export const ChatHeader = memo(function ChatHeader({
                 </>
               }
             >
-              <T>
-                From <Var>{activeThreadLinkOrigin}</Var>
-              </T>
+              <span className="truncate">
+                <T>
+                  From <Var>{activeThreadLinkOrigin}</Var>
+                </T>
+              </span>
             </SharedTooltipTrigger>
           ) : null}
         </WorkspaceBreadcrumbItem>

@@ -3,12 +3,17 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   ANOTHER_ADDRESS,
   type LinkableMachine,
+  linkDestination,
   linkRequestAnswerInput,
   linkRequestDefaultAccess,
   linkRequestDisplay,
   linkRequestFailureMessage,
   linkRequestInitialMachine,
   type LinkRequestItem,
+  linkRequestNeedsAddress,
+  linkRequestPicksMachine,
+  linkRequestPrefilledAddress,
+  linkRequestSteps,
   linkRequestTarget,
   linkRequestTargetName,
   rankMachinesByHint,
@@ -43,10 +48,6 @@ import { Input } from "../ui/input";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { WorkLogRow } from "./WorkLog";
-
-/** Whether the agent left the machine for the user to pick. */
-const picksMachine = (item: LinkRequestItem) =>
-  item.environmentId === undefined && item.url === undefined;
 
 /**
  * Inline card for a link an agent asked the user to make. The user picks the
@@ -153,7 +154,7 @@ function PendingLinkRequest(props: {
             <T>Decline</T>
           </Button>
           <Button type="button" size="xs" disabled={declining} onClick={() => setOpen(true)}>
-            {picksMachine(item) ? gt("Choose machine…") : gt("Review link…")}
+            {linkRequestPicksMachine(item) ? gt("Choose machine…") : gt("Review link…")}
           </Button>
         </div>
       ) : (
@@ -184,12 +185,13 @@ function LinkRequestDialog(props: {
   const gt = useGT();
   const messages = useMessages();
   const formId = useId();
-  const pickMachine = picksMachine(item);
+  const pickMachine = linkRequestPicksMachine(item);
   const listed = useLinkableMachines(props.environmentId, props.open);
   const machines = rankMachinesByHint(listed, item.hint);
   // Null until the user picks; until then the hint's best match is picked.
   const [choice, setChoice] = useState<string | null>(null);
-  const [address, setAddress] = useState(item.url ?? "");
+  // Null until the user types; until then the address is the agent's or the suggested one.
+  const [editedAddress, setEditedAddress] = useState<string | null>(null);
   const [access, setAccess] = useState<AuthMcpClientAccess>(() => linkRequestDefaultAccess(item));
   const [pairingCode, setPairingCode] = useState("");
   const [step, setStep] = useState<LinkStep>("machine");
@@ -205,22 +207,31 @@ function LinkRequestDialog(props: {
     reportFailure: false,
     reportDefect: false,
   });
-  const selected = choice ?? linkRequestInitialMachine(item, machines);
+  const initial = linkRequestInitialMachine(item, machines);
+  const selected = choice ?? initial;
+  const prefilledAddress = linkRequestPrefilledAddress(item, selected, initial);
+  const address = editedAddress ?? prefilledAddress;
   const target = linkRequestTarget(item, machines, selected, messages);
+  const typedAddress = target.kind === "address" && address.trim().length > 0;
   const targetName =
-    target.kind === "machine" ? target.label : linkRequestTargetName(item, messages);
+    target.kind === "machine"
+      ? target.label
+      : typedAddress
+        ? linkDestination(address)
+        : linkRequestTargetName(item, messages);
   // Without a catalog entry or an address, the name is the generic "a machine".
   const unnamed =
-    item.url === undefined &&
-    !(
-      target.kind === "machine" &&
-      machines.some((machine) => machine.environmentId === target.environmentId)
-    );
+    target.kind === "address"
+      ? !typedAddress
+      : item.url === undefined &&
+        !(
+          target.kind === "machine" &&
+          machines.some((machine) => machine.environmentId === target.environmentId)
+        );
   const targetId = target.kind === "machine" ? target.environmentId : null;
   const connected = usePreparedConnection(targetId);
   const mayMint = useEnvironmentScope(targetId, AuthAccessWriteScope);
-  const needsAddress =
-    target.kind === "address" || (target.kind === "machine" && target.urls.length === 0);
+  const needsAddress = linkRequestNeedsAddress(target);
   // This client mints a code there when it is connected with a session that may
   // create pairing links, and only for its own addresses: anything can answer
   // as that machine at one typed in, so that one gets a code the user fetched.
@@ -230,12 +241,9 @@ function LinkRequestDialog(props: {
     Option.isSome(connected) &&
     mayMint &&
     !mintFailed.has(targetId);
-  // An address the agent gave is already filled in; only one the user must type is asked for.
-  const asksAddress = needsAddress && item.url === undefined;
   const useExisting = target.kind === "machine" && target.linked;
   // A named machine with an address it answers at has nothing to choose before access.
-  const steps: ReadonlyArray<LinkStep> =
-    pickMachine || asksAddress ? ["machine", "access"] : ["access"];
+  const steps: ReadonlyArray<LinkStep> = linkRequestSteps(item, target);
   const current: LinkStep = steps.includes(step) ? step : "access";
   const machineReady =
     target.kind !== "none" && (useExisting || !needsAddress || address.trim().length > 0);
@@ -243,7 +251,7 @@ function LinkRequestDialog(props: {
 
   const reset = () => {
     setChoice(null);
-    setAddress(item.url ?? "");
+    setEditedAddress(null);
     setAccess(linkRequestDefaultAccess(item));
     setPairingCode("");
     setStep("machine");
@@ -369,19 +377,24 @@ function LinkRequestDialog(props: {
                     }}
                   />
                 ) : null}
-                {asksAddress ? (
+                {needsAddress ? (
                   <label className="block space-y-1.5">
                     <span className="block text-xs font-medium text-foreground">
                       <T>Address</T>
                     </span>
                     <Input
                       value={address}
-                      onChange={(event) => setAddress(event.target.value)}
+                      onChange={(event) => setEditedAddress(event.target.value)}
                       placeholder="https://machine.tailnet.ts.net"
                       disabled={busy}
                       nativeInput
                       spellCheck={false}
                     />
+                    {editedAddress === null && prefilledAddress.length > 0 ? (
+                      <span className="block text-xs text-muted-foreground">
+                        <T>Filled in for you. Check the address and port before you continue.</T>
+                      </span>
+                    ) : null}
                     {target.kind === "machine" ? (
                       <span className="block text-xs text-muted-foreground">
                         {unnamed ? (
