@@ -32,6 +32,10 @@ In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right
 
 Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
 
+## Local models
+
+- `mod+alt+l`: Turns local models on or off for the environment of the thread on screen (while a composer is showing). See [Local models](./local-models.md#turn-local-models-off-to-free-the-gpu).
+
 ## Find
 
 - **Current thread** (`chat.find`, default `mod+f` outside terminals/previews): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.

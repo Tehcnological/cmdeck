@@ -107,7 +107,9 @@ export const make = Effect.gen(function* () {
     // A review guide reaches a text generator only through a fallback; it needs an agent instead.
     const textGeneratorId = requested.instanceId;
     const textGeneratorCannotRun =
-      textGenerator !== undefined && operation === "generateReviewGuide";
+      textGenerator !== undefined &&
+      (operation === "generateReviewGuide" ||
+        (yield* BackgroundModels.textGeneratorIsOff(serverSettings, textGeneratorId)));
     const snapshots = orderProviderSnapshots(
       yield* registry.listInstances.pipe(
         Effect.flatMap((instances) =>
@@ -134,6 +136,7 @@ export const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const canRun = (provider: ServerProvider, model: string) =>
       provider.enabled &&
+      !BackgroundModels.localModelsOff(settings, provider) &&
       resolveProjectProviderInstanceEnabled(settings, projectId ?? null, provider.instanceId) &&
       provider.installed &&
       provider.auth.status !== "unauthenticated" &&
@@ -168,6 +171,7 @@ export const make = Effect.gen(function* () {
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       textGeneratorCannotRun ||
+      BackgroundModels.localModelsOff(settings, selected) ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
@@ -215,6 +219,12 @@ export const make = Effect.gen(function* () {
         selection = fallback;
       } else if (localPolicy) return yield* noLocalModel;
     }
+    if (
+      textGeneratorCannotRun &&
+      selection.instanceId === textGeneratorId &&
+      operation !== "generateReviewGuide"
+    )
+      return yield* BackgroundModels.offError(operation);
     if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
       return yield* new TextGenerationError({
         operation,

@@ -371,4 +371,41 @@ describe("LocalEngineManager", () => {
       }),
     ),
   );
+
+  it.effect(
+    "unloads only the models CMDeck loaded or used on this engine, leaving other apps'",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const engines = yield* LocalEngineManager;
+          yield* engines.saveConfig({ kind: "lm-studio", launchConfig: { model: "launch/model" } });
+          world.serving.set(
+            "http://127.0.0.1:1234/v1/models",
+            JSON.stringify({ data: [{ id: "launch/model" }] }),
+          );
+          world.serving.set(
+            "http://127.0.0.1:1234/api/v0/models",
+            JSON.stringify({
+              data: ["launch/model", "loaded/here", "used/model", "other/app", "idle/model"].map(
+                (id) => ({ id, type: "llm", state: id === "idle/model" ? "not-loaded" : "loaded" }),
+              ),
+            }),
+          );
+          yield* engines.model({ kind: "lm-studio", action: "load", model: "loaded/here" });
+          world.spawned.length = 0;
+
+          const unloaded = yield* engines.unloadOwn([
+            { baseUrl: "http://localhost:1234/v1", model: "used/model" },
+            { baseUrl: "http://127.0.0.1:1234/v1", model: "idle/model" },
+            // The same id served by another machine, or another port, is not this engine's.
+            { baseUrl: "http://192.168.1.20:1234/v1", model: "other/app" },
+            { baseUrl: "http://127.0.0.1:11434/v1", model: "other/app" },
+          ]);
+          expect(unloaded).toEqual(["launch/model", "loaded/here", "used/model"]);
+          expect(serverStarts(world).map((entry) => [entry.name, ...entry.args].join(" "))).toEqual(
+            ["lms unload launch/model", "lms unload loaded/here", "lms unload used/model"],
+          );
+        }),
+      ),
+  );
 });

@@ -29,3 +29,4 @@ export * from "./localEngines.ts";
 export * from "./agentBrakes.ts";
 export * from "./agentRooms.ts";
 export * from "./backgroundModels.ts";
+export * from "./localModels.ts";

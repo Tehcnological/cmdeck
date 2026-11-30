@@ -94,6 +94,9 @@ type Resolved =
 const resolveEmbedder = (settings: ServerSettings): Resolved => {
   const setting = settings.cmdeck.memoryEmbedder;
   if (!settings.cmdeck.memoryEnabled || setting === null) return { _tag: "Off" };
+  if (settings.cmdeck.localModelsOff) {
+    return { _tag: "Unusable", setting, message: "Local models are off." };
+  }
   const server = settings.inferenceServers[setting.serverId];
   if (server === undefined) {
     return { _tag: "Unusable", setting, message: "The chosen inference server was removed." };
@@ -281,6 +284,9 @@ const make = Effect.gen(function* () {
   ) {
     let embedded = 0;
     while (true) {
+      // Settings may change between batches, such as local models turned off: stop then.
+      const current = yield* resolved;
+      if (current._tag !== "Ready" || current.signature !== embedder.signature) return embedded;
       const batch = yield* missing(embedder.signature, BATCH);
       if (batch.length === 0) return embedded;
       const vectors = yield* embed(

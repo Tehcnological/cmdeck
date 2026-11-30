@@ -101,11 +101,14 @@ const normalize = (target: string) => {
   }
   return `/${parts.join("/")}`;
 };
-const layerWorktreeLocation = (worktreesDir = managedWorktreesDir) =>
+const layerWorktreeLocation = (
+  worktreesDir = managedWorktreesDir,
+  settings: Parameters<typeof ServerSettings.layerTest>[0] = {},
+) =>
   Layer.mergeAll(
     Path.layer,
     Layer.mock(ServerConfig.ServerConfig)({ worktreesDir } as ServerConfig.ServerConfig["Service"]),
-    ServerSettings.layerTest(),
+    ServerSettings.layerTest(settings),
   );
 
 function startWithMissingWorktree(
@@ -473,6 +476,7 @@ it.each([
 
 function makeLocalCommandHarness(input: {
   readonly text: string;
+  readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   readonly manualContinuation?: boolean;
   readonly nativeResumeUnsupported?: boolean;
   readonly steeringRestart?: boolean;
@@ -1385,7 +1389,7 @@ function makeLocalCommandHarness(input: {
               };
             }),
         }),
-        layerWorktreeLocation(input.worktreesDir),
+        layerWorktreeLocation(input.worktreesDir, input.settings),
         layerNoTaskFolders,
         input.fileSystem === undefined
           ? FileSystem.layerNoop({ exists: () => Effect.succeed(true) })
@@ -3546,6 +3550,45 @@ for (const previousMessages of [[], ["/compact", " /COMPACT "]]) {
       }),
   );
 }
+
+effectIt.effect("refuses a turn on a local instance while local models are off", () =>
+  Effect.gen(function* () {
+    const local = (localModelsOff: boolean) =>
+      makeLocalCommandHarness({
+        // With local models on, an empty compaction fails on its own: proof the gate let it by.
+        text: "/compact",
+        settings: {
+          cmdeck: { localModelsOff },
+          providerInstances: {
+            [ProviderInstanceId.make("codex-personal")]: {
+              driver: ProviderDriverKind.make("codex"),
+              inference: "local",
+            },
+          },
+        },
+      });
+    const off = local(true);
+    yield* off.start;
+    expect(off.open).not.toHaveBeenCalled();
+    expect(off.startTurn).not.toHaveBeenCalled();
+    expect(off.projection().runs.at(-1)?.status).toBe("failed");
+    expect(off.projection().turnItems).toMatchObject([
+      {
+        type: "error",
+        title: "Local models are off",
+        failure: { message: expect.stringContaining("Turn local models on") },
+      },
+    ]);
+    const on = local(false);
+    yield* on.start;
+    expect(on.projection().turnItems).toMatchObject([
+      {
+        type: "error",
+        failure: { message: "Start a conversation before compacting this thread." },
+      },
+    ]);
+  }),
+);
 
 effectIt.effect("rejects citation expansion before opening a provider session", () =>
   Effect.gen(function* () {

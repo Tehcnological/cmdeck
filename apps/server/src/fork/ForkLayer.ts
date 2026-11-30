@@ -5,6 +5,7 @@ import * as PublicAddressCheck from "../environment/PublicAddressCheck.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as AgentDiscipline from "./agentDiscipline/AgentDiscipline.ts";
 import * as AgentRooms from "./agentRooms/AgentRooms.ts";
+import * as LocalModels from "./localModels/LocalModels.ts";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import * as ApprovalGate from "./approvalPolicy/ApprovalGate.ts";
 import * as ApprovalPolicy from "./approvalPolicy/ApprovalPolicy.ts";
@@ -66,6 +67,8 @@ export const layer = Layer.mergeAll(
   MessagePins.layer.pipe(Layer.provide(ProjectionStore.layer)),
   // Every forward passes the brakes; layers memoize, so this is the instance `layers.ts` provides.
   AgentRooms.layer.pipe(Layer.provide(Layers.agentBrakes)),
+  // Unloads through the one engine manager, which tracks the models CMDeck loaded.
+  LocalModels.layer.pipe(Layer.provide(Layers.localEngines)),
   ...Object.values(Layers),
 );
 

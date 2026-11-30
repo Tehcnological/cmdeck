@@ -12,6 +12,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
@@ -279,5 +280,77 @@ describe("BackgroundModels", () => {
       expect(seen).toEqual([{ instanceId, model }]);
       expect(sent).toEqual([]);
     }).pipe(Effect.provide(layer));
+  });
+
+  it.effect(
+    "sends nothing to a local instance or text generator while local models are off",
+    () => {
+      const generatorId = ProviderInstanceId.make("lmstudio_text");
+      const { sent, layer } = setup(lmStudio, {
+        cmdeck: { localModelsOff: true },
+        textGenerators: {
+          [generatorId]: {
+            kind: "openaiCompatible",
+            baseUrl: "http://127.0.0.1:1234/v1",
+            apiKey: "",
+            enabled: true,
+          },
+        },
+      });
+      return Effect.gen(function* () {
+        const service = yield* BackgroundModels.BackgroundModels;
+        const refused = yield* service
+          .runLocal(
+            "generateThreadTitle",
+            { instanceId, model },
+            provider,
+            titleRun(Effect.die("the harness should not run")),
+          )
+          .pipe(Effect.flip);
+        expect(refused.detail).toContain("Local models are off");
+        const tuned = yield* service.tuneTextGenerator(generatorId, () =>
+          Effect.die("the generator should not run"),
+        );
+        const refusedGenerator = yield* tuned({
+          operation: "generateThreadTitle",
+          cwd: "",
+          prompt: "title",
+          outputSchema: Schema.Struct({ title: Schema.String }),
+          modelSelection: { instanceId: generatorId, model: "qwen/qwen3-8b" },
+        }).pipe(Effect.flip);
+        expect(refusedGenerator.detail).toContain("Local models are off");
+        expect(sent).toEqual([]);
+        expect(yield* service.usedLocalModels).toEqual([]);
+      }).pipe(Effect.provide(layer));
+    },
+  );
+
+  it.effect("records the local models its requests reached, as the engine names them", () => {
+    const { layer } = setup(lmStudio);
+    return Effect.gen(function* () {
+      const service = yield* BackgroundModels.BackgroundModels;
+      yield* service.runLocal(
+        "generateThreadTitle",
+        { instanceId, model },
+        provider,
+        titleRun(Effect.die("the harness should not run")),
+      );
+      expect(yield* service.usedLocalModels).toEqual([
+        { baseUrl: "http://192.168.5.20:1234/v1", model: "prism-ml/bonsai-27b" },
+      ]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it("treats only local instances as off while the switch is off", () => {
+    const off = { cmdeck: { localModelsOff: true } };
+    expect(BackgroundModels.localModelsOff(off, { inference: "local" })).toBe(true);
+    expect(BackgroundModels.localModelsOff(off, { inference: "cloud" })).toBe(false);
+    expect(BackgroundModels.localModelsOff(off, undefined)).toBe(false);
+    expect(
+      BackgroundModels.localModelsOff(
+        { cmdeck: { localModelsOff: false } },
+        { inference: "local" },
+      ),
+    ).toBe(false);
   });
 });

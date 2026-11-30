@@ -37,6 +37,7 @@ describe("cmdeck settings key", () => {
       lanFallback: false,
       cloudflareAccess: { enabled: false, teamDomain: "", audience: "" },
       autoArchiveMergedWorktrees: false,
+      localModelsOff: false,
     };
     expect(decodeServerSettings({}).cmdeck).toEqual(defaults);
     expect(decodeServerSettings({ cmdeck: {} }).cmdeck).toEqual(defaults);

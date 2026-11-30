@@ -1,0 +1,11 @@
+# #258: the composer's local models switch, its send block on a local chat model, and its keybinding.
+apps/web/src/components/chat/ChatComposer.tsx:import \{ LocalModelsToggle \} from "../../fork/localModels/LocalModelsToggle";
+apps/web/src/components/chat/ChatComposer.tsx:import \{ localModelsSendBlockReason \} from "../../fork/localModels/localModels.logic";
+apps/web/src/components/chat/ChatComposer.tsx:localModelsSendBlockReason\( +settings, +selectedProviderEntry\?\.snapshot, +multipleModelSelections, +providerStatuses,
+apps/web/src/components/chat/ChatComposer.tsx:<LocalModelsToggle
+packages/contracts/src/keybindings.ts:"localModels.toggle",
+packages/shared/src/keybindings.ts:\{ key: "mod\+alt\+l", command: "localModels.toggle", when: "!terminalFocus" \},
+apps/web/src/components/settings/KeybindingsSettings.logic.ts:"localModels.toggle": msg\("Local Models: Turn On or Off"\),
+# The server stays authoritative: a turn on a local instance fails before the model while the switch is off.
+apps/server/src/orchestration-v2/ProviderTurnStartService.ts:import \* as LocalModelsTurnGate from "\.\./fork/localModels/turnGate\.ts";
+apps/server/src/orchestration-v2/ProviderTurnStartService.ts:yield\* LocalModelsTurnGate\.refuseLocalTurn\( +serverSettings, +run\.providerInstanceId, +settleStartFailure, +\)

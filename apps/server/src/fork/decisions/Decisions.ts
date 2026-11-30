@@ -136,6 +136,9 @@ const make = Effect.gen(function* () {
     if (consent === undefined)
       return { source: "rules", reason: "no consent" } satisfies ModelChoice;
     const local = isLocalModelAddress(config.baseUrl);
+    if (local && settings.cmdeck.localModelsOff) {
+      return { source: "rules", reason: "local models off" } satisfies ModelChoice;
+    }
     if (!local && consent !== "remote") {
       return { source: "rules", reason: "model not local" } satisfies ModelChoice;
     }

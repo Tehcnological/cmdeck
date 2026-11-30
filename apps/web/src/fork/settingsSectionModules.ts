@@ -6,6 +6,7 @@ export * as containers from "./ContainerSandboxSection";
 export * as knowledge from "./knowledge/KnowledgeSection";
 export * as lanFallback from "./LanFallbackSection";
 export * as localEngines from "./localEngines/LocalEnginesSection";
+export * as localModels from "./localModels/LocalModelsSection";
 export * as memoryEmbeddings from "./memory/MemoryEmbeddingsSection";
 export * as messaging from "./messaging/TelegramSection";
 export * as messagingSlack from "./messaging/SlackSection";

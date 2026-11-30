@@ -45,6 +45,8 @@ const snapshot = (
 function setup(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly settings?: Parameters<typeof ServerSettings.ServerSettingsService.layerTest>[0];
+  /** A text generator id whose runner must never be reached. */
+  readonly textGenerator?: ProviderInstanceId;
 }) {
   const calls: Array<ModelSelection> = [];
   const instance = (provider: ServerProvider) =>
@@ -78,7 +80,12 @@ function setup(input: {
         }),
         ProviderInstallationGate.layer,
         Layer.mock(TextGenerators.TextGenerators)({
-          runner: () => Effect.undefined,
+          runner: (id) =>
+            Effect.succeed(
+              id === input.textGenerator
+                ? () => Effect.die("the text generator should not run")
+                : undefined,
+            ),
           listModels: () => Effect.die("unused"),
         }),
         ServerSettings.ServerSettingsService.layerTest(input.settings ?? {}),
@@ -236,6 +243,56 @@ describe("TextGeneration local-first routing", () => {
         expect(error.message).toContain("No local model is ready");
         expect(fixture.calls).toEqual([]);
       }
+    });
+  });
+
+  it.effect("skips local models while they are off: the cloud when allowed, else nothing", () => {
+    const glm = { instanceId: piLocal, model: "tensorfold/GLM-5.3-Flash" };
+    const providers = [
+      snapshot(codex, "codex", ["gpt-6-luna"]),
+      snapshot(piLocal, "pi", ["tensorfold/GLM-5.3-Flash"], { inference: "local" as const }),
+    ];
+    const off = { ...markedLocal, cmdeck: { localModelsOff: true } };
+    const cloudAllowed = setup({ providers, settings: { ...off, textGenerationFallback: "any" } });
+    const localOnly = setup({ providers, settings: { ...off, textGenerationFallback: "local" } });
+    return Effect.gen(function* () {
+      yield* cloudAllowed.commit(glm);
+      expect(cloudAllowed.calls.map((call) => call.instanceId)).toEqual([codex]);
+      yield* Effect.flip(localOnly.commit(glm));
+      expect(localOnly.calls).toEqual([]);
+    });
+  });
+
+  it.effect("falls back past a local text generator while local models are off", () => {
+    const generator = { instanceId: ProviderInstanceId.make("lmstudio_text"), model: "qwen3-8b" };
+    const providers = [snapshot(codex, "codex", ["gpt-6-luna"])];
+    const off = {
+      cmdeck: { localModelsOff: true },
+      textGenerators: {
+        [generator.instanceId]: {
+          kind: "openaiCompatible" as const,
+          baseUrl: "http://127.0.0.1:1234/v1",
+          apiKey: "",
+          enabled: true,
+        },
+      },
+    };
+    const cloudAllowed = setup({
+      providers,
+      settings: { ...off, textGenerationFallback: "any" },
+      textGenerator: generator.instanceId,
+    });
+    const noFallback = setup({
+      providers,
+      settings: { ...off, textGenerationFallback: "none" },
+      textGenerator: generator.instanceId,
+    });
+    return Effect.gen(function* () {
+      yield* cloudAllowed.commit(generator);
+      expect(cloudAllowed.calls.map((call) => call.instanceId)).toEqual([codex]);
+      const refused = yield* Effect.flip(noFallback.commit(generator));
+      expect(refused).toMatchObject({ detail: expect.stringContaining("Local models are off") });
+      expect(noFallback.calls).toEqual([]);
     });
   });
 

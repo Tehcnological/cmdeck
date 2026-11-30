@@ -83,6 +83,13 @@ export class LocalEngineManager extends Context.Service<
     readonly saveConfig: (
       input: LocalEngineSaveConfigInput,
     ) => Effect.Effect<LocalEngineStatus, LocalEngineError>;
+    /**
+     * Unloads loaded models CMDeck loaded (an engine's launch model, a Load here) or used on that
+     * engine's address, leaving other apps' models and the engines running. Returns the models unloaded.
+     */
+    readonly unloadOwn: (
+      used: ReadonlyArray<{ readonly baseUrl: string; readonly model: string }>,
+    ) => Effect.Effect<ReadonlyArray<string>>;
   }
 >()("t3/fork/localEngines/LocalEngineManager") {}
 
@@ -148,6 +155,7 @@ const make = Effect.gen(function* () {
   const logs = new Map<LocalEngineKind, Array<string>>();
   const lastError = new Map<LocalEngineKind, string>();
   const pulling = new Map<LocalEngineKind, Set<string>>();
+  const loadedHere = new Map<LocalEngineKind, Set<string>>();
   const versions = new Map<string, string | undefined>();
   const lock = Semaphore.makeUnsafe(1);
 
@@ -743,6 +751,9 @@ const make = Effect.gen(function* () {
       if (!result.ok) {
         return yield* fail(result.output || `Could not ${input.action} ${input.model}.`);
       }
+      if (input.action === "load") {
+        loadedHere.set(adapter.kind, (loadedHere.get(adapter.kind) ?? new Set()).add(input.model));
+      }
       message = `Done: ${input.action} ${input.model}.`;
     }
     return { engine: yield* statusOf(adapter), message } satisfies LocalEngineActionResult;
@@ -776,7 +787,39 @@ const make = Effect.gen(function* () {
     } satisfies LocalEnginesList;
   }).pipe(Effect.withSpan("LocalEngineManager.list"));
 
-  return LocalEngineManager.of({ list, control, model, saveConfig });
+  const unloadOwn = Effect.fn("LocalEngineManager.unloadOwn")(function* (
+    used: ReadonlyArray<{ readonly baseUrl: string; readonly model: string }>,
+  ) {
+    const { engines } = yield* list;
+    const usedOn = (engine: LocalEngineStatus, model: string) =>
+      used.some(
+        (entry) =>
+          entry.model === model &&
+          servesEngine(entry.baseUrl, Number(new URL(engine.baseUrl).port)),
+      );
+    const targets = engines.flatMap((engine) =>
+      engine.running && engine.capabilities.loadUnload
+        ? engine.models
+            .filter(
+              (candidate) =>
+                candidate.loaded &&
+                (candidate.id === engine.launchConfig.model ||
+                  loadedHere.get(engine.kind)?.has(candidate.id) === true ||
+                  usedOn(engine, candidate.id)),
+            )
+            .map((candidate) => ({ kind: engine.kind, model: candidate.id }))
+        : [],
+    );
+    const unloaded = yield* Effect.forEach(targets, (target) =>
+      model({ ...target, action: "unload" }).pipe(
+        Effect.as([target.model]),
+        Effect.orElseSucceed(() => []),
+      ),
+    );
+    return unloaded.flat();
+  });
+
+  return LocalEngineManager.of({ list, control, model, saveConfig, unloadOwn });
 });
 
 export const layer = Layer.effect(LocalEngineManager, make).pipe(

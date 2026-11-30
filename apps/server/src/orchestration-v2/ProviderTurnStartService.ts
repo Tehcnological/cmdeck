@@ -48,6 +48,7 @@ import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as InferenceServerRegistry from "../inference/InferenceServerRegistry.ts";
 import * as TurnContext from "../fork/memory/TurnContext.ts";
+import * as LocalModelsTurnGate from "../fork/localModels/turnGate.ts";
 import {
   makeRestoreMissingWorktree,
   ThreadWorktreeRestore,
@@ -791,6 +792,14 @@ export const layer: Layer.Layer<
           });
         },
       );
+      if (
+        yield* LocalModelsTurnGate.refuseLocalTurn(
+          serverSettings,
+          run.providerInstanceId,
+          settleStartFailure,
+        )
+      )
+        return;
       if (
         expandAssistantCitationsForProvider(providerMessage.text).length >
         PROVIDER_SEND_TURN_MAX_INPUT_CHARS
