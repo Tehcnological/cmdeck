@@ -2,6 +2,7 @@ import { WorkflowHook, WorkflowRunStatus } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
@@ -35,6 +36,21 @@ const jsonArgument = (text: string, what: string) =>
     Effect.mapError(() => new ThreadUsageError({ detail: `${what} is not valid JSON.` })),
   );
 
+/** Windows PowerShell writes files as UTF-16 (`Out-File`, `>`) or with a UTF-8 BOM. */
+const readInputFile = Effect.fn("cli.workflow.readInputFile")(function* (file: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const bytes = yield* fileSystem
+    .readFile(file)
+    .pipe(
+      Effect.mapError(
+        (cause) =>
+          new ThreadUsageError({ detail: `Could not read --input-file: ${cause.message}` }),
+      ),
+    );
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
+  return new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(bytes);
+});
+
 const runLine = (run: WorkflowRun) =>
   [run.runId, run.status.padEnd(9), run.workflow, run.title, run.detail ?? ""].join("  ").trimEnd();
 
@@ -65,7 +81,13 @@ const startCommand = Command.make("start", {
   workflow: Argument.String("workflow").pipe(Argument.withDescription("Workflow name.")),
   input: Flag.String("input").pipe(
     Flag.withDescription("The run's payload, as JSON. Defaults to {}."),
-    Flag.withDefault("{}"),
+    Flag.optional,
+  ),
+  inputFile: Flag.String("input-file").pipe(
+    Flag.withDescription(
+      "Read the payload from this JSON file instead of --input, for shells such as PowerShell that strip the quotes from an argument.",
+    ),
+    Flag.optional,
   ),
   key: Flag.String("key").pipe(
     Flag.withDescription(
@@ -77,7 +99,15 @@ const startCommand = Command.make("start", {
   Command.withDescription("Start a workflow run and print it."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      const input = yield* jsonArgument(flags.input, "--input");
+      if (Option.isSome(flags.input) && Option.isSome(flags.inputFile)) {
+        return yield* new ThreadUsageError({ detail: "Pass --input or --input-file, not both." });
+      }
+      const input = Option.isSome(flags.inputFile)
+        ? yield* jsonArgument(yield* readInputFile(flags.inputFile.value), "--input-file")
+        : yield* jsonArgument(
+            Option.getOrElse(flags.input, () => "{}"),
+            "--input",
+          );
       if (flags.key.trim() === "") {
         return yield* new ThreadUsageError({ detail: "--key cannot be blank." });
       }
