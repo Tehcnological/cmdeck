@@ -360,6 +360,54 @@ export const readTailscaleExitNode = readTailscaleOutput("status", ["status", "-
   Effect.flatMap(parseTailscaleExitNode),
 );
 
+const TailscalePeersJson = Schema.Struct({
+  Peer: Schema.optional(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        HostName: Schema.optional(Schema.Unknown),
+        DNSName: Schema.optional(Schema.Unknown),
+        TailscaleIPs: Schema.optional(Schema.Unknown),
+      }),
+    ),
+  ),
+});
+
+const decodeTailscalePeersJson = Schema.decodeEffect(Schema.fromJsonString(TailscalePeersJson));
+
+export interface TailscalePeer {
+  /** The tailnet machine name (the MagicDNS label), else the OS host name. */
+  readonly name: string;
+  readonly hostName: string;
+  readonly ipv4: string;
+}
+
+/** The other machines on the tailnet that have a Tailscale IPv4 address. */
+export const parseTailscalePeers = (
+  rawStatusJson: string,
+): Effect.Effect<ReadonlyArray<TailscalePeer>, TailscaleStatusParseError> =>
+  decodeTailscalePeersJson(rawStatusJson).pipe(
+    Effect.mapError((cause) => new TailscaleStatusParseError({ cause })),
+    Effect.map((parsed) =>
+      Object.values(parsed.Peer ?? {}).flatMap((peer) => {
+        const ipv4 = Array.isArray(peer.TailscaleIPs)
+          ? peer.TailscaleIPs.find(
+              (address): address is string =>
+                typeof address === "string" && isTailscaleIpv4Address(address),
+            )
+          : undefined;
+        const hostName = typeof peer.HostName === "string" ? peer.HostName.trim() : "";
+        const dnsLabel = typeof peer.DNSName === "string" ? (peer.DNSName.split(".")[0] ?? "") : "";
+        const name = dnsLabel || hostName;
+        return ipv4 === undefined || name === "" ? [] : [{ name, hostName, ipv4 }];
+      }),
+    ),
+  );
+
+export const readTailscalePeers = readTailscaleOutput("status", ["status", "--json"]).pipe(
+  Effect.flatMap(parseTailscalePeers),
+);
+
 const TailscalePrefsJson = Schema.Struct({
   RunSSH: Schema.optional(Schema.Unknown),
   WantRunning: Schema.optional(Schema.Unknown),

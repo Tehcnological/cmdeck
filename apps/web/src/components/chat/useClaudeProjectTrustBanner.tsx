@@ -56,7 +56,14 @@ function ReviewClaudeProjectTrust({ trust }: { trust: Trust }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
+      <Button
+        size="xs"
+        variant="ghost"
+        onClick={() => {
+          trust.clearFailure();
+          setOpen(true);
+        }}
+      >
         <T>Review</T>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -77,6 +84,11 @@ function ReviewClaudeProjectTrust({ trust }: { trust: Trust }) {
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
+            {trust.failure === null ? null : (
+              <p role="alert" className="pb-3 text-destructive text-sm">
+                {trust.failure}
+              </p>
+            )}
             <ClaudeProjectCommandList commands={trust.query.data?.commands ?? []} />
             {trust.canTrust ? null : (
               <p className="pt-3 text-xs text-muted-foreground">

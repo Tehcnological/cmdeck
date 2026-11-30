@@ -3058,7 +3058,7 @@
   "058cd53244c2d8e0": "Name",
   "5c406870c17e5bb2": "an {names}",
   "8fadce478a3e7f75": "Nachricht an den Raum",
-  "d761b351b71520e3": "Schreib dem Orchestrator oder sprich mit @name einen Spezialisten an",
+  "ddfaaeb92fdb0457": "Schreib dem Orchestrator, oder beginne mit @name für einen Spezialisten",
   "9af758929b7e5e64": "Agentenraum",
   "75583ad9b4a02ac7": "Kein Raum",
   "456f24d15d3ee1d2": "Raum schließen",
@@ -4179,6 +4179,7 @@
   "a5d211c810f56b07": "Ablehnen",
   "481373fbd4042755": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
   "474774458cbb272c": "Adresse",
+  "06e21682725d581a": "Für dich ausgefüllt. Prüfe Adresse und Port, bevor du fortfährst.",
   "89a68ae66d9266dc": "Diese App hat keine Adresse für einen Rechner, die ein anderer Rechner erreichen kann. Gib seine HTTPS- oder Tailscale-Adresse ein.",
   "71a4002c45077fe2": [
     "Diese App hat keine Adresse für ",

@@ -216,7 +216,8 @@ describe("pickServerElement", () => {
     Object.assign(card, { children: [button] });
     const session = pageSession(pageWith(button).globals);
 
-    const picked = await pickServerElement(session, { x: 15, y: 25 }, lock);
+    const picked = await pickServerElement(session, { x: 15, y: 25, requestId: "pick-1" }, lock);
+    expect(picked.requestId).toBe("pick-1");
 
     expect(picked.element).toMatchObject({
       pageUrl: "http://localhost:5173/",
@@ -244,8 +245,14 @@ describe("pickServerElement", () => {
 
   it("answers with no element over the bare page and never captures", async () => {
     const session = pageSession(pageWith(null).globals);
-    const picked = await pickServerElement(session, { x: 1, y: 1 }, lock);
-    expect(picked).toEqual({ _tag: "elementPicked", element: null, rect: null, screenshot: null });
+    const picked = await pickServerElement(session, { x: 1, y: 1, requestId: "pick-1" }, lock);
+    expect(picked).toEqual({
+      _tag: "elementPicked",
+      requestId: "pick-1",
+      element: null,
+      rect: null,
+      screenshot: null,
+    });
     expect(session.send).not.toHaveBeenCalledWith("Page.captureScreenshot", expect.anything());
   });
 
@@ -288,7 +295,12 @@ describe("pickServerElement", () => {
           }
         : { cssLayoutViewport: { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 } },
     );
-    const picked = await pickServerElement({ send } as never, { x: 1, y: 1 }, lock);
+    const picked = await pickServerElement(
+      { send } as never,
+      { x: 1, y: 1, requestId: huge },
+      lock,
+    );
+    expect(picked.requestId).toBeNull();
     expect(JSON.stringify(picked).length).toBeLessThan(10_000);
     expect(picked.screenshot).toBeNull();
   });

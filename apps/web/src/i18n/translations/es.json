@@ -3057,7 +3057,7 @@
   "058cd53244c2d8e0": "nombre",
   "5c406870c17e5bb2": "para {names}",
   "8fadce478a3e7f75": "Mensaje a la sala",
-  "d761b351b71520e3": "Escribe al orquestador o menciona con @nombre a un especialista",
+  "ddfaaeb92fdb0457": "Escribe al orquestador, o empieza con @nombre para un especialista",
   "9af758929b7e5e64": "Sala de agentes",
   "75583ad9b4a02ac7": "No es una sala",
   "456f24d15d3ee1d2": "Cerrar sala",
@@ -4178,6 +4178,7 @@
   "a5d211c810f56b07": "Rechazar",
   "481373fbd4042755": "Solo una sesión que gestione el acceso aquí puede responder a esto.",
   "474774458cbb272c": "Dirección",
+  "06e21682725d581a": "Rellenada por ti. Comprueba la dirección y el puerto antes de continuar.",
   "89a68ae66d9266dc": "Esta app no tiene una dirección de esta máquina a la que pueda llegar otra máquina. Introduce su dirección https o de Tailscale.",
   "71a4002c45077fe2": [
     "Esta app no tiene ninguna dirección de ",

@@ -260,7 +260,7 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
                 rows={2}
                 maxLength={AGENT_ROOM_POST_MAX_CHARS}
                 aria-label={gt("Message to the room")}
-                placeholder={gt("Message the orchestrator, or @name a specialist")}
+                placeholder={gt("Message the orchestrator, or start with @name for a specialist")}
                 onChange={(event) => setText(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void send();
