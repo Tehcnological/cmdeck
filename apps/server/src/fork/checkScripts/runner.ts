@@ -75,19 +75,22 @@ export function promptWithCheckOutput(
   nonce?: string,
 ): string {
   const placeholder = /\{\{\s*check_output\s*\}\}/g;
-  const placed = prompt.search(placeholder) !== -1;
+  const slots = prompt.match(placeholder)?.length ?? 0;
   const intro = "The task's check script found work. Its output:";
-  const overhead = prompt.length + (placed ? 0 : intro.length + 3);
+  const rest =
+    slots === 0 ? prompt.length + intro.length + 3 : prompt.replace(placeholder, "").length;
+  // Each placeholder repeats the block, so they share what the rest of the prompt leaves.
   const block = untrustedBlock(
     {
       label: "CHECK_OUTPUT",
       origin: "the task's check script",
       text: clip(output.trimEnd(), MAX_CHECK_OUTPUT_CHARS),
-      maxChars: Math.max(0, maxChars - overhead),
+      maxChars: Math.max(0, Math.floor((maxChars - rest) / Math.max(1, slots))),
     },
     nonce,
   );
-  return placed ? prompt.replace(placeholder, () => block) : `${prompt}\n\n${intro}\n${block}`;
+  if (slots > 0) return prompt.replace(placeholder, () => block);
+  return block === "" ? prompt : `${prompt}\n\n${intro}\n${block}`;
 }
 
 const PWSH_RUN_STDIN = "& ([scriptblock]::Create([Console]::In.ReadToEnd()))";
