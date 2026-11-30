@@ -282,13 +282,17 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
           AND (resolved_at IS NULL OR resolved_at <= ${now - CLAIM_STALE_MS})
         RETURNING token, channel_id, chat_id, message_id, text`;
 
-  /** Runs the answer with the claim held: success records it, failure or interruption releases it. */
+  /**
+   * Runs the answer with the claim held: success records it, failure or interruption releases it.
+   * A success is recorded even when an expiry took the stale claim meanwhile: the orchestrator
+   * refuses answers to a request that is no longer pending, so the one it took is the decision.
+   */
   const settle = <E>(requestId: string, claimedAt: number, answer: Effect.Effect<Decision, E>) =>
     answer.pipe(
       Effect.onExit((exit) =>
         (Exit.isSuccess(exit)
           ? sql`UPDATE messaging_approvals SET decision = ${exit.value}
-              WHERE request_id = ${requestId} AND resolved_at = ${claimedAt} AND decision IS NULL`
+              WHERE request_id = ${requestId} AND decision IS NULL`
           : sql`UPDATE messaging_approvals SET resolved_at = NULL
               WHERE request_id = ${requestId} AND resolved_at = ${claimedAt} AND decision IS NULL`
         ).pipe(Effect.ignore),
@@ -686,6 +690,9 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
       }>`SELECT chat_id, thread_id FROM messaging_chats WHERE channel_id = ${channel.id}
           ORDER BY chat_id`;
       if (chats.length === 0) return yield* Effect.fail("no chat yet; message the bot first");
+      // Before the chats, so a chat that fails every send cannot keep old records forever.
+      yield* sql`DELETE FROM messaging_deliveries WHERE channel_id = ${channel.id}
+          AND delivered_at < ${(yield* Clock.currentTimeMillis) - DELIVERY_KEPT_MS}`;
       const done = new Set(
         (yield* sql<{ readonly chat_id: string }>`SELECT chat_id FROM messaging_deliveries
             WHERE channel_id = ${channel.id} AND dedupe_id = ${message.dedupeId}`).map(
@@ -715,9 +722,8 @@ export const makeDriverWith = Effect.fn("Messaging.makeDriver")(function* (
       }
       // The outbox retries, and the retry skips the chats recorded above.
       if (failures.length > 0) return yield* Effect.fail(failures[0]!);
-      const now = yield* Clock.currentTimeMillis;
       yield* sql`DELETE FROM messaging_deliveries WHERE channel_id = ${channel.id}
-          AND (dedupe_id = ${message.dedupeId} OR delivered_at < ${now - DELIVERY_KEPT_MS})`;
+          AND dedupe_id = ${message.dedupeId}`;
     },
     (effect) =>
       effect.pipe(
