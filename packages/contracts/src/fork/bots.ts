@@ -97,8 +97,11 @@ export type BotScheduleInput = typeof BotScheduleInput.Type;
 
 export const BotRestoreResult = Schema.Struct({
   ...BotProfile.fields,
-  /** Schedules paused by the delete that refused to turn back on; they stay paused. */
-  unresumedScheduledTaskIds: Schema.Array(ScheduledTaskId),
+  /**
+   * Schedules paused by the delete that refused to turn back on; they stay paused. Optional so a
+   * newer client still decodes a restore from an older server.
+   */
+  unresumedScheduledTaskIds: Schema.optionalKey(Schema.Array(ScheduledTaskId)),
 });
 export type BotRestoreResult = typeof BotRestoreResult.Type;
 
