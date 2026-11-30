@@ -30,6 +30,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as Socket from "effect/socket/Socket";
 
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
+import { pinnedWsOptions } from "../fork/lanFallbackPins.ts";
 import { PREVIEW_TUNNEL_ACCESS_REQUEST_CHANNEL } from "../ipc/channels.ts";
 
 const ACCESS_TIMEOUT = "15 seconds";
@@ -159,7 +160,7 @@ const dialDestination = Effect.fn("LoopbackTunnel.dialDestination")(function* (
   const tunnel = yield* Effect.acquireRelease(
     Effect.sync(() => {
       // Closing before the handshake finishes emits an error after Socket's listeners are gone.
-      const tunnel = new NodeWS.WebSocket(url).on("error", () => undefined);
+      const tunnel = new NodeWS.WebSocket(url, pinnedWsOptions(url)).on("error", () => undefined); // Fork: LAN pins
       if (onPortRefused) {
         tunnel.on("unexpected-response", (_request, response) => {
           if (response.headers[PORT_REFUSED_HEADER] !== undefined) onPortRefused();

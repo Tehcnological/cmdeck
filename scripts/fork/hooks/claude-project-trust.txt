@@ -18,6 +18,11 @@ apps/web/src/components/ChatView.tsx:enabled: selectedProvider === "claudeAgent"
 apps/server/src/provider/ClaudeProjectTrust.ts:fromLenientJson\(Schema\.Record\(Schema\.String, Schema\.Unknown\)\),
 apps/server/src/provider/ClaudeProjectTrust.ts:// cmdeck: a file there that cannot be read as settings is not taken for absent
 apps/server/src/provider/ClaudeProjectTrust.ts:fingerprint: TrustedSettings\.fingerprint\(HELPER_KEYS, \[project, worktreeLocal, local\], mcp\),
+# Issue #239: an open chat's trust banner reads again on each session decision and each trust or revoke.
+apps/server/src/provider/ClaudeProjectTrust.ts:readonly changes: Effect\.Effect<Stream\.Stream<number>, never, Scope\.Scope>;
+apps/server/src/provider/ClaudeProjectTrustWrites.ts:const \{ changed \} = yield\* ClaudeProjectTrust;
+packages/client-runtime/src/state/filesystem.ts:tag: CMDECK_WS_METHODS\.claudeProjectTrustChanges,
+packages/contracts/src/fork/rpc.ts:typeof CMDECK_WS_METHODS\.claudeProjectTrustChanges
 apps/server/src/provider/ClaudeProjectTrust.ts:TrustedSettings\.withServerEnv\(server, server\.url\)
 apps/web/src/components/ClaudeProjectTrust.tsx:const message = trustFailureMessage\(error\);
 apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:\{trust\.failure\}

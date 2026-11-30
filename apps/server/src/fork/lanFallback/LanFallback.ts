@@ -18,6 +18,7 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodeTls from "node:tls";
 
+import * as ServerConfig from "../../config.ts";
 import type * as DirectEndpoints from "../../environment/DirectEndpoints.ts";
 import * as ManagedLimits from "../../policy/managedLimits.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
@@ -67,9 +68,14 @@ export const isLanAddress = (address: string): boolean => {
   return NodeNet.isIPv6(plain) && /^f[cd][0-9a-f]{2}:/i.test(plain) && !isTailnetHost(plain);
 };
 
+/**
+ * `ipv4Only`: a `privateNetworkOnly` server closes every connection that is not IPv4 on both ends
+ * (`acceptsPrivateNetworkConnection`), so ULA endpoints would be advertised but never served.
+ */
 export function lanAddresses(
   interfaces: ReturnType<typeof NodeOS.networkInterfaces>,
   platform: NodeJS.Platform,
+  ipv4Only = false,
 ): ReadonlyArray<string> {
   const addresses = Object.entries(interfaces).flatMap(([name, entries = []]) =>
     isVirtualInterface(name, platform) || /^tailscale/i.test(name)
@@ -79,6 +85,7 @@ export function lanAddresses(
             (entry) =>
               !entry.internal &&
               isLanAddress(entry.address) &&
+              (!ipv4Only || NodeNet.isIPv4(entry.address)) &&
               !(platform === "win32" && WINDOWS_HOST_ADAPTER_MAC.test(entry.mac)),
           )
           .map((entry) => entry.address),
@@ -272,8 +279,10 @@ export const layerWith = (options: LanFallbackOptions) => Layer.effect(LanFallba
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const platform = yield* HostProcess.Platform;
+    const { privateNetworkOnly } = yield* ServerConfig.ServerConfig;
     return layerWith({
-      addresses: () => lanAddresses(NodeOS.networkInterfaces(), platform),
+      addresses: () =>
+        lanAddresses(NodeOS.networkInterfaces(), platform, privateNetworkOnly === true),
       acceptsPeer: isLanAddress,
       primaryServer: () => adoptedServer,
     });

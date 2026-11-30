@@ -4,6 +4,7 @@ import {
   type DecisionsError,
   type LessonsProjectInput,
   type MemoryScope,
+  type MessageId,
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -36,6 +37,8 @@ export const MESSAGE_THRESHOLD = 30;
 export const IDLE: Duration.Input = "3 hours";
 /** Fewer new prose messages than this teach too little to spend a model call on. */
 export const MIN_MESSAGES = 4;
+/** The newest new messages one pass reads; more could never fit its size limit as prose. */
+export const MESSAGE_READ_LIMIT = 500;
 const MODEL_TIMEOUT: Duration.Input = "2 minutes";
 
 // The runner reports this name in errors; lessons are not one of upstream's text operations.
@@ -69,6 +72,8 @@ export const make = Effect.gen(function* () {
   const gate = yield* Semaphore.make(1);
   const transitions = yield* Semaphore.make(1);
   const active = yield* FiberHandle.make<void, never>();
+  // Outlives the worker: another project's opt-in restarts it, and must not drop pending passes.
+  const idle = yield* FiberMap.make<ThreadId>();
 
   const progress = (threadId: ThreadId) =>
     sql<{
@@ -89,10 +94,18 @@ export const make = Effect.gen(function* () {
     // Incognito and temporary threads learn nothing.
     if (!MemoryAccess.allows(context, "write", scope)) return 0;
     const messageCount = yield* projections.getMessageCount(threadId);
-    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
-      messageRoles: ["user", "assistant"],
-    });
-    const input = consolidationInput(messages, (yield* progress(threadId))?.through ?? null);
+    const through = (yield* progress(threadId))?.through ?? null;
+    // Through the (thread_id, created_at) index, so a pass never reads the whole history.
+    const newest = yield* sql<{ readonly id: MessageId }>`SELECT message_id AS id
+      FROM orchestration_v2_projection_messages
+      WHERE thread_id = ${threadId} AND role IN ('user', 'assistant')
+        ${through === null ? sql`` : sql`AND created_at > ${through}`}
+      ORDER BY created_at DESC, message_id DESC LIMIT ${MESSAGE_READ_LIMIT}`;
+    const messages = yield* projections.getMessagesById(
+      threadId,
+      newest.map((row) => row.id),
+    );
+    const input = consolidationInput([...messages.values()], through);
     if (input.messageCount < MIN_MESSAGES) return 0;
     const runner = yield* BackgroundModels.textGeneratorRunner(
       backgroundModels,
@@ -114,11 +127,7 @@ export const make = Effect.gen(function* () {
       projectId: thread.projectId,
     });
     if (!MemoryAccess.allows(writeContext, "write", scope)) return 0;
-    const known = new Set(
-      (yield* memory.list({ scopeKind: "project" }))
-        .filter((item) => item.scope === scope)
-        .map((item) => normalized(item.content)),
-    );
+    const known = new Set((yield* memory.scopeContents(scope)).map(normalized));
     let proposed = 0;
     for (const lesson of proposedLessons(reply)) {
       if (known.has(normalized(lesson))) continue;
@@ -161,7 +170,6 @@ export const make = Effect.gen(function* () {
 
   /** Watches settled turns in opted-in projects: a pass at the threshold, else after the idle wait. */
   const worker = Effect.fn("Lessons.worker")(function* (projectIds: ReadonlyArray<ProjectId>) {
-    const idle = yield* FiberMap.make<ThreadId>();
     const settled = yield* hub.subscribe({ types: ["thread.run_settled"], projectIds });
     yield* settled.pipe(
       Stream.runForEach((event) =>
@@ -191,8 +199,10 @@ export const make = Effect.gen(function* () {
   const sync = transitions.withPermits(1)(
     Effect.gen(function* () {
       const projectIds = yield* optedIn;
-      if (projectIds.length === 0) yield* FiberHandle.clear(active);
-      else yield* FiberHandle.run(active, worker(projectIds));
+      if (projectIds.length === 0) {
+        yield* FiberHandle.clear(active);
+        yield* FiberMap.clear(idle);
+      } else yield* FiberHandle.run(active, worker(projectIds));
     }),
   );
 

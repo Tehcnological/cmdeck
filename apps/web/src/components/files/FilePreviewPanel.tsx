@@ -1698,6 +1698,7 @@ export default function FilePreviewPanel({
           ) : null}
           <LatexCompileAction
             {...{ environmentId, cwd, threadRef, onOpenFile, isHostFile, relativePath }}
+            savePending={selectedFilePending}
           />
           {canOpenInBrowser ? (
             <FileSurfaceAction

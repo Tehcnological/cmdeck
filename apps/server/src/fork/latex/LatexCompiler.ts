@@ -31,6 +31,7 @@ import {
   compilerArgs,
   compilerEnv,
   MAX_LOG_CHARS,
+  MAX_RERUNS,
   needsBibtex,
   parseLatexLog,
 } from "./latexCommand.ts";
@@ -44,6 +45,8 @@ export interface PassResult {
   readonly code: number | null;
   readonly timedOut: boolean;
   readonly output: string;
+  /** The runner kept only the start of the output, so its errors at the end are missing. */
+  readonly truncated: boolean;
 }
 
 export class LatexCompiler extends Context.Service<
@@ -92,12 +95,35 @@ export const runPass = Effect.fn("LatexCompiler.runPass")(function* (input: {
         code: output.code === null ? null : Number(output.code),
         timedOut: output.timedOut,
         output: `${output.stdout}${output.stderr}`,
+        truncated: output.stdoutTruncated || output.stderrTruncated,
       })),
       Effect.catch((error) =>
-        Effect.succeed<PassResult>({ code: null, timedOut: false, output: error.message }),
+        Effect.succeed<PassResult>({
+          code: null,
+          timedOut: false,
+          output: error.message,
+          truncated: false,
+        }),
       ),
     );
 });
+
+/** The last `maxBytes` of a file, or null when it cannot be read. */
+const readTail = (file: string, maxBytes: number) =>
+  Effect.promise(async () => {
+    const handle = await NodeFSP.open(file, "r").catch(() => null);
+    if (handle === null) return null;
+    try {
+      const { size } = await handle.stat();
+      const bytes = new Uint8Array(Math.min(size, maxBytes));
+      await handle.read(bytes, 0, bytes.length, size - bytes.length);
+      return new TextDecoder().decode(bytes);
+    } catch {
+      return null;
+    } finally {
+      await handle.close();
+    }
+  });
 
 /**
  * Links under `root` whose target leaves `realRoot`, or cannot be resolved. A link inside the
@@ -244,6 +270,18 @@ const make = Effect.gen(function* () {
           timeoutSeconds: number,
         ) => runPass({ command, args, cwd, env, timeoutSeconds }).pipe(Effect.provide(services));
         const args = compilerArgs(found.name, texName, outDir);
+        // The runner keeps the start of a long output, but errors come last: append the log's tail.
+        const compilePass = pass(found.command, args, texDir, COMPILE_PASS_TIMEOUT_SECONDS).pipe(
+          Effect.filterOrElse(
+            (run) => !run.truncated,
+            (run) =>
+              readTail(path.join(outDir, `${stem}.log`), MAX_LOG_CHARS).pipe(
+                Effect.map((tail) =>
+                  tail === null ? run : { ...run, output: `${run.output}\n${tail}` },
+                ),
+              ),
+          ),
+        );
         const result = (
           last: PassResult,
           extra: Partial<LatexCompileResult> = {},
@@ -260,7 +298,7 @@ const make = Effect.gen(function* () {
           };
         };
 
-        let last = yield* pass(found.command, args, texDir, COMPILE_PASS_TIMEOUT_SECONDS);
+        let last = yield* compilePass;
         if (last.timedOut) return result(last);
         // Tectonic runs bibtex and its own reruns; pdflatex needs them driven.
         if (found.name === "pdflatex" && last.code === 0) {
@@ -272,10 +310,15 @@ const make = Effect.gen(function* () {
             const bib = yield* pass(bibtex, ["--", stem], outDir, BIBTEX_TIMEOUT_SECONDS);
             // bibtex exits 1 for warnings, routine on a healthy document; 2 and up is fatal.
             if (bib.timedOut || bib.code === null || bib.code >= 2) return result(bib);
-            yield* pass(found.command, args, texDir, COMPILE_PASS_TIMEOUT_SECONDS);
-            last = yield* pass(found.command, args, texDir, COMPILE_PASS_TIMEOUT_SECONDS);
-          } else if (asksForRerun(last.output)) {
-            last = yield* pass(found.command, args, texDir, COMPILE_PASS_TIMEOUT_SECONDS);
+            yield* compilePass;
+            last = yield* compilePass;
+          }
+          for (
+            let rerun = 0;
+            rerun < MAX_RERUNS && last.code === 0 && !last.timedOut && asksForRerun(last.output);
+            rerun += 1
+          ) {
+            last = yield* compilePass;
           }
           if (last.timedOut) return result(last);
         }

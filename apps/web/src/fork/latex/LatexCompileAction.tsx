@@ -22,7 +22,7 @@ import { stackedThreadToast, toastManager } from "../../components/ui/toast";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { failureLines, isTexPath, showsCompileAction } from "./latex.logic";
+import { compileBlocked, failureLines, isTexPath, showsCompileAction } from "./latex.logic";
 
 /** Which compiler the server found; null hides the action. */
 const latexStatus = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
@@ -42,6 +42,8 @@ export function LatexCompileAction(props: {
   readonly relativePath: string | null;
   /** Host paths outside the workspace and chat attachments are not compiled. */
   readonly isHostFile: boolean;
+  /** The open file has edits the editor has not saved yet. */
+  readonly savePending: boolean;
   readonly threadRef: ScopedThreadRef;
   readonly onOpenFile: (relativePath: string) => void;
 }) {
@@ -52,6 +54,7 @@ export function LatexCompileAction(props: {
       cwd={props.cwd}
       relativePath={props.relativePath}
       threadId={props.threadRef.threadId}
+      savePending={props.savePending}
       onOpenFile={props.onOpenFile}
     />
   ) : null;
@@ -62,6 +65,7 @@ function CompileButton(props: {
   readonly cwd: string;
   readonly relativePath: string;
   readonly threadId: ThreadId;
+  readonly savePending: boolean;
   readonly onOpenFile: (relativePath: string) => void;
 }) {
   const gt = useGT();
@@ -113,7 +117,7 @@ function CompileButton(props: {
     <span ref={anchor} className="inline-flex shrink-0">
       <FileSurfaceAction
         label={running ? gt("Compiling PDF") : gt("Compile PDF")}
-        disabled={running}
+        disabled={compileBlocked({ running, savePending: props.savePending })}
         onPress={() => void run()}
       >
         {running ? <Spinner className="size-3.5" /> : <FileOutputIcon className="size-3.5" />}

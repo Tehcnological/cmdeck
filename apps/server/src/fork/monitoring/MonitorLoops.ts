@@ -124,7 +124,8 @@ const make = Effect.gen(function* () {
       })} ON CONFLICT (task_id) DO UPDATE SET task_created_at = excluded.task_created_at,
         thread_id = excluded.thread_id, mode = excluded.mode, every_ms = excluded.every_ms,
         max_cycles = excluded.max_cycles, cycles = 0, expires_at = excluded.expires_at,
-        stop_sentinel = excluded.stop_sentinel, last_output_hash = NULL, stopped_reason = NULL,
+        stop_sentinel = excluded.stop_sentinel, last_output_hash = NULL,
+        pending_output_hash = NULL, stopped_reason = NULL,
         stopped_at = NULL, created_at = excluded.created_at`;
       yield* sql`DELETE FROM monitor_loops WHERE stopped_at < ${now - KEPT_MS}`;
       yield* sql`DELETE FROM quiet_turns WHERE created_at < ${now - KEPT_MS}`;
@@ -181,12 +182,8 @@ const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Whether `runId` answered one of the loop's wakes and its reply holds the sentinel. */
-  const sentinelSeen = Effect.fn("MonitorLoops.sentinelSeen")(function* (
-    row: LoopRow,
-    runId: RunId,
-  ) {
-    if (row.stop_sentinel === null) return false;
+  /** The agent's replies in `runId` when it answered one of the loop's wakes, else null. */
+  const wakeReplies = Effect.fn("MonitorLoops.wakeReplies")(function* (row: LoopRow, runId: RunId) {
     const threadId = ThreadId.make(row.thread_id);
     const { runs, messages } = yield* threads.getThreadRecords(threadId, ["runs", "messages"], {
       runIds: [runId],
@@ -194,13 +191,11 @@ const make = Effect.gen(function* () {
       messageRoles: ["assistant"],
     });
     const run = runs.find((candidate) => candidate.id === runId);
-    if (run === undefined) return false;
+    if (run === undefined) return null;
     const prompt = (yield* threads.getMessagesById(threadId, [run.userMessageId])).get(
       run.userMessageId,
     );
-    if (prompt?.scheduledTaskId !== row.task_id) return false;
-    const sentinel = row.stop_sentinel;
-    return messages.some((message) => replyHasSentinel(message.text, sentinel));
+    return prompt?.scheduledTaskId === row.task_id ? messages : null;
   });
 
   const settled: MonitorLoops["Service"]["settled"] = Effect.fn("MonitorLoops.settled")(
@@ -208,9 +203,22 @@ const make = Effect.gen(function* () {
       if (event.type !== "thread.run_settled" || event.threadId === null) return;
       const rows = yield* running({ threadId: event.threadId });
       for (const row of rows) {
-        if (yield* sentinelSeen(row, event.runId)) {
-          yield* stop(row.task_id as ScheduledTaskId, "sentinel");
-          continue;
+        const replies = yield* wakeReplies(row, event.runId);
+        if (replies !== null) {
+          // A failed wake (provider error, usage limit) leaves its output unhandled, to wake again.
+          yield* event.outcome === "failed"
+            ? sql`UPDATE monitor_loops SET pending_output_hash = NULL WHERE task_id = ${row.task_id}`
+            : sql`UPDATE monitor_loops SET pending_output_hash = NULL,
+                last_output_hash = COALESCE(pending_output_hash, last_output_hash)
+              WHERE task_id = ${row.task_id}`;
+          const sentinel = row.stop_sentinel;
+          if (
+            sentinel !== null &&
+            replies.some((reply) => replyHasSentinel(reply.text, sentinel))
+          ) {
+            yield* stop(row.task_id as ScheduledTaskId, "sentinel");
+            continue;
+          }
         }
         if (row.mode !== "idle") continue;
         // Any turn, the user's included, restarts the quiet wait; the expiry stays.

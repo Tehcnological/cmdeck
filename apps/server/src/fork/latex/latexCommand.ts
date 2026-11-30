@@ -8,6 +8,8 @@ export const COMPILE_PASS_TIMEOUT_SECONDS = 120;
 export const BIBTEX_TIMEOUT_SECONDS = 60;
 /** The tail of the output that is kept and parsed: errors are at the end, the banner at the start. */
 export const MAX_LOG_CHARS = 20_000;
+/** Extra pdflatex passes for reruns: a new contents list can shift pages and ask for one more. */
+export const MAX_RERUNS = 3;
 /** A broken preamble can print thousands of near-identical warnings; the list is for reading. */
 const MAX_DIAGNOSTICS = 200;
 
@@ -15,7 +17,7 @@ const MAX_DIAGNOSTICS = 200;
  * One compiler pass over `texName` (a file name in the working folder), writing into `outDir`.
  * Shell escape stays off: pdflatex gets `-no-shell-escape` explicitly, and tectonic only enables
  * it with `-Z shell-escape`, which `--untrusted` also refuses. `--only-cached` keeps tectonic from
- * downloading support files, so a compile never reaches the network.
+ * downloading support files, so a compile never reaches the network. `--keep-logs` keeps the `.log`.
  */
 export function compilerArgs(
   compiler: LatexCompilerName,
@@ -23,7 +25,7 @@ export function compilerArgs(
   outDir: string,
 ): Array<string> {
   if (compiler === "tectonic") {
-    return ["--untrusted", "--only-cached", "--outdir", outDir, "--", texName];
+    return ["--untrusted", "--only-cached", "--keep-logs", "--outdir", outDir, "--", texName];
   }
   return [
     "-interaction=nonstopmode",
@@ -63,8 +65,9 @@ export function compilerEnv(input: {
 export const needsBibtex = (aux: string) =>
   aux.includes("\\citation") || aux.includes("\\bibdata") || aux.includes("\\bibstyle");
 
+/** A rerun request, or a first pass that wrote a contents, figures or tables list it could not read yet. */
 export const asksForRerun = (output: string) =>
-  /Rerun to get|Label\(s\) may have changed/.test(output);
+  /Rerun to get|Label\(s\) may have changed|No file \S+\.(?:toc|lof|lot)\./.test(output);
 
 const FILE_LINE = /^(?:(error|warning):\s+)?(\S+?\.\w+):(\d+):\s*(.+?)\s*$/;
 const PREFIXED = /^(error|warning):\s*(.+?)\s*$/;
