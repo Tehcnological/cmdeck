@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import {
@@ -40,19 +41,24 @@ const releaseTailscaleServe = (configured: {
           route.host?.toLowerCase() === status.magicDnsName?.toLowerCase(),
       ),
     ),
-    Effect.orElseSucceed(() => false),
+    Effect.option,
     Effect.flatMap((ours) =>
-      ours
-        ? disableTailscaleServe({ servePort: configured.servePort }).pipe(
-            Effect.tap(() =>
-              Effect.logInfo("Tailscale Serve disabled", {
-                servePort: configured.servePort,
-              }),
-            ),
-          )
-        : Effect.logInfo("Tailscale Serve left on; its root route is not known to be ours", {
+      // Tailscale is stopped or not installed, so there is no route to remove or report.
+      Option.isNone(ours)
+        ? Effect.logDebug("Tailscale Serve routes could not be read at shutdown", {
             servePort: configured.servePort,
-          }),
+          })
+        : ours.value
+          ? disableTailscaleServe({ servePort: configured.servePort }).pipe(
+              Effect.tap(() =>
+                Effect.logInfo("Tailscale Serve disabled", {
+                  servePort: configured.servePort,
+                }),
+              ),
+            )
+          : Effect.logInfo("Tailscale Serve left on; its root route is not known to be ours", {
+              servePort: configured.servePort,
+            }),
     ),
     Effect.catch((cause) =>
       Effect.logWarning("Failed to disable Tailscale Serve", {
@@ -80,11 +86,15 @@ export const keepTailscaleServe = Effect.fn("tailscale.keepTailscaleServe")(func
   };
   const target = { host: configured.localHost, port: configured.localPort };
   const tailscaleServeRootHolder = readTailscaleServeRootHolder(configured.servePort, target);
-  const ensure = ensureTailscaleServe({
-    localPort: configured.localPort,
-    servePort: configured.servePort,
-    localHost,
-  });
+  // Shutdown must not kill the CLI after tailscaled has the route but before it applies it, or
+  // the removal finds nothing and the route lands just after. The command times out on its own.
+  const ensure = Effect.uninterruptible(
+    ensureTailscaleServe({
+      localPort: configured.localPort,
+      servePort: configured.servePort,
+      localHost,
+    }),
+  );
   const unsupportedTarget = (cause: unknown) =>
     isTailscaleCommandExitError(cause) && cause.stderrDiagnostic === "unsupported-target";
   // Tailscale can come up after the server, so reading its routes and setting ours retry

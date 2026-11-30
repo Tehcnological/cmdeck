@@ -4,6 +4,8 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
+import * as References from "effect/References";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -134,11 +136,86 @@ describe("keepTailscaleServe", () => {
         servePort: 443,
       }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.forkChild);
       yield* Deferred.await(setting);
-      yield* Fiber.interrupt(server);
+      // Shutdown waits for the hung Serve call until its own timeout kills it.
+      const stopping = yield* Fiber.interrupt(server).pipe(Effect.forkChild);
+      yield* TestClock.adjust(Duration.seconds(10));
+      yield* Fiber.join(stopping);
       assert.deepEqual(changes, [
         "serve --bg --https=443 http://127.0.0.1:3773",
         "serve --https=443 --set-path=/ off",
       ]);
     }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("lets a Serve call in flight at shutdown finish, then removes its route", () => {
+    let serveStatus = "{}";
+    const changes: Array<string> = [];
+    const setting = Deferred.makeUnsafe<void>();
+    const layer = layerWindowsTailscale((args) => {
+      if (args[0] === "status") return Effect.succeed(mockHandle({ stdout: tailscaleStatusJson }));
+      if (isServeStatus(args)) return Effect.succeed(mockHandle({ stdout: serveStatus }));
+      changes.push(args.join(" "));
+      if (args[1] !== "--bg") return Effect.succeed(mockHandle({}));
+      // tailscaled has the request but applies the route a moment later, after shutdown began.
+      return Deferred.succeed(setting, undefined).pipe(
+        Effect.as(
+          ChildProcessSpawner.makeHandle({
+            ...mockHandle({}),
+            exitCode: Effect.sleep(Duration.seconds(1)).pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  serveStatus = serveStatusProxyingTo(3773);
+                }),
+              ),
+              Effect.as(ChildProcessSpawner.ExitCode(0)),
+            ),
+          }),
+        ),
+      );
+    });
+
+    return Effect.gen(function* () {
+      const server = yield* keepTailscaleServe({
+        localHost: "127.0.0.1",
+        localPort: 3773,
+        servePort: 443,
+      }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.forkChild);
+      yield* Deferred.await(setting);
+      const stopping = yield* Fiber.interrupt(server).pipe(Effect.forkChild);
+      yield* TestClock.adjust(Duration.seconds(1));
+      yield* Fiber.join(stopping);
+      assert.deepEqual(changes, [
+        "serve --bg --https=443 http://127.0.0.1:3773",
+        "serve --https=443 --set-path=/ off",
+      ]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("logs only at debug level when shutdown cannot read the routes", () => {
+    const logs: Array<{ readonly level: string; readonly message: string }> = [];
+    const logger = Logger.make(({ logLevel, message }) => {
+      logs.push({ level: logLevel, message: JSON.stringify(message) });
+    });
+    // Tailscale is not running, so every command fails.
+    const layer = layerWindowsTailscale(() =>
+      Effect.succeed(mockHandle({ code: 1, stderr: "Tailscale is stopped.\n" })),
+    );
+
+    return keepTailscaleServe({ localHost: "127.0.0.1", localPort: 3773, servePort: 443 }).pipe(
+      Effect.scoped,
+      Effect.andThen(
+        Effect.sync(() => {
+          const atShutdown = logs.filter((log) => !log.message.includes("retrying"));
+          assert.deepEqual(
+            atShutdown.map((log) => log.level),
+            ["Debug"],
+          );
+          assert.include(atShutdown[0]?.message, "could not be read at shutdown");
+        }),
+      ),
+      Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+      Effect.provideService(References.MinimumLogLevel, "Debug"),
+      Effect.provide(layer),
+    );
   });
 });
