@@ -240,14 +240,19 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   const item = props.workEntry.projectedItem?.item;
   const childThreadId =
     item?.type === "notification" ? notificationChildThreadId(item.source) : undefined;
-  if (item?.type !== "notification" || childThreadId === undefined) {
+  const taskIds =
+    item?.type === "notification" && item.source.kind === "delegated_task"
+      ? item.source.taskIds
+      : undefined;
+  // A task on a linked environment has no child thread here, so its one task id finds its card.
+  if (item?.type !== "notification" || (childThreadId === undefined && taskIds?.length !== 1)) {
     return <WorkEntryLogRow {...props} />;
   }
   return (
     <SubagentNotificationLink
       parentRef={scopeThreadRef(ctx.activeThreadEnvironmentId, item.threadId)}
       childThreadId={childThreadId}
-      taskIds={item.source.kind === "delegated_task" ? item.source.taskIds : undefined}
+      taskIds={taskIds}
       outcome={item.outcome}
       createdAt={props.workEntry.createdAt}
       timestampFormat={ctx.timestampFormat}
