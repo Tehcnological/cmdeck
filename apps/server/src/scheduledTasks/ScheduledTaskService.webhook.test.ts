@@ -23,6 +23,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
+import { Decisions } from "../fork/decisions/Decisions.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -314,6 +315,30 @@ it.effect("dispatches exactly the rendered prompt and logs the delivery", () =>
     }),
   ),
 );
+
+it.effect("routes a webhook run on the rendered request, not the saved template", () => {
+  const routed: Array<string> = [];
+  const decisions = Layer.mock(Decisions)({
+    routeAutomation: (input) =>
+      Effect.sync(() => routed.push(input.prompt)).pipe(
+        Effect.as({ value: { selection: input.requested } } as never),
+      ),
+  });
+  return withService(({ service, launches }) =>
+    Effect.gen(function* () {
+      const { task } = yield* service.upsert(
+        yield* webhookTaskInput({ prompt: "{{body.prompt}}" }),
+      );
+      const bodyText = JSON.stringify({ prompt: "Redesign the sync architecture" });
+      yield* service.triggerWebhook(
+        requestFor(task, { bodyText, body: new TextEncoder().encode(bodyText) }),
+      );
+      const launched = yield* Queue.take(launches);
+      assert.include(launched.initialMessage?.text, "Redesign the sync architecture");
+      assert.deepEqual(routed, [launched.initialMessage?.text]);
+    }).pipe(Effect.provide(decisions)),
+  );
+});
 
 it("builds the relay hook URL from the managed tunnel's key, never the environment id", () => {
   const relayUrl = "https://relay.example.com/";

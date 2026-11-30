@@ -934,12 +934,14 @@ describe("decisions", () => {
         },
       ],
     });
-    yield* Decisions.routeScheduledTask({
-      projectId,
-      prompt: "Summarize the open pull requests",
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt" },
-      schedule: { type: "interval", everyMs: 3_600_000 },
-    } as Parameters<typeof Decisions.routeScheduledTask>[0]);
+    yield* Decisions.routeScheduledTask(
+      {
+        projectId,
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt" },
+        schedule: { type: "interval", everyMs: 3_600_000 },
+      } as Parameters<typeof Decisions.routeScheduledTask>[0],
+      "Summarize the open pull requests",
+    );
   });
   const consentToEveryPoint = Effect.gen(function* () {
     const decisions = yield* Decisions.Decisions;
