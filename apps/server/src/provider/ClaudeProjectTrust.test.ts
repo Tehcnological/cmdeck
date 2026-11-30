@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -21,7 +22,8 @@ import * as ClaudeProjectTrustWrites from "./ClaudeProjectTrustWrites.ts";
 const projectId = ProjectId.make("project:trust");
 
 const layerTrust = (policy?: ManagedPolicyDocument) =>
-  Layer.merge(ClaudeProjectTrustWrites.layer, ClaudeProjectTrust.layer).pipe(
+  ClaudeProjectTrustWrites.layer.pipe(
+    Layer.provideMerge(ClaudeProjectTrust.layer),
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-claude-trust-" })),
@@ -74,6 +76,20 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
       assert.isNull(yield* session(false));
       const { fingerprint: _fingerprint, ...read } = yield* trust.read({ projectId, cwd });
       assert.deepEqual(read, { status: "untrusted", commands: [] });
+    }),
+  );
+
+  // An open chat's banner reads trust again on each tick.
+  it.effect("each session decision and each trust or revoke tells the clients to read again", () =>
+    Effect.gen(function* () {
+      const { trust, write, session, trustNow, revoke } = yield* fixture;
+      const changes = yield* trust.changes;
+      yield* write(".claude/settings.json", { hooks: { SessionStart: command("./setup.sh") } });
+      assert.isNotNull(yield* session(false));
+      yield* trustNow();
+      assert.isNull(yield* session(false));
+      yield* revoke();
+      assert.strictEqual((yield* Stream.runCollect(Stream.take(changes, 4))).length, 4);
     }),
   );
 

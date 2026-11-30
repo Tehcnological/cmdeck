@@ -39,6 +39,7 @@ export const CMDECK_WS_METHODS = { status: "cmdeck.status", ...merged("methods")
 export type CmdeckSubscriptionRpcTag =
   | typeof CMDECK_WS_METHODS.notificationsSubscribeAlerts
   | typeof CMDECK_WS_METHODS.agentRoomChanges
+  | typeof CMDECK_WS_METHODS.claudeProjectTrustChanges
   | typeof CMDECK_WS_METHODS.loopPausesChanges;
 
 /** Raised when a fork RPC changes incompatibly, so a client can tell which fork methods a server has. */
