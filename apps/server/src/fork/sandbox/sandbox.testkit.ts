@@ -15,6 +15,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -58,6 +59,10 @@ export interface Host {
   readonly calls: Array<ReadonlyArray<string>>;
   readonly innerWraps: Array<string>;
   readonly removed: Deferred.Deferred<ReadonlyArray<string>>;
+  /** "rm" when a container is removed, "workspace" when a launch looks up the thread's workspace. */
+  readonly order: Array<string>;
+  /** Opens when anything reads a thread, as a launch does first. */
+  readonly threadRead: Deferred.Deferred<void>;
 }
 
 /** A host with Docker (and runsc) unless `docker` is false; `listed` is what `docker ps` returns. */
@@ -85,9 +90,16 @@ export const layerSandbox = (options: {
   readonly realCaseCheck?: boolean;
   /** The projection cannot be read, as when its database is busy or broken. */
   readonly projectionFails?: boolean;
+  /** Apple container is installed and running (on a macOS 26 Mac); it lists no containers. */
+  readonly apple?: boolean;
+  /** `docker ps` answers only once a thread is read, so a launch starts while the reaper lists. */
+  readonly holdList?: boolean;
 }) => {
   const fakeDocker = (input: ProcessRunner.ProcessRunInput) => {
     options.host.calls.push([input.command, ...input.args]);
+    if (input.command === "container" && options.apple === true) {
+      return Effect.succeed(output(input.args[0] === "list" ? "[]" : ""));
+    }
     if (input.command !== "docker") return Effect.fail(notFound(input.command));
     if (options.docker === false) return Effect.fail(notFound(input.command));
     // Commands pinned to the verified engine start with `-H <endpoint>`.
@@ -103,8 +115,11 @@ export const layerSandbox = (options: {
       case "info":
         return Effect.succeed(output('{"runc":{},"runsc":{}}'));
       case "ps":
-        return Effect.succeed(output(options.listed ?? ""));
+        return (
+          options.holdList === true ? Deferred.await(options.host.threadRead) : Effect.void
+        ).pipe(Effect.as(output(options.listed ?? "")));
       case "rm":
+        options.host.order.push("rm");
         return Deferred.succeed(options.host.removed, args.slice(2)).pipe(Effect.as(output("")));
       default:
         return Effect.succeed(output(""));
@@ -137,20 +152,25 @@ export const layerSandbox = (options: {
           findThread: (threadId) =>
             options.projectionFails === true
               ? Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId }))
-              : Effect.succeed(
-                  threadId === THREAD
-                    ? ({ projectId: PROJECT, worktreePath: options.workspace } as Pick<
-                        OrchestrationV2AppThread,
-                        "projectId" | "worktreePath"
-                      > as OrchestrationV2AppThread)
-                    : null,
+              : Deferred.succeed(options.host.threadRead, undefined).pipe(
+                  Effect.as(
+                    threadId === THREAD
+                      ? ({ projectId: PROJECT, worktreePath: options.workspace } as Pick<
+                          OrchestrationV2AppThread,
+                          "projectId" | "worktreePath"
+                        > as OrchestrationV2AppThread)
+                      : null,
+                  ),
                 ),
         }),
         Layer.mock(ProjectStore.ProjectStoreV2)({
           get: () =>
-            Effect.succeedSome({
-              workspaceRoot: options.projectRoot ?? options.workspace,
-            } as ProjectStore.ProjectRow),
+            Effect.sync(() => {
+              options.host.order.push("workspace");
+              return Option.some({
+                workspaceRoot: options.projectRoot ?? options.workspace,
+              } as ProjectStore.ProjectRow);
+            }),
         }),
         options.audit ?? AuditLog.layerService,
         Layer.succeed(AgentScope, inner),
@@ -160,6 +180,12 @@ export const layerSandbox = (options: {
           : Layer.mergeAll(
               Layer.succeed(HostProcess.Platform, options.platform ?? "linux"),
               Layer.succeed(HostProcess.Environment, options.env ?? { PATH: "" }),
+              options.apple === true
+                ? Layer.mergeAll(
+                    Layer.succeed(HostProcess.Architecture, "arm64"),
+                    Layer.succeed(HostProcess.KernelRelease, "25.0.0"),
+                  )
+                : Layer.empty,
             ),
       ),
     ),
@@ -191,6 +217,8 @@ export const makeHost = Effect.gen(function* () {
     calls: [],
     innerWraps: [],
     removed: yield* Deferred.make<ReadonlyArray<string>>(),
+    order: [],
+    threadRead: yield* Deferred.make<void>(),
   } satisfies Host;
 });
 

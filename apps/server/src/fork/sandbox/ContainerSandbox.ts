@@ -19,6 +19,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -244,22 +245,26 @@ const make = Effect.gen(function* () {
         "DOCKER_HOST points away from this machine. CMDeck only uses the local Docker engine.",
       );
     }
-    const context = yield* run("docker", [
-      "context",
-      "inspect",
-      "--format",
-      "{{.Endpoints.docker.Host}}",
-    ]);
-    if (Option.isNone(context)) return unavailable("Docker is not installed or not on PATH.");
-    const host = context.value.stdout.trim();
-    // An unreadable context could be a remote one: fail closed.
-    if (context.value.code !== 0 || host === "") {
-      return unavailable("Could not read the current Docker context to confirm it is local.");
-    }
-    if (!isLocalDockerEndpoint(host)) {
-      return unavailable(
-        "The current Docker context points away from this machine. CMDeck only uses the local Docker engine.",
-      );
+    // A local DOCKER_HOST outranks the context, as in the Docker CLI; rootless Docker sets it.
+    let host = envHost ?? "";
+    if (host === "") {
+      const context = yield* run("docker", [
+        "context",
+        "inspect",
+        "--format",
+        "{{.Endpoints.docker.Host}}",
+      ]);
+      if (Option.isNone(context)) return unavailable("Docker is not installed or not on PATH.");
+      host = context.value.stdout.trim();
+      // An unreadable context could be a remote one: fail closed.
+      if (context.value.code !== 0 || host === "") {
+        return unavailable("Could not read the current Docker context to confirm it is local.");
+      }
+      if (!isLocalDockerEndpoint(host)) {
+        return unavailable(
+          "The current Docker context points away from this machine. CMDeck only uses the local Docker engine.",
+        );
+      }
     }
     const info = yield* run("docker", ["-H", host, "info", "--format", "{{json .Runtimes}}"]);
     if (Option.isNone(info) || info.value.code !== 0) {
@@ -346,40 +351,46 @@ const make = Effect.gen(function* () {
       ? Effect.void
       : runOn(runtime, removeArgs(runtime, names)).pipe(Effect.asVoid);
 
-  // The runtime cleanup may use: the configured one, only while its probe found it local and up.
-  // A remote DOCKER_HOST or context must never receive a list, kill or remove either.
-  const cleanupRuntime = Effect.gen(function* () {
-    const current = yield* recipe;
-    const host = yield* probe(false);
-    const reason = current.runtime === "docker" ? host.docker.reason : host.apple.reason;
-    return reason === null ? current.runtime : null;
-  }).pipe(Effect.orElseSucceed(() => null));
+  // The runtimes cleanup may use: each one its probe found local and up, not only the configured
+  // one, so switching runtime leaves no containers behind. A remote DOCKER_HOST or context must
+  // never receive a list, kill or remove.
+  const cleanupRuntimes = Effect.map(probe(false), (host) =>
+    (["docker", "apple"] as const).filter((kind) => host[kind].reason === null),
+  );
 
   const reap = Effect.gen(function* () {
-    const runtime = yield* cleanupRuntime;
-    if (runtime === null) return;
-    const stale = (yield* listOwn(runtime)).filter((listed) => listed.boot !== boot);
-    yield* remove(
-      runtime,
-      stale.map((listed) => listed.name),
-    );
-    if (stale.length > 0) {
-      yield* Effect.logInfo("Removed containers left by a previous server", {
-        count: stale.length,
-      });
+    for (const runtime of yield* cleanupRuntimes) {
+      const stale = (yield* listOwn(runtime)).filter((listed) => listed.boot !== boot);
+      yield* remove(
+        runtime,
+        stale.map((listed) => listed.name),
+      );
+      if (stale.length > 0) {
+        yield* Effect.logInfo("Removed containers left by a previous server", {
+          runtime,
+          count: stale.length,
+        });
+      }
     }
-  }).pipe(Effect.catchCause((cause) => Effect.logWarning("Could not reap containers", { cause })));
+  }).pipe(
+    // Launches wait for this, so a hung engine must not hold them for long.
+    Effect.timeout("1 minute"),
+    Effect.catchCause((cause) => Effect.logWarning("Could not reap containers", { cause })),
+  );
+  // Open once the start-up reap is done: a resumed thread's new container must not share a
+  // worktree with an orphan from a crashed run that is still writing to it.
+  const reaped = yield* Deferred.make<void>();
 
   const removeThread = Effect.fn("ContainerSandbox.removeThread")(
     function* (threadId: string) {
       if (!inUse) return;
-      const runtime = yield* cleanupRuntime;
-      if (runtime === null) return;
-      const own = (yield* listOwn(runtime)).filter((listed) => listed.threadId === threadId);
-      yield* remove(
-        runtime,
-        own.map((listed) => listed.name),
-      );
+      for (const runtime of yield* cleanupRuntimes) {
+        const own = (yield* listOwn(runtime)).filter((listed) => listed.threadId === threadId);
+        yield* remove(
+          runtime,
+          own.map((listed) => listed.name),
+        );
+      }
       agentContainers.delete(threadId);
       const paths = yield* gitPathsOf(threadId);
       if (paths !== null && (yield* importInto(threadId, paths)) !== "failed") {
@@ -450,7 +461,9 @@ const make = Effect.gen(function* () {
       ...current.mounts.map((extra) => at(expandHome(extra.hostPath), extra.readOnly)),
     ];
     // Parents first, so the read-only cover over .git lands on top of the worktree mount.
-    const depth = (mount: ContainerMount) => mount.containerPath.split(/[\\/]/).length;
+    // Non-empty segments only, so `/`, `~/` and `/repo///` count as deep as they are.
+    const depth = (mount: ContainerMount) =>
+      mount.containerPath.split(/[\\/]/).filter((segment) => segment !== "").length;
     return mounts.toSorted((a, b) => depth(a) - depth(b));
   };
 
@@ -479,6 +492,7 @@ const make = Effect.gen(function* () {
           "This launch's environment points Docker at another engine. CMDeck only uses the local one.",
       });
     }
+    yield* Deferred.await(reaped);
     const paths = yield* gitPathsOf(threadId);
     if (paths === null) {
       return yield* new SandboxError({ detail: "The thread has no workspace to mount." });
@@ -549,8 +563,7 @@ const make = Effect.gen(function* () {
     oomKilled: inner.oomKilled,
     stop: Effect.fn("ContainerSandbox.stop")(function* (unit) {
       if (!unit.startsWith(CONTAINER_PREFIX)) return yield* inner.stop(unit);
-      const runtime = yield* cleanupRuntime;
-      if (runtime !== null) yield* remove(runtime, [unit]);
+      for (const runtime of yield* cleanupRuntimes) yield* remove(runtime, [unit]);
       const threadId = agentUnits.get(unit);
       if (threadId === undefined) return;
       agentUnits.delete(unit);
@@ -560,10 +573,10 @@ const make = Effect.gen(function* () {
     kill: Effect.fn("ContainerSandbox.kill")(function* (threadId) {
       const name = agentContainers.get(threadId);
       if (name === undefined) return yield* inner.kill(threadId);
-      const runtime = yield* cleanupRuntime;
-      if (runtime === null) return false;
-      const killed = yield* runOn(runtime, ["kill", name]);
-      return Option.isSome(killed) && killed.value.code === 0;
+      const killed = yield* Effect.forEach(yield* cleanupRuntimes, (runtime) =>
+        runOn(runtime, ["kill", name]),
+      );
+      return killed.some((result) => Option.isSome(result) && result.value.code === 0);
     }),
     clear: (threadId) =>
       Effect.sync(() => agentContainers.delete(threadId)).pipe(
@@ -710,7 +723,12 @@ const make = Effect.gen(function* () {
   );
   if (used) {
     yield* markInUse;
-    yield* reap.pipe(Effect.forkIn(layerScope));
+    yield* reap.pipe(
+      Effect.ensuring(Deferred.succeed(reaped, undefined)),
+      Effect.forkIn(layerScope),
+    );
+  } else {
+    yield* Deferred.succeed(reaped, undefined);
   }
 
   return {
