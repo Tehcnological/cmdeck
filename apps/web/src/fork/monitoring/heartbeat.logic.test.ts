@@ -23,8 +23,18 @@ describe("parseProbeLines", () => {
     expect(parseProbeLines(text)).toEqual({ ok: false, line, reason });
   });
 
+  it("keeps a bare URL's query whole instead of splitting on its `=`", () => {
+    const url = "https://example.com/health?full=true";
+    expect(parseProbeLines(url)).toEqual({ ok: true, probes: [{ name: url, target: url }] });
+  });
+
   it("round-trips what it formats", () => {
-    const text = "API = https://status.example.com/health\nnas.local:22";
+    const text = [
+      "API = https://status.example.com/health",
+      "nas.local:22",
+      "https://example.com/health?full=true",
+      "DB = https://db.example.com/?probe=1",
+    ].join("\n");
     const parsed = parseProbeLines(text);
     expect(parsed.ok && formatProbeLines(parsed.probes)).toBe(text);
   });

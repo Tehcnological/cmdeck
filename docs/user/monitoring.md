@@ -8,7 +8,7 @@ An agent can watch something for you on its own thread: CI on a branch, a deploy
 - A loop always ends: after its number of wakes (10 unless the agent sets another), at its expiry (24 hours unless set), when the agent replies with its stop word, when it calls `monitor_stop`, or when you archive the thread. Your messages never extend the expiry.
 - A wake is skipped while the thread is busy, so wakes never pile up behind a running turn.
 - A loop is a scheduled task bound to the thread, so it appears in **Settings > Scheduled tasks** as **Monitor: …** and runs at the thread's own permissions. Pause or delete it there like any task. A loop that ends removes its task.
-- Give the task a [check script](./project-settings.md#check-scripts) to wake the agent only when something changed: a wake whose check output is the same as last time is skipped without a model call.
+- Give the task a [check script](./project-settings.md#check-scripts) to wake the agent only when something changed: a wake whose check output is the same as the last one the agent handled is skipped without a model call. If a wake could not be delivered or its turn failed (for example on a usage limit), the same output wakes the agent again.
 
 With a [decision model](./decisions.md) set up and consented to, it may also hold back a wake whose check output needs nothing from the agent. It can never end a loop or hide a failing check.
 

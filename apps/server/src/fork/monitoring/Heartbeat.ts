@@ -78,7 +78,7 @@ const make = Effect.gen(function* () {
   const settings = yield* Settings.ServerSettingsService;
   const notifications = yield* Notifications.Notifications;
   const client = yield* HttpClient.HttpClient;
-  const peerLinks = yield* Effect.serviceOption(PeerLinks.PeerLinks);
+  const peerLinks = yield* PeerLinks.PeerLinks;
   const lock = yield* Semaphore.make(1);
 
   const readChecks = sql<CheckRow>`SELECT * FROM heartbeat_checks ORDER BY kind, label`.pipe(
@@ -120,29 +120,25 @@ const make = Effect.gen(function* () {
     });
   });
 
-  const environmentChecks = Option.match(peerLinks, {
-    onNone: () => Effect.succeed<ReadonlyArray<Observation>>([]),
-    onSome: Effect.fn("Heartbeat.environmentChecks")(
-      function* (links: PeerLinks.PeerLinks["Service"]) {
-        if (!(yield* links.enabled)) return [];
-        return (yield* links.list).flatMap((link): ReadonlyArray<Observation> =>
-          link.status === "expired"
-            ? []
-            : [
-                {
-                  key: `environment:${link.environmentId}`,
-                  kind: "environment",
-                  label: link.label,
-                  up: link.status === "reachable",
-                  detail:
-                    link.status === "reachable" ? null : "The linked environment is unreachable.",
-                },
-              ],
-        );
-      },
-      Effect.orElseSucceed((): ReadonlyArray<Observation> => []),
-    ),
-  });
+  const environmentChecks = Effect.gen(function* () {
+    if (!(yield* peerLinks.enabled)) return [];
+    return (yield* peerLinks.list).flatMap((link): ReadonlyArray<Observation> =>
+      link.status === "expired"
+        ? []
+        : [
+            {
+              key: `environment:${link.environmentId}`,
+              kind: "environment",
+              label: link.label,
+              up: link.status === "reachable",
+              detail: link.status === "reachable" ? null : "The linked environment is unreachable.",
+            },
+          ],
+    );
+  }).pipe(
+    Effect.orElseSucceed((): ReadonlyArray<Observation> => []),
+    Effect.withSpan("Heartbeat.environmentChecks"),
+  );
 
   const probeCheck = (probe: HeartbeatProbe): Effect.Effect<Observation> => {
     const target = parseHeartbeatProbeTarget(probe.target);
