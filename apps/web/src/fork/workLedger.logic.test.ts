@@ -76,6 +76,12 @@ describe("work ledger panel logic", () => {
       }),
     ).toBe(true);
     expect(isDelegatedShell(null)).toBe(false);
+    // A partial shell (no lineage yet) must not throw while the palette renders.
+    expect(
+      isDelegatedShell({ delegatedFrom: null } as unknown as Parameters<
+        typeof isDelegatedShell
+      >[0]),
+    ).toBe(false);
     expect(
       workLedgerCommandRows({ hasThread: true, canChangeConductor: true, delegated: true }),
     ).toEqual(["open-work-ledger"]);

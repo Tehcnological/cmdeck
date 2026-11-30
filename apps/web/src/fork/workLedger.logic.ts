@@ -66,13 +66,12 @@ export type WorkLedgerCommandRow = "start-conductor" | "open-work-ledger";
 export function isDelegatedShell(
   shell: Pick<EnvironmentThreadShell, "lineage" | "delegatedFrom"> | null,
 ): boolean {
-  return (
-    shell !== null &&
-    isDelegatedAppThread({
-      lineage: shell.lineage,
-      delegatedFrom: shell.delegatedFrom ?? undefined,
-    })
-  );
+  if (shell === null) return false;
+  // The palette renders before a thread's shell has loaded in full; a partial one has no lineage.
+  const lineage = shell.lineage as EnvironmentThreadShell["lineage"] | undefined;
+  return lineage === undefined
+    ? shell.delegatedFrom != null
+    : isDelegatedAppThread({ lineage, delegatedFrom: shell.delegatedFrom ?? undefined });
 }
 
 /**
