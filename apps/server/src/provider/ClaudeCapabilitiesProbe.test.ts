@@ -6,6 +6,7 @@ import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -170,7 +171,7 @@ it.effect("keeps the probe subprocess alive while gateway model discovery can fi
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("keeps why Claude Code could not report usage", () =>
+const probeWithUsage = (usage: () => Promise<never>) =>
   Effect.gen(function* () {
     const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
       () =>
@@ -179,19 +180,56 @@ it.effect("keeps why Claude Code could not report usage", () =>
             account: { email: "dev@example.com", subscriptionType: "max", tokenSource: "oauth" },
             commands: [],
           }),
-          usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: () =>
-            Promise.reject(new Error("Unsupported control request subtype: get_usage\nat ...")),
+          usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: usage,
         }) as unknown as ReturnType<typeof ClaudeSdk.query>,
     );
     yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
-    const capabilities = yield* probeClaudeCapabilities(
-      yield* decodeClaudeSettings({ binaryPath: "claude" }),
-      { PATH: (yield* HostProcess.Environment).PATH },
+    return yield* probeClaudeCapabilities(yield* decodeClaudeSettings({ binaryPath: "claude" }), {
+      PATH: (yield* HostProcess.Environment).PATH,
+    });
+  });
+
+it.effect("keeps why Claude Code could not report usage", () =>
+  Effect.gen(function* () {
+    const failureFor = (error: string) =>
+      probeWithUsage(() => Promise.reject(new Error(error))).pipe(
+        Effect.map((capabilities) => {
+          assert.isUndefined(capabilities.usage);
+          return capabilities.usageFailure;
+        }),
+      );
+    assert.deepEqual(yield* failureFor("Unsupported control request subtype: get_usage\nat ..."), {
+      code: "claude.updateRequired",
+      message: "Update Claude Code to see its limits.",
+    });
+    // The first non-empty line, with credentials redacted.
+    assert.deepEqual(
+      yield* failureFor("\n  \nrequest failed: Authorization: Bearer abc.def-ghi\nat ..."),
+      {
+        code: "claude.usageError",
+        detail: "request failed: Authorization: Bearer [redacted]",
+        message:
+          "Claude Code could not report usage: request failed: Authorization: Bearer [redacted]",
+      },
     );
-    assert.isUndefined(capabilities.usage);
-    assert.equal(
-      capabilities.usageFailure,
-      "Claude Code could not report usage: Unsupported control request subtype: get_usage",
-    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("says when Claude Code did not report usage in time", () =>
+  Effect.gen(function* () {
+    let requested: () => void = () => {};
+    const usageRequested = new Promise<void>((resolve) => (requested = resolve));
+    const fiber = yield* probeWithUsage(() => {
+      requested();
+      return new Promise<never>(() => {});
+    }).pipe(Effect.forkChild);
+    yield* Effect.promise(() => usageRequested);
+    yield* TestClock.adjust("5 seconds");
+    const capabilities = yield* Fiber.join(fiber);
+    assert.deepEqual(capabilities.usageFailure, {
+      code: "claude.usageTimeout",
+      detail: "4",
+      message: "Claude Code did not report usage within 4s.",
+    });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

@@ -152,16 +152,37 @@ export function codexRateLimitsToUpdate(
   return windows.length > 0 ? { windows } : undefined;
 }
 
-export function codexRateLimitsFailureMessage(error: CodexErrors.CodexAppServerError): string {
+/** Why the limits were not read; `code` lets clients translate `message`. */
+export interface CodexUsageFailure {
+  readonly code: string;
+  readonly message: string;
+  readonly detail?: string;
+}
+
+export const CODEX_USAGE_NO_ANSWER: CodexUsageFailure = {
+  code: "codex.usageNoAnswer",
+  message: "Codex did not answer the usage request.",
+};
+
+export function codexRateLimitsFailureMessage(
+  error: CodexErrors.CodexAppServerError,
+): CodexUsageFailure {
   switch (error._tag) {
     case "CodexAppServerRequestError":
-      return `Codex could not read usage (JSON-RPC ${error.code}).`;
+      return {
+        code: "codex.usageRpcError",
+        detail: String(error.code),
+        message: `Codex could not read usage (JSON-RPC ${error.code}).`,
+      };
     case "CodexAppServerSpawnError":
-      return "Codex could not be started to read usage.";
+      return {
+        code: "codex.usageSpawnFailed",
+        message: "Codex could not be started to read usage.",
+      };
     case "CodexAppServerProcessExitedError":
-      return "Codex exited before it could report usage.";
+      return { code: "codex.usageExited", message: "Codex exited before it could report usage." };
     default:
-      return "Codex did not answer the usage request.";
+      return CODEX_USAGE_NO_ANSWER;
   }
 }
 

@@ -329,7 +329,7 @@ export type ClaudeCapabilitiesProbe = {
   readonly usage?: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
   readonly usageCheckedAt?: string;
   /** Why get_usage failed, shown in place of the limits. */
-  readonly usageFailure?: string;
+  readonly usageFailure?: ClaudeUsageFailure;
   /** Each settings source's `maxEffortLevel` caps; Claude Code clamps every higher effort. */
   readonly effortCapSources?: ReadonlyArray<ClaudeEffortCapSource>;
 };
@@ -494,18 +494,55 @@ class ClaudeCapabilitiesProbeSdkError extends Schema.TaggedError<ClaudeCapabilit
 
 const isClaudeCapabilitiesProbeSdkError = Schema.is(ClaudeCapabilitiesProbeSdkError);
 
-function claudeUsageFailureMessage(error: unknown): string {
+/** Why the limits were not read; `code` lets clients translate `message`. */
+export interface ClaudeUsageFailure {
+  readonly code: string;
+  readonly message: string;
+  readonly detail?: string;
+}
+
+export const CLAUDE_STATUS_CHECK_FAILED: ClaudeUsageFailure = {
+  code: "claude.statusFailed",
+  message: "Claude Code did not finish its status check, so its limits were not read.",
+};
+
+/** The last good account, reused after a failed probe, keeps no usage but says why. */
+export const claudeCapabilitiesWithoutUsage = (
+  capabilities: ClaudeCapabilitiesProbe,
+): ClaudeCapabilitiesProbe => {
+  const result = { ...capabilities, usageFailure: CLAUDE_STATUS_CHECK_FAILED };
+  delete result.usage;
+  return result;
+};
+
+const claudeLimitsNotRead = (checkedAt: string) =>
+  makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed", ...CLAUDE_STATUS_CHECK_FAILED });
+
+function claudeUsageFailure(error: unknown): ClaudeUsageFailure {
   if (Cause.isTimeoutError(error)) {
-    return `Claude Code did not report usage within ${DEFAULT_TIMEOUT_MS / 1_000}s.`;
+    const seconds = String(DEFAULT_TIMEOUT_MS / 1_000);
+    return {
+      code: "claude.usageTimeout",
+      detail: seconds,
+      message: `Claude Code did not report usage within ${seconds}s.`,
+    };
   }
   const cause = isClaudeCapabilitiesProbeSdkError(error) ? error.cause : error;
   const detail = redactSecrets(cause instanceof Error ? cause.message : String(cause))
-    .split("\n")[0]
-    ?.trim()
-    .slice(0, 200);
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0)
+    ?.slice(0, 200);
+  if (detail?.includes("Unsupported control request subtype: get_usage")) {
+    return { code: "claude.updateRequired", message: "Update Claude Code to see its limits." };
+  }
   return detail
-    ? `Claude Code could not report usage: ${detail}`
-    : "Claude Code could not report usage.";
+    ? {
+        code: "claude.usageError",
+        detail,
+        message: `Claude Code could not report usage: ${detail}`,
+      }
+    : { code: "claude.usageError", message: "Claude Code could not report usage." };
 }
 
 /** A never-yielding prompt allows local initialization IPC without sending an Anthropic request. */
@@ -606,7 +643,7 @@ const probeClaudeCapabilities = (
             : undefined;
         const usageFailure =
           usageResult && Result.isFailure(usageResult)
-            ? claudeUsageFailureMessage(usageResult.failure)
+            ? claudeUsageFailure(usageResult.failure)
             : undefined;
         const effortCapSources = parseClaudeEffortCapSources(
           settingsResult && Result.isSuccess(settingsResult) ? settingsResult.success : undefined,
@@ -771,6 +808,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         message: isCommandMissingCause(error)
           ? "Claude Agent CLI (`claude`) was not found on PATH."
           : "Failed to execute Claude Agent CLI health check.",
+        usageLimits: claudeLimitsNotRead(checkedAt),
       },
     });
   }
@@ -788,6 +826,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         auth: { status: "unknown" },
         message:
           "Claude Agent CLI is installed but failed to run. Timed out while running command.",
+        usageLimits: claudeLimitsNotRead(checkedAt),
       },
     });
   }
@@ -811,6 +850,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         status: "error",
         auth: { status: "unknown" },
         message: "Claude Agent CLI is installed but failed to run.",
+        usageLimits: claudeLimitsNotRead(checkedAt),
       },
     });
   }
@@ -861,6 +901,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
             ? `Timed out after ${resolveProviderProbeTimeoutMs("claude", CAPABILITIES_PROBE_TIMEOUT_MS, resolvedEnvironment) / 1_000}s while checking Claude account status.`
             : "Claude Agent CLI failed while checking account status."
           : "Could not verify Claude authentication status from initialization result.",
+        usageLimits: claudeLimitsNotRead(checkedAt),
       },
     });
   }
@@ -912,7 +953,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ? makeUnavailableUsageLimits({
         checkedAt,
         reason: "probeFailed",
-        ...(capabilities.usageFailure ? { message: capabilities.usageFailure } : {}),
+        ...capabilities.usageFailure,
       })
     : scopedLimitNames
       ? yield* recordClaudeUsageResponse(scopedLimitNames, {
