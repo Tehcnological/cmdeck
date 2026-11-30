@@ -14,8 +14,10 @@ export const handlers = Effect.gen(function* () {
   const noLedger = Effect.fail(
     new WorkLedgerError({ reason: "The work ledger is not available." }),
   );
-  const ledgerFailure = (error: WorkLedger.WorkLedgerStoreError) =>
-    new WorkLedgerError({ reason: error.message });
+  const ledgerFailure = (error: WorkLedger.WorkLedgerError) =>
+    new WorkLedgerError({
+      reason: error._tag === "WorkLedgerRefusal" ? error.detail : error.message,
+    });
   return {
     [CMDECK_WS_METHODS.workLedgerList]: (input) =>
       Option.isSome(ledger)

@@ -3,6 +3,7 @@
 // child of the item's conductor may claim an unbound item, since a T3 worker exists only once
 // delegate_task has started it; no rounds, verdicts, acceptance evaluator or patrol.
 import {
+  isDelegatedAppThread,
   ThreadId,
   WORK_ARTIFACT_MAX_KEYS,
   WORK_SUMMARY_MAX_CHARS,
@@ -49,6 +50,7 @@ export class WorkLedgerRefusal extends Schema.TaggedError<WorkLedgerRefusal>()(
       "not_your_item",
       "done_without_evidence",
       "too_many_open_items",
+      "worker_cannot_conduct",
     ]),
     detail: Schema.String,
   },
@@ -158,7 +160,7 @@ export class WorkLedger extends Context.Service<
     readonly setConductor: (
       threadId: ThreadId,
       conductor: boolean,
-    ) => Effect.Effect<void, WorkLedgerStoreError>;
+    ) => Effect.Effect<void, WorkLedgerError>;
     /** The conductor's items, oldest first. */
     readonly list: (
       conductorThreadId: ThreadId,
@@ -233,15 +235,23 @@ const make = Effect.gen(function* () {
       failsTo("read the worker's item"),
     );
 
-  const registerConductor = (threadId: ThreadId) =>
-    now.pipe(
-      Effect.flatMap(
-        (at) =>
-          sql`INSERT INTO work_conductors (thread_id, started_at) VALUES (${threadId}, ${at})
-            ON CONFLICT (thread_id) DO NOTHING`,
-      ),
-      failsTo("start the conductor"),
-    );
+  /** A delegated worker would be briefed as a conductor whose tools it is refused. */
+  const registerConductor = Effect.fn("WorkLedger.registerConductor")(function* (
+    threadId: ThreadId,
+  ) {
+    const thread = yield* projections
+      .findThread(threadId)
+      .pipe(failsTo("read the conductor's thread"));
+    if (thread !== null && isDelegatedAppThread(thread)) {
+      return yield* new WorkLedgerRefusal({
+        code: "worker_cannot_conduct",
+        detail: "A delegated worker thread cannot be a conductor.",
+      });
+    }
+    const at = yield* now;
+    yield* sql`INSERT INTO work_conductors (thread_id, started_at) VALUES (${threadId}, ${at})
+      ON CONFLICT (thread_id) DO NOTHING`.pipe(failsTo("start the conductor"));
+  });
 
   /** A worker holds one open item, so a second binding would strand the first one's reports. */
   const assertUnboundWorker = (workerThreadId: ThreadId, itemId: WorkItemId) =>
@@ -262,7 +272,10 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const bind = Effect.fn("WorkLedger.bind")(function* (item: WorkItem, workerThreadId: ThreadId) {
+  const assertBindable = Effect.fn("WorkLedger.assertBindable")(function* (
+    item: WorkItem,
+    workerThreadId: ThreadId,
+  ) {
     yield* requireOpen(item);
     if (item.workerThreadId !== null && item.workerThreadId !== workerThreadId) {
       return yield* new WorkLedgerRefusal({
@@ -271,9 +284,27 @@ const make = Effect.gen(function* () {
       });
     }
     yield* assertUnboundWorker(workerThreadId, item.id);
+  });
+
+  const bind = Effect.fn("WorkLedger.bind")(function* (item: WorkItem, workerThreadId: ThreadId) {
+    yield* assertBindable(item, workerThreadId);
     const at = yield* now;
-    yield* sql`UPDATE work_items SET worker_thread_id = ${workerThreadId}, updated_at = ${at}
-        WHERE id = ${item.id} AND state = 'open'`.pipe(failsTo("bind the worker"));
+    // One statement repeats the checks, since concurrent calls interleave on the async writer.
+    const bound = yield* sql<{ readonly id: string }>`UPDATE work_items
+        SET worker_thread_id = ${workerThreadId}, updated_at = ${at}
+        WHERE id = ${item.id} AND state = 'open'
+          AND (worker_thread_id IS NULL OR worker_thread_id = ${workerThreadId})
+          AND NOT EXISTS (SELECT 1 FROM work_items AS held
+            WHERE held.worker_thread_id = ${workerThreadId} AND held.state = 'open'
+              AND held.id <> ${item.id})
+        RETURNING id`.pipe(failsTo("bind the worker"));
+    if (bound.length === 0) {
+      yield* assertBindable(yield* requireItem(item.id), workerThreadId);
+      return yield* new WorkLedgerRefusal({
+        code: "already_bound",
+        detail: `${item.id} or thread ${workerThreadId} was bound by another call.`,
+      });
+    }
     return { ...item, workerThreadId, updatedAt: at };
   });
 
@@ -301,7 +332,11 @@ const make = Effect.gen(function* () {
     const thread = yield* projections
       .findThread(workerThreadId)
       .pipe(failsTo("read the worker's thread"));
-    if (item.workerThreadId !== null || thread?.lineage.parentThreadId !== item.conductorThreadId) {
+    if (
+      item.workerThreadId !== null ||
+      thread?.lineage.parentThreadId !== item.conductorThreadId ||
+      thread.lineage.relationshipToParent !== "subagent"
+    ) {
       return yield* new WorkLedgerRefusal({
         code: "not_your_item",
         detail: `${item.id} belongs to another worker or another conductor.`,

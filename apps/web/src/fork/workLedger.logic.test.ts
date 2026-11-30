@@ -1,8 +1,9 @@
-import { ThreadId, type WorkItem } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type WorkItem } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   artifactEntries,
+  isDelegatedShell,
   openWorkerThreadIds,
   orderForDisplay,
   workLedgerCommandRows,
@@ -49,14 +50,35 @@ describe("work ledger panel logic", () => {
   });
 
   it("offers Start conductor only with permission to change the conductor role", () => {
-    expect(workLedgerCommandRows({ hasThread: true, canChangeConductor: true })).toEqual([
-      "start-conductor",
-      "open-work-ledger",
-    ]);
-    expect(workLedgerCommandRows({ hasThread: true, canChangeConductor: false })).toEqual([
-      "open-work-ledger",
-    ]);
-    expect(workLedgerCommandRows({ hasThread: false, canChangeConductor: true })).toEqual([]);
+    const rows = (hasThread: boolean, canChangeConductor: boolean, delegated = false) =>
+      workLedgerCommandRows({ hasThread, canChangeConductor, delegated });
+    expect(rows(true, true)).toEqual(["start-conductor", "open-work-ledger"]);
+    expect(rows(true, false)).toEqual(["open-work-ledger"]);
+    expect(rows(false, true)).toEqual([]);
+  });
+
+  it("does not offer Start conductor on a delegated worker thread", () => {
+    const lineage = (relationshipToParent: "fork" | "subagent" | null) => ({
+      rootThreadId: ThreadId.make("conductor"),
+      parentThreadId: relationshipToParent === null ? null : ThreadId.make("conductor"),
+      relationshipToParent,
+    });
+    expect(isDelegatedShell({ lineage: lineage("subagent"), delegatedFrom: null })).toBe(true);
+    expect(isDelegatedShell({ lineage: lineage("fork"), delegatedFrom: null })).toBe(false);
+    expect(
+      isDelegatedShell({
+        lineage: lineage(null),
+        delegatedFrom: {
+          environmentId: EnvironmentId.make("environment-2"),
+          threadId: ThreadId.make("remote-conductor"),
+          title: "Remote conductor",
+        },
+      }),
+    ).toBe(true);
+    expect(isDelegatedShell(null)).toBe(false);
+    expect(
+      workLedgerCommandRows({ hasThread: true, canChangeConductor: true, delegated: true }),
+    ).toEqual(["open-work-ledger"]);
   });
 
   it("sorts artifacts by key", () => {
