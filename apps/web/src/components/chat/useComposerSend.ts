@@ -460,10 +460,12 @@ export function useComposerSend(input: ComposerSendInput) {
 
     if (
       !directAnnotation &&
+      !queuedRunEdit.isEditing &&
       !draftHasNonPromptContent(composerDraftTarget) &&
       rememberFromComposer(
         promptAtSend,
         isServerThread ? (activeThread?.id ?? null) : null,
+        () => useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "",
         (text) => {
           setComposerDraftPrompt(composerDraftTarget, text);
           if (currentRouteThreadKeyRef.current === routeThreadKey) {

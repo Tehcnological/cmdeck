@@ -1,3 +1,4 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
 import { BrainIcon } from "lucide-react";
@@ -5,7 +6,7 @@ import { create } from "zustand";
 
 import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
 import type { MessageResolver } from "../i18n/messages";
-import { useRightPanelStore } from "../rightPanelStore";
+import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import * as Modules from "./panelModules";
 
 type ForkPanelTab = (typeof Modules)[keyof typeof Modules]["panelTab"];
@@ -19,11 +20,19 @@ const FORK_PANEL_TABS: ReadonlyArray<ForkPanelTab> = Object.values(Modules)
   .map((module) => module.panelTab)
   .toSorted((a, b) => a.order - b.order);
 
-const useActiveTab = create<{ readonly id: ForkPanelTabId | null }>(() => ({ id: null }));
+const useActiveTab = create<{
+  readonly id: ForkPanelTabId | null;
+  /** By panel host: a side chat opens the surface in its parent's panel but shows itself. */
+  readonly threadByHost: Readonly<Record<string, ScopedThreadRef>>;
+}>(() => ({ id: null, threadByHost: {} }));
 
 /** Opens the thread's fork surface on one tab. */
 export function openForkPanel(threadRef: ScopedThreadRef, tab: ForkPanelTabId) {
-  useActiveTab.setState({ id: tab });
+  const hostKey = scopedThreadKey(rightPanelHostRef(threadRef));
+  useActiveTab.setState((state) => ({
+    id: tab,
+    threadByHost: { ...state.threadByHost, [hostKey]: threadRef },
+  }));
   useRightPanelStore.getState().open(threadRef, "cmdeck");
 }
 
@@ -40,6 +49,8 @@ export function ForkPanelIcon() {
 export function ForkPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const messages = useMessages();
   const activeId = useActiveTab((state) => state.id);
+  const shownRef =
+    useActiveTab((state) => state.threadByHost[scopedThreadKey(threadRef)]) ?? threadRef;
   const active = FORK_PANEL_TABS.find((tab) => tab.id === activeId) ?? FORK_PANEL_TABS[0];
   if (active === undefined) return null;
   return (
@@ -62,7 +73,7 @@ export function ForkPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }
         </div>
       ) : null}
       <div className="min-h-0 flex-1">
-        <active.Content threadRef={threadRef} />
+        <active.Content threadRef={shownRef} />
       </div>
     </div>
   );
