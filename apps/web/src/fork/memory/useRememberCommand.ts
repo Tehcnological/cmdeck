@@ -9,7 +9,7 @@ import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { m } from "../../i18n/messages";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { parseRememberCommand, REMEMBER_KIND } from "./memoryMode.logic";
-import { applyMemoryEdit, rememberMemory } from "./memoryRpc";
+import { applyMemoryEdit, refreshThreadMemory, rememberMemory } from "./memoryRpc";
 
 const NO_ITEMS: ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>> = [];
 
@@ -77,6 +77,7 @@ export function useRememberCommand(environmentId: EnvironmentId) {
           return;
         }
         setPrompt("");
+        refreshThreadMemory(environmentId, threadId);
         const item = result.value;
         const id = toastManager.add({
           type: "success",
@@ -91,7 +92,7 @@ export function useRememberCommand(environmentId: EnvironmentId) {
                     void retire({
                       environmentId,
                       input: { items: [item], operation: { type: "retire" } },
-                    });
+                    }).then(() => refreshThreadMemory(environmentId, threadId));
                   },
                 },
               }

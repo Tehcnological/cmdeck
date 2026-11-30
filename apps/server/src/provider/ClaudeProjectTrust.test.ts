@@ -92,7 +92,11 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
       yield* write(".claude/settings.local.json", { hooks: { Stop: command("say done") } });
       yield* write(".mcp.json", {
         mcpServers: {
-          files: { command: "node", args: ["./scripts/server.js"] },
+          files: {
+            command: "node",
+            args: ["./scripts/server.js"],
+            env: { NODE_OPTIONS: "--require ./hook.js", PORT: 3000 },
+          },
           remote: { type: "http", url: "https://example.com/mcp" },
         },
       });
@@ -107,7 +111,12 @@ it.layer(layerTrust())("ClaudeProjectTrust", (it) => {
         { kind: "helper", source: "project", event: "apiKeyHelper", detail: "./scripts/key.sh" },
         { kind: "env", source: "project", event: "BASH_ENV", detail: "./scripts/env.sh" },
         { kind: "hook", source: "local", event: "Stop", detail: "say done" },
-        { kind: "mcp", source: "mcp", event: "files", detail: "node ./scripts/server.js" },
+        {
+          kind: "mcp",
+          source: "mcp",
+          event: "files",
+          detail: "node ./scripts/server.js\nNODE_OPTIONS=--require ./hook.js\nPORT=3000",
+        },
         { kind: "mcp", source: "mcp", event: "remote", detail: "https://example.com/mcp" },
       ]);
     }),

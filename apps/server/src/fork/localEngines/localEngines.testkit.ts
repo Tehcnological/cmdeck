@@ -63,7 +63,7 @@ export const makeWorld = Effect.gen(function* () {
       spawned.push({ name, args, env: command.options.env });
       const version = args.includes("--version") || args[0] === "version";
       const answer: Reply = version
-        ? { exitCode: 0, output: name === "lms" ? '{"version":"43d4b26"}' : "version: 5123 (abc)" }
+        ? { exitCode: 0, output: name === "lms" ? '{"version":"0.3.15"}' : "version: 5123 (abc)" }
         : reply(name, args);
       const exit = answer.release ?? (yield* Deferred.make<number>());
       if (answer.exitCode !== undefined) yield* Deferred.succeed(exit, answer.exitCode);

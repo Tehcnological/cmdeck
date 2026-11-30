@@ -94,6 +94,18 @@ describe("searchSettings", () => {
     }
   });
 
+  it("never offers the native mobile app row, which CMDeck does not ship", () => {
+    const available = filterAvailableSettingsSearchItems({
+      hasCloudPublicConfig: true,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: true,
+      isWslSettingsRowVisible: true,
+      hasThreadAutoSettlement: true,
+    });
+    expect(available.map((item) => item.id)).not.toContain("mobile-app");
+  });
+
   it("finds where subagents and side chats open by any of its names", () => {
     for (const query of ["side panel", "subagent", "side chat", "linked thread", "middle click"]) {
       expect(searchSettings(query).map((item) => item.id)).toContain("side-thread-open-target");

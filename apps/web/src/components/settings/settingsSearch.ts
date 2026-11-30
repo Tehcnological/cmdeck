@@ -21,6 +21,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { FORK_SETTINGS_SEARCH_ITEMS } from "../../fork/settingsSearch";
+import { NATIVE_MOBILE_APP } from "../../fork/nativeMobile";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -1758,6 +1759,7 @@ export function filterAvailableSettingsSearchItems(
   const items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS;
   return items.filter(
     (item) =>
+      (NATIVE_MOBILE_APP || item.id !== "mobile-app") &&
       (!item.cloudOnly || availability.hasCloudPublicConfig) &&
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&

@@ -2,8 +2,9 @@
 
 An agent room lets one thread talk to several others. The room's thread is the **orchestrator**.
 You add other threads as **specialists**, each under a short name such as `coder` or `reviewer`.
-A message without a name goes to the orchestrator; `@coder` sends it to the coder's thread. Each
-member's answer comes back to the room, so you follow the whole conversation in one place.
+A message goes to the orchestrator unless it starts with a name: `@coder fix the build` goes to the
+coder's thread, while `Ask @coder to fix the build` goes to the orchestrator. Each member's answer
+comes back to the room, so you follow the whole conversation in one place.
 
 ## Start a room
 
@@ -21,8 +22,8 @@ An agent can set up a room too: ask the thread to run a room and name the thread
 
 | Message                                        | Goes to                                    |
 | ---------------------------------------------- | ------------------------------------------ |
-| Yours, without a name                          | The orchestrator                           |
-| Yours, with `@name`                            | Each member you name                       |
+| Yours, not starting with a name                | The orchestrator                           |
+| Yours, starting with `@name` (or several)      | Each member it starts with                 |
 | A member's answer that names someone           | Each member it names                       |
 | A member's answer to a request, without a name | Back to whoever asked (to you: only shown) |
 | An answer to an answer, without a name         | Nobody; it is shown in the room            |
