@@ -488,7 +488,18 @@ const git = (cwd, args) =>
     );
   });
 const hasCommit = (cwd, sha) => git(cwd, ["cat-file", "-e", sha + "^{commit}"]).then(() => true, () => false);
-const DIFF = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"];
+// Fixed prefixes: the parse below needs a/ and b/ whatever the project's diff.noprefix says.
+const DIFF = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"];
+
+/** A chunk's path, from its header when it has no ---/+++ lines (a binary or mode-only change). */
+const chunkPath = (chunk) => {
+  const named = /^\+\+\+ b\/(.*)$/m.exec(chunk)?.[1] ?? /^--- a\/(.*)$/m.exec(chunk)?.[1];
+  if (named !== undefined) return named;
+  // Without renames both sides name one path: "diff --git a/<path> b/<path>".
+  const header = chunk.split("\n", 1)[0].slice("diff --git ".length);
+  const path = header.slice(2, 2 + (header.length - 5) / 2);
+  return header === "a/" + path + " b/" + path ? path : undefined;
+};
 
 /**
  * The change to review, in the project's own checkout: everything since the base branch, or only
@@ -516,18 +527,18 @@ const changeOf = async (pr, last) => {
   }
   const numstat = await git(cwd, [...DIFF, "--numstat", from, pr.headSha]);
   const patch = await git(cwd, [...DIFF, "--unified=3", from, pr.headSha]);
-  const chunks = new Map();
-  for (const chunk of patch.split(/^(?=diff --git )/m)) {
-    const path = /^\+\+\+ b\/(.*)$/m.exec(chunk)?.[1] ?? /^--- a\/(.*)$/m.exec(chunk)?.[1];
-    if (path !== undefined) chunks.set(path, chunk);
-  }
+  const chunks = patch
+    .split(/^(?=diff --git )/m)
+    .filter((chunk) => chunk.startsWith("diff --git "))
+    .map((chunk) => [chunkPath(chunk), chunk]);
+  const byPath = new Map(chunks.filter(([path]) => path !== undefined));
   const files = numstat
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => {
       const [added, removed, ...rest] = line.split("\t");
       const path = rest.join("\t");
-      const signals = fileSignals(chunks.get(path));
+      const signals = fileSignals(byPath.get(path));
       return {
         path,
         added: added === "-" ? 0 : Number(added),
@@ -537,8 +548,8 @@ const changeOf = async (pr, last) => {
       };
     });
   // Lockfile churn would fill the prompt with nothing to read.
-  const shown = [...chunks]
-    .map(([path, chunk]) => (LOCKFILES.has(baseName(path)) ? "diff --git a/" + path + " b/" + path + "\n(lockfile diff left out)\n" : chunk))
+  const shown = chunks
+    .map(([path, chunk]) => (path !== undefined && LOCKFILES.has(baseName(path)) ? "diff --git a/" + path + " b/" + path + "\n(lockfile diff left out)\n" : chunk))
     .join("");
   return {
     from,
@@ -631,11 +642,17 @@ const codeReview = workflow(
           Effect.tryPromise(() => changeOf(pr, last === null ? null : last.sha)),
         );
         const risk = yield* step("risk", { returns: Risk }, Effect.sync(() => riskOf(change.files)));
+        // Only over the record this run started from: a pause frees the pool, so a later review
+        // of a newer head can record first, and a resumed run must not put its older head back.
         const record = step(
           "record",
           { returns: Schema.String },
           Effect.as(
-            store.entry(reviewedKey(pr.url), Reviewed).set({ sha: pr.headSha, at: new Date().toISOString() }),
+            store.entry(reviewedKey(pr.url), Reviewed).update((current) => {
+              const held = Option.getOrNull(current);
+              const unchanged = held === null ? last === null : last !== null && held.sha === last.sha && held.at === last.at;
+              return unchanged ? { sha: pr.headSha, at: new Date().toISOString() } : (held ?? undefined);
+            }),
             pr.headSha,
           ),
         );
@@ -725,7 +742,7 @@ workflow(
       Effect.gen(function* () {
         const started = [];
         const failed = [];
-        for (const { key, value } of yield* store.entries(SETTINGS, Schema.Json)) {
+        for (const { key, value, updatedAt } of yield* store.entries(SETTINGS, Schema.Json)) {
           const settings = Schema.decodeUnknownOption(Settings)(value);
           if (Option.isNone(settings)) {
             failed.push(key + ": not { project, reviewers?, autoPost?, drafts? }");
@@ -734,18 +751,21 @@ workflow(
           const { project, reviewers, autoPost, drafts } = settings.value;
           const marks = store.entry(SWEPT + key.slice(SETTINGS.length), Swept);
           const mark = Option.getOrUndefined(yield* marks.get);
-          // Pull requests opened before a project is set up are left alone until one is reviewed.
-          const since = mark?.since ?? new Date().toISOString();
-          const listed = yield* Effect.result(pullRequests.list({ project, state: "open", limit: 50 }));
+          // Pull requests opened before the project's entry was written are left alone until one
+          // is reviewed. The entry's own time, so ones opened while waiting for this sweep count.
+          const since = mark?.since ?? updatedAt;
+          // Every open one, across the host's pages: a head pushed while many others moved still counts.
+          const listed = yield* Effect.result(pullRequests.list({ project, state: "open", limit: 1000 }));
           if (listed._tag === "Failure") {
             failed.push(key + ": " + String(listed.failure?.message ?? listed.failure));
             continue;
           }
           const seen = {};
           for (const row of listed.success) {
+            // Not cached while skipped, so turning drafts on later reconsiders it.
+            if (row.isDraft && drafts !== true) continue;
             seen[row.url] = row.updatedAt;
             if (mark?.seen[row.url] === row.updatedAt) continue;
-            if (row.isDraft && drafts !== true) continue;
             const before = Option.isSome(yield* store.entry(reviewedKey(row.url), Reviewed).get);
             if (!before && Date.parse(row.createdAt) < Date.parse(since)) continue;
             const detail = yield* pullRequests.read(row);
