@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -914,30 +915,41 @@ it.effect(
       assert.include(firstTurn?.prompt, "(lockfile diff left out)");
       assert.include(firstTurn?.prompt, "ci_logs");
       assertDefused(firstTurn?.prompt, ["body"]);
+      // Unattended: a command waiting for approval would stall the review.
+      assert.include(firstTurn?.prompt, "Run no shell commands");
+
+      const reviewAndPost = (key: string) =>
+        boot((workflows) =>
+          Effect.gen(function* () {
+            const { runId } = yield* workflows.start("code-review", input, { idempotencyKey: key });
+            yield* workflows.waitFor(runId, askedAt("approve"));
+            yield* workflows.answer(runId, "approve", { choice: "post" });
+            return yield* workflows.waitFor(runId, finished);
+          }),
+        );
+      // A discarded review was never posted, so the same head is reviewed again when asked.
+      const redone = yield* reviewAndPost("redo");
+      assert.equal(redone.status, "completed");
+      assert.equal(posted.length, 1);
+      assert.include(posted[0], `<!-- cmdeck-code-review ${first} -->`);
+      assert.include(turns[1]?.prompt, "Review the whole change");
 
       // A new commit: only it is reviewed, and a person approves posting the review.
       yield* write(host, "src/util.ts", "export const twice = (n) => n * 2;\n");
       git(host, "add", ".");
       git(host, "commit", "-q", "-m", "util");
       headSha = git(host, "rev-parse", "HEAD");
-      const approved = yield* boot((workflows) =>
-        Effect.gen(function* () {
-          const { runId } = yield* workflows.start("code-review", input, { idempotencyKey: "2" });
-          yield* workflows.waitFor(runId, askedAt("approve"));
-          yield* workflows.answer(runId, "approve", { choice: "post" });
-          return yield* workflows.waitFor(runId, finished);
-        }),
-      );
+      const approved = yield* reviewAndPost("2");
       assert.equal(approved.status, "completed");
-      assert.equal(posted.length, 1);
-      assert.include(posted[0], `<!-- cmdeck-code-review ${headSha} -->`);
-      assert.include(posted[0], `the commits after ${first.slice(0, 7)}`);
-      const secondTurn = turns[1];
-      assert.include(secondTurn?.prompt, "Review ONLY what the new commits");
-      assert.include(secondTurn?.prompt, "export const twice");
-      assert.notInclude(secondTurn?.prompt, "export const login");
+      assert.equal(posted.length, 2);
+      assert.include(posted[1], `<!-- cmdeck-code-review ${headSha} -->`);
+      assert.include(posted[1], `the commits after ${first.slice(0, 7)}`);
+      const thirdTurn = turns[2];
+      assert.include(thirdTurn?.prompt, "Review ONLY what the new commits");
+      assert.include(thirdTurn?.prompt, "export const twice");
+      assert.notInclude(thirdTurn?.prompt, "export const login");
 
-      // The same head again is not reviewed twice.
+      // The same head again is not reviewed twice once posted.
       const again = yield* boot((workflows) =>
         Effect.gen(function* () {
           const { runId } = yield* workflows.start("code-review", input, { idempotencyKey: "3" });
@@ -945,7 +957,7 @@ it.effect(
         }),
       );
       assert.equal(again.status, "skipped");
-      assert.equal(turns.length, 2);
+      assert.equal(turns.length, 3);
 
       // With auto-post on, the review is posted unasked.
       yield* write(host, "src/util.ts", "export const twice = (n) => n + n;\n");
@@ -963,8 +975,8 @@ it.effect(
         }),
       );
       assert.equal(auto.status, "completed");
-      assert.equal(posted.length, 2);
-      assert.include(posted[1], `<!-- cmdeck-code-review ${headSha} -->`);
+      assert.equal(posted.length, 3);
+      assert.include(posted[2], `<!-- cmdeck-code-review ${headSha} -->`);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -1262,11 +1274,17 @@ const reviewRepository = Effect.fnUntraced(function* (prefix: string) {
   return { git, host, checkout, write, commit };
 });
 
-const openPullRequest = (url: string, checkout: string, headSha: () => string) =>
+const openPullRequest = (
+  url: string,
+  checkout: string,
+  headSha: () => string,
+  posted: Array<string> = [],
+) =>
   WorkflowForge.of({
     ...unavailable,
     pullRequests: {
       ...unavailable.pullRequests,
+      comment: (_pullRequest, body) => Effect.sync(() => void posted.push(body)),
       read: () =>
         Effect.sync(
           () =>
@@ -1334,6 +1352,105 @@ it.effect("the code review shows binary and mode-only changes, whatever diff.nop
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("the code review reads paths with spaces, which git ends with a tab", () =>
+  Effect.gen(function* () {
+    const { git, host, checkout, write, commit } = yield* reviewRepository("t3-code-review-space-");
+    write("src/my file.ts", "export const a = (x) => {\n  if (!x) x = 0;\n  return x;\n};\n");
+    write("my app/package-lock.json", '{ "lockfileVersion": 3 }\n');
+    commit("start");
+    git(host, "checkout", "-q", "-b", "feature");
+    write("src/my file.ts", "export const a = (x) => {\n  return x;\n};\n");
+    write("my app/package-lock.json", '{ "lockfileVersion": 3, "packages": { "left-pad": {} } }\n');
+    const headSha = commit("change");
+    git(host, "clone", "-q", host, checkout);
+
+    const url = "https://github.com/acme/app/pull/7";
+    const { turns, boot } = yield* presetServer(
+      CODE_REVIEW,
+      () => Effect.succeed({ output: { summary: "Fine.", findings: [] } }),
+      openPullRequest(url, checkout, () => headSha),
+    );
+    const run = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "code-review",
+          { project: checkout, url },
+          { idempotencyKey: "1" },
+        );
+        return yield* workflows.waitFor(runId, (done) => ended(done) || done.status === "skipped");
+      }),
+    );
+    assert.equal(run.status, "completed");
+    const prompt = turns[0]?.prompt ?? "";
+    assert.include(prompt, "1 removed guards");
+    assert.include(
+      prompt,
+      "diff --git a/my app/package-lock.json b/my app/package-lock.json\n(lockfile diff left out)",
+    );
+    assert.notInclude(prompt, "left-pad");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "the code review sweep leaves old pull requests alone when a project's time is unreadable",
+  () =>
+    Effect.gen(function* () {
+      const row = {
+        projectId: "project-1",
+        host: "github.com",
+        repository: "acme/app",
+        number: 1,
+        title: "PR 1",
+        url: "https://github.com/acme/app/pull/1",
+        isDraft: false,
+        createdAt: "2020-01-01T00:00:00Z",
+        updatedAt: "2020-01-01T00:00:00Z",
+      };
+      const reads: Array<unknown> = [];
+      const forge = WorkflowForge.of({
+        ...unavailable,
+        pullRequests: {
+          ...unavailable.pullRequests,
+          list: () => Effect.succeed([row] as never),
+          read: (pullRequest) =>
+            Effect.sync(() => {
+              reads.push(pullRequest);
+              return { number: 1, headSha: "sha1", state: "closed" } as never;
+            }),
+        },
+      });
+      const { directory, boot } = yield* presetServer(
+        CODE_REVIEW,
+        () => Effect.die("no review runs here"),
+        forge,
+      );
+      yield* boot((workflows) =>
+        workflows.storeSet("code-review/project/app", { project: "/home/user/app" }),
+      );
+      // As a row written before the store kept times reads.
+      yield* Effect.provide(
+        Effect.flatMap(
+          SqlClient.SqlClient,
+          (sql) =>
+            sql`UPDATE workflow_store SET updated_at = '' WHERE key = 'code-review/project/app'`,
+        ),
+        NodeSqliteClient.layer({ filename: `${directory}/state.sqlite` }),
+      );
+      const swept = yield* boot((workflows) =>
+        Effect.gen(function* () {
+          const { runId } = yield* workflows.start(
+            "code-review-sweep",
+            { scheduledAt: "2026-01-01T00:00:00Z" },
+            { idempotencyKey: "1" },
+          );
+          return yield* workflows.waitFor(runId, (run) => ended(run) || run.status === "skipped");
+        }),
+      );
+      assert.equal(swept.status, "skipped");
+      assert.deepStrictEqual(reads, []);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect(
   "a resumed code review does not put back an older head than a later review recorded",
   () =>
@@ -1350,15 +1467,23 @@ it.effect(
 
       const url = "https://github.com/acme/app/pull/7";
       let failing = true;
+      const posted: Array<string> = [];
+      const finding = {
+        path: "src/a.ts",
+        line: 1,
+        severity: "should-fix",
+        title: "a is a magic number",
+        detail: "a is hard-coded -> callers cannot change it -> name it.",
+      };
       const { boot } = yield* presetServer(
         CODE_REVIEW,
         () =>
           Effect.succeed(
             failing
               ? { ending: "failed" as const, detail: "provider error" }
-              : { output: { summary: "Fine.", findings: [] } },
+              : { output: { summary: "Fine.", findings: [finding] } },
           ),
-        openPullRequest(url, checkout, () => headSha),
+        openPullRequest(url, checkout, () => headSha, posted),
       );
       const input = { project: checkout, url, autoPost: true };
       const stored = yield* boot((workflows) =>
@@ -1372,17 +1497,20 @@ it.effect(
           headSha = commit("second");
           const later = yield* workflows.start("code-review", input, { idempotencyKey: "2" });
           assert.equal((yield* workflows.waitFor(later.runId, ended)).status, "completed");
-          // The first one resumes with the head it read before the pause.
+          // The first one resumes with the head it read before the pause, and posts nothing for it.
           yield* workflows.resume(paused.runId);
           const resumed = yield* workflows.waitFor(paused.runId, (run) =>
             ["completed", "stopped"].includes(run.status),
           );
-          assert.equal(resumed.status, "completed");
+          assert.equal(resumed.status, "stopped");
+          assert.include(resumed.detail, "A newer head was reviewed meanwhile");
           return yield* workflows.stored(`code-review/reviewed/${url}`);
         }),
       );
       assert.notEqual(headSha, first);
       assert.equal((stored[0]?.value as { sha?: string } | undefined)?.sha, headSha);
+      assert.equal(posted.length, 1);
+      assert.include(posted[0], `<!-- cmdeck-code-review ${headSha} -->`);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
