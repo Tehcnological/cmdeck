@@ -33,12 +33,12 @@ t3 workflow start research-lab --key sqlite-sync-1 --input '{
 | `stagnation` | Optional. Stop after this many cycles in a row find nothing new. 2 by default.                                                                           |
 | `format`     | Optional. `markdown` (the default) makes the report the last agent's reply. `html` shows it as a [visual reply](./html-renders.md) with a short summary. |
 
-The run's result also holds the report, every finding with its sources, the questions still open, and why the research stopped.
+The run's result also holds the report, every finding with its sources, the questions still open (`open`), the questions whose investigation failed (`failed`), and why the research stopped.
 
 ## Good to know
 
 - **Agents can read and run things.** "Change no file" is in their instructions, not enforced. Use a provider mode you are comfortable leaving unattended.
 - Research reaches the web only through the agent's own tools. An agent without web access researches the project's files and what it already knows.
-- An investigation that fails counts as finding nothing. The run carries on.
+- An investigation that fails counts as finding nothing. The run carries on, and the report lists its question as unresolved.
 - Stopping at the list question ends the run without research or a report. Cancelling a run later ends it without a report.
 - The run survives a server restart. Finished investigations are not run again.
