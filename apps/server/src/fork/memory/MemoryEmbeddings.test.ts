@@ -248,6 +248,46 @@ describe("a backfill when local models turn off", () => {
   );
 });
 
+describe("a backfill whose model changes while a batch is in flight", () => {
+  const calls: Array<Recorded> = [];
+  let duringRequest: Effect.Effect<void> = Effect.void;
+  const answering = fakeServer(calls);
+  const server = HttpClient.make((request) =>
+    Effect.suspend(() => {
+      const during = duringRequest;
+      duringRequest = Effect.void;
+      return during;
+    }).pipe(Effect.andThen(answering.execute(request))),
+  );
+  it.layer(layerMemoryTest({ memoryEnabled: true, settings: settings(), embedder: server }))(
+    (it) => {
+      it.effect("keeps the newer model's vectors", () =>
+        Effect.gen(function* () {
+          yield* seed;
+          const settingsService = yield* ServerSettings.ServerSettingsService;
+          const embeddings = yield* MemoryEmbeddings.MemoryEmbeddings;
+          // The person picks another model, and a search embeds everything with it, before the
+          // old model's batch answers.
+          duringRequest = Effect.gen(function* () {
+            yield* settingsService
+              .updateSettings({
+                cmdeck: { memoryEmbedder: { serverId: SERVER, model: "other-embed" } },
+              })
+              .pipe(Effect.orDie);
+            yield* TestClock.adjust("1 second");
+            yield* embeddings.match({ text: PARAPHRASE, scopes: ["global"], limit: 3 });
+          });
+
+          yield* embeddings.backfill;
+          // The search's request is recorded first: it runs inside the old batch's request.
+          expect(calls.map((call) => call.model)).toEqual(["other-embed", "nomic-embed"]);
+          expect(yield* embeddings.status).toMatchObject({ embedded: 3, total: 3 });
+        }),
+      );
+    },
+  );
+});
+
 describe("an item edited while it is embedded", () => {
   const calls: Array<Recorded> = [];
   let editDuringRequest: Effect.Effect<void> = Effect.void;

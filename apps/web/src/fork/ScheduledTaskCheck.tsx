@@ -39,6 +39,7 @@ import {
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useAtomCommand } from "../state/use-atom-command";
 import {
   CHECK_INTERPRETERS,
@@ -47,6 +48,7 @@ import {
   checkFromDraft,
   checkStatus,
   draftMatches,
+  readCurrentCheck,
 } from "./scheduledTaskCheck.logic";
 
 const checkList = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
@@ -78,10 +80,20 @@ export function ScheduledTaskCheckControl({
   const checks = AsyncResult.getOrElse(useAtomValue(list), () => ({ checks: [] })).checks;
   const refresh = useAtomRefresh(list);
   const canChange = useAtomValue(setCheck.permissionAtom(environmentId));
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<{
+    readonly state: ScheduledTaskCheckState | undefined;
+  } | null>(null);
+  const [opening, setOpening] = useState(false);
   const state = checks.find((check) => check.taskId === task.id);
   const status = checkStatus(state);
   if (!canChange && status === "none") return null;
+
+  const openEditor = async () => {
+    setOpening(true);
+    const current = await readCurrentCheck(appAtomRegistry, list, task.id);
+    setOpening(false);
+    setEditing({ state: current === null ? state : current });
+  };
 
   const label =
     status === "pending"
@@ -98,18 +110,19 @@ export function ScheduledTaskCheckControl({
         }
         aria-label={label}
         title={label}
-        onClick={() => setOpen(true)}
+        disabled={opening}
+        onClick={() => void openEditor()}
       >
         {status === "pending" ? <ShieldAlertIcon /> : <SquareTerminalIcon />}
       </Button>
-      {open ? (
+      {editing ? (
         <CheckScriptDialog
           environmentId={environmentId}
           task={task}
-          state={state}
+          state={editing.state}
           canChange={canChange}
           onClose={() => {
-            setOpen(false);
+            setEditing(null);
             refresh();
           }}
         />

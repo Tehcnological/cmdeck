@@ -9,9 +9,8 @@ import { Button } from "../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
 import { useEnvironmentQuery } from "../../state/query";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
-import { useRightPanelStore } from "../../rightPanelStore";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { requestMessageJump } from "./messageJump";
+import { jumpToPinnedMessage } from "./messageJump";
 import { threadMessagePins, unpinMessage } from "./pinsRpc";
 
 /** The thread panel's Pinned tab: the thread's pinned messages, each a jump back into the chat. */
@@ -57,13 +56,13 @@ export function PinnedMessagesPanel({ threadRef }: { readonly threadRef: ScopedT
           <button
             type="button"
             className="min-w-0 flex-1 rounded-md px-2.5 py-2 text-start hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
-            onClick={() => {
-              // On narrow screens the panel is a sheet over the chat, so it gets out of the way.
-              if (window.matchMedia(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches) {
-                useRightPanelStore.getState().close(threadRef);
-              }
-              requestMessageJump(threadRef, pin.messageId);
-            }}
+            onClick={() =>
+              jumpToPinnedMessage(
+                threadRef,
+                pin.messageId,
+                window.matchMedia(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches,
+              )
+            }
           >
             <span className="mb-1 flex items-center gap-1.5 text-muted-foreground text-xs">
               <span className="font-medium">

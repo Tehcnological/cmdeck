@@ -261,19 +261,22 @@ const make = Effect.gen(function* () {
     signature: string,
     items: ReadonlyArray<{ readonly id: string; readonly content: string }>,
     vectors: ReadonlyArray<Float32Array>,
+    requestedAt: string,
   ) {
-    const at = yield* now;
     // The content check and the write are one statement: an item edited while its old text was
-    // being embedded keeps no vector, so the next search embeds the new text.
+    // being embedded keeps no vector, so the next search embeds the new text. `embedded_at` is
+    // when the request was sent, so an answer to an older request (a model since replaced)
+    // never overwrites a newer one.
     yield* sql.withTransaction(
       Effect.forEach(
         items,
         (item, index) =>
           sql`INSERT INTO memory_embeddings (item_id, signature, vector, embedded_at)
-            SELECT id, ${signature}, ${toBlob(vectors[index]!)}, ${at} FROM memory_items
+            SELECT id, ${signature}, ${toBlob(vectors[index]!)}, ${requestedAt} FROM memory_items
             WHERE id = ${item.id} AND content = ${item.content}
             ON CONFLICT (item_id) DO UPDATE SET signature = excluded.signature,
-              vector = excluded.vector, embedded_at = excluded.embedded_at`,
+              vector = excluded.vector, embedded_at = excluded.embedded_at
+            WHERE excluded.embedded_at >= memory_embeddings.embedded_at`,
         { discard: true },
       ),
     );
@@ -289,11 +292,12 @@ const make = Effect.gen(function* () {
       if (current._tag !== "Ready" || current.signature !== embedder.signature) return embedded;
       const batch = yield* missing(embedder.signature, BATCH);
       if (batch.length === 0) return embedded;
+      const requestedAt = yield* now;
       const vectors = yield* embed(
         embedder,
         batch.map((item) => item.content),
       );
-      yield* store(embedder.signature, batch, vectors);
+      yield* store(embedder.signature, batch, vectors, requestedAt);
       yield* recordSuccess(embedder.signature);
       embedded += batch.length;
       if (batch.length < BATCH) return embedded;
@@ -329,9 +333,10 @@ const make = Effect.gen(function* () {
       if (embedder._tag !== "Ready" || input.scopes.length === 0) return Option.none();
       if (yield* coolingDown(embedder.signature)) return Option.none();
       const pending = yield* missing(embedder.signature, BATCH);
+      const requestedAt = yield* now;
       const embedded = yield* embed(embedder, [input.text, ...pending.map((item) => item.content)]);
       const [query, ...vectors] = embedded;
-      yield* store(embedder.signature, pending, vectors);
+      yield* store(embedder.signature, pending, vectors, requestedAt);
       yield* recordSuccess(embedder.signature);
       if (pending.length === BATCH) yield* backfillInBackground(embedder);
       const rows = yield* sql<{ readonly itemId: string; readonly vector: Uint8Array }>`

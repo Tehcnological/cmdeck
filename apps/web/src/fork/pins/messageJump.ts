@@ -6,6 +6,7 @@ import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { toastManager } from "../../components/ui/toast";
 import { m } from "../../i18n/messages";
+import { useRightPanelStore } from "../../rightPanelStore";
 import { type JumpHistory, nextJumpStep } from "./pins.logic";
 
 interface JumpRequest {
@@ -25,8 +26,23 @@ const subscribe = (listener: () => void) => {
 };
 
 /** Asks the timeline showing `threadRef` to bring `messageId` into view. */
-export function requestMessageJump(threadRef: ScopedThreadRef, messageId: MessageId) {
+function requestMessageJump(threadRef: ScopedThreadRef, messageId: MessageId) {
   publish({ threadKey: scopedThreadKey(threadRef), messageId });
+}
+
+/**
+ * Opens a pin from the Pinned tab. The panel steps aside first: maximized, it leaves the chat
+ * column zero-width and inert, and as a sheet on narrow screens it covers the chat.
+ */
+export function jumpToPinnedMessage(
+  threadRef: ScopedThreadRef,
+  messageId: MessageId,
+  panelIsSheet: boolean,
+) {
+  const panel = useRightPanelStore.getState();
+  panel.setMaximized(threadRef, false);
+  if (panelIsSheet) panel.close(threadRef);
+  requestMessageJump(threadRef, messageId);
 }
 
 const JUMP_VIEW_OFFSET = 24;

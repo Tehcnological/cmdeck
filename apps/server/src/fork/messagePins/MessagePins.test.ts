@@ -4,11 +4,18 @@ import {
   MESSAGE_PINS_PER_THREAD,
   MessageId,
   MessagePinsError,
+  type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -35,11 +42,13 @@ const store = (
   text: string,
   role: "user" | "assistant" | "system" = "user",
   streaming = false,
+  runId: RunId | null = null,
 ) => {
   const messages = stored.get(threadId) ?? new Map();
   messages.set(messageId, {
     id: messageId,
     threadId,
+    runId,
     role,
     text,
     streaming,
@@ -47,21 +56,45 @@ const store = (
   stored.set(threadId, messages);
 };
 
+/** Threads that are not plain live ones; any other id reads as a live thread. */
+const threads = new Map<
+  string,
+  {
+    readonly deleted?: true;
+    readonly sideChat?: true;
+    readonly fork?: { readonly source: ThreadId; readonly inheritedRuns: ReadonlyArray<RunId> };
+  }
+>();
+
+const projection = Layer.mock(ProjectionStore.ProjectionStoreV2)({
+  getMessagesById: (threadId, ids) =>
+    Effect.succeed(
+      new Map(
+        ids.flatMap((id) => {
+          const found = stored.get(threadId)?.get(id);
+          return found === undefined ? [] : [[id, found] as const];
+        }),
+      ),
+    ),
+  findThread: (threadId) => {
+    const shape = threads.get(threadId);
+    return Effect.succeed({
+      id: threadId,
+      deletedAt: shape?.deleted ? DateTime.makeUnsafe(0) : null,
+      lineage: shape?.sideChat ? { sideChat: true } : {},
+      forkedFrom:
+        shape?.fork === undefined
+          ? null
+          : { type: "run", threadId: shape.fork.source, runId: shape.fork.inheritedRuns.at(-1) },
+    } as unknown as OrchestrationV2AppThread);
+  },
+  getForkSourceRunIds: (threadId) =>
+    Effect.succeed(threads.get(threadId)?.fork?.inheritedRuns ?? []),
+});
+
 const layer = MessagePins.layer.pipe(
   Layer.provideMerge(Sqlite.layerMemory),
-  Layer.provide(
-    Layer.mock(ProjectionStore.ProjectionStoreV2)({
-      getMessagesById: (threadId, ids) =>
-        Effect.succeed(
-          new Map(
-            ids.flatMap((id) => {
-              const found = stored.get(threadId)?.get(id);
-              return found === undefined ? [] : [[id, found] as const];
-            }),
-          ),
-        ),
-    }),
-  ),
+  Layer.provide(projection),
 );
 
 describe("MessagePins", () => {
@@ -166,5 +199,111 @@ describe("MessagePins", () => {
         expect(existing.messageId).toBe(message(0));
       }),
     );
+
+    it.effect("refuses a message of a deleted thread", () =>
+      Effect.gen(function* () {
+        const pins = yield* MessagePins.MessagePins;
+        const threadId = ThreadId.make("thread-deleted");
+        threads.set(threadId, { deleted: true });
+        store(threadId, message(1), "gone with its thread");
+        const refused = yield* pins.pin({ threadId, messageId: message(1) }).pipe(Effect.flip);
+        expect(refused.reason).toBe("not-found");
+      }),
+    );
+
+    it.effect("pins a message a run fork inherits, up to the fork point, under the fork", () =>
+      Effect.gen(function* () {
+        const pins = yield* MessagePins.MessagePins;
+        const root = ThreadId.make("thread-root");
+        const source = ThreadId.make("thread-source");
+        const fork = ThreadId.make("thread-fork");
+        const side = ThreadId.make("thread-side");
+        const [early, late, sourceRun, afterFork] = ["r1", "r2", "r3", "r4"].map((id) =>
+          RunId.make(id),
+        );
+        store(root, message(1), "from the root", "user", false, early);
+        store(root, message(2), "root, after the source forked", "user", false, late);
+        store(source, message(3), "from the source", "assistant", false, sourceRun);
+        store(source, message(4), "source, after the fork", "user", false, afterFork);
+        threads.set(source, { fork: { source: root, inheritedRuns: [early!] } });
+        threads.set(fork, { fork: { source, inheritedRuns: [sourceRun!] } });
+        threads.set(side, { sideChat: true, fork: { source, inheritedRuns: [sourceRun!] } });
+
+        for (const messageId of [message(1), message(3)]) {
+          const pinned = yield* pins.pin({ threadId: fork, messageId });
+          expect(pinned.threadId).toBe(fork);
+        }
+        expect((yield* pins.list(fork)).map((pin) => pin.messageId)).toEqual([
+          message(1),
+          message(3),
+        ]);
+        expect(yield* pins.list(source)).toEqual([]);
+        // Past either fork point, or into a side chat, the message is not in the timeline.
+        for (const [threadId, messageId] of [
+          [fork, message(2)],
+          [fork, message(4)],
+          [side, message(3)],
+        ] as const) {
+          const refused = yield* pins.pin({ threadId, messageId }).pipe(Effect.flip);
+          expect(refused.reason).toBe("not-found");
+        }
+      }),
+    );
+
+    it.effect("answers a pin even when an unpin lands between its insert and read-back", () =>
+      Effect.gen(function* () {
+        const pins = yield* MessagePins.MessagePins;
+        const threadId = ThreadId.make("thread-race");
+        store(threadId, message(1), "raced");
+        const go = yield* Deferred.make<void>();
+        const done = yield* Deferred.make<void>();
+        // Started outside the pin, so it is another client and not part of its transaction.
+        const other = yield* Deferred.await(go).pipe(
+          Effect.andThen(pins.unpin({ threadId, messageId: message(1) })),
+          Effect.andThen(Deferred.succeed(done, undefined)),
+          Effect.forkChild,
+        );
+        let raced = false;
+        const unpinBeforeReadBack: Statement.Transformer = (statement) => {
+          const [text] = statement.compile();
+          if (raced || !/^SELECT[\s\S]*AND message_id/.test(text)) return Effect.succeed(statement);
+          raced = true;
+          // Inside the pin's transaction the unpin waits for its commit, so this only gives it a turn.
+          return Deferred.succeed(go, undefined).pipe(
+            Effect.andThen(
+              TestClock.withLive(Deferred.await(done).pipe(Effect.timeoutOption("50 millis"))),
+            ),
+            Effect.as(statement),
+          );
+        };
+        const pinned = yield* pins
+          .pin({ threadId, messageId: message(1) })
+          .pipe(Effect.provideService(Statement.CurrentTransformer, unpinBeforeReadBack));
+        expect(pinned.messageId).toBe(message(1));
+        yield* Fiber.join(other);
+      }),
+    );
   });
 });
+
+it.effect("drops the pins of deleted threads when it starts", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const thread = (threadId: string, deletedAt: string | null) =>
+      sql`INSERT INTO orchestration_v2_projection_threads (thread_id, project_id, title,
+          default_provider, provider_instance_id, runtime_mode, interaction_mode,
+          active_provider_thread_id, created_at, updated_at, archived_at, deleted_at, payload_json)
+        VALUES (${threadId}, 'project', 'title', 'codex', 'codex', 'full-access', 'default', NULL,
+          '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', NULL, ${deletedAt}, '{}')`;
+    yield* thread("thread-kept", null);
+    yield* thread("thread-gone", "2026-01-02T00:00:00.000Z");
+    for (const threadId of ["thread-kept", "thread-gone"]) {
+      yield* sql`INSERT INTO message_pins (thread_id, message_id, role, preview, pinned_at)
+        VALUES (${threadId}, 'message-1', 'user', 'text', 0)`;
+    }
+    yield* Effect.provide(Effect.void, MessagePins.layer.pipe(Layer.provide(projection)));
+    expect(yield* sql`SELECT thread_id AS "threadId" FROM message_pins`).toEqual([
+      { threadId: "thread-kept" },
+    ]);
+  }).pipe(Effect.provide(Sqlite.layerMemory)),
+);

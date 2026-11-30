@@ -23,14 +23,20 @@ export function MessagePinButton(props: {
   );
 }
 
-function PinToggle(props: { readonly threadRef: ScopedThreadRef; readonly messageId: MessageId }) {
+type PinToggleProps = { readonly threadRef: ScopedThreadRef; readonly messageId: MessageId };
+
+// A client that cannot pin shows no button, so it does not load the thread's pins either.
+function PinToggle(props: PinToggleProps) {
+  const canPin = useAtomValue(pinMessage.permissionAtom(props.threadRef.environmentId));
+  return canPin ? <PinToggleButton {...props} /> : null;
+}
+
+function PinToggleButton(props: PinToggleProps) {
   const gt = useGT();
   const { environmentId, threadId } = props.threadRef;
   const query = useEnvironmentQuery(threadMessagePins({ environmentId, input: { threadId } }));
-  const canPin = useAtomValue(pinMessage.permissionAtom(environmentId));
   const pin = useAtomCommand(pinMessage);
   const unpin = useAtomCommand(unpinMessage);
-  if (!canPin) return null;
   const pinned = isMessagePinned(query.data, props.messageId);
   const label = pinned ? gt("Unpin message") : gt("Pin message");
   const toggle = () => {
