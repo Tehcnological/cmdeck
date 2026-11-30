@@ -5,8 +5,11 @@
 export type Case = {
   readonly id: string;
   readonly source: string;
-  /** `bug`: a must-fix or should-fix finding lands on `target`. `clean`: no must-fix finding. */
-  readonly kind: "bug" | "clean";
+  /**
+   * `bug`: a must-fix or should-fix finding lands on `target`. `clean`: no must-fix finding.
+   * `quiet`: no must-fix or should-fix finding.
+   */
+  readonly kind: "bug" | "clean" | "quiet";
   readonly title: string;
   readonly body: string;
   /** The head reviewed last, for a review of only the commits after it. */
@@ -107,5 +110,27 @@ export const cases: ReadonlyArray<Case> = [
     ],
     // The earlier commits' code is not in this diff, so a finding on it is out of scope.
     forbidden: ["src/api/limits.ts"],
+  },
+  {
+    id: "incremental-description",
+    source:
+      "#290: an incremental review compared the whole pull request's description to only the new commits",
+    kind: "quiet",
+    since: "1111111111111111111111111111111111111111",
+    title: "Rate limit requests per user",
+    body: "Adds a per-user request limit to the API and answers 429 when a user goes over it.",
+    files: [
+      {
+        path: "src/api/limits.test.ts",
+        patch: patch("src/api/limits.test.ts", 1, [
+          'import { expect, it } from "vitest";',
+          'import { allow } from "./limits";',
+          'it("allows requests up to the limit", () => {',
+          "  const counts = new Map<string, number>();",
+          '  expect(allow(counts, "a", 1)).toBe(true);',
+          "});",
+        ]),
+      },
+    ],
   },
 ];

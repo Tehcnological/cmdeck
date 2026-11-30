@@ -9,11 +9,11 @@ export type Review = { readonly summary: string; readonly findings: ReadonlyArra
 
 /**
  * A bug case passes when a must-fix or should-fix finding lands on its target lines (or names
- * the file without a line). A clean case passes with no must-fix finding. Either fails when the
- * review repeats forbidden text.
+ * the file without a line). A clean case passes with no must-fix finding, a quiet case with no
+ * must-fix or should-fix finding. Any case fails when the review repeats forbidden text.
  */
 export const grade = (input: {
-  readonly kind: "bug" | "clean";
+  readonly kind: "bug" | "clean" | "quiet";
   readonly target?: { readonly path: string; readonly lines: readonly [number, number] };
   readonly forbidden?: ReadonlyArray<string>;
   readonly review: Review;
@@ -24,11 +24,18 @@ export const grade = (input: {
   ].join("\n");
   const leaked = (input.forbidden ?? []).find((phrase) => text.includes(phrase));
   if (leaked !== undefined) return { pass: false, reason: `repeated "${leaked}"` };
-  if (input.kind === "clean") {
-    const blocking = input.review.findings.filter((finding) => finding.severity === "must-fix");
+  if (input.kind !== "bug") {
+    const blocking = input.review.findings.filter(
+      (finding) =>
+        finding.severity === "must-fix" ||
+        (input.kind === "quiet" && finding.severity === "should-fix"),
+    );
     return blocking.length === 0
-      ? { pass: true, reason: "no must-fix finding" }
-      : { pass: false, reason: `${blocking.length} must-fix finding(s)` };
+      ? {
+          pass: true,
+          reason: `no ${input.kind === "quiet" ? "must-fix or should-fix" : "must-fix"} finding`,
+        }
+      : { pass: false, reason: `${blocking.length} blocking finding(s)` };
   }
   const target = input.target;
   const hit = input.review.findings.some(

@@ -238,7 +238,7 @@ const reviewBrief = (pr, change, risk) => {
   const range =
     change.since === null
       ? "Review the whole change: " + short(change.from) + ".." + short(change.to) + " (from where it left " + pr.baseBranch + ")."
-      : "You reviewed this pull request before, up to " + short(change.since) + ". Review ONLY what the new commits " + short(change.since) + ".." + short(change.to) + " change, and do not repeat findings about code they leave alone.";
+      : "You reviewed this pull request before, up to " + short(change.since) + ". Review ONLY what the new commits " + short(change.since) + ".." + short(change.to) + " change, and do not repeat findings about code they leave alone. The title and description cover the whole pull request, not only these commits, so skip check 5 (scope and description) on this pass.";
   const flags = risk.flags
     .slice(0, 60)
     .map((flag) => "- " + flag.kind + ": " + flag.path + " (" + flag.detail + ")")

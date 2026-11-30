@@ -1045,6 +1045,9 @@ it.effect(
       assert.include(posted[1], `the commits after ${first.slice(0, 7)}`);
       const thirdTurn = turns[2];
       assert.include(thirdTurn?.prompt, "Review ONLY what the new commits");
+      // The description covers the whole pull request, so it is not checked against these commits.
+      assert.include(thirdTurn?.prompt, "skip check 5 (scope and description)");
+      assert.notInclude(firstTurn?.prompt, "skip check 5");
       assert.include(thirdTurn?.prompt, "export const twice");
       assert.notInclude(thirdTurn?.prompt, "export const login");
 
