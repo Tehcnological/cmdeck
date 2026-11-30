@@ -14093,5 +14093,8 @@
   "21ddbb1754af3089": "Iniciar",
   "6c377145b095ea79": "Este servidor aún no tiene flujos de trabajo. Añade uno en Definiciones.",
   "ae7ee6f779b85709": "Flujo de trabajo",
-  "e376ac22b46a5256": "Entrada"
+  "e376ac22b46a5256": "Entrada",
+  "8a43a87844af1986": "Falta la ruta de Tailscale Serve",
+  "feae0e3e28cc2330": "Otros equipos de tu tailnet, incluidos los entornos vinculados, no pueden acceder a este CMDeck. Solo escucha en este equipo, en el puerto {port}, y Tailscale Serve no tiene ninguna ruta hacia él. «Arreglar» añade una ruta que se mantiene tras un reinicio.",
+  "421ece30562ac2ce": "Arreglar"
 }

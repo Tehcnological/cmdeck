@@ -14098,5 +14098,8 @@
   "21ddbb1754af3089": "Starten",
   "6c377145b095ea79": "Dieser Server hat noch keine Workflows. Füge unter Definitionen einen hinzu.",
   "ae7ee6f779b85709": "Workflow",
-  "e376ac22b46a5256": "Eingabe"
+  "e376ac22b46a5256": "Eingabe",
+  "8a43a87844af1986": "Tailscale-Serve-Route fehlt",
+  "feae0e3e28cc2330": "Andere Geräte in deinem Tailnet, auch verknüpfte Umgebungen, erreichen dieses CMDeck nicht. Es lauscht nur auf diesem Gerät, auf Port {port}, und Tailscale Serve hat keine Route dorthin. „Beheben“ fügt eine Route hinzu, die einen Neustart übersteht.",
+  "421ece30562ac2ce": "Beheben"
 }

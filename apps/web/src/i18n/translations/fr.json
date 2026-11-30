@@ -14098,5 +14098,8 @@
   "21ddbb1754af3089": "Lancer",
   "6c377145b095ea79": "Ce serveur n'a encore aucun workflow. Ajoutez-en un dans Définitions.",
   "ae7ee6f779b85709": "Workflow",
-  "e376ac22b46a5256": "Entrée"
+  "e376ac22b46a5256": "Entrée",
+  "8a43a87844af1986": "Route Tailscale Serve manquante",
+  "feae0e3e28cc2330": "Les autres machines de votre tailnet, y compris les environnements liés, ne peuvent pas joindre ce CMDeck. Il n’écoute que sur cette machine, sur le port {port}, et Tailscale Serve n’a aucune route vers lui. « Corriger » ajoute une route qui persiste après un redémarrage.",
+  "421ece30562ac2ce": "Corriger"
 }

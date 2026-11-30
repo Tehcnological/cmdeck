@@ -15,4 +15,5 @@ export { layer as sandboxReaper } from "./sandbox/archiveReaper.ts";
 export { layer as sessionState } from "./sessionState/SessionState.ts";
 export { layer as skillProposals } from "./skillProposals/SkillProposals.ts";
 export { layer as snapshot } from "./import/Snapshot.ts";
+export { layer as tailscaleServeCheck } from "./tailscaleServeCheck/TailscaleServeCheck.ts";
 export { layer as worktreeAutoArchive } from "./worktreeHygiene/autoArchive.ts";
