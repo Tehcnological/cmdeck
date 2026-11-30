@@ -173,6 +173,13 @@ export function useQuietThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(environmentThreadShells.quietThreadShellsAtom);
 }
 
+/** Agent steps of this environment's workflow runs that wait for the user's approval. */
+export function useWorkflowAgentApprovals(environmentId: EnvironmentId) {
+  return useAtomValue(environmentThreadShells.workflowAgentApprovalsAtom).filter(
+    (approval) => approval.environmentId === environmentId,
+  );
+}
+
 export function useChildThreadInputs(ref: ScopedThreadRef | null) {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_SHELLS_ATOM : environmentThreadShells.childThreadInputsAtom(ref),

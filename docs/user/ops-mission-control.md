@@ -21,13 +21,13 @@ t3 workflow store set ops-mission-control/config '{
 }'
 ```
 
-| Setting           | Meaning                                                                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project`         | The project the incident threads run in, by folder or id. Required, and it must be a registered project.                                      |
-| `autonomy`        | `observe` (default): investigate and summarize, never propose a command. `propose`: the agent may propose one fix, which needs your approval. |
-| `runtimeMode`     | The incident threads' [permission mode](./permission-modes.md). `approval-required` by default, so even read-only commands ask you first.     |
-| `interactionMode` | `default` or `plan`. `default` by default.                                                                                                    |
-| `model`           | Optional. `{ "instanceId", "model" }` for the incident threads. The project's default model otherwise.                                        |
+| Setting           | Meaning                                                                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`         | The project the incident threads run in, by folder or id. Required, and it must be a registered project.                                                                          |
+| `autonomy`        | `observe` (default): investigate and summarize, never propose a command. `propose`: the agent may propose one fix, which needs your approval.                                     |
+| `runtimeMode`     | The incident threads' [permission mode](./permission-modes.md). `approval-required` by default, so even read-only commands ask you first. The run then waits under **Needs you**. |
+| `interactionMode` | `default` or `plan`. `default` by default.                                                                                                                                        |
+| `model`           | Optional. `{ "instanceId", "model" }` for the incident threads. The project's default model otherwise.                                                                            |
 
 ## Send signals
 

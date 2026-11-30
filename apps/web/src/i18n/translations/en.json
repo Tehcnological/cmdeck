@@ -421,6 +421,7 @@
   "b2074e9bd23049a6": "Cancelled",
   "5bb7401807ee2fb5": "Asks: {question} and {more} more",
   "9e4286183d5f9e34": "Asks: {question}",
+  "c75fa4253e00a7e4": "{step} waits for your approval",
   "474c18d001bd6717": "A step failed",
   "d3890f4eb1508781": "Running its own steps",
   "3e7ced10c9482af0": "{step} is working",

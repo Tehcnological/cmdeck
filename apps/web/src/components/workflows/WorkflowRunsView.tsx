@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { cn } from "../../lib/utils";
+import { useWorkflowAgentApprovals } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
@@ -104,6 +105,7 @@ export function WorkflowRunsView({
   readonly onOpenDefinitions: () => void;
 }) {
   const live = useEnvironmentQuery(serverEnvironment.workflowsLive({ environmentId, input: {} }));
+  const approvals = useWorkflowAgentApprovals(environmentId);
   const [pickedTab, setPickedTab] = useState<WorkflowListTab | null>(null);
   const [workflow, setWorkflow] = useState(EVERY_WORKFLOW);
   const [pickedKind, setPickedKind] = useLocalStorage(QUESTION_KIND_KEY, EVERY_KIND, Schema.String);
@@ -205,7 +207,7 @@ export function WorkflowRunsView({
     (run) => run.runId === selectedRunId && run.status === "skipped",
   );
   const visible = listedWorkflowRuns(snapshot.runs, showSkipped || openedSkipped);
-  const groups = groupWorkflowRuns(snapshot.workflows, visible.runs, snapshot.questions);
+  const groups = groupWorkflowRuns(snapshot.workflows, visible.runs, snapshot.questions, approvals);
   const lists = workflowRunLists(groups);
   const all = allWorkflowRunNodes(groups);
   const section = groups.workflows.find((candidate) => candidate.name === workflow) ?? null;

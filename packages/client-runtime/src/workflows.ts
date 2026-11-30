@@ -106,6 +106,42 @@ export interface WorkflowRunNode {
   readonly children: ReadonlyArray<WorkflowRunNode>;
   /** Questions open on this run. */
   readonly questions: ReadonlyArray<WorkflowQuestion>;
+  /** Its agent steps whose threads wait for the user's approval, while the run is under way. */
+  readonly approvals: ReadonlyArray<string>;
+}
+
+/** An agent step of a run whose thread waits for the user's approval. */
+export interface WorkflowAgentApproval {
+  /** The environment the run is in, which can differ from the thread's. */
+  readonly environmentId: string;
+  readonly runId: string;
+  readonly step: string;
+}
+
+/**
+ * The agent steps whose threads wait for an approval. Those threads show in no thread list, so
+ * the run list is where the approval is seen.
+ */
+export function workflowAgentApprovals(
+  threads: ReadonlyArray<{
+    readonly workflowRun:
+      | { readonly environmentId: string; readonly runId: string; readonly step: string }
+      | null
+      | undefined;
+    readonly hasPendingApprovals: boolean;
+  }>,
+): ReadonlyArray<WorkflowAgentApproval> {
+  return threads.flatMap(({ workflowRun, hasPendingApprovals }) =>
+    workflowRun != null && hasPendingApprovals
+      ? [
+          {
+            environmentId: workflowRun.environmentId,
+            runId: workflowRun.runId,
+            step: workflowRun.step,
+          },
+        ]
+      : [],
+  );
 }
 
 /** One workflow and the runs of it that nobody has to act on. */
@@ -122,14 +158,20 @@ export interface WorkflowSection {
 }
 
 export interface WorkflowRunGroups {
-  /** Runs a person has to act on: one has a question open or is paused, itself or below it. */
+  /**
+   * Runs a person has to act on: one has a question open, an agent step waiting for approval, or
+   * is paused, itself or below it.
+   */
   readonly needsYou: ReadonlyArray<WorkflowRunNode>;
   /** Every workflow there is, busiest first, each with its other runs. */
   readonly workflows: ReadonlyArray<WorkflowSection>;
 }
 
+const waitsOnPerson = (node: WorkflowRunNode): boolean =>
+  node.questions.length > 0 || node.approvals.length > 0 || node.run.status === "paused";
+
 const needsPerson = (node: WorkflowRunNode): boolean =>
-  node.questions.length > 0 || node.run.status === "paused" || node.children.some(needsPerson);
+  waitsOnPerson(node) || node.children.some(needsPerson);
 
 /**
  * The list a person reads: what waits on them first, then each workflow with its runs. A run
@@ -154,6 +196,8 @@ export function groupWorkflowRuns(
   workflows: ReadonlyArray<WorkflowSummary>,
   runs: ReadonlyArray<WorkflowRun>,
   questions: ReadonlyArray<WorkflowQuestion>,
+  /** This environment's runs' agent steps that wait for approval. */
+  approvals: ReadonlyArray<Pick<WorkflowAgentApproval, "runId" | "step">> = [],
 ): WorkflowRunGroups {
   const listed = new Set(runs.map((run) => run.runId));
   const childrenOf = new Map<string, WorkflowRun[]>();
@@ -170,6 +214,11 @@ export function groupWorkflowRuns(
   const node = (run: WorkflowRun): WorkflowRunNode => ({
     run,
     questions: questions.filter((question) => question.runId === run.runId),
+    // A thread can outlive its stopped run with the request still open; the run no longer waits on it.
+    approvals:
+      run.endedAt === null
+        ? approvals.filter((approval) => approval.runId === run.runId).map(({ step }) => step)
+        : [],
     children: (childrenOf.get(run.runId) ?? [])
       .slice()
       .sort((left, right) => left.startedAt.localeCompare(right.startedAt))
@@ -233,9 +282,7 @@ export function allWorkflowRunNodes(groups: WorkflowRunGroups): ReadonlyArray<Wo
 
 /** The run to show when none was picked: the first that waits on a person, else one under way. */
 export function defaultWorkflowRunId(groups: WorkflowRunGroups): string | null {
-  const waiting = flattenWorkflowRunNodes(groups.needsYou).find(
-    (node) => node.questions.length > 0 || node.run.status === "paused",
-  );
+  const waiting = flattenWorkflowRunNodes(groups.needsYou).find(waitsOnPerson);
   const rest = groups.workflows;
   return (
     waiting?.run.runId ??
@@ -420,7 +467,7 @@ export function workflowRunState(
     word: resolve(msg("Working", { $context: "workflow run status" })),
     tone: "working",
   } as const;
-  if (node.questions.length > 0) return input;
+  if (node.questions.length > 0 || node.approvals.length > 0) return input;
   switch (run.status) {
     case "paused":
       return {
@@ -478,10 +525,12 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: MFunctionType = m
       ? resolve(msg("Asks: {question} and {more} more", { question, more }))
       : resolve(msg("Asks: {question}", { question }));
   }
+  const approval = node.approvals[0];
+  if (approval !== undefined) {
+    return resolve(msg("{step} waits for your approval", { step: approval }));
+  }
   const below = flattenWorkflowRunNodes(node.children);
-  const holding = below.find(
-    (child) => child.questions.length > 0 || child.run.status === "paused",
-  );
+  const holding = below.find(waitsOnPerson);
   switch (run.status) {
     case "paused":
       return detail === "" ? resolve(msg("A step failed")) : firstLine(detail);
@@ -788,6 +837,8 @@ export function workflowFlowFocus(input: {
   readonly ended: boolean;
   /** The names of the questions that wait on a person. */
   readonly questions: ReadonlyArray<string>;
+  /** The agent steps whose threads wait for approval. */
+  readonly approvals?: ReadonlyArray<string>;
 }): string | null {
   const beats = beatsOf(input.rows);
   const asked = input.questions[0];
@@ -798,6 +849,11 @@ export function workflowFlowFocus(input: {
     );
     return at === undefined ? `question:${asked}` : `step:${at.name}`;
   }
+  const approving = beats.find(
+    (beat) =>
+      beat.kind === "agent" && beat.status === "running" && input.approvals?.includes(beat.name),
+  );
+  if (approving !== undefined) return `step:${approving.name}`;
   if (input.status === "paused") {
     const failed = workflowPausedBeat(input.rows, input.status);
     return failed === null ? "pause" : `step:${failed.name}`;
