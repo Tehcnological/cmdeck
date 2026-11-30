@@ -2948,6 +2948,7 @@ describe("orchestration v2 provider switching", () => {
               accepted: Ref.update(accepted, (runs) => [...runs, input.runId]),
             }),
           ),
+        promptDropped: () => Effect.void,
       });
       const registry = ProviderAdapterRegistry.layerFromAdapters([
         makeTestAdapter({
@@ -6663,6 +6664,15 @@ describe("orchestration v2 provider switching", () => {
       const cutByRestart = variant === "cancelled-by-restart";
       const dropped = variant !== "persisted-failure" && !cutByRestart;
       const cancelled = variant === "cancelled-dropped" || cutByRestart;
+      const droppedPrompts = yield* Ref.make<ReadonlyArray<readonly [ThreadId, string]>>([]);
+      const turnContext = Layer.succeed(TurnContext.TurnContext, {
+        contribute: () => Effect.succeed({ text: "", accepted: Effect.void }),
+        promptDropped: ({ threadId, since }) =>
+          Ref.update(droppedPrompts, (all) => [
+            ...all,
+            [threadId, DateTime.formatIso(since)] as const,
+          ]),
+      });
       const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
         makeTestAdapter({
           instanceId: CODEX_MODEL_SELECTION.instanceId,
@@ -6799,6 +6809,15 @@ describe("orchestration v2 provider switching", () => {
           const run4Turn = (yield* Ref.get(capturedTurns)).at(-1)!;
           assert.notInclude(run4Turn.text, "Afternoon Claude shipped b63 live draft.");
         }
+
+        // What run 3's dropped prompt recorded as shown (the state card) is due again.
+        const run3StartedAt = afterRun3.attempts.find(
+          (attempt) => attempt.id === run3.activeAttemptId,
+        )?.startedAt;
+        assert.deepEqual(
+          yield* Ref.get(droppedPrompts),
+          dropped || cutByRestart ? [[testThreadId, DateTime.formatIso(run3StartedAt!)]] : [],
+        );
       }).pipe(
         Effect.provide(
           ProviderReplayHarness.layerWithRegistry(
@@ -6815,7 +6834,7 @@ describe("orchestration v2 provider switching", () => {
               },
             },
             layerRegistry,
-          ),
+          ).pipe(Layer.provide(turnContext)),
         ),
       );
     }),
