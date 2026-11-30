@@ -92,6 +92,7 @@ const unreachable = HttpClient.make(() => Effect.die("memory tests make no reque
 export const layerMemoryTest = (options: {
   readonly memoryEnabled: boolean;
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
+  readonly managedPolicy?: Parameters<typeof ServerSettings.layerTest>[1];
   readonly embedder?: HttpClient.HttpClient;
   /** Runs inside each thread lookup, to interleave another client's write with a read. */
   readonly duringFindThread?: (threadId: ThreadId) => Effect.Effect<void>;
@@ -107,10 +108,13 @@ export const layerMemoryTest = (options: {
     ),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(
-      ServerSettings.layerTest({
-        ...options.settings,
-        cmdeck: { ...options.settings?.cmdeck, memoryEnabled: options.memoryEnabled },
-      }),
+      ServerSettings.layerTest(
+        {
+          ...options.settings,
+          cmdeck: { ...options.settings?.cmdeck, memoryEnabled: options.memoryEnabled },
+        },
+        options.managedPolicy,
+      ),
     ),
     Layer.provide(
       Layer.mock(ProjectStore.ProjectStoreV2)({
