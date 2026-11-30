@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import { redactSecrets } from "@t3tools/shared/redaction";
 
 import {
   clampPercent,
@@ -183,12 +184,25 @@ export function claudeRateLimitEventToUpdate(
   return undefined;
 }
 
+// get_usage answers `rate_limits: null` without the endpoint's error; Claude Code logs it at error level.
+// Only whole lines: stderr arrives in chunks, so a line can still be half-written.
+const USAGE_FETCH_ERROR =
+  /\[ERROR\] ((?:Failed to load usage data|Usage fetch returned)[^\r\n]*)(?=\r?\n)/g;
+
+/** The last usage-endpoint error in Claude Code's `--debug-to-stderr` output, redacted. */
+export function claudeUsageFetchError(stderr: string): string | undefined {
+  const line = [...stderr.matchAll(USAGE_FETCH_ERROR)].at(-1)?.[1];
+  return line ? redactSecrets(line).trim().replace(/\.+$/, "").slice(0, 200) : undefined;
+}
+
 /** get_usage percentages are already 0-100. */
 export function claudeUsageResponseToLimits(input: {
   readonly response: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
   readonly checkedAt: string;
+  /** From `claudeUsageFetchError`, when Claude Code logged why the fetch failed. */
+  readonly fetchError?: string | undefined;
 }): { readonly limits: ServerProviderUsageLimits; readonly names: ClaudeScopedLimitNames } {
-  const { response, checkedAt } = input;
+  const { response, checkedAt, fetchError } = input;
   if (!response.rate_limits_available || !response.rate_limits) {
     return {
       limits: response.rate_limits_available
@@ -196,8 +210,15 @@ export function claudeUsageResponseToLimits(input: {
             checkedAt,
             reason: "probeFailed",
             code: "claude.fetchFailed",
-            message:
-              "Claude Code could not fetch usage from Anthropic. It retries on the next refresh.",
+            ...(fetchError
+              ? {
+                  detail: fetchError,
+                  message: `Claude Code could not fetch usage from Anthropic: ${fetchError}. It retries on the next refresh.`,
+                }
+              : {
+                  message:
+                    "Claude Code could not fetch usage from Anthropic. It retries on the next refresh.",
+                }),
           })
         : makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" }),
       names: { overageIncluded: undefined },

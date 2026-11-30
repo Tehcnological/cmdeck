@@ -37,6 +37,7 @@ import { issueReference, noteReference, pullRequestReference } from "./runRefere
 import { isProjectPath } from "./WorkflowAgents.ts";
 import type { ReferenceInput } from "./WorkflowStore.ts";
 import { asBackgroundRead } from "../fork/githubQuota/githubQuota.ts";
+import { followPullRequestPages } from "../fork/presets/pullRequestPages.ts";
 
 export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()(
   "WorkflowForgeError",
@@ -503,14 +504,17 @@ export const layer = Layer.effect(
       },
       pullRequests: {
         list: Effect.fn("WorkflowForge.pullRequests.list")(function* (query) {
-          const result = yield* pullRequests
-            .list({
-              projectId: yield* projectIdOf(query.project),
-              state: query.state ?? "open",
-              ...(query.query === undefined ? {} : { query: query.query }),
-              ...(query.limit === undefined ? {} : { limit: query.limit }),
-            })
-            .pipe(asBackgroundRead, Effect.mapError(failed("Could not list pull requests")));
+          const projectId = yield* projectIdOf(query.project);
+          const result = yield* followPullRequestPages(query.limit, (page) =>
+            pullRequests
+              .list({
+                projectId,
+                state: query.state ?? "open",
+                ...(query.query === undefined ? {} : { query: query.query }),
+                ...page,
+              })
+              .pipe(asBackgroundRead, Effect.mapError(failed("Could not list pull requests"))),
+          );
           const problem = result.errors[0];
           if (result.entries.length === 0 && problem !== undefined) {
             return yield* new WorkflowForgeError({

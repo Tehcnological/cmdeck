@@ -29,7 +29,11 @@ import {
   usesChatGptSharing,
   resolveNewThreadModelSelection,
 } from "./usageLimits.ts";
-import { collectLimitNotices, limitsNotice } from "./usageLimitsCopy.ts";
+import {
+  collectExternalUsageLinks as collectTranslatedExternalUsageLinks,
+  collectLimitNotices,
+  limitsNotice,
+} from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -2061,6 +2065,66 @@ describe("limitsNotice", () => {
         message: "Codex did not return its settings, so its limits were not read.",
       }),
     ).toBe("[fr] Codex did not return its settings, so its limits were not read.");
+  });
+
+  // regression: #245 cmd2 showed only the generic fetch failure
+  it("keeps Claude Code's logged fetch error in the translated reason", () => {
+    expect(
+      notice({
+        reason: "probeFailed",
+        code: "claude.fetchFailed",
+        detail: "Failed to load usage data: Request failed with status code 429",
+        message: "Older text.",
+      }),
+    ).toBe(
+      "[fr] Claude Code could not fetch usage from Anthropic: Failed to load usage data: Request failed with status code 429. It retries on the next refresh.",
+    );
+  });
+
+  // regression: #245 the ChatGPT usage card showed no reason, and only in English
+  it("translates the reason on an external usage card", () => {
+    const managed = provider({
+      usageLimits: {
+        checkedAt: "2026-11-30T00:00:00.000Z",
+        windows: [],
+        unavailable: {
+          reason: "unsupported",
+          code: "codex.chatGptSharing",
+          message: "Older text.",
+        },
+        externalUsage: { label: "ChatGPT usage", url: "https://chatgpt.com/#settings/Usage" },
+      },
+    });
+    const presentations = new Map([
+      [
+        EnvironmentId.make("a"),
+        { entry: { target: { label: "A" } }, serverConfig: { providers: [managed] } },
+      ],
+    ]);
+    expect(collectTranslatedExternalUsageLinks(presentations, translated)[0]?.message).toBe(
+      "[fr] CMDeck does not read limits for a connected ChatGPT account: ChatGPT tracks that plan's usage across all connected apps. Open Usage settings in ChatGPT with the account you connected to Codex.",
+    );
+  });
+
+  // regression: #304 an older server sends the ChatGPT reason without a code, so it stayed English
+  it("drops an uncoded ChatGPT reason so the card shows its translated line", () => {
+    const managed = provider({
+      usageLimits: {
+        checkedAt: "2026-11-30T00:00:00.000Z",
+        windows: [],
+        unavailable: { reason: "unsupported", message: "Older English text." },
+        externalUsage: { label: "ChatGPT usage", url: "https://chatgpt.com/#settings/Usage" },
+      },
+    });
+    const presentations = new Map([
+      [
+        EnvironmentId.make("a"),
+        { entry: { target: { label: "A" } }, serverConfig: { providers: [managed] } },
+      ],
+    ]);
+    expect(
+      collectTranslatedExternalUsageLinks(presentations, translated)[0]?.message,
+    ).toBeUndefined();
   });
 
   it("shows the server's message for an unknown code or a missing detail", () => {

@@ -7,7 +7,10 @@ import { type AutoArchiveDeps, makeOnDomainEvent } from "./autoArchive.ts";
 const threadId = ThreadId.make("thread-1");
 export const runId = RunId.make("run-1");
 
-export const mergedEvent = (mergedAt: string, headBranch = "feat"): OrchestrationV2DomainEvent => ({
+export const mergedEvent = (
+  mergedAt: string | null,
+  headBranch = "feat",
+): OrchestrationV2DomainEvent => ({
   id: EventId.make("event-1"),
   type: "thread.pull-request-link-updated",
   threadId,

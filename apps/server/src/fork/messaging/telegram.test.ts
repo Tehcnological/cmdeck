@@ -55,6 +55,7 @@ it.effect("receive turns updates into events, skips malformed ones and advances 
     expect(result.events).toEqual([
       {
         type: "text",
+        eventId: "10",
         chatId: "42",
         senderId: "42",
         senderName: "ada",

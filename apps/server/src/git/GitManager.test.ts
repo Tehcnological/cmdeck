@@ -7427,6 +7427,68 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       ),
   );
 
+  it.effect.each([{ localBranch: true }, { localBranch: false }])(
+    "copies .worktreeinclude files into a new PR worktree before its setup script (local branch $localBranch)",
+    ({ localBranch }) =>
+      Effect.gen(function* () {
+        const repoDir = yield* makeTempDir("t3code-git-manager-");
+        yield* initRepo(repoDir);
+        NodeFS.writeFileSync(NodePath.join(repoDir, ".gitignore"), ".env\n");
+        NodeFS.writeFileSync(NodePath.join(repoDir, ".worktreeinclude"), ".env\n");
+        yield* runGit(repoDir, ["add", ".gitignore", ".worktreeinclude"]);
+        yield* runGit(repoDir, ["commit", "-m", "Include .env in worktrees"]);
+        const remoteDir = yield* createBareRemote();
+        yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+        yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
+        yield* runGit(repoDir, ["checkout", "-b", "feature/pr-include"]);
+        NodeFS.writeFileSync(NodePath.join(repoDir, "include.txt"), "include\n");
+        yield* runGit(repoDir, ["add", "include.txt"]);
+        yield* runGit(repoDir, ["commit", "-m", "PR branch"]);
+        yield* runGit(repoDir, ["push", "-u", "origin", "feature/pr-include"]);
+        yield* runGit(repoDir, ["checkout", "main"]);
+        if (!localBranch) yield* runGit(repoDir, ["branch", "-D", "feature/pr-include"]);
+        NodeFS.writeFileSync(NodePath.join(repoDir, ".env"), "SECRET=1\n");
+
+        const envAtSetup: Array<string | null> = [];
+        const { manager } = yield* makeManager({
+          providerScenario: {
+            pullRequest: {
+              number: 90,
+              title: "Include PR",
+              url: "https://github.com/pingdotgg/codething-mvp/pull/90",
+              baseRefName: "main",
+              headRefName: "feature/pr-include",
+              state: "open",
+              isCrossRepository: false,
+              headRepositoryNameWithOwner: "pingdotgg/codething-mvp",
+              headRepositoryOwnerLogin: "pingdotgg",
+            },
+            repositoryCloneUrls: {
+              "pingdotgg/codething-mvp": { url: remoteDir, sshUrl: remoteDir },
+            },
+          },
+          setupScriptRunner: {
+            runForThread: (setupInput) =>
+              Effect.sync(() => {
+                const env = NodePath.join(setupInput.worktreePath, ".env");
+                envAtSetup.push(NodeFS.existsSync(env) ? NodeFS.readFileSync(env, "utf8") : null);
+                return { status: "no-script" as const };
+              }),
+          },
+        });
+
+        const result = yield* preparePullRequestThread(manager, {
+          cwd: repoDir,
+          reference: "90",
+          mode: "worktree",
+          threadId: asThreadId("thread-pr-include"),
+        });
+
+        expect(result.worktreePath).not.toBeNull();
+        expect(envAtSetup).toEqual(["SECRET=1\n"]);
+      }),
+  );
+
   it.effect("refreshes a reused PR worktree onto the updated pull request head", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("t3code-git-manager-");

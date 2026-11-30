@@ -45,7 +45,7 @@ Below Cost and Tokens, **Local compute** shows the requests CMDeck's gateway sen
   - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
   - **Antigravity**: Shows no limits; CMDeck runs Google's CLI unchanged and does not query Google for quota.
   - Pure API-key accounts generally do not report subscription limits.
-- **Missing limits**: When CMDeck cannot read a Codex or Claude account's limits, **Usage → Limits** shows why (for example, the CLI is signed out, timed out, or needs an update). Fix the cause, then refresh.
+- **Missing limits**: When CMDeck cannot read a Codex or Claude account's limits, **Usage → Limits** shows why (for example, the CLI is signed out, timed out, needs an update, or Anthropic's usage endpoint returned an error, which is shown as Claude Code logged it). Fix the cause, then refresh. A Codex instance connected with **Connect ChatGPT** shows no numbers: ChatGPT tracks that plan's usage across connected apps, so its card links to ChatGPT's usage settings instead.
 - **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
 
 ## Usage alerts

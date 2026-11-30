@@ -74,6 +74,7 @@ let currentPins: LanPins = new Map();
 export function pinnedWsOptions(
   url: URL,
   pins: LanPins = currentPins,
+  handshakeTimeoutMs = 10_000,
 ): NodeWS.ClientOptions | undefined {
   const allowed = pins.get(hostKey(url.hostname));
   if (allowed === undefined || url.protocol !== "wss:") return undefined;
@@ -86,7 +87,12 @@ export function pinnedWsOptions(
     const socket = NodeTls.connect({ ...options, path: undefined, rejectUnauthorized: false });
     const onError = (error: Error) => oncreate(error);
     socket.once("error", onError);
+    // The request's own timeout starts only once it has the socket, so bound the handshake here.
+    socket.setTimeout(handshakeTimeoutMs, () =>
+      socket.destroy(new Error(`The TLS handshake with ${url.host} timed out`)),
+    );
     socket.once("secureConnect", () => {
+      socket.setTimeout(0);
       socket.off("error", onError);
       const raw = socket.getPeerCertificate().raw;
       const pin = raw && NodeCrypto.createHash("sha256").update(raw).digest("hex");

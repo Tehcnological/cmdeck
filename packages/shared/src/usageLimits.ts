@@ -173,6 +173,10 @@ export type LimitPresentations = ReadonlyMap<
 export function collectExternalUsageLinks(
   presentations: LimitPresentations,
   accountLabel = (provider: string, environment: string) => `${provider} on ${environment}`,
+  describe = (
+    unavailable: NonNullable<ServerProviderUsageLimits["unavailable"]>,
+    _url: string,
+  ): string | undefined => unavailable.message,
 ) {
   const links = new Map<
     string,
@@ -193,7 +197,9 @@ export function collectExternalUsageLinks(
         );
         links.set(external.url, {
           ...external,
-          message: provider.usageLimits?.unavailable?.message,
+          message: provider.usageLimits?.unavailable
+            ? describe(provider.usageLimits.unavailable, external.url)
+            : undefined,
           accounts: [...new Set([...(links.get(external.url)?.accounts ?? []), account])],
         });
       }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { claudeRateLimitEventToUpdate, claudeUsageResponseToLimits } from "./claudeUsageLimits.ts";
+import {
+  claudeRateLimitEventToUpdate,
+  claudeUsageFetchError,
+  claudeUsageResponseToLimits,
+} from "./claudeUsageLimits.ts";
 
 const checkedAt = "2026-07-18T10:00:00.000Z";
 const noNames = { overageIncluded: undefined } as const;
@@ -15,6 +19,22 @@ describe("claudeUsageResponseToLimits", () => {
       reason: "probeFailed",
       code: "claude.fetchFailed",
       message: "Claude Code could not fetch usage from Anthropic. It retries on the next refresh.",
+    });
+  });
+
+  // regression: #245 cmd2 saw only the generic message, never the endpoint's error
+  it("names the error Claude Code logged for the failed fetch", () => {
+    const fetchError = "Failed to load usage data: Request failed with status code 429";
+    const { limits } = claudeUsageResponseToLimits({
+      checkedAt,
+      response: { rate_limits_available: true, rate_limits: null },
+      fetchError,
+    });
+    expect(limits.unavailable).toEqual({
+      reason: "probeFailed",
+      code: "claude.fetchFailed",
+      detail: fetchError,
+      message: `Claude Code could not fetch usage from Anthropic: ${fetchError}. It retries on the next refresh.`,
     });
   });
 
@@ -295,5 +315,36 @@ describe("claudeRateLimitEventToUpdate", () => {
         },
       ],
     });
+  });
+});
+
+describe("claudeUsageFetchError", () => {
+  it("keeps the last usage error Claude Code logged, redacted and without the log prefix", () => {
+    const log = [
+      "2026-11-30T10:55:00.000Z [ERROR] Failed to load usage data: getaddrinfo ENOTFOUND api.anthropic.com.",
+      "2026-11-30T10:55:01.000Z [ERROR] Some other failure.",
+      "2026-11-30T10:55:02.000Z [ERROR] Failed to load usage data: Request failed with status code 403 Authorization: Bearer abc.def-ghi.",
+      "",
+    ].join("\r\n");
+    expect(claudeUsageFetchError(log)).toBe(
+      "Failed to load usage data: Request failed with status code 403 Authorization: Bearer [redacted]",
+    );
+    expect(
+      claudeUsageFetchError(
+        "2026-11-30T10:55:00.000Z [ERROR] Usage fetch returned a fieldless or non-object body (in-band error).\n",
+      ),
+    ).toBe("Usage fetch returned a fieldless or non-object body (in-band error)");
+    expect(claudeUsageFetchError("2026-11-30T10:55:00.000Z [ERROR] Some other failure.\n")).toBe(
+      undefined,
+    );
+  });
+
+  // regression: #304 a line split across stderr chunks was shown half-written
+  it("waits for the rest of a line split across stderr chunks", () => {
+    const first = "2026-11-30T10:55:00.000Z [ERROR] Failed to load usage data: Requ";
+    expect(claudeUsageFetchError(first)).toBe(undefined);
+    expect(claudeUsageFetchError(`${first}est failed with status code 429.\n`)).toBe(
+      "Failed to load usage data: Request failed with status code 429",
+    );
   });
 });

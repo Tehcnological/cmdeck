@@ -86,11 +86,16 @@ describe("makeOnDomainEvent", () => {
     }),
   );
 
-  it.effect("ignores an old merge and another branch's pull request", () =>
+  it.effect("ignores an old or undated merge and another branch's pull request", () =>
     Effect.gen(function* () {
       const old = harness({ enabled: true, keep: null });
       yield* old.onEvent(mergedEvent("1969-12-30T00:00:00.000Z"));
       expect(old.calls).toEqual([]);
+      for (const mergedAt of [null, "", "not a date"]) {
+        const unknown = harness({ enabled: true, keep: null });
+        yield* unknown.onEvent(mergedEvent(mergedAt));
+        expect(unknown.calls).toEqual([]);
+      }
       const stacked = harness({ enabled: true, keep: null });
       yield* stacked.onEvent(mergedEvent(recent, "feat-base"));
       expect(stacked.calls).toEqual(["thread"]);

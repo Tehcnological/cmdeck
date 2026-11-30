@@ -259,14 +259,7 @@ import * as OrchestrationHttp from "./orchestration-v2/http.ts";
 import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@t3tools/shared/Net";
 import * as RelayClient from "@t3tools/shared/relayClient";
-import {
-  disableTailscaleServe,
-  ensureTailscaleServe,
-  readTailscaleServeRootHolder,
-  TAILSCALE_SERVE_RETRY,
-  readTailscaleServeRoutesTo,
-  readTailscaleStatus,
-} from "@t3tools/tailscale";
+import { keepTailscaleServe } from "@t3tools/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
@@ -1094,56 +1087,6 @@ const layerMakeServer = Layer.unwrap(
           );
       }),
     );
-    const tailscaleServeRootHolder = (target: { readonly host: string; readonly port: number }) =>
-      readTailscaleServeRootHolder(config.tailscaleServePort, target);
-    const releaseTailscaleServe = (configured: {
-      readonly localHost: string;
-      readonly localPort: number;
-      readonly servePort: number;
-    }) =>
-      Effect.all(
-        [
-          readTailscaleServeRoutesTo({
-            host: configured.localHost,
-            port: configured.localPort,
-          }),
-          readTailscaleStatus,
-        ],
-        { concurrency: 2 },
-      ).pipe(
-        // Another service may hold the root route by now, or it may sit under a
-        // former name, where `off` would act on the current one; only ours goes.
-        Effect.map(([routes, status]) =>
-          routes.some(
-            (route) =>
-              route.servePort === configured.servePort &&
-              route.mount === "/" &&
-              route.owner === undefined &&
-              route.ambiguous === undefined &&
-              route.host?.toLowerCase() === status.magicDnsName?.toLowerCase(),
-          ),
-        ),
-        Effect.orElseSucceed(() => false),
-        Effect.flatMap((ours) =>
-          ours
-            ? disableTailscaleServe({ servePort: configured.servePort }).pipe(
-                Effect.tap(() =>
-                  Effect.logInfo("Tailscale Serve disabled", {
-                    servePort: configured.servePort,
-                  }),
-                ),
-              )
-            : Effect.logInfo("Tailscale Serve left on; its root route is not known to be ours", {
-                servePort: configured.servePort,
-              }),
-        ),
-        Effect.catch((cause) =>
-          Effect.logWarning("Failed to disable Tailscale Serve", {
-            cause,
-            servePort: configured.servePort,
-          }),
-        ),
-      );
     const layerTailscaleServe = config.tailscaleServeEnabled
       ? Layer.effectDiscard(
           Effect.gen(function* () {
@@ -1155,105 +1098,11 @@ const layerMakeServer = Layer.unwrap(
               return;
             }
 
-            const localHost = loopbackUrlHostForAddress(address);
-            const configured = {
+            yield* keepTailscaleServe({
+              localHost: loopbackUrlHostForAddress(address),
               localPort: address.port,
-              localHost: localHost.replace(/^\[|\]$/gu, ""),
               servePort: config.tailscaleServePort,
-            };
-            const target = { host: configured.localHost, port: configured.localPort };
-            const ensure = ensureTailscaleServe({
-              localPort: configured.localPort,
-              servePort: configured.servePort,
-              localHost,
             });
-            const unsupportedTarget = (cause: Effect.Error<typeof ensure>) =>
-              cause._tag === "TailscaleCommandExitError" &&
-              cause.stderrDiagnostic === "unsupported-target";
-            // Tailscale can come up after the server, so reading its routes and setting ours retry
-            // until it answers. A port another server or app holds is left alone, and a Tailscale
-            // that can only proxy to localhost will not change by retrying.
-            const claim = tailscaleServeRootHolder(target).pipe(
-              Effect.tapError((cause) =>
-                Effect.logWarning("Tailscale Serve routes could not be read; retrying", {
-                  cause,
-                  servePort: configured.servePort,
-                }),
-              ),
-              Effect.retry(TAILSCALE_SERVE_RETRY),
-              Effect.orDie,
-              Effect.flatMap((holder) =>
-                holder === "other"
-                  ? Effect.logWarning(
-                      "Tailscale Serve left off; its port already serves another server or app",
-                      { localPort: configured.localPort, servePort: configured.servePort },
-                    ).pipe(Effect.as("held" as const))
-                  : ensure.pipe(
-                      Effect.tapError((cause) =>
-                        Effect.logWarning(
-                          unsupportedTarget(cause)
-                            ? `Tailscale Serve left off; this Tailscale install can only proxy to localhost, not ${localHost}. Bind --host 127.0.0.1 or 0.0.0.0 to use Tailscale HTTPS.`
-                            : "Failed to configure Tailscale Serve; retrying",
-                          {
-                            cause,
-                            localPort: configured.localPort,
-                            servePort: configured.servePort,
-                          },
-                        ),
-                      ),
-                      Effect.retry({
-                        schedule: TAILSCALE_SERVE_RETRY,
-                        while: (cause) => !unsupportedTarget(cause),
-                      }),
-                      Effect.as("set" as const),
-                      Effect.orElseSucceed(() => "off" as const),
-                    ),
-              ),
-            );
-            // Startup is not the only time the route can go stale, so whoever finds it on a dead
-            // port takes it back.
-            const repair = Effect.sleep("30 seconds").pipe(
-              Effect.andThen(tailscaleServeRootHolder(target)),
-              Effect.flatMap((holder) =>
-                holder === "dead"
-                  ? ensure.pipe(
-                      Effect.andThen(
-                        Effect.logInfo("Tailscale Serve repaired", {
-                          localPort: configured.localPort,
-                          servePort: configured.servePort,
-                        }),
-                      ),
-                    )
-                  : Effect.void,
-              ),
-              Effect.ignore,
-              Effect.forever,
-            );
-            // The waits stay interruptible so shutdown is never blocked.
-            yield* Effect.forkScoped(
-              Effect.uninterruptibleMask((restore) =>
-                restore(claim).pipe(
-                  Effect.flatMap((claimed) =>
-                    claimed === "off"
-                      ? Effect.void
-                      : (claimed === "set"
-                          ? Effect.logInfo("Tailscale Serve configured", {
-                              localPort: configured.localPort,
-                              servePort: configured.servePort,
-                            })
-                          : Effect.void
-                        ).pipe(
-                          // Removal only touches a route that is verifiably ours, and a port another
-                          // server holds now may be ours after the repair loop takes it back.
-                          Effect.andThen(
-                            Effect.addFinalizer(() => releaseTailscaleServe(configured)),
-                          ),
-                          Effect.andThen(restore(repair)),
-                        ),
-                  ),
-                ),
-              ),
-            );
           }),
         ).pipe(Layer.provide(NetService.layer))
       : Layer.empty;

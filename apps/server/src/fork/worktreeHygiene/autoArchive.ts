@@ -36,6 +36,15 @@ export async function worktreeKeepReason(cwd: string, branch: string): Promise<s
   return null;
 }
 
+export const archiveCommand = (threadId: ThreadId, uuid: string) =>
+  ({
+    type: "thread.archive",
+    commandId: CommandId.make(`server:auto-archive:${threadId}:${uuid}`),
+    threadId,
+    // Re-checked under the thread's dispatch lock: a run started during the Git checks wins.
+    expectedIdle: true,
+  }) as const;
+
 export interface AutoArchiveDeps<E> {
   readonly enabled: Effect.Effect<boolean>;
   readonly thread: (
@@ -62,8 +71,10 @@ export const makeOnDomainEvent =
       const pullRequest = event.payload.snapshot;
       if (pullRequest?.state !== "merged" || !(yield* deps.enabled)) return;
       // Linking a pull request that merged long ago is history, not a merge to act on.
+      // A missing or unreadable merge time cannot show the merge is recent, so it is skipped too.
       const mergedAt = pullRequest.mergedAt ? Date.parse(pullRequest.mergedAt) : Number.NaN;
-      if ((yield* Clock.currentTimeMillis) - mergedAt > DAY_MS) return;
+      if (!Number.isFinite(mergedAt) || (yield* Clock.currentTimeMillis) - mergedAt > DAY_MS)
+        return;
       const thread = yield* deps.thread(event.threadId);
       if (
         thread === null ||
@@ -110,13 +121,7 @@ export const layer = Layer.effectDiscard(
           Effect.catchCause(() => Effect.succeed("its Git state could not be read")),
         ),
       archive: (threadId) =>
-        Effect.flatMap(randomUuidV4, (uuid) =>
-          engine.dispatch({
-            type: "thread.archive",
-            commandId: CommandId.make(`server:auto-archive:${threadId}:${uuid}`),
-            threadId,
-          }),
-        ),
+        Effect.flatMap(randomUuidV4, (uuid) => engine.dispatch(archiveCommand(threadId, uuid))),
       note: Effect.fn("WorktreeAutoArchive.note")(function* (threadId, runId, message) {
         const now = yield* DateTime.now;
         yield* sink.write({
