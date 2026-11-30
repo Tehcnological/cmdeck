@@ -14,6 +14,7 @@ import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import {
   BearerConnectionCredential,
+  BearerConnectionProfile,
   type ConnectionCatalogEntry,
   SshConnectionProfile,
   type ConnectionCredential,
@@ -21,6 +22,7 @@ import {
 } from "./catalog.ts";
 import * as ConnectionCredentialStore from "./credentialStore.ts";
 import {
+  BearerConnectionTarget,
   ConnectionTransientError,
   PrimaryConnectionTarget,
   SshConnectionTarget,
@@ -62,6 +64,7 @@ const makeDependencies = Effect.fn("TestConnectionResolver.makeDependencies")((o
   readonly primaryBearerToken?: string;
   readonly prepareSsh?: ClientCapabilities.SshEnvironmentGateway["Service"]["prepare"];
   readonly descriptorProtocolVersion?: number | null | undefined;
+  readonly descriptorResponse?: () => Response;
 }) => {
   const profiles = new Map(
     (options?.profiles ?? []).map((profile) => [profile.connectionId, profile]),
@@ -133,18 +136,19 @@ const makeDependencies = Effect.fn("TestConnectionResolver.makeDependencies")((o
   const layerDependencies = Layer.mergeAll(
     RpcHttp.layerRemoteHttpClient((() =>
       Promise.resolve(
-        Response.json({
-          environmentId: ENVIRONMENT_ID,
-          label: "Compatible environment",
-          platform: { os: "linux", arch: "x64" },
-          serverVersion: "0.0.0-test",
-          ...(options?.descriptorProtocolVersion === undefined
-            ? { orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION }
-            : options.descriptorProtocolVersion === null
-              ? {}
-              : { orchestrationProtocolVersion: options.descriptorProtocolVersion }),
-          capabilities: { repositoryIdentity: true },
-        }),
+        options?.descriptorResponse?.() ??
+          Response.json({
+            environmentId: ENVIRONMENT_ID,
+            label: "Compatible environment",
+            platform: { os: "linux", arch: "x64" },
+            serverVersion: "0.0.0-test",
+            ...(options?.descriptorProtocolVersion === undefined
+              ? { orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION }
+              : options.descriptorProtocolVersion === null
+                ? {}
+                : { orchestrationProtocolVersion: options.descriptorProtocolVersion }),
+            capabilities: { repositoryIdentity: true },
+          }),
       )) satisfies typeof fetch),
     Layer.succeed(
       ConnectionProfileStore.ConnectionProfileStore,
@@ -260,6 +264,35 @@ describe("ConnectionResolver", () => {
       expect(yield* Ref.get(offeredTokens)).toEqual(["revoked-token", "paired-token"]);
       expect(first.httpAuthorization).toMatchObject({ token: "paired-token" });
       expect(second.httpAuthorization).toMatchObject({ token: "paired-token" });
+    }),
+  );
+
+  it.effect("asks for an Access sign-in when a saved route's own authorization fails", () =>
+    Effect.gen(function* () {
+      const target = new BearerConnectionTarget({
+        environmentId: ENVIRONMENT_ID,
+        label: "Tunnel",
+        connectionId: "tunnel-1",
+      });
+      const layerBroker = yield* makeDependencies({
+        credentials: [["tunnel-1", new BearerConnectionCredential({ token: "saved" })]],
+        authorizeBearer: () =>
+          Effect.fail(
+            new ConnectionTransientError({ reason: "network", detail: "Failed to fetch" }),
+          ),
+        descriptorResponse: () => new Response(null, { status: 401 }),
+      });
+      const broker = yield* ConnectionResolver.ConnectionResolver.pipe(Effect.provide(layerBroker));
+      const profile = new BearerConnectionProfile({
+        connectionId: "tunnel-1",
+        environmentId: ENVIRONMENT_ID,
+        label: "Tunnel",
+        ...ENDPOINT,
+      });
+
+      const error = yield* Effect.flip(broker.prepare(catalogEntry(target, Option.some(profile))));
+
+      expect(error).toMatchObject({ reason: "authentication", failureCause: "access_login" });
     }),
   );
 
