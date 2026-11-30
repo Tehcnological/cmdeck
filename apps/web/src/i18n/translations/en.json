@@ -9616,6 +9616,22 @@
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
   "4474db19bf5700c9": "Another address…",
   "791d30fae1b05310": "Choose a machine",
+  "a32b1e20365878bb": "This address is plain http",
+  "3ed305f1e2aaf936": [
+    "It would send the pairing code and the link's credentials unencrypted, so linking there is refused. Use its https address, its Tailscale name (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), or its Tailscale IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ],
   "9cab5bd6475291cf": "Check this address",
   "03ce9bea5f88ddbd": "This app cannot confirm it is one of your machines. The pairing code you paste is sent there.",
   "30b696434167411f": "Linked",

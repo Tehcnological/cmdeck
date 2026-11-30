@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isPublicFaviconHost } from "./hostClassification.ts";
+import { isPublicFaviconHost, isTailscaleHost } from "./hostClassification.ts";
 
 describe("isPublicFaviconHost", () => {
   it("treats public hosts as public", () => {
@@ -108,5 +108,48 @@ describe("isPublicFaviconHost", () => {
   it("rejects malformed IPv4 text as a public host", () => {
     expect(isPublicFaviconHost("10.0.0.999")).toBe(true);
     expect(isPublicFaviconHost("10.0.0")).toBe(true);
+  });
+});
+
+describe("isTailscaleHost", () => {
+  it("accepts 100.64.0.0/10 up to its edges and nothing past them", () => {
+    for (const host of ["100.64.0.0", "100.67.200.33", "100.127.255.255"]) {
+      expect(isTailscaleHost(host), host).toBe(true);
+    }
+    for (const host of ["100.63.255.255", "100.128.0.0", "100.200.1.1", "10.64.0.1"]) {
+      expect(isTailscaleHost(host), host).toBe(false);
+    }
+  });
+
+  it("accepts fd7a:115c:a1e0::/48 and nothing past it", () => {
+    for (const host of ["fd7a:115c:a1e0::1", "[fd7a:115c:a1e0:ffff::53]", "FD7A:115C:A1E0::1"]) {
+      expect(isTailscaleHost(host), host).toBe(true);
+    }
+    for (const host of ["fd7a:115c:a1e1::1", "fd7a:115c::1", "fd00::1", "[fd7a:115c:a1df::1]"]) {
+      expect(isTailscaleHost(host), host).toBe(false);
+    }
+  });
+
+  it("accepts MagicDNS names", () => {
+    expect(isTailscaleHost("box.tail1234.ts.net")).toBe(true);
+    expect(isTailscaleHost("box.tail1234.ts.net.")).toBe(true);
+  });
+
+  it("refuses names that only look like a Tailscale address", () => {
+    for (const host of [
+      "100.64.evil.com",
+      "100.64.0.1.evil.com",
+      "evil.com.100.64.0.1",
+      "100.64.0.1e0",
+      "100.64.0x0.1",
+      "100.064.0.1",
+      "100.64..1",
+      "100.64.0. 1",
+      "ts.net.evil.com",
+      "evilts.net",
+      "fd7a-115c-a1e0.evil.com",
+    ]) {
+      expect(isTailscaleHost(host), host).toBe(false);
+    }
   });
 });

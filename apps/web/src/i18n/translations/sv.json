@@ -9614,6 +9614,22 @@
   "dc9a0b68d101e904": "Redan länkad. Om du länkar igen förnyas den med den åtkomst du väljer.",
   "4474db19bf5700c9": "En annan adress…",
   "791d30fae1b05310": "Välj en dator",
+  "a32b1e20365878bb": "Den här adressen använder okrypterad http",
+  "3ed305f1e2aaf936": [
+    "Parkopplingskoden och länkens inloggningsuppgifter skulle skickas okrypterade, så länkning dit nekas. Använd datorns https-adress, Tailscale-namn (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") eller Tailscale-IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ],
   "9cab5bd6475291cf": "Kontrollera den här adressen",
   "03ce9bea5f88ddbd": "Appen kan inte bekräfta att det är en av dina datorer. Parkopplingskoden du klistrar in skickas dit.",
   "30b696434167411f": "Länkad",

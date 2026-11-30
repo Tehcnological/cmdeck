@@ -9607,6 +9607,22 @@
   "dc9a0b68d101e904": "Já vinculado. Vincular novamente renova o vínculo com o acesso escolhido.",
   "4474db19bf5700c9": "Outro endereço…",
   "791d30fae1b05310": "Escolha uma máquina",
+  "a32b1e20365878bb": "Este endereço usa http sem criptografia",
+  "3ed305f1e2aaf936": [
+    "O código de pareamento e as credenciais do vínculo seriam enviados sem criptografia, então vincular ali é recusado. Use o endereço https, o nome Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") ou o IP Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ") da máquina."
+  ],
   "9cab5bd6475291cf": "Verifique este endereço",
   "03ce9bea5f88ddbd": "Este app não pode confirmar que esta é uma das suas máquinas. O código de pareamento que você colar será enviado para lá.",
   "30b696434167411f": "Vinculado",

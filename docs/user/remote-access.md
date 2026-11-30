@@ -148,6 +148,7 @@ Link two CMDeck machines (beta) so agents on one can launch, message, delegate t
 2. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `t3 environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking.
 3. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
 
+- **Address**: Use the target's `https` address, or a plain `http` Tailscale address: its MagicDNS name (`http://<machine>.<tailnet>.ts.net:<port>`) or its Tailscale IP (`100.64.0.0/10` or `fd7a:115c:a1e0::/48`). Other plain `http` addresses are refused, since the pairing code and the link's token would travel unencrypted. Other VPNs and some ISPs also use `100.64.0.0/10`, so an address there counts as Tailscale.
 - **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
 

@@ -9607,6 +9607,22 @@
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
   "4474db19bf5700c9": "Andere Adresse…",
   "791d30fae1b05310": "Rechner auswählen",
+  "a32b1e20365878bb": "Diese Adresse nutzt unverschlüsseltes http",
+  "3ed305f1e2aaf936": [
+    "Der Kopplungscode und die Zugangsdaten der Verknüpfung würden unverschlüsselt gesendet, daher wird die Verknüpfung dorthin abgelehnt. Verwende die https-Adresse, den Tailscale-Namen (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), oder die Tailscale-IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ],
   "9cab5bd6475291cf": "Diese Adresse prüfen",
   "03ce9bea5f88ddbd": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
   "30b696434167411f": "Verknüpft",
