@@ -522,7 +522,10 @@ it.effect("keeps a named project and reports why when Git cannot commit", () =>
 
         assert.include(result.commitError ?? "", "no name or email");
         assert.isTrue(Option.isSome(yield* projects.getById(result.projectId)));
-        assert.isTrue(yield* fileSystem.exists(path.join(result.workspaceRoot, "README.md")));
+        const readme = yield* fileSystem.readFileString(
+          path.join(result.workspaceRoot, "README.md"),
+        );
+        assert.include(readme, "[CMDeck](https://github.com/Tehcnological/cmdeck)");
         assert.isTrue(yield* fileSystem.exists(path.join(result.workspaceRoot, ".git")));
       }),
     ),

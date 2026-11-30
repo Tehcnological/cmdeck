@@ -22,3 +22,7 @@ apps/server/src/bin.ts:applyAppHomeEnv
 # The star prompt stars CMDeck's repository, not upstream's.
 apps/web/src/components/GitHubStarPrompt.tsx:const REPOSITORY = APP_RELEASE_REPOSITORY;
 apps/web/src/legalLinks.ts:PRIVACY_POLICY_URL = "https://github\.com/Tehcnological/cmdeck#what-this-fork-adds"
+# The project file schema and new-project READMEs point at this fork, not t3.codes.
+packages/contracts/src/t3ProjectFile.ts:raw\.githubusercontent\.com/Tehcnological/cmdeck/main/schemas/t3\.json
+packages/contracts/src/t3ProjectFile.ts:github\.com/Tehcnological/cmdeck/blob/main/docs/user/t3-json\.md
+apps/server/src/project/ManagedProjectFolders.ts:Created in \[CMDeck\]\(https://github\.com/Tehcnological/cmdeck\)
