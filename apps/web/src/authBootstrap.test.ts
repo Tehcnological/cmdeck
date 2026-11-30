@@ -1,5 +1,8 @@
 import {
   EnvironmentAuthInvalidError,
+  EnvironmentRemoteTransportNotAllowedError,
+  REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+  REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
   type AuthBrowserSessionResult,
   type AuthCreatePairingCredentialInput,
   type AuthSessionState,
@@ -445,5 +448,25 @@ describe("resolveInitialServerAuthGateState", () => {
       auth: LOOPBACK_AUTH,
     });
     expect(testApi.calls.browserSession).toEqual([{ credential: "rejected-token" }]);
+  });
+
+  it("names the host's transport policy and keeps the pairing token unspent", async () => {
+    const testApi = await installEnvironmentHttpTest({
+      session: () =>
+        Effect.fail(
+          new EnvironmentRemoteTransportNotAllowedError({
+            code: REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+            message: REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
+          }),
+        ),
+    });
+    disposeHttpTest = testApi.dispose;
+    installTestBrowser("http://192.168.6.3:3783/pair#token=lan-token");
+    const { resolveInitialServerAuthGateState } = await import("./environments/primary");
+
+    await expect(resolveInitialServerAuthGateState()).rejects.toThrow(
+      "This host only accepts connections over Tailscale, SSH, or from the host itself. Connect over one of those, or turn off Private transports only in Settings → Sharing & access on the host.",
+    );
+    expect(testApi.calls.browserSession).toEqual([]);
   });
 });

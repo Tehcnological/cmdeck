@@ -517,6 +517,7 @@
   "7283ebfd16d09677": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "d3e9a9cb543b4b7b": "Die Umgebung hat die Authentifizierungsanfrage abgelehnt.",
   "0bf42b196261df62": "Der Endpunkt der Umgebung wurde nicht gefunden.",
+  "cfee7db2021147c3": "Dieser Host akzeptiert nur Verbindungen über Tailscale, SSH oder vom Host selbst. Verbinde dich über einen dieser Wege oder schalte auf dem Host unter Einstellungen → Freigabe & Zugriff „Nur private Verbindungswege“ aus.",
   "f5bf314f4bd18441": "Dieses Gerät wartet auf die Genehmigung auf dem Host.",
   "94c2caab0a9d17a6": "Die Umgebung konnte die Verbindung nicht autorisieren.",
   "d084f7f88e5bf041": "{host} war {seconds} s lang eingefroren",
@@ -3454,6 +3455,7 @@
   "9c867852bab1ce60": "Die Zwischenablage-API ist beim Kopieren des Fehlerberichts nicht verfügbar.",
   "a270f51c3f95de49": "Der Fehlerbericht konnte nicht in die Zwischenablage kopiert werden.",
   "09675b4ac9f858dc": "Ein unerwarteter Router-Fehler ist aufgetreten.",
+  "3e1736fa95e30946": "Diese Verbindung ist nicht erlaubt",
   "0dacfa40a5cba9c0": "Etwas ist schiefgelaufen.",
   "734e1a4760896054": "Fehler kopieren",
   "f08afb1daf7281d0": "Seite nicht gefunden",
@@ -8084,6 +8086,7 @@
   "94289a28173e294d": "Deaktivieren",
   "568aae4a722512f5": "Erteilte Berechtigungen",
   "95e792b0c8b0121a": "Erstelle einen neuen Link, den du von diesem Client aus teilen kannst.",
+  "a158fa193caf89d3": "Dieser Host akzeptiert nur Verbindungen über Tailscale oder SSH und hat keine Tailscale-Adresse für einen Link. Richte Tailscale auf diesem Host ein oder schalte „Nur private Verbindungswege“ aus.",
   "c70997735272aa6c": "Kopiere das Token und kopple von einem anderen Client über den erreichbaren Host dieses Backends.",
   "13488d9b83ff07dc": "Teilen",
   "be77eeb30301c795": "Code kopieren",
@@ -8581,9 +8584,6 @@
   "6d8afa770f773281": "Direkte Route hinzufügen",
   "90aadd4da681521f": "Aktiviere den Netzwerkzugriff, um Tailscale zu erkennen.",
   "2ed13ae3a2e16654": "Starte Tailscale, um HTTPS-Zugriff über MagicDNS einzurichten.",
-  "c7ec948ed034f7fa": "Tailscale-HTTPS-Zertifikate sind für dieses Tailnet deaktiviert. Aktiviere HTTPS Certificates auf der DNS-Seite der Tailscale-Adminkonsole. CMDeck versucht es danach selbst erneut.",
-  "9c34f66268884949": "Eine andere App nutzt Tailscale-HTTPS-Port {port} auf diesem Gerät bereits. Schalte dies aus und wähle einen anderen Port, oder entferne die Route dieser App (siehe {command}).",
-  "90dfe96552ca1f30": "Tailscale Serve ist aktiv, antwortet aber noch nicht. Das erste HTTPS-Zertifikat kann eine Minute dauern. Falls das so bleibt, führe {command} auf diesem Gerät aus.",
   "bfd23dab48cdc7a8": "Update {version} wird heruntergeladen",
   "aa3172300d041a08": "Update {version} heruntergeladen",
   "32ed25345c0b469c": "Update {version} verfügbar",
@@ -8701,7 +8701,6 @@
     }
   ],
   "2b382086196fdd96": "Standard-Distribution",
-  "3ab3f3bca71c83d6": "Tailscale-Adminkonsole öffnen",
   "dd2ebe5b11195240": "Änderungen an der Netzwerkfreigabe starten das Backend neu und müssen dort gesteuert werden, wo der Serverprozess gestartet wird.",
   "5efa21c55ba2ac54": "Diese Verbindung kann Zugriffslinks erstellen, aber keine autorisierten Clients anzeigen.",
   "40335d08877bc746": "Wird angewendet…",
@@ -9611,22 +9610,6 @@
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
   "4474db19bf5700c9": "Andere Adresse…",
   "791d30fae1b05310": "Rechner auswählen",
-  "a32b1e20365878bb": "Diese Adresse nutzt unverschlüsseltes http",
-  "3ed305f1e2aaf936": [
-    "Der Kopplungscode und die Zugangsdaten der Verknüpfung würden unverschlüsselt gesendet, daher wird die Verknüpfung dorthin abgelehnt. Verwende die https-Adresse, den Tailscale-Namen (",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    "), oder die Tailscale-IP (",
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    },
-    ")."
-  ],
   "9cab5bd6475291cf": "Diese Adresse prüfen",
   "03ce9bea5f88ddbd": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
   "30b696434167411f": "Verknüpft",
@@ -14062,5 +14045,25 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "c7ec948ed034f7fa": "Tailscale-HTTPS-Zertifikate sind für dieses Tailnet deaktiviert. Aktiviere HTTPS Certificates auf der DNS-Seite der Tailscale-Adminkonsole. CMDeck versucht es danach selbst erneut.",
+  "9c34f66268884949": "Eine andere App nutzt Tailscale-HTTPS-Port {port} auf diesem Gerät bereits. Schalte dies aus und wähle einen anderen Port, oder entferne die Route dieser App (siehe {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve ist aktiv, antwortet aber noch nicht. Das erste HTTPS-Zertifikat kann eine Minute dauern. Falls das so bleibt, führe {command} auf diesem Gerät aus.",
+  "3ab3f3bca71c83d6": "Tailscale-Adminkonsole öffnen",
+  "a32b1e20365878bb": "Diese Adresse nutzt unverschlüsseltes http",
+  "3ed305f1e2aaf936": [
+    "Der Kopplungscode und die Zugangsdaten der Verknüpfung würden unverschlüsselt gesendet, daher wird die Verknüpfung dorthin abgelehnt. Verwende die https-Adresse, den Tailscale-Namen (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), oder die Tailscale-IP (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ]
 }
