@@ -1347,6 +1347,64 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a code review sweep that finds nothing keeps no skipped run; other skips stay", () =>
+  Effect.gen(function* () {
+    const forge = WorkflowForge.of({
+      ...unavailable,
+      pullRequests: {
+        ...unavailable.pullRequests,
+        read: () =>
+          Effect.succeed({
+            number: 1,
+            title: "PR 1",
+            body: "",
+            url: "https://github.com/acme/app/pull/1",
+            state: "closed",
+            headSha: "sha1",
+            headBranch: "feature",
+            baseBranch: "main",
+            workspaceRoot: "/home/user/app",
+            checks: [],
+          } as never),
+      },
+    });
+    const { boot } = yield* presetServer(
+      CODE_REVIEW,
+      () => Effect.die("no review runs here"),
+      forge,
+    );
+    const skipped = (run: WorkflowRun) => run.status === "skipped";
+    const left = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        for (const n of [1, 2, 3]) {
+          const { runId } = yield* workflows.start(
+            "code-review-sweep",
+            { scheduledAt: `2026-01-01T00:0${n}:00Z` },
+            { idempotencyKey: `idle-${n}` },
+          );
+          assert.equal(
+            (yield* workflows.waitFor(runId, skipped)).detail,
+            "No new commits to review.",
+          );
+        }
+        const review = yield* workflows.start(
+          "code-review",
+          { project: "/home/user/app", url: "https://github.com/acme/app/pull/1" },
+          { idempotencyKey: "closed" },
+        );
+        yield* workflows.waitFor(review.runId, skipped);
+        yield* TestClock.adjust("2 minutes");
+        yield* workflows.sweep;
+        return yield* workflows.list({ status: "skipped" });
+      }),
+    );
+    assert.deepStrictEqual(
+      left.map((run) => run.workflow),
+      ["code-review"],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 /** A host repository with a `feature` branch off `main`, and the project's clone of it. */
 const reviewRepository = Effect.fnUntraced(function* (prefix: string) {
   const fileSystem = yield* FileSystem.FileSystem;
