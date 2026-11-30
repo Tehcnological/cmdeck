@@ -763,12 +763,12 @@ export function UsageLimitsPooled({
               <p className="text-xs break-words text-muted-foreground">
                 {link.accounts.join(", ")}
               </p>
-              {link.url === CHATGPT_USAGE_URL ? (
+              {link.message ? (
+                <p className="max-w-xl text-xs text-muted-foreground">{link.message}</p>
+              ) : link.url === CHATGPT_USAGE_URL ? (
                 <p className="text-xs text-muted-foreground">
                   <T>View usage in ChatGPT with your connected account.</T>
                 </p>
-              ) : link.message ? (
-                <p className="max-w-xl text-xs text-muted-foreground">{link.message}</p>
               ) : null}
             </div>
           </div>

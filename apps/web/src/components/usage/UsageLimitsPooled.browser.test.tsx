@@ -13,6 +13,8 @@ import { render } from "../../../test/render";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 
 const checkedAt = "2026-10-25T16:00:00.000Z";
+const SHARING_REASON =
+  "CMDeck does not read limits for a connected ChatGPT account: ChatGPT tracks that plan's usage across all connected apps. Open Usage settings in ChatGPT with the account you connected to Codex.";
 
 function managedChatGpt(instanceId: string, displayName: string): ServerProvider {
   return {
@@ -31,14 +33,15 @@ function managedChatGpt(instanceId: string, displayName: string): ServerProvider
     usageLimits: {
       checkedAt,
       windows: [],
-      unavailable: { reason: "unsupported", message: "Track usage in ChatGPT." },
+      unavailable: { reason: "unsupported", code: "codex.chatGptSharing", message: SHARING_REASON },
       externalUsage: { label: "ChatGPT usage", url: CHATGPT_USAGE_URL },
     },
   };
 }
 
 describe("UsageLimitsPooled ChatGPT usage card", () => {
-  it("names the managed connections it covers", async () => {
+  // regression: #245 the card showed no reason for the missing numbers
+  it("names the managed connections it covers and why it shows no limits", async () => {
     const presentations = new Map([
       [
         EnvironmentId.make("desk"),
@@ -60,9 +63,7 @@ describe("UsageLimitsPooled ChatGPT usage card", () => {
     await expect
       .element(screen.getByText("ChatGPT Work on Desk, ChatGPT Personal on Desk"))
       .toBeVisible();
-    await expect
-      .element(screen.getByText("View usage in ChatGPT with your connected account."))
-      .toBeVisible();
+    await expect.element(screen.getByText(SHARING_REASON)).toBeVisible();
   });
 });
 
