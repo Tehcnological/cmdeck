@@ -6,6 +6,7 @@ import {
   engineState,
   formatBytes,
   formFromConfig,
+  offerLmStudioStart,
   refreshIntervalMs,
 } from "./localEngines.logic";
 
@@ -73,5 +74,22 @@ describe("local engine state", () => {
     expect(formatBytes(512)).toBe("512 B");
     expect(formatBytes(4_700_000_000)).toBe("4.7 GB");
     expect(formatBytes(19_800_000_000)).toBe("20 GB");
+  });
+});
+
+// cmdeck#242: an installed LM Studio whose server is off gets a start button in local model setup.
+describe("offerLmStudioStart", () => {
+  const lmStudio = { ...engine, kind: "lm-studio" as const, baseUrl: "http://127.0.0.1:1234/v1" };
+
+  it("offers a start only for an installed LM Studio whose port does not answer", () => {
+    expect(offerLmStudioStart([engine, lmStudio])).toBe(true);
+    expect(offerLmStudioStart([{ ...lmStudio, running: true }])).toBe(false);
+    expect(offerLmStudioStart([{ ...lmStudio, installed: false }])).toBe(false);
+    expect(offerLmStudioStart([{ ...lmStudio, supported: false }])).toBe(false);
+    // Another service holds the port, so starting would fail.
+    expect(offerLmStudioStart([{ ...lmStudio, portIssue: "otherService" }])).toBe(false);
+    // An installed Ollama that is off is not offered.
+    expect(offerLmStudioStart([engine])).toBe(false);
+    expect(offerLmStudioStart(undefined)).toBe(false);
   });
 });

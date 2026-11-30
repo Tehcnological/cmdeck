@@ -1,9 +1,11 @@
-import type {
-  EnvironmentId,
-  InferenceDiscoveredServer,
-  InferenceDiscoveryResult,
-  ProviderDriverKind,
-  ServerProvider,
+import {
+  AuthTerminalOperateScope,
+  type EnvironmentId,
+  type InferenceDiscoveredServer,
+  type InferenceDiscoveryResult,
+  type ProviderDriverKind,
+  type ProviderInstanceId,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
@@ -17,11 +19,17 @@ import { msg, T, useGT, Var } from "gt-react";
 import { CheckIcon, CpuIcon, SearchIcon } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 
+import { StartLmStudioServer } from "../../fork/localEngines/StartLmStudioServer";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { m } from "../../i18n/messages";
+import {
+  isInstallableAgentDriver,
+  resolveOnboardingProviderInstallCommand,
+} from "../../onboarding/providerReadiness.logic";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -37,6 +45,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
+import { AgentInstallTerminal, type AgentTerminalSession } from "../onboarding/WelcomePage";
 import { normalizeInferenceServerBaseUrl } from "./InferenceSettings.logic";
 import {
   describeBackgroundWriting,
@@ -61,6 +70,8 @@ type Progress =
       readonly title: string;
       readonly message: string;
       readonly canRetry: boolean;
+      /** The linked agent is not installed; full setup's install terminal is the way forward. */
+      readonly install?: { readonly instanceId: ProviderInstanceId; readonly driver: string };
     };
 
 type Selection = { readonly baseUrl: string; readonly modelId: string };
@@ -112,6 +123,9 @@ export function UseLocalModelDialog({
     reportFailure: false,
   });
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
+  const [installSession, setInstallSession] = useState<AgentTerminalSession | null>(null);
 
   const [search, setSearch] = useState<Search>({ status: "searching" });
   const [address, setAddress] = useState("");
@@ -165,9 +179,7 @@ export function UseLocalModelDialog({
       : defaultSelection(servers);
   const selectedServer = servers.find((server) => server.baseUrl === selection?.baseUrl);
   const choices =
-    selectedServer === undefined
-      ? []
-      : localModelAgentChoices(selectedServer, providers, machineLabel);
+    selectedServer === undefined ? [] : localModelAgentChoices(selectedServer, providers);
   const chosenDriver =
     choices.find((choice) => choice.driver === driver && choice.unavailableReason === undefined)
       ?.driver ?? choices.find((choice) => choice.recommended)?.driver;
@@ -186,8 +198,9 @@ export function UseLocalModelDialog({
   const loadModelAndFinish = async (
     { instanceId, serverId, serverName }: NonNullable<typeof plan>,
     modelId: string,
-    agentLabel: string,
+    agent: { readonly driver: string; readonly label: string },
   ) => {
+    const agentLabel = agent.label;
     setProgress({
       step: "connecting",
       message: gt("Loading the models {agent} lists…", { agent: agentLabel }),
@@ -212,6 +225,7 @@ export function UseLocalModelDialog({
           { server: serverName, agent: agentLabel },
         ),
         canRetry: true,
+        install: { instanceId, driver: agent.driver },
       });
       return;
     }
@@ -254,6 +268,7 @@ export function UseLocalModelDialog({
 
   const connect = async () => {
     if (plan === null || chosenAgent === undefined || selection === null) return;
+    setInstallSession(null);
     setProgress({ step: "connecting", message: gt("Saving…") });
     const patch =
       plan.serverConfig === null
@@ -297,7 +312,7 @@ export function UseLocalModelDialog({
       });
       return;
     }
-    await loadModelAndFinish(plan, selection.modelId, chosenAgent.label);
+    await loadModelAndFinish(plan, selection.modelId, chosenAgent);
   };
 
   const checkAddress = () => {
@@ -309,6 +324,25 @@ export function UseLocalModelDialog({
     setAddressError(null);
     void runSearch(normalized.success);
   };
+
+  const install = progress.step === "incomplete" ? progress.install : undefined;
+  const openInstall =
+    install === undefined ||
+    !isInstallableAgentDriver(install.driver) ||
+    serverConfig === null ||
+    !canOperateTerminal
+      ? null
+      : {
+          environmentId,
+          driver: install.driver,
+          providerInstanceId: install.instanceId,
+          cwd: serverConfig.cwd,
+          command: resolveOnboardingProviderInstallCommand(
+            install.driver,
+            serverConfig.environment.platform.os,
+          ),
+          keybindings: serverConfig.keybindings,
+        };
 
   const busy = progress.step === "connecting";
   return (
@@ -354,8 +388,33 @@ export function UseLocalModelDialog({
                 <Alert variant="warning">
                   <AlertTitle>{progress.title}</AlertTitle>
                   <AlertDescription>{progress.message}</AlertDescription>
+                  {openInstall === null ? null : (
+                    <AlertAction>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={installSession !== null}
+                        onClick={() => setInstallSession(openInstall)}
+                      >
+                        <T>Install</T>
+                      </Button>
+                    </AlertAction>
+                  )}
                 </Alert>
               ) : null}
+              {installSession === null ? null : (
+                <AgentInstallTerminal
+                  key={installSession.providerInstanceId}
+                  session={installSession}
+                  onCommandFinished={() =>
+                    void refreshProviders({
+                      environmentId,
+                      input: { instanceId: installSession.providerInstanceId },
+                    })
+                  }
+                  onClose={() => setInstallSession(null)}
+                />
+              )}
               <section className="grid gap-2" aria-labelledby="local-model-servers">
                 <div className="flex items-center justify-between gap-2">
                   <h3 id="local-model-servers" className="text-sm font-medium">
@@ -426,6 +485,12 @@ export function UseLocalModelDialog({
                     ))}
                   </RadioGroup>
                 )}
+                {search.status === "done" ? (
+                  <StartLmStudioServer
+                    environmentId={environmentId}
+                    onStarted={() => void runSearch()}
+                  />
+                ) : null}
                 <div className="grid gap-1.5 pt-1">
                   <Label htmlFor="local-model-address">
                     <T>Or enter its address</T>
@@ -492,6 +557,13 @@ export function UseLocalModelDialog({
                           {choice.unavailableReason !== undefined ? (
                             <span className="text-xs text-muted-foreground">
                               {choice.unavailableReason}
+                            </span>
+                          ) : choice.missing ? (
+                            <span className="text-xs text-muted-foreground">
+                              <T>
+                                Not installed on <Var>{machineLabel}</Var>. You can install it after
+                                connecting.
+                              </T>
                             </span>
                           ) : choice.unchecked ? (
                             <span className="text-xs text-muted-foreground">

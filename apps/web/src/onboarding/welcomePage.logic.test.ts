@@ -63,6 +63,27 @@ describe("groupWelcomeAgents", () => {
     expect(groups.readyCount).toBe(2);
   });
 
+  // regression: cmdeck#243 a local-model link listed "Pi" and "Pi · CMD2" both "Not installed"
+  it("lists an agent that is not installed once, however many instances wait on it", () => {
+    const missing = { installed: false, status: "error", auth: { status: "unknown" } } as const;
+    const link = { instanceId: ProviderInstanceId.make("pi-cmd2"), displayName: "Pi · CMD2" };
+    const groups = groupWelcomeAgents(
+      [provider("Pi", { ...missing, ...link }), provider("Pi", missing), provider("Grok", missing)],
+      undefined,
+      nameOf,
+      allowAll,
+    );
+    expect(names(groups.available)).toEqual(["Grok", "Pi"]);
+    // Once installed, every instance is its own entry again.
+    const ready = groupWelcomeAgents(
+      [provider("Pi", link), provider("Pi")],
+      undefined,
+      nameOf,
+      allowAll,
+    );
+    expect(ready.found).toHaveLength(2);
+  });
+
   it("uses this computer's settings and keeps agents that failed to load with the found ones", () => {
     const acpRegistry = ProviderDriverKind.make("acpRegistry");
     const settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides"> = {

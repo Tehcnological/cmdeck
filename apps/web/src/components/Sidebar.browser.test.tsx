@@ -145,6 +145,50 @@ describe("sidebar header new thread", () => {
   });
 });
 
+// regression: cmdeck#244 a leftover second empty state showed each empty-state text twice
+describe("sidebar empty state", () => {
+  it("says there are no threads once when projects have none", async () => {
+    using _drafts = emptyDraftStore();
+    vi.mocked(useProjects).mockReturnValue([project("idle")]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([]);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+
+    await expect.element(screen.getByText("No threads yet")).toBeVisible();
+    expect(screen.getByText("No threads yet").elements()).toHaveLength(1);
+  });
+
+  it("shows one empty state without projects, whose Add project opens the palette", async () => {
+    using _drafts = emptyDraftStore();
+    vi.mocked(useProjects).mockReturnValue([]);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: null,
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    vi.mocked(openCommandPalette).mockClear();
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+
+    await expect.element(screen.getByText("No projects yet")).toBeVisible();
+    expect(screen.getByText("No projects yet").elements()).toHaveLength(1);
+    const add = screen.getByRole("button", { name: "Add project", exact: true });
+    expect(add.elements()).toHaveLength(1);
+    await userEvent.click(add);
+    expect(openCommandPalette).toHaveBeenCalledExactlyOnceWith({ open: "add-project" });
+  });
+});
+
 // regression: #41549 a grouped project's folder New thread went to the primary copy
 describe("sidebar project folder new thread", () => {
   it("starts in the copy of the viewed thread, as the new-thread shortcut does", async () => {

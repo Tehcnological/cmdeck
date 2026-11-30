@@ -177,8 +177,8 @@ vi.mock(import("../ThreadTerminalDrawer"), async (original) => ({
   ...(await original()),
   TerminalViewport: () => <div />,
 }));
-vi.mock(import("../settings/UseLocalModelDialog"), async (original) => ({
-  ...(await original()),
+// No original: the dialog imports this page's install terminal, so awaiting it here would deadlock.
+vi.mock(import("../settings/UseLocalModelDialog"), () => ({
   UseLocalModelDialog: () => <div>Use a local model dialog</div>,
 }));
 vi.mock(import("../../state/use-atom-command"), async (original) => ({

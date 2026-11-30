@@ -2724,8 +2724,6 @@
   "dfcce8b35ce4fb90": "Loading",
   "fcaffe60c85338e2": "Could not load older threads. Retry",
   "43acfc82011a8fc2": "{count, plural, one {Show {count} more} other {Show {count} more}}",
-  "aa472c4648c09ebd": "No projects yet",
-  "c09dc9664af6b4c8": "No threads yet",
   "08ff4b5e32bc46b8": "No matching projects.",
   "6392f9e0f61ae70c": "No projects yet",
   "19df05d390e2c3ae": "Show all projects",
@@ -14020,5 +14018,14 @@
   "5161d88c2095e886": "This project's Claude Code settings",
   "0df580129c45e7da": "Trusted",
   "9daae461dc41653a": "Not trusted",
-  "5f3b37088f60fc18": "Trust"
+  "5f3b37088f60fc18": "Trust",
+  "b848773fd942cc02": "Install",
+  "381c9377dc4a2d9d": [
+    "Not installed on ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    ". You can install it after connecting."
+  ],
+  "461a4aac10ca5e99": "LM Studio did not start.",
+  "77dd24ec964428bc": "LM Studio is installed, but its server is not running.",
+  "78473ac78e857342": "Start LM Studio server"
 }

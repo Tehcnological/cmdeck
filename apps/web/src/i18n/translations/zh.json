@@ -2728,8 +2728,6 @@
   "dfcce8b35ce4fb90": "加载中",
   "fcaffe60c85338e2": "无法加载更早的会话，点击重试",
   "43acfc82011a8fc2": "{count, plural, other {再显示 {count} 个}}",
-  "aa472c4648c09ebd": "No projects yet",
-  "c09dc9664af6b4c8": "No threads yet",
   "08ff4b5e32bc46b8": "没有匹配的项目。",
   "6392f9e0f61ae70c": "暂无项目",
   "19df05d390e2c3ae": "显示所有项目",
@@ -14025,5 +14023,14 @@
   "5161d88c2095e886": "此项目的 Claude Code 设置",
   "0df580129c45e7da": "已信任",
   "9daae461dc41653a": "未信任",
-  "5f3b37088f60fc18": "信任"
+  "5f3b37088f60fc18": "信任",
+  "b848773fd942cc02": "安装",
+  "381c9377dc4a2d9d": [
+    "未在 ",
+    { "i": 1, "k": "_gt_value_1", "v": "v" },
+    " 上安装。连接后即可安装。"
+  ],
+  "461a4aac10ca5e99": "LM Studio 未能启动。",
+  "77dd24ec964428bc": "LM Studio 已安装，但其服务器未运行。",
+  "78473ac78e857342": "启动 LM Studio 服务器"
 }
