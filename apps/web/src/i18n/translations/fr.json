@@ -9608,6 +9608,22 @@
   "dc9a0b68d101e904": "Déjà associé. Associer à nouveau renouvelle l’association avec l’accès que vous choisissez.",
   "4474db19bf5700c9": "Autre adresse…",
   "791d30fae1b05310": "Choisir une machine",
+  "a32b1e20365878bb": "Cette adresse utilise http non chiffré",
+  "3ed305f1e2aaf936": [
+    "Le code d’appairage et les identifiants de l’association y seraient envoyés sans chiffrement, donc l’association y est refusée. Utilisez son adresse https, son nom Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), ou son IP Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ],
   "9cab5bd6475291cf": "Vérifier cette adresse",
   "03ce9bea5f88ddbd": "Cette app ne peut pas confirmer qu’il s’agit de l’une de vos machines. Le code d’appairage que vous collez y est envoyé.",
   "30b696434167411f": "Associé",

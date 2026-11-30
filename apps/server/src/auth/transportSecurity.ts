@@ -2,11 +2,7 @@ import type { RemoteTransportPolicy } from "@t3tools/contracts";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
-import {
-  isLocalLoopbackHost,
-  isSharedAddressSpaceHost,
-  isTailnetHost,
-} from "@t3tools/shared/hostClassification";
+import { isLocalLoopbackHost, isTailscaleHost } from "@t3tools/shared/hostClassification";
 
 /**
  * How a request reached this server. SSH port-forwards present as loopback
@@ -75,11 +71,6 @@ const proxiedClientAddresses = (headers: Headers): ReadonlyArray<string | undefi
   return reported.map((address) => (address === undefined ? undefined : stripAddress(address)));
 };
 
-// Tailscale's IPv4 range is the 100.64.0.0/10 carrier-grade NAT block, which other
-// CGNAT VPNs and some ISPs also use; such peers count as Tailscale here.
-const isTailscaleAddress = (address: string): boolean =>
-  isSharedAddressSpaceHost(address) || isTailnetHost(address);
-
 /**
  * Fails closed: forwarding headers count only from a loopback peer, only their right-most entry,
  * and a proxied loopback request is never plain `loopback`. Limitation: a local forwarder that
@@ -99,11 +90,11 @@ export const classifyRequestTransport = (
     if (!proxied) return "loopback";
     const reported = proxiedClientAddresses(headers);
     return reported.length > 0 &&
-      reported.every((address) => address !== undefined && isTailscaleAddress(address))
+      reported.every((address) => address !== undefined && isTailscaleHost(address))
       ? "tailscale"
       : "lan-or-proxy";
   }
-  if (!proxied && isTailscaleAddress(normalizedPeer)) return "tailscale";
+  if (!proxied && isTailscaleHost(normalizedPeer)) return "tailscale";
   return "lan-or-proxy";
 };
 
