@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeHttps from "node:https";
-import type * as NodeNet from "node:net";
+import * as NodeNet from "node:net";
 import * as NodeTls from "node:tls";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -139,6 +139,24 @@ describe("LAN fallback pins on Node WebSockets", () => {
       expect(await dial(url, pinnedWsOptions(url, pins))).toBe("error");
       expect(upgrades()).toBe(0);
     });
+  });
+
+  it("destroys the socket when a pinned host accepts TCP but never finishes TLS", async () => {
+    const server = NodeNet.createServer();
+    const closed = new Promise((resolve) =>
+      // Reading lets the server see the client's FIN; it still never answers the ClientHello.
+      server.once("connection", (socket) => socket.resume().once("close", resolve)),
+    );
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as NodeNet.AddressInfo;
+    try {
+      const url = new URL(`wss://127.0.0.1:${port}/`);
+      const pins = new Map([["127.0.0.1", new Set([PIN])]]);
+      expect(await dial(url, pinnedWsOptions(url, pins, 50))).toBe("error");
+      await closed;
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   it("leaves unpinned hosts and plain WebSockets to Node", () => {
