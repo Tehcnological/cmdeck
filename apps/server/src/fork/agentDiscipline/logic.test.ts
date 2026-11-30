@@ -149,6 +149,53 @@ describe("applyReviewRoundCap", () => {
     expect(past.note).toContain("Do not fix these findings");
   });
 
+  it("counts every new bot review in one read, not the read as one round", () => {
+    const codex = remark({ id: "r1", url: "https://github.com/a/b/pull/1#pullrequestreview-1" });
+    const rabbit = remark({
+      id: "r2",
+      url: "https://github.com/a/b/pull/1#pullrequestreview-2",
+      author: { login: "coderabbitai[bot]", name: null, avatarUrl: null },
+    });
+    expect(applyReviewRoundCap(report([codex, rabbit]), watch(), 2).report.next.reviewRounds).toBe(
+      2,
+    );
+    const third = remark({ id: "r3", url: "https://github.com/a/b/pull/1#pullrequestreview-3" });
+    const past = applyReviewRoundCap(report([codex, rabbit, third]), watch(), 2);
+    expect(past.report.next.reviewRounds).toBe(3);
+    expect(past.capEnded).toBe(true);
+  });
+
+  it("counts an inline-only bot review once, by the review its comments name", () => {
+    const reviewUrl = "https://github.com/a/b/pull/1#pullrequestreview-7";
+    const inline = (id: string) => remark({ id, kind: "review-comment", body: "P2", reviewUrl });
+    const outcome = applyReviewRoundCap(report([inline("c1"), inline("c2")]), watch(), 2);
+    expect(outcome.report.next.reviewRounds).toBe(1);
+    expect(outcome.note).toContain("round 1 of 2");
+    const summary = remark({ id: "r7", url: reviewUrl });
+    expect(
+      applyReviewRoundCap(report([summary, inline("c1")]), watch(), 2).report.next.reviewRounds,
+    ).toBe(1);
+  });
+
+  it("does not count an edit to a review already seen", () => {
+    const edited = remark({
+      createdAt: "2026-11-26T23:00:00.000Z",
+      editedAt: "2026-11-27T00:05:00.000Z",
+    });
+    const outcome = applyReviewRoundCap(report([edited], watch(1)), watch(1), 2);
+    expect(outcome.report.next.reviewRounds).toBe(1);
+    expect(outcome.note).toBeUndefined();
+    const sameSecond = { ...watch(1), remarkIds: ["r1"] };
+    const atWatermark = remark({
+      createdAt: sameSecond.remarksThrough,
+      editedAt: "2026-11-27T00:05:00.000Z",
+    });
+    expect(
+      applyReviewRoundCap(report([atWatermark], sameSecond), sameSecond, 2).report.next
+        .reviewRounds,
+    ).toBe(1);
+  });
+
   it("keeps counting without a cap", () => {
     const outcome = applyReviewRoundCap(report([remark()]), watch(7), 0);
     expect(outcome.report.next.reviewRounds).toBe(8);

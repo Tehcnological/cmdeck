@@ -5,8 +5,10 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
   MessageId,
+  ProjectId,
   RunId,
   ScheduledTaskUpsertInput,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -600,4 +602,54 @@ it.effect(
       });
       expect(morning?.nextRunAt).toBe(DateTime.formatIso(DateTime.toUtc(at(8, 0, 2))));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("moves a task-relative event filter with a promoted thread's tasks", () =>
+  Effect.gen(function* () {
+    const layerDependencies = Layer.mergeAll(
+      NodeCrypto.layer,
+      Scheduler.layer,
+      ManagedPolicy.layerTest(),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        isScratchProject: () => Effect.succeed(false),
+      }),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const sql = yield* SqlClient.SqlClient;
+      const upsert = (id: string, projectIds: ReadonlyArray<string>) =>
+        decodeUpsertInput({
+          id,
+          title: id,
+          prompt: "Summarize the run.",
+          enabled: true,
+          schedule: { type: "event", events: ["thread.run_settled"], projectIds },
+          projectId: "project-scratch",
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        }).pipe(Effect.flatMap(service.upsert));
+      yield* upsert("scheduled-task:own", ["project-scratch"]);
+      yield* upsert("scheduled-task:chosen", ["project-scratch", "project-other"]);
+      yield* sql`UPDATE scheduled_tasks SET thread_id = 'thread-scratch'`;
+
+      yield* service.moveThreadTasks({
+        threadIds: [ThreadId.make("thread-scratch")],
+        projectId: ProjectId.make("project-promoted"),
+      });
+
+      const schedules = Object.fromEntries(
+        (yield* service.list()).tasks.map((task) => [String(task.id), task.schedule]),
+      );
+      expect(schedules["scheduled-task:own"]).toMatchObject({ projectIds: ["project-promoted"] });
+      expect(schedules["scheduled-task:chosen"]).toMatchObject({
+        projectIds: ["project-scratch", "project-other"],
+      });
+    }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
