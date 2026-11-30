@@ -3,6 +3,7 @@ import {
   type ServerElementPickResult,
   ServerElementPickResultSchema,
   SERVER_ELEMENT_PICK_HTML_MAX_CHARS,
+  SERVER_ELEMENT_PICK_REQUEST_ID_MAX_CHARS,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import type { CDPSession } from "playwright-core";
@@ -242,10 +243,21 @@ const PAGE_GLOBALS =
  */
 export async function pickServerElement(
   session: Pick<CDPSession, "send">,
-  message: { readonly x?: unknown; readonly y?: unknown },
+  message: { readonly x?: unknown; readonly y?: unknown; readonly requestId?: unknown },
   capture: <A>(run: () => Promise<A>) => Promise<A>,
 ): Promise<{ readonly _tag: "elementPicked" } & ServerElementPickResult> {
-  const none = { _tag: "elementPicked" as const, element: null, rect: null, screenshot: null };
+  const requestId =
+    typeof message.requestId === "string" &&
+    message.requestId.length <= SERVER_ELEMENT_PICK_REQUEST_ID_MAX_CHARS
+      ? message.requestId
+      : null;
+  const none = {
+    _tag: "elementPicked" as const,
+    requestId,
+    element: null,
+    rect: null,
+    screenshot: null,
+  };
   const x = typeof message.x === "number" && Number.isFinite(message.x) ? message.x : null;
   const y = typeof message.y === "number" && Number.isFinite(message.y) ? message.y : null;
   if (x === null || y === null) return none;
@@ -285,6 +297,7 @@ export async function pickServerElement(
   return {
     _tag: "elementPicked",
     ...encodeResult({
+      requestId,
       element: {
         pageUrl: page.pageUrl.slice(0, 2048),
         pageTitle: page.pageTitle?.slice(0, 300) ?? null,
