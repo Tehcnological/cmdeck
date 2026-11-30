@@ -11,7 +11,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as TrustedSettings from "../fork/claudeProjectTrust/TrustedSettings.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import { failed } from "./ClaudeProjectTrust.ts";
+import { ClaudeProjectTrust, failed } from "./ClaudeProjectTrust.ts";
 
 /**
  * Records and withdraws a person's trust in a project's Claude Code settings. Trust lets every
@@ -35,6 +35,8 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const offBy = ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "claudeProjectHooks");
   const unrecorded = failed("Could not record whether the project is trusted.");
+  // cmdeck: every client showing the project reads it again (fork/claudeProjectTrust).
+  const { changed } = yield* ClaudeProjectTrust;
 
   return ClaudeProjectTrustWrites.of({
     set: Effect.fn("ClaudeProjectTrustWrites.set")(function* ({
@@ -48,6 +50,7 @@ const make = Effect.gen(function* () {
           Effect.andThen(TrustedSettings.record(sql, projectId, null)),
           Effect.asVoid,
           Effect.mapError(unrecorded),
+          Effect.tap(() => changed),
         );
       }
       if (offBy !== undefined) {
@@ -64,6 +67,7 @@ const make = Effect.gen(function* () {
       `.pipe(
         Effect.andThen(TrustedSettings.record(sql, projectId, current)),
         Effect.mapError(unrecorded),
+        Effect.tap(() => changed),
       );
     }),
   });
