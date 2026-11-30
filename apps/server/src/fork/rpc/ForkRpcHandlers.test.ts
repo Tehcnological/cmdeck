@@ -11,6 +11,7 @@ import {
   CMDECK_WS_METHODS,
   ForkWsRpcGroup,
   MessageId,
+  type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   RpcScopeAuthorization,
   ThreadId,
@@ -146,6 +147,13 @@ it.effect("lets readers see a thread's pins and only operators pin or unpin", ()
             ],
           ]),
         ),
+      findThread: (id) =>
+        Effect.succeed({
+          id,
+          deletedAt: null,
+          lineage: {},
+          forkedFrom: null,
+        } as unknown as OrchestrationV2AppThread),
     });
     const services = yield* Layer.build(
       MessagePins.layer.pipe(Layer.provide(Layer.merge(Sqlite.layerMemory, projection))),
