@@ -6,6 +6,17 @@ const checkedAt = "2026-07-18T10:00:00.000Z";
 const noNames = { overageIncluded: undefined } as const;
 
 describe("claudeUsageResponseToLimits", () => {
+  it("says why limits are missing when Claude Code could not fetch them", () => {
+    const { limits } = claudeUsageResponseToLimits({
+      checkedAt,
+      response: { rate_limits_available: true, rate_limits: null },
+    });
+    expect(limits.unavailable).toEqual({
+      reason: "probeFailed",
+      message: "Claude Code could not fetch usage from Anthropic. It retries on the next refresh.",
+    });
+  });
+
   it("maps the session, weekly, and model-scoped weekly windows", () => {
     expect(
       claudeUsageResponseToLimits({

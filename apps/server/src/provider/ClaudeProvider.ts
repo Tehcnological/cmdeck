@@ -24,6 +24,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { envTrampoline, supportsEnvChdir } from "@t3tools/shared/envTrampoline";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { redactSecrets } from "@t3tools/shared/redaction";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
@@ -327,6 +328,8 @@ export type ClaudeCapabilitiesProbe = {
   /** Undefined means get_usage failed; absent windows on success mean no subscription windows, as with API keys. */
   readonly usage?: Pick<SDKControlGetUsageResponse, "rate_limits_available" | "rate_limits">;
   readonly usageCheckedAt?: string;
+  /** Why get_usage failed, shown in place of the limits. */
+  readonly usageFailure?: string;
   /** Each settings source's `maxEffortLevel` caps; Claude Code clamps every higher effort. */
   readonly effortCapSources?: ReadonlyArray<ClaudeEffortCapSource>;
 };
@@ -489,6 +492,22 @@ class ClaudeCapabilitiesProbeSdkError extends Schema.TaggedError<ClaudeCapabilit
   }
 }
 
+const isClaudeCapabilitiesProbeSdkError = Schema.is(ClaudeCapabilitiesProbeSdkError);
+
+function claudeUsageFailureMessage(error: unknown): string {
+  if (Cause.isTimeoutError(error)) {
+    return `Claude Code did not report usage within ${DEFAULT_TIMEOUT_MS / 1_000}s.`;
+  }
+  const cause = isClaudeCapabilitiesProbeSdkError(error) ? error.cause : error;
+  const detail = redactSecrets(cause instanceof Error ? cause.message : String(cause))
+    .split("\n")[0]
+    ?.trim()
+    .slice(0, 200);
+  return detail
+    ? `Claude Code could not report usage: ${detail}`
+    : "Claude Code could not report usage.";
+}
+
 /** A never-yielding prompt allows local initialization IPC without sending an Anthropic request. */
 const probeClaudeCapabilities = (
   claudeSettings: ClaudeSettings,
@@ -585,6 +604,10 @@ const probeClaudeCapabilities = (
                 rate_limits: usageResult.success.rate_limits,
               }
             : undefined;
+        const usageFailure =
+          usageResult && Result.isFailure(usageResult)
+            ? claudeUsageFailureMessage(usageResult.failure)
+            : undefined;
         const effortCapSources = parseClaudeEffortCapSources(
           settingsResult && Result.isSuccess(settingsResult) ? settingsResult.success : undefined,
         );
@@ -606,6 +629,7 @@ const probeClaudeCapabilities = (
           slashCommands: parseClaudeInitializationCommands(init.commands),
           ...(init.models?.length ? { models: init.models } : {}),
           ...(usage ? { usage, usageCheckedAt } : {}),
+          ...(usageFailure ? { usageFailure } : {}),
           ...(effortCapSources ? { effortCapSources } : {}),
         } satisfies ClaudeCapabilitiesProbe;
       }).pipe(
@@ -885,7 +909,11 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     });
   const usageCheckedAt = capabilities.usageCheckedAt ?? checkedAt;
   const usageLimits = !capabilities.usage
-    ? makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" })
+    ? makeUnavailableUsageLimits({
+        checkedAt,
+        reason: "probeFailed",
+        ...(capabilities.usageFailure ? { message: capabilities.usageFailure } : {}),
+      })
     : scopedLimitNames
       ? yield* recordClaudeUsageResponse(scopedLimitNames, {
           response: capabilities.usage,

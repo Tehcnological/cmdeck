@@ -30,6 +30,7 @@ import type {
   ProviderOptionDescriptor,
   ServerProviderModel,
   ServerProviderSkill,
+  ServerProviderUsageLimits,
 } from "@t3tools/contracts";
 import { PREFERRED_DEFAULT_CODEX_MODELS, ServerSettingsError } from "@t3tools/contracts";
 
@@ -1133,7 +1134,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   // Sign-in guidance still applies when Codex itself says it needs an OpenAI login.
   const usageLimits =
     !snapshot.nativeUsage && !accountStatus.message
-      ? makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" })
+      ? codexSkippedUsageLimits(snapshot, checkedAt)
       : snapshot.rateLimits === undefined || "failure" in snapshot.rateLimits
         ? makeUnavailableUsageLimits({
             checkedAt,
@@ -1188,5 +1189,53 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
     },
   });
 });
+
+// Adapted from pingdotgg/t3code#38718 (MIT): a bare "unsupported" is hidden from Usage, so every skip says why.
+function codexSkippedUsageLimits(
+  snapshot: CodexAppServerProviderSnapshot,
+  checkedAt: string,
+): ServerProviderUsageLimits {
+  const chatGptLogin = snapshot.account.account?.type === "chatgpt";
+  if (snapshot.endpoint) {
+    return {
+      ...makeUnavailableUsageLimits({
+        checkedAt,
+        reason: "unsupported",
+        message:
+          "Codex uses a custom endpoint. Check your proxy or provider for its limits." +
+          (chatGptLogin
+            ? " To view your Codex account limits in ChatGPT, sign in with the same account you use for Codex."
+            : ""),
+      }),
+      ...(chatGptLogin
+        ? {
+            externalUsage: {
+              label: "Codex account usage",
+              url: "https://chatgpt.com/codex/settings/usage",
+            },
+          }
+        : {}),
+    };
+  }
+  if (snapshot.account.account?.type === "apiKey") {
+    return makeUnavailableUsageLimits({
+      checkedAt,
+      reason: "unsupported",
+      message: "Codex signs in with an API key, which has no subscription limits.",
+    });
+  }
+  // daybreakEnabled is undefined only when `config/read` failed, so the route is unknown.
+  return snapshot.daybreakEnabled === undefined
+    ? makeUnavailableUsageLimits({
+        checkedAt,
+        reason: "probeFailed",
+        message: "Codex did not return its settings in time, so its limits were not read.",
+      })
+    : makeUnavailableUsageLimits({
+        checkedAt,
+        reason: "unsupported",
+        message: "Codex does not use an OpenAI model provider, so it has no ChatGPT limits.",
+      });
+}
 
 export { makePendingCodexProvider };

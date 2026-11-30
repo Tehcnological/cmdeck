@@ -330,6 +330,7 @@ type TestClaudeCapabilities = {
   readonly apiProvider: string | undefined;
   readonly slashCommands: ReadonlyArray<ServerProviderSlashCommand>;
   readonly models?: ReadonlyArray<ModelInfo>;
+  readonly usageFailure?: string;
 };
 
 function claudeCapabilities(overrides: Partial<TestClaudeCapabilities> = {}) {
@@ -685,6 +686,58 @@ it.layer(
 
         const unknown = yield* statusWithUsagePlan("unknown");
         assert.strictEqual(unknown.auth.label, "ChatGPT Pro 200 Subscription");
+      }),
+    );
+
+    // Adapted from pingdotgg/t3code#38718 (MIT).
+    it.effect("says why Codex limits were not read instead of hiding them", () =>
+      Effect.gen(function* () {
+        const usageLimitsFor = (snapshot: Partial<CodexAppServerProviderSnapshot>) =>
+          checkCodexProviderStatus(defaultCodexSettings, () =>
+            Effect.succeed(makeCodexProbeSnapshot(snapshot)),
+          ).pipe(Effect.map((status) => status.usageLimits));
+
+        const proxied = yield* usageLimitsFor({
+          endpoint: "http://127.0.0.1:10100",
+          daybreakEnabled: false,
+        });
+        assert.strictEqual(proxied?.unavailable?.reason, "unsupported");
+        assert.include(proxied?.unavailable?.message, "proxy");
+        assert.include(proxied?.unavailable?.message, "ChatGPT");
+        assert.strictEqual(proxied?.externalUsage?.url, "https://chatgpt.com/codex/settings/usage");
+
+        const proxiedApiKey = yield* usageLimitsFor({
+          account: { account: { type: "apiKey" }, requiresOpenaiAuth: true },
+          endpoint: "http://127.0.0.1:10100",
+          daybreakEnabled: false,
+        });
+        assert.include(proxiedApiKey?.unavailable?.message, "proxy");
+        assert.isUndefined(proxiedApiKey?.externalUsage);
+
+        const apiKey = yield* usageLimitsFor({
+          account: { account: { type: "apiKey" }, requiresOpenaiAuth: true },
+          daybreakEnabled: false,
+        });
+        assert.deepStrictEqual(apiKey?.unavailable, {
+          reason: "unsupported",
+          message: "Codex signs in with an API key, which has no subscription limits.",
+        });
+
+        // `config/read` failing leaves daybreakEnabled undefined and the route unconfirmed.
+        const unreadConfig = yield* usageLimitsFor({
+          account: {
+            account: { type: "chatgpt", email: "test@example.com", planType: "pro" },
+            requiresOpenaiAuth: true,
+          },
+        });
+        assert.deepStrictEqual(unreadConfig?.unavailable, {
+          reason: "probeFailed",
+          message: "Codex did not return its settings in time, so its limits were not read.",
+        });
+
+        const otherProvider = yield* usageLimitsFor({ daybreakEnabled: false });
+        assert.strictEqual(otherProvider?.unavailable?.reason, "unsupported");
+        assert.isString(otherProvider?.unavailable?.message);
       }),
     );
 
@@ -5002,6 +5055,34 @@ it.layer(
         );
         assert.isNull(status.version, "mise's own version is not Claude's");
       }),
+    );
+
+    it.effect("says why Claude Code could not report usage", () =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          claudeCapabilities({
+            email: "dev@example.com",
+            subscriptionType: "max",
+            tokenSource: "claude.ai",
+            apiProvider: "firstParty",
+            usageFailure: "Claude Code did not report usage within 4s.",
+          }),
+          { ANTHROPIC_BASE_URL: "" },
+        );
+        assert.deepStrictEqual(status.usageLimits?.unavailable, {
+          reason: "probeFailed",
+          message: "Claude Code did not report usage within 4s.",
+        });
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
     );
 
     it.effect("reports a logged-out CLI as unauthenticated", () =>
