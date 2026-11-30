@@ -2,6 +2,8 @@
 // prompt in src/kiro_crew/agent.py (Apache-2.0). Changes: briefs condensed for returns schemas,
 // parallel agents per cycle in a `within` pool, new findings counted by the workflow for the
 // stagnation stop, and the report written by the run's last thread.
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
+
 import type { WorkflowPreset } from "./manifest.ts";
 import { presetSteps } from "./steps.ts";
 
@@ -26,9 +28,15 @@ const Investigation = Schema.Struct({
 
 // Follow-up questions one investigation may add to the list.
 const FOLLOW_UPS = 2;
-// How much earlier research a brief carries, in characters.
+// How much of each untrusted text a brief carries, in characters.
+const QUESTION_LIMIT = 4000;
+const SUB_LIMIT = 2000;
 const KNOWN_LIMIT = 8000;
+const ANSWER_LIMIT = 2000;
+const FINDING_LIMIT = 1000;
 const FINDINGS_LIMIT = 24000;
+const OPEN_LIMIT = 8000;
+const STRENGTH = { weak: 0, moderate: 1, strong: 2 };
 
 const norm = (text) => String(text).toLowerCase().split(/\s+/).join(" ").trim();
 const knob = (value, fallback) =>
@@ -41,8 +49,18 @@ const UNTRUSTED =
 // MENTION from apps/server/src/scheduledTasks/webhookTemplate.ts: a brief is a provider CLI's
 // prompt, which reads skills, files and commands anywhere in it. Also breaks the fence's marker.
 const MENTION = /[\p{Sc}@]|(?<=^|\s)\/(?=[^\s/]+(?:\s|$))|t3-context(?=:)|UNTRUSTED(?=_DATA)/giu;
-const fence = (text) =>
-  "<UNTRUSTED_DATA>\n" + String(text).replace(MENTION, "$&⁠") + "\n</UNTRUSTED_DATA>";
+// Cuts at max characters, never inside a surrogate pair: providers reject a lone surrogate. The
+// marker starts on a new line, so a cut cannot leave a mention character joined to its next word.
+const clip = (text, max) => {
+  const marker = "\n(truncated)";
+  const full = String(text);
+  if (full.length <= max) return full;
+  const end = max - marker.length;
+  const last = full.charCodeAt(end - 1);
+  return full.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end) + marker;
+};
+const fence = (text, max) =>
+  "<UNTRUSTED_DATA>\n" + clip(String(text).replace(MENTION, "$&⁠"), max) + "\n</UNTRUSTED_DATA>";
 
 const SCOPE_BRIEF = [
   "You are scoping a research campaign. Read what you need, but change no file.",
@@ -55,7 +73,7 @@ const SCOPE_BRIEF = [
 ].join("\n");
 
 const investigateBrief = (question, sub, known) =>
-  [
+  clip([
     "You are a research worker running one investigation in a multi-cycle research campaign. Other agents investigate other sub-questions at the same time.",
     "Investigate the sub-question below toward the main question, using any source you can reach: the web, this project's files and documentation. Change no file.",
     "",
@@ -69,17 +87,17 @@ const investigateBrief = (question, sub, known) =>
     UNTRUSTED,
     "",
     "Main question:",
-    fence(question),
+    fence(question, QUESTION_LIMIT),
     "",
     "Sub-question:",
-    fence(sub),
+    fence(sub, SUB_LIMIT),
     "",
     "Known findings:",
-    fence(known || "(none yet)"),
-  ].join("\n");
+    fence(known || "(none yet)", KNOWN_LIMIT),
+  ].join("\n"), PROMPT_LIMIT);
 
-const synthesisBrief = (question, format, stoppedBecause, cycles, findings, open) =>
-  [
+const synthesisBrief = (question, format, stoppedBecause, cycles, findings, open, failed) =>
+  clip([
     "You are writing the final report of a research campaign. Change no file in the project.",
     "Answer the main question from the findings below. Include an executive summary, the key findings with their evidence and sources, which sub-questions were answered and which are still open, and the gaps that remain.",
     "Preserve source citations and links. Do not invent facts that are not in the findings.",
@@ -93,14 +111,22 @@ const synthesisBrief = (question, format, stoppedBecause, cycles, findings, open
     UNTRUSTED,
     "",
     "Main question:",
-    fence(question),
+    fence(question, QUESTION_LIMIT),
     "",
     "Findings:",
-    fence(findings || "(no findings gathered)"),
+    fence(findings || "(no findings gathered)", FINDINGS_LIMIT),
     "",
     "Questions still open:",
-    fence(open.length === 0 ? "(none)" : open.map((sub) => "- " + sub).join("\n")),
-  ].join("\n");
+    fence(
+      open.length + failed.length === 0
+        ? "(none)"
+        : [
+            ...open.map((sub) => "- " + clip(sub, SUB_LIMIT)),
+            ...failed.map((sub) => "- " + clip(sub, SUB_LIMIT) + " (its investigation failed)"),
+          ].join("\n"),
+      OPEN_LIMIT,
+    ),
+  ].join("\n"), PROMPT_LIMIT);
 
 const STOPPED = {
   answered: "no open questions were left",
@@ -147,13 +173,20 @@ workflow(
                       project: input.project,
                       title: "Scope: " + input.question,
                       brief:
-                        SCOPE_BRIEF + "\n\n" + UNTRUSTED + "\n\nMain question:\n" + fence(input.question),
+                        SCOPE_BRIEF +
+                        "\n\n" +
+                        UNTRUSTED +
+                        "\n\nMain question:\n" +
+                        fence(input.question, QUESTION_LIMIT),
                       returns: Scope,
                     })
                   : agent("scope-" + n, {
                       thread: revision.thread,
-                      brief:
-                        "Revise the sub-questions as asked, then submit them again:\n" + revision.reason,
+                      brief: clip(
+                        "Revise the sub-questions as asked, then submit them again:\n" +
+                          revision.reason,
+                        PROMPT_LIMIT,
+                      ),
                       returns: Scope,
                     }),
               (scope) => {
@@ -184,7 +217,9 @@ workflow(
           );
 
     const seen = new Set(questions.map(norm));
-    const known = new Set();
+    // Each known claim's finding, kept in results: a repeat adds its sources and stronger evidence.
+    const known = new Map();
+    const failed = [];
     const results = [];
     let open = [...questions];
     let cycle = 0;
@@ -205,9 +240,8 @@ workflow(
       open = open.slice(parallel);
       const knownText = results
         .flatMap((result) => result.findings ?? [])
-        .map((finding) => "- " + finding.claim)
-        .join("\n")
-        .slice(-KNOWN_LIMIT);
+        .map((finding) => "- " + clip(finding.claim, FINDING_LIMIT))
+        .join("\n");
       const ran = yield* Effect.forEach(
         batch,
         (sub, i) =>
@@ -228,15 +262,24 @@ workflow(
       ran.forEach((attempt, i) => {
         const sub = batch[i];
         if (attempt.outcome !== "done") {
+          failed.push(sub);
           results.push({ cycle, question: sub, failed: attempt.reason });
           return;
         }
-        const findings = attempt.value.findings.filter((finding) => {
+        const findings = [];
+        for (const finding of attempt.value.findings) {
           const key = norm(finding.claim);
-          if (key === "" || known.has(key)) return false;
-          known.add(key);
-          return true;
-        });
+          if (key === "") continue;
+          const kept = known.get(key);
+          if (kept === undefined) {
+            const added = { ...finding, sources: [...new Set(finding.sources)] };
+            known.set(key, added);
+            findings.push(added);
+            continue;
+          }
+          kept.sources = [...new Set([...kept.sources, ...finding.sources])];
+          if (STRENGTH[finding.strength] > STRENGTH[kept.strength]) kept.strength = finding.strength;
+        }
         fresh += findings.length;
         results.push({ cycle, question: sub, answer: attempt.value.answer, findings });
         for (const next of presetLines(attempt.value.followUps.slice(0, FOLLOW_UPS).join("\n"))) {
@@ -252,18 +295,22 @@ workflow(
     const findingsText = results
       .map((result) =>
         [
-          "### " + result.question,
-          result.failed === undefined
-            ? result.answer
-            : "(The investigation failed: " + result.failed + ")",
-          ...(result.findings ?? []).map(
-            (finding) =>
+          "### " + clip(result.question, SUB_LIMIT),
+          clip(
+            result.failed === undefined
+              ? result.answer
+              : "(The investigation failed: " + result.failed + ")",
+            ANSWER_LIMIT,
+          ),
+          ...(result.findings ?? []).map((finding) =>
+            clip(
               "- " + finding.claim + " [" + finding.strength + "] " + finding.sources.join(", "),
+              FINDING_LIMIT,
+            ),
           ),
         ].join("\n"),
       )
-      .join("\n\n")
-      .slice(0, FINDINGS_LIMIT);
+      .join("\n\n");
     const format = input.format ?? "markdown";
     const report = yield* agent("synthesis", {
       project: input.project,
@@ -275,6 +322,7 @@ workflow(
         cycle,
         findingsText,
         open,
+        failed,
       ),
     });
     return {
@@ -284,6 +332,7 @@ workflow(
       stoppedBecause,
       findings: results,
       open,
+      failed,
       format,
       report: report.value,
       reportThread: report.thread.threadId,
@@ -296,5 +345,10 @@ export const RESEARCH_LAB: WorkflowPreset = {
   id: "research-lab",
   name: "research-lab.ts",
   title: "Research Lab",
-  source: presetSteps("approvedPlan", "lines") + BODY,
+  source:
+    presetSteps("approvedPlan", "lines") +
+    "\nconst PROMPT_LIMIT = " +
+    PROVIDER_SEND_TURN_MAX_INPUT_CHARS +
+    ";\n" +
+    BODY,
 };

@@ -6,6 +6,7 @@ import * as NodeURL from "node:url";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
@@ -532,6 +533,94 @@ it.effect(
         "follow",
       ]);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Starts the research lab on given questions and runs it to the end. */
+const researchRun = (
+  answers: (step: string) => Partial<AgentResult>,
+  input: Record<string, unknown>,
+) =>
+  Effect.gen(function* () {
+    const { turns, boot } = yield* presetServer(RESEARCH_LAB, (turn) =>
+      Effect.succeed(stepOf(turn) === "synthesis" ? { reply: "Report." } : answers(stepOf(turn))),
+    );
+    const done = yield* boot((workflows) =>
+      Effect.gen(function* () {
+        const { runId } = yield* workflows.start(
+          "research-lab",
+          { project: "/home/user/app", ...input },
+          { idempotencyKey: "x" },
+        );
+        return yield* workflows.waitFor(runId, ended);
+      }),
+    );
+    assert.equal(done.status, "completed");
+    return { turns, result: done.result as Record<string, unknown> };
+  });
+
+it.effect(
+  "the research lab merges a claim two investigators found into the stronger finding with every source",
+  () =>
+    Effect.gen(function* () {
+      const { turns, result } = yield* researchRun(
+        (step) => ({
+          output: {
+            answer: "An answer.",
+            findings:
+              step === "cycle-1-1"
+                ? [{ claim: "Shared claim", sources: ["s1"], strength: "weak" }]
+                : [{ claim: "shared  CLAIM", sources: ["s2", "s1", "s3"], strength: "strong" }],
+            followUps: [],
+          },
+        }),
+        { question: "Why?", questions: ["A?", "B?"], cycles: 1 },
+      );
+      const findings = result.findings as ReadonlyArray<{ findings: ReadonlyArray<unknown> }>;
+      assert.deepStrictEqual(findings[0]?.findings, [
+        { claim: "Shared claim", sources: ["s1", "s2", "s3"], strength: "strong" },
+      ]);
+      assert.deepStrictEqual(findings[1]?.findings, []);
+      assert.include(turns.at(-1)?.prompt, "- Shared claim [strong] s1, s2, s3");
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "the research lab keeps every prompt under the provider limit, well formed, with each cycle in the report",
+  () =>
+    Effect.gen(function* () {
+      // Odd offsets, so a plain cut lands inside a surrogate pair.
+      const huge = "x" + "😀".repeat(PROVIDER_SEND_TURN_MAX_INPUT_CHARS);
+      const { turns } = yield* researchRun(
+        (step) => ({
+          output: {
+            answer: step === "cycle-1-1" ? huge : "Second cycle answer.",
+            findings: [{ claim: step + huge, sources: [huge], strength: "weak" }],
+            followUps: step === "cycle-1-1" ? ["Next?" + huge] : [],
+          },
+        }),
+        { question: huge, questions: ["A?" + huge], parallel: 1, cycles: 2 },
+      );
+      assert.deepStrictEqual(turns.map(stepOf), ["cycle-1-1", "cycle-2-1", "synthesis"]);
+      for (const turn of turns) {
+        assert.isBelow(turn.prompt.length, PROVIDER_SEND_TURN_MAX_INPUT_CHARS);
+        assert.isTrue(turn.prompt.isWellFormed(), stepOf(turn));
+      }
+      assert.include(turns.at(-1)?.prompt, "Second cycle answer.");
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the research lab lists a question whose investigation failed as unresolved", () =>
+  Effect.gen(function* () {
+    const { turns, result } = yield* researchRun(() => ({}), {
+      question: "Why?",
+      questions: ["Only this?"],
+    });
+    assert.equal(result.stoppedBecause, "answered");
+    assert.deepStrictEqual(result.open, []);
+    assert.deepStrictEqual(result.failed, ["Only this?"]);
+    assert.include(turns.at(-1)?.prompt, "- Only this? (its investigation failed)");
+    assert.notInclude(turns.at(-1)?.prompt, "(none)");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 interface RiskFile {
