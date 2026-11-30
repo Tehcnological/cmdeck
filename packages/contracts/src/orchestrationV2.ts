@@ -1889,6 +1889,11 @@ const OrchestrationV2LinkRequestFields = {
   label: Schema.optional(Schema.String),
   /** A phrase from the user's words, such as "vps", that preselects a machine. */
   hint: Schema.optional(Schema.String),
+  /**
+   * An address the server found for the hint, a Tailscale peer of that name. The
+   * card offers it for the user to check, edit and confirm, like a typed one.
+   */
+  suggestedUrl: Schema.optional(TrimmedNonEmptyString),
   /** The access the agent suggested; the user's choice is final. */
   requestedAccess: Schema.optional(AuthMcpClientAccess),
   linkStatus: OrchestrationV2LinkRequestStatus,
@@ -4082,6 +4087,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     environmentId: Schema.optional(EnvironmentId),
     label: Schema.optional(Schema.String),
     hint: Schema.optional(Schema.String),
+    suggestedUrl: Schema.optional(TrimmedNonEmptyString),
     requestedAccess: Schema.optional(AuthMcpClientAccess),
     linkStatus: OrchestrationV2LinkRequestStatus,
     linkedEnvironmentId: Schema.optional(EnvironmentId),
