@@ -241,8 +241,10 @@ export function planLocalModelSetup(input: {
       },
     };
   }
+  // A server id can use all 64 characters; leave room for the driver and a "-99" suffix.
+  const instanceIdBase = `${input.driver}-${serverId}`.slice(0, 60).replace(/-+$/, "");
   const instanceId = firstFreeId(
-    [`${input.driver}-${serverId}`],
+    [instanceIdBase],
     new Set(Object.keys(settings.providerInstances)),
     (raw) => Option.getOrNull(decodeInstanceId(raw)),
   );

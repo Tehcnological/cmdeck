@@ -138,15 +138,23 @@ async function renderAfterMissingAgent() {
   }
   const onClose = vi.fn();
 
-  const rendered = await render(
-    <RegistryContext.Provider value={appAtomRegistry}>
-      <UseLocalModelDialog environmentId={environmentId} machineLabel="This PC" onClose={onClose} />
-    </RegistryContext.Provider>,
+  await using stack = new AsyncDisposableStack();
+  stack.use(
+    await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <UseLocalModelDialog
+          environmentId={environmentId}
+          machineLabel="This PC"
+          onClose={onClose}
+        />
+      </RegistryContext.Provider>,
+    ),
   );
   await vi.waitFor(() => expect(button("Use this model").disabled).toBe(false));
   await act(async () => button("Use this model").click());
   await vi.waitFor(() => button("Install"));
-  return { onClose, [Symbol.asyncDispose]: () => rendered[Symbol.asyncDispose]() };
+  const owned = stack.move();
+  return { onClose, [Symbol.asyncDispose]: () => owned.disposeAsync() };
 }
 
 it("keeps a running agent install open: Try again and closing wait until the command exits", async () => {

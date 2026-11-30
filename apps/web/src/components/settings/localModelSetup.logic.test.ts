@@ -244,6 +244,28 @@ describe("planLocalModelSetup", () => {
     });
     expect(plan("http://gpu-box:1234/v1")?.serverName).toBe("LM Studio (gpu-box)");
   });
+
+  it("fits the agent's id under the limit when a long host fills the server id", () => {
+    const host = "workstation-development-desktop.tail1234567890abcdef.ts.net";
+    const plan = planLocalModelSetup({
+      settings: {
+        inferenceServers: {},
+        providerInstances: { [ProviderInstanceId.make("pi")]: { driver: pi } },
+        projectSettingsOverrides: {},
+      },
+      server: { baseUrl: `http://${host}:1234/v1`, engine: "LM Studio" },
+      driver: pi,
+      agentLabel: "Pi",
+      machineLabel: "CMD2",
+    });
+    expect(plan?.serverName).toBe(`LM Studio (${host})`);
+    expect(plan?.instanceId.startsWith("pi-lm-studio-workstation")).toBe(true);
+    expect(plan?.instanceId.length).toBeLessThanOrEqual(64);
+    expect(plan?.instanceMutation).toMatchObject({
+      operation: "create",
+      instance: { displayName: `Pi · LM Studio (${host})` },
+    });
+  });
 });
 
 describe("linkedModelSlug", () => {
