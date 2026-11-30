@@ -741,11 +741,13 @@ it.layer(
           account: { account: { type: "apiKey" }, requiresOpenaiAuth: true },
           daybreakEnabled: false,
         });
-        assert.deepStrictEqual(apiKey?.unavailable, {
-          reason: "unsupported",
-          code: "codex.apiKey",
-          message: "Codex signs in with an API key, which has no subscription limits.",
+        // regression: #253 a bare unsupported falls back to the translated client text, as for Claude.
+        assert.deepStrictEqual(apiKey?.unavailable, { reason: "unsupported" });
+
+        const apiKeyUnreadConfig = yield* usageLimitsFor({
+          account: { account: { type: "apiKey" }, requiresOpenaiAuth: true },
         });
+        assert.deepStrictEqual(apiKeyUnreadConfig?.unavailable, { reason: "unsupported" });
 
         // `config/read` failing leaves daybreakEnabled undefined and the route unconfirmed.
         const unreadConfig = yield* usageLimitsFor({
@@ -762,8 +764,7 @@ it.layer(
         });
 
         const otherProvider = yield* usageLimitsFor({ daybreakEnabled: false });
-        assert.strictEqual(otherProvider?.unavailable?.reason, "unsupported");
-        assert.isString(otherProvider?.unavailable?.message);
+        assert.deepStrictEqual(otherProvider?.unavailable, { reason: "unsupported" });
       }),
     );
 

@@ -13661,6 +13661,7 @@
   "7dac32cc3efb0034": "Could not read the local engines.",
   "b190a8a798441e97": "Port {port}",
   "bcc9a4b1c42d2680": "Start",
+  "7b82e33e3135289f": "Add as inference server",
   "8e49509c1c41252e": "{engine} rejected the API key. Set its key on the matching inference server.",
   "85067876d74ddcdd": "Another service is using port {port}. Choose another port in the launch settings.",
   "ec6ee190b7e3596b": "Unload",

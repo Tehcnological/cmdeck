@@ -7,6 +7,7 @@ import {
   formatBytes,
   formFromConfig,
   offerLmStudioStart,
+  offerRegister,
   refreshIntervalMs,
 } from "./localEngines.logic";
 
@@ -91,5 +92,21 @@ describe("offerLmStudioStart", () => {
     // An installed Ollama that is off is not offered.
     expect(offerLmStudioStart([engine])).toBe(false);
     expect(offerLmStudioStart(undefined)).toBe(false);
+  });
+});
+
+// cmdeck#269: an Ollama started outside CMDeck runs but was never added to Inference servers.
+describe("offerRegister", () => {
+  const running = { ...engine, running: true };
+
+  it("offers to add a running engine that has no inference server", () => {
+    expect(offerRegister(running)).toBe(true);
+    expect(offerRegister({ ...running, registeredServerId: "local-ollama" })).toBe(false);
+    expect(offerRegister(engine)).toBe(false);
+    // Control needs the binary, and a rejected key or another service would fail the add.
+    expect(offerRegister({ ...running, installed: false })).toBe(false);
+    expect(offerRegister({ ...running, portIssue: "unauthorized" })).toBe(false);
+    // The user turned auto-register off, so start would not add it.
+    expect(offerRegister({ ...running, launchConfig: { autoRegister: false } })).toBe(false);
   });
 });

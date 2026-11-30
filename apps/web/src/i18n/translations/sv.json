@@ -13659,6 +13659,7 @@
   "7dac32cc3efb0034": "Det gick inte att läsa de lokala motorerna.",
   "b190a8a798441e97": "Port {port}",
   "bcc9a4b1c42d2680": "Starta",
+  "7b82e33e3135289f": "Lägg till som inferensserver",
   "8e49509c1c41252e": "{engine} avvisade API-nyckeln. Ange nyckeln på motsvarande inferensserver.",
   "85067876d74ddcdd": "En annan tjänst använder port {port}. Välj en annan port i startinställningarna.",
   "ec6ee190b7e3596b": "Ladda ur",

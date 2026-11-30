@@ -15,8 +15,8 @@ Windows, a folder you add to your `PATH` while CMDeck runs is found on the next 
 Press **Start**. A started engine is added to your [inference servers](./local-models.md) as
 `<engine> (local)`, or an existing entry for the same port is turned back on, so you can pick its
 models right away. Turn off **Add to inference servers when started** in **Launch settings** to skip
-that. An engine that is already running, for example from Ollama's own app, is adopted: Start only
-registers it. CMDeck checks it with the API key of its inference server, if it has one. When
+that. An engine that is already running, for example from Ollama's own app, shows as running; press
+**Add as inference server** on its card to register it without starting a second copy. CMDeck checks it with the API key of its inference server, if it has one. When
 another program answers on the port, or the engine rejects that key, the engine's card says so
 and Start does not launch a second copy.
 

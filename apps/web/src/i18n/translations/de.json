@@ -13653,6 +13653,7 @@
   "7dac32cc3efb0034": "Die lokalen Engines konnten nicht gelesen werden.",
   "b190a8a798441e97": "Port {port}",
   "bcc9a4b1c42d2680": "Starten",
+  "7b82e33e3135289f": "Als Inferenzserver hinzufügen",
   "8e49509c1c41252e": "{engine} hat den API-Schlüssel abgelehnt. Hinterlege den Schlüssel beim passenden Inferenzserver.",
   "85067876d74ddcdd": "Ein anderer Dienst belegt Port {port}. Wähle in den Starteinstellungen einen anderen Port.",
   "ec6ee190b7e3596b": "Entladen",
