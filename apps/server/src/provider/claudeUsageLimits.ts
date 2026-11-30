@@ -185,7 +185,9 @@ export function claudeRateLimitEventToUpdate(
 }
 
 // get_usage answers `rate_limits: null` without the endpoint's error; Claude Code logs it at error level.
-const USAGE_FETCH_ERROR = /\[ERROR\] ((?:Failed to load usage data|Usage fetch returned)[^\r\n]*)/g;
+// Only whole lines: stderr arrives in chunks, so a line can still be half-written.
+const USAGE_FETCH_ERROR =
+  /\[ERROR\] ((?:Failed to load usage data|Usage fetch returned)[^\r\n]*)(?=\r?\n)/g;
 
 /** The last usage-endpoint error in Claude Code's `--debug-to-stderr` output, redacted. */
 export function claudeUsageFetchError(stderr: string): string | undefined {

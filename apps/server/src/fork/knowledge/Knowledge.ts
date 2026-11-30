@@ -235,7 +235,7 @@ const make = Effect.gen(function* () {
           unchanged++;
           continue;
         }
-        const read = yield* fromPromise("read a file", () => readText(file.absPath)).pipe(
+        const read = yield* fromPromise("read a file", () => readText(env, file.absPath)).pipe(
           Effect.orElseSucceed(() => null),
         );
         if (before !== undefined && before.hash === (read?.hash ?? "")) {
@@ -249,6 +249,11 @@ const make = Effect.gen(function* () {
         }
         yield* writeFile(sourceId, file, read).pipe(failsTo("update the index"));
         indexed++;
+      }
+      for (const relPath of previous.keys()) {
+        if (walk.unlisted.some((relDir) => relPath.startsWith(`${relDir}/`))) {
+          previous.delete(relPath);
+        }
       }
       // What the walk no longer found was deleted or is now excluded.
       for (const relPath of previous.keys()) {
@@ -345,16 +350,22 @@ const make = Effect.gen(function* () {
           message: "That path is already a source of this project.",
         });
       }
+      const notesTaken =
+        "This project already has a notes folder. Remove it first to choose another.";
       if (input.kind === "notes" && existing.some((row) => row.kind === "notes")) {
-        return yield* new KnowledgeError({
-          message: "This project already has a notes folder. Remove it first to choose another.",
-        });
+        return yield* new KnowledgeError({ message: notesTaken });
       }
       const id = yield* random.uuidV4().pipe(failsTo("name the source"));
-      yield* sql`INSERT INTO knowledge_sources (id, project_id, kind, path, created_at)
-        VALUES (${id}, ${input.projectId}, ${input.kind}, ${resolved.path}, ${yield* now})`.pipe(
-        failsTo("save the source"),
-      );
+      // One statement, so two notes folders added at once cannot both pass the check above.
+      const inserted =
+        yield* sql`INSERT INTO knowledge_sources (id, project_id, kind, path, created_at)
+        SELECT ${id}, ${input.projectId}, ${input.kind}, ${resolved.path}, ${yield* now}
+        WHERE ${input.kind} != 'notes' OR NOT EXISTS (SELECT 1 FROM knowledge_sources
+          WHERE project_id = ${input.projectId} AND kind = 'notes')
+        RETURNING id`.pipe(failsTo("save the source"));
+      if (inserted.length === 0) {
+        return yield* new KnowledgeError({ message: notesTaken });
+      }
       yield* start(id);
       return yield* describeOne(id);
     },
@@ -395,10 +406,11 @@ const make = Effect.gen(function* () {
       WHERE chunks.source_id IN ${sql.in(sourceIds)} AND vectors.chunk_seq IS NULL
       LIMIT ${EMBED_BATCH}`;
 
-  // A chunk deleted while it was embedded gets no vector.
+  // A chunk deleted or replaced while it was embedded gets no vector: a replacement can reuse the
+  // freed seq, so the content must still be the text that was embedded.
   const storeVectors = (
     signature: string,
-    chunks: ReadonlyArray<{ readonly seq: number }>,
+    chunks: ReadonlyArray<{ readonly seq: number; readonly content: string }>,
     vectors: ReadonlyArray<Float32Array>,
   ) =>
     sql.withTransaction(
@@ -407,7 +419,7 @@ const make = Effect.gen(function* () {
         (chunk, index) =>
           sql`INSERT INTO knowledge_vectors (chunk_seq, signature, vector)
             SELECT seq, ${signature}, ${MemoryEmbeddings.toBlob(vectors[index]!)}
-            FROM knowledge_chunks WHERE seq = ${chunk.seq}
+            FROM knowledge_chunks WHERE seq = ${chunk.seq} AND content = ${chunk.content}
             ON CONFLICT (chunk_seq) DO UPDATE SET signature = excluded.signature,
               vector = excluded.vector`,
         { discard: true },

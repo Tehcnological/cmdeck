@@ -21,12 +21,17 @@ export interface HostEnv {
 
 const caseInsensitive = (env: HostEnv) => env.platform === "win32" || env.platform === "darwin";
 
+const fold = (env: HostEnv, path: string) => (caseInsensitive(env) ? path.toLowerCase() : path);
+
 /** True when `child` is `parent` or inside it. */
 const isWithin = (env: HostEnv, parent: string, child: string): boolean => {
-  const fold = (path: string) => (caseInsensitive(env) ? path.toLowerCase() : path);
-  const relative = NodePath.relative(fold(parent), fold(child));
+  const relative = NodePath.relative(fold(env, parent), fold(env, child));
   return relative === "" || (!relative.startsWith("..") && !NodePath.isAbsolute(relative));
 };
+
+/** A case-only rename leaves a path the same one on a case-insensitive file system. */
+const samePath = (env: HostEnv, left: string | null, right: string) =>
+  left !== null && fold(env, left) === fold(env, right);
 
 const systemFolders = (env: HostEnv) =>
   env.platform === "win32"
@@ -70,19 +75,38 @@ export const resolveSourcePath = async (input: {
   readonly path: string;
 }): Promise<ResolvedSource> => {
   const requested = NodePath.resolve(input.projectRoot, input.path);
+  const outsideProject = {
+    _tag: "Refused",
+    message: "The notes folder must be inside the project.",
+  } as const;
+  const projectReal = await NodeFS.promises.realpath(input.projectRoot).catch(() => null);
   if (input.kind === "notes") {
-    if (!isWithin(input.env, input.projectRoot, requested)) {
-      return { _tag: "Refused", message: "The notes folder must be inside the project." };
+    if (projectReal === null || !isWithin(input.env, input.projectRoot, requested)) {
+      return outsideProject;
+    }
+    // Check the deepest folder that exists before creating any below it: a link there would
+    // otherwise have the folders made outside the project.
+    let existing = requested;
+    while ((await NodeFS.promises.lstat(existing).catch(() => null)) === null) {
+      // The project folder itself vanished: stop before climbing out of it (or looping at a root).
+      if (
+        samePath(input.env, existing, NodePath.resolve(input.projectRoot)) ||
+        existing === NodePath.dirname(existing)
+      ) {
+        return outsideProject;
+      }
+      existing = NodePath.dirname(existing);
+    }
+    const existingReal = await NodeFS.promises.realpath(existing).catch(() => null);
+    if (existingReal === null || !isWithin(input.env, projectReal, existingReal)) {
+      return outsideProject;
     }
     await NodeFS.promises.mkdir(requested, { recursive: true });
   }
   const real = await NodeFS.promises.realpath(requested).catch(() => null);
   if (real === null) return { _tag: "Refused", message: "Nothing exists at that path." };
-  if (input.kind === "notes") {
-    const projectReal = await NodeFS.promises.realpath(input.projectRoot).catch(() => null);
-    if (projectReal === null || !isWithin(input.env, projectReal, real)) {
-      return { _tag: "Refused", message: "The notes folder must be inside the project." };
-    }
+  if (input.kind === "notes" && (projectReal === null || !isWithin(input.env, projectReal, real))) {
+    return outsideProject;
   }
   const stat = await NodeFS.promises.stat(real);
   if (input.kind === "file" ? !stat.isFile() : !stat.isDirectory()) {
@@ -110,18 +134,41 @@ export interface Walk {
   readonly files: ReadonlyArray<FoundFile>;
   /** Files over a size cap. Excluded and binary files are not counted here. */
   readonly skipped: number;
+  /** Subfolders that could not be listed; their files keep what the index already holds. */
+  readonly unlisted: ReadonlyArray<string>;
 }
+
+/**
+ * Fails when `path`, or a folder above it, was swapped for a symlink or junction since the source
+ * was resolved: source paths are stored resolved, so a path still in place resolves to itself.
+ */
+const assertNotRelinked = async (env: HostEnv, path: string) => {
+  if (!samePath(env, await NodeFS.promises.realpath(path), path)) {
+    throw new Error(`${path} is now a link; remove the source and add it again.`);
+  }
+};
 
 /** A regular file's text, or null when it is not one, is binary, or outgrew the cap. */
 export const readText = async (
+  env: HostEnv,
   absPath: string,
 ): Promise<{ readonly text: string; readonly hash: string } | null> => {
+  const resolvesToItself = async () =>
+    samePath(env, await NodeFS.promises.realpath(absPath).catch(() => null), absPath);
+  // A folder above the file swapped for a link since the walk makes it resolve elsewhere.
+  if (!(await resolvesToItself())) return null;
   // O_NOFOLLOW refuses a file swapped for a symlink after the walk; Windows has no such flag.
   const flags = NodeFS.constants.O_RDONLY | (NodeFS.constants.O_NOFOLLOW ?? 0);
   const handle = await NodeFS.promises.open(absPath, flags).catch(() => null);
   if (handle === null) return null;
   try {
-    const stat = await handle.stat();
+    // A swap between the check and the open makes the open follow the link: confirm afterwards
+    // that the path still resolves to itself and names the opened file (`ino` is the NTFS file id).
+    const stat = await handle.stat({ bigint: true });
+    const named = await NodeFS.promises.stat(absPath, { bigint: true }).catch(() => null);
+    if (!(await resolvesToItself()) || named?.dev !== stat.dev || named.ino !== stat.ino) {
+      return null;
+    }
     if (!stat.isFile() || stat.size > MAX_FILE_BYTES) return null;
     const bytes = await handle.readFile();
     if (bytes.byteLength > MAX_FILE_BYTES) return null;
@@ -139,7 +186,7 @@ const loadGitignore = async (env: HostEnv, root: string): Promise<IgnoreRules | 
   const path = NodePath.join(root, ".gitignore");
   const stat = await NodeFS.promises.lstat(path).catch(() => null);
   if (stat === null || !stat.isFile()) return null;
-  const read = await readText(path);
+  const read = await readText(env, path);
   return read === null ? null : parseIgnore(read.text, caseInsensitive(env));
 };
 
@@ -155,8 +202,9 @@ export const walkSource = async (
   shouldStop: () => boolean = () => false,
 ): Promise<Walk> => {
   if (kind === "file") {
+    await assertNotRelinked(env, root);
     const stat = await NodeFS.promises.lstat(root);
-    if (!stat.isFile()) return { files: [], skipped: 0 };
+    if (!stat.isFile()) return { files: [], skipped: 0, unlisted: [] };
     const tooLarge = stat.size > MAX_FILE_BYTES;
     return {
       files: tooLarge
@@ -170,18 +218,29 @@ export const walkSource = async (
             },
           ],
       skipped: tooLarge ? 1 : 0,
+      unlisted: [],
     };
   }
   const gitignore = await loadGitignore(env, root);
   const files: Array<FoundFile> = [];
+  const unlisted: Array<string> = [];
   let skipped = 0;
   let total = 0;
   const pending = [""];
   while (pending.length > 0 && !shouldStop()) {
     const relDir = pending.shift()!;
-    const entries = await NodeFS.promises
-      .readdir(NodePath.join(root, relDir), { withFileTypes: true })
-      .catch(() => []);
+    const dir = NodePath.join(root, relDir);
+    // An empty listing would drop a folder's files from the index: an unreadable source fails the
+    // run, an unreadable subfolder keeps its files. File contents are guarded again by `readText`.
+    let entries: Array<NodeFS.Dirent>;
+    try {
+      entries = await NodeFS.promises.readdir(dir, { withFileTypes: true });
+      await assertNotRelinked(env, dir);
+    } catch (error) {
+      if (relDir === "") throw error;
+      unlisted.push(relDir);
+      continue;
+    }
     for (const entry of entries.toSorted((left, right) => left.name.localeCompare(right.name))) {
       if (entry.isSymbolicLink()) continue;
       const relPath = relDir === "" ? entry.name : `${relDir}/${entry.name}`;
@@ -208,5 +267,5 @@ export const walkSource = async (
       files.push({ relPath, absPath, size: stat.size, mtimeMs: Math.trunc(stat.mtimeMs) });
     }
   }
-  return { files, skipped };
+  return { files, skipped, unlisted };
 };

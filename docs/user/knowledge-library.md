@@ -37,6 +37,9 @@ mean instead, such as `~/Documents/runbooks`.
 Indexing runs in the background. Only files whose size, date or content changed are read again, and
 deleted files leave the index. A search refreshes a source indexed more than five minutes ago, and
 an agent can ask for a refresh with `knowledge_reindex`, for example right after you edit notes.
+When a source folder cannot be read, for example on a disconnected drive or after it was replaced
+by a link, the source shows an error and keeps its index until it can be read again or you remove
+it.
 
 ## Search by meaning
 

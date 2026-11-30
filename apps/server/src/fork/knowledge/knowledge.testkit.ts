@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import type { OrchestrationProjectShell, OrchestrationV2AppThread } from "@t3tools/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { HttpClient } from "effect/http";
@@ -21,8 +22,15 @@ export const layerKnowledgeTest = (options: {
   readonly root: string;
   readonly embedder?: HttpClient.HttpClient;
   readonly settings?: Parameters<typeof layerMemoryTest>[0]["settings"];
+  /** Replaces the source ids Knowledge draws, e.g. to hold calls at that point. */
+  readonly random?: SecureRandom.SecureRandom["Service"];
 }) =>
-  Knowledge.layerService.pipe(
+  (options.random === undefined
+    ? Knowledge.layerService
+    : Knowledge.layerService.pipe(
+        Layer.provide(Layer.succeed(SecureRandom.SecureRandom, options.random)),
+      )
+  ).pipe(
     Layer.provideMerge(
       layerMemoryTest({
         memoryEnabled: true,

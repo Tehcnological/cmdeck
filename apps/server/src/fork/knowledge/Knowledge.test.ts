@@ -1,9 +1,15 @@
+// @effect-diagnostics nodeBuiltinImport:off -- directory junctions need node:fs symlink types.
+import * as NodeFS from "node:fs";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import { InferenceServerId, ProjectId } from "@t3tools/contracts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -12,7 +18,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { asAgentIn, threads } from "../memory/memory.testkit.ts";
 import { chunkText } from "./chunker.ts";
-import { refusalFor } from "./files.ts";
+import { readText, refusalFor } from "./files.ts";
 import { parseIgnore } from "./ignore.ts";
 import { Knowledge } from "./Knowledge.ts";
 import { layerKnowledgeTest, layerKnowledgeToolsTest } from "./knowledge.testkit.ts";
@@ -47,6 +53,10 @@ const addAndIndex = Effect.fn("addAndIndex")(function* (library: string) {
   yield* knowledge.indexNow(source.id);
   return source.id;
 });
+
+/** A directory junction on Windows (no privilege needed), a plain symlink elsewhere. */
+const dirLink = (target: string, link: string) =>
+  Effect.promise(() => NodeFS.promises.symlink(target, link, "junction"));
 
 const indexedPaths = (sourceId: string) =>
   SqlClient.SqlClient.pipe(
@@ -143,9 +153,193 @@ describe("knowledge indexer", () => {
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 
+  it.effect("refuses a source folder swapped for a link and keeps its index", () =>
+    Effect.gen(function* () {
+      const { root, library, path, fs } = yield* makeLibrary({ "inside.md": "inside" });
+      yield* fs.makeDirectory(path.join(root, "outside"));
+      yield* fs.writeFileString(path.join(root, "outside", "secret.md"), "outside");
+      yield* Effect.gen(function* () {
+        const knowledge = yield* Knowledge;
+        const sourceId = yield* addAndIndex(library);
+        yield* fs.rename(library, path.join(root, "moved"));
+        yield* dirLink(path.join(root, "outside"), library);
+        expect((yield* knowledge.indexNow(sourceId).pipe(Effect.flip)).message).toContain("link");
+        expect(yield* indexedPaths(sourceId)).toEqual(["inside.md"]);
+        const env = { platform: yield* HostProcess.Platform, home: path.join(root, "home") };
+        expect(
+          yield* Effect.promise(() => readText(env, path.join(library, "secret.md"))),
+        ).toBeNull();
+      }).pipe(Effect.provide(layerKnowledgeTest({ root })));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("keeps the index when the source folder cannot be listed", () =>
+    Effect.gen(function* () {
+      const { root, library, fs } = yield* makeLibrary({ "kept.md": "kept" });
+      yield* Effect.gen(function* () {
+        const knowledge = yield* Knowledge;
+        const sourceId = yield* addAndIndex(library);
+        yield* fs.remove(library, { recursive: true });
+        yield* fs.writeFileString(library, "now a file");
+        yield* knowledge.indexNow(sourceId).pipe(Effect.flip);
+        expect(yield* indexedPaths(sourceId)).toEqual(["kept.md"]);
+      }).pipe(Effect.provide(layerKnowledgeTest({ root })));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("creates no notes folder through a link out of the project", () =>
+    Effect.gen(function* () {
+      const { root, path, fs } = yield* makeLibrary({});
+      yield* fs.makeDirectory(path.join(root, PROJECT), { recursive: true });
+      yield* fs.makeDirectory(path.join(root, "outside"));
+      yield* dirLink(path.join(root, "outside"), path.join(root, PROJECT, "linked"));
+      yield* Effect.gen(function* () {
+        const knowledge = yield* Knowledge;
+        const refused = yield* knowledge
+          .addSource({ projectId: PROJECT, kind: "notes", path: "linked/new-notes" })
+          .pipe(Effect.flip);
+        expect(refused.message).toContain("inside the project");
+        expect(yield* fs.exists(path.join(root, "outside", "new-notes"))).toBe(false);
+      }).pipe(Effect.provide(layerKnowledgeTest({ root })));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("reads nothing outside the source when a folder becomes a link during the open", () =>
+    Effect.gen(function* () {
+      const { root, library, path, fs } = yield* makeLibrary({ "sub/note.md": "inside" });
+      const env = { platform: yield* HostProcess.Platform, home: path.join(root, "home") };
+      const sub = path.join(library, "sub");
+      const note = path.join(sub, "note.md");
+      yield* fs.makeDirectory(path.join(root, "outside"));
+      yield* fs.writeFileString(path.join(root, "outside", "note.md"), "outside");
+      const open = NodeFS.promises.open;
+      // Swapped back too: the path then resolves to itself again but names another file.
+      for (const swapBack of [false, true]) {
+        using spy = vi
+          .spyOn(NodeFS.promises, "open")
+          .mockImplementationOnce(async (file, flags) => {
+            await NodeFS.promises.rename(sub, `${sub}-moved`);
+            await NodeFS.promises.symlink(path.join(root, "outside"), sub, "junction");
+            const handle = await open(file, flags);
+            if (swapBack) {
+              await NodeFS.promises.unlink(sub);
+              await NodeFS.promises.rename(`${sub}-moved`, sub);
+            }
+            return handle;
+          });
+        expect(yield* Effect.promise(() => readText(env, note))).toBeNull();
+        expect(spy).toHaveBeenCalled();
+        if (!swapBack) {
+          yield* Effect.promise(() => NodeFS.promises.unlink(sub));
+          yield* fs.rename(`${sub}-moved`, sub);
+        }
+      }
+      expect((yield* Effect.promise(() => readText(env, note)))?.text).toBe("inside");
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect.skipIf(!["win32", "darwin"].includes(HostProcess.Platform.defaultValue()))(
+    "keeps indexing a source after a case-only rename",
+    () =>
+      Effect.gen(function* () {
+        const { root, library, write, path, fs } = yield* makeLibrary({ "a.md": "alpha" });
+        yield* Effect.gen(function* () {
+          const knowledge = yield* Knowledge;
+          const sourceId = yield* addAndIndex(library);
+          yield* fs.rename(library, path.join(root, "LIBRARY"));
+          yield* write("b.md", "beta");
+          yield* knowledge.indexNow(sourceId);
+          expect(yield* indexedPaths(sourceId)).toEqual(["a.md", "b.md"]);
+        }).pipe(Effect.provide(layerKnowledgeTest({ root })));
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("keeps a subfolder's index when only that subfolder cannot be listed", () =>
+    Effect.gen(function* () {
+      const { root, library, write, path } = yield* makeLibrary({
+        "a.md": "alpha",
+        "sub/b.md": "beta",
+      });
+      yield* Effect.gen(function* () {
+        const knowledge = yield* Knowledge;
+        const sourceId = yield* addAndIndex(library);
+        yield* write("c.md", "gamma");
+        const readdir = NodeFS.promises.readdir;
+        using _denied = vi
+          .spyOn(NodeFS.promises, "readdir")
+          .mockImplementation(((dir: NodeFS.PathLike, options: never) =>
+            String(dir).endsWith(path.join("library", "sub"))
+              ? Promise.reject(Object.assign(new Error("denied"), { code: "EACCES" }))
+              : readdir(dir, options)) as typeof readdir);
+        yield* knowledge.indexNow(sourceId);
+        expect(yield* indexedPaths(sourceId)).toEqual(["a.md", "c.md", "sub/b.md"]);
+      }).pipe(Effect.provide(layerKnowledgeTest({ root })));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("adds one notes folder when two are added at once", () =>
+    Effect.gen(function* () {
+      const { root, path, fs } = yield* makeLibrary({});
+      yield* fs.makeDirectory(path.join(root, PROJECT), { recursive: true });
+      // Each call draws its id between the notes check and the insert: hold both there.
+      const bothChecked = yield* Deferred.make<void>();
+      let drawn = 0;
+      const base = SecureRandom.make((size) => crypto.getRandomValues(new Uint8Array(size)));
+      const random = {
+        ...base,
+        uuidV4: (() =>
+          Effect.suspend(() =>
+            ++drawn === 2 ? Deferred.succeed(bothChecked, undefined) : Effect.void,
+          ).pipe(
+            Effect.andThen(Deferred.await(bothChecked)),
+            Effect.andThen(base.uuidV4()),
+          )) as typeof base.uuidV4,
+      };
+      yield* Effect.gen(function* () {
+        const knowledge = yield* Knowledge;
+        const results = yield* Effect.forEach(
+          ["notes-a", "notes-b"],
+          (notes) =>
+            Effect.result(knowledge.addSource({ projectId: PROJECT, kind: "notes", path: notes })),
+          { concurrency: "unbounded" },
+        );
+        expect(results.filter((result) => result._tag === "Success")).toHaveLength(1);
+        const sql = yield* SqlClient.SqlClient;
+        expect(yield* sql`SELECT id FROM knowledge_sources WHERE kind = 'notes'`).toHaveLength(1);
+      }).pipe(Effect.provide(layerKnowledgeTest({ root, random })));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("stops climbing when the project folder can no longer be found", () =>
+    Effect.gen(function* () {
+      const { root, path, fs } = yield* makeLibrary({});
+      yield* fs.makeDirectory(path.join(root, PROJECT), { recursive: true });
+      yield* Effect.gen(function* () {
+        const knowledge = yield* Knowledge;
+        const lstat = NodeFS.promises.lstat;
+        let calls = 0;
+        // An unreachable share: nothing up to its root can be found. Bounded so a regression ends.
+        using _gone = vi
+          .spyOn(NodeFS.promises, "lstat")
+          .mockImplementation(((file: NodeFS.PathLike) =>
+            ++calls > 100
+              ? lstat(file)
+              : Promise.reject(
+                  Object.assign(new Error("gone"), { code: "ENOENT" }),
+                )) as typeof lstat);
+        const refused = yield* knowledge
+          .addSource({ projectId: PROJECT, kind: "notes", path: "notes" })
+          .pipe(Effect.flip);
+        expect(refused.message).toContain("inside the project");
+        expect(calls).toBeLessThan(100);
+      }).pipe(Effect.provide(layerKnowledgeTest({ root })));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
   it.effect("refuses roots, home, secret folders and notes outside the project", () =>
     Effect.gen(function* () {
       const { root, library, path, fs } = yield* makeLibrary({ "a.md": "a" });
+      yield* fs.makeDirectory(path.join(root, PROJECT));
       const home = path.join(root, "home", "me");
       const env = { platform: yield* HostProcess.Platform, home };
       expect(refusalFor(env, path.parse(root).root)).toContain("root");
@@ -207,6 +401,18 @@ const fakeEmbedder = (inputs: Array<string>) =>
     );
   });
 
+const EMBED_SERVER = InferenceServerId.make("local");
+const withEmbedder = (root: string, embedder: HttpClient.HttpClient) => ({
+  root,
+  embedder,
+  settings: {
+    inferenceServers: {
+      [EMBED_SERVER]: { baseUrl: "http://127.0.0.1:1234/v1", apiKey: "", enabled: true },
+    },
+    cmdeck: { memoryEmbedder: { serverId: EMBED_SERVER, model: "nomic-embed" } },
+  },
+});
+
 describe("knowledge search with the memory embedder", () => {
   it.effect("finds a chunk by meaning with the embedder memory uses", () =>
     Effect.gen(function* () {
@@ -215,7 +421,6 @@ describe("knowledge search with the memory embedder", () => {
         "ops.md": "Ship to production from main.",
       });
       const inputs: Array<string> = [];
-      const server = InferenceServerId.make("local");
       yield* Effect.gen(function* () {
         const knowledge = yield* Knowledge;
         yield* addAndIndex(library);
@@ -227,20 +432,37 @@ describe("knowledge search with the memory embedder", () => {
         expect(hits.map((hit) => hit.path)).toEqual([expect.stringMatching(/setup\.md$/)]);
         expect(inputs[0]).toBe("How do I add a dependency?");
         expect(inputs).toHaveLength(3);
-      }).pipe(
-        Effect.provide(
-          layerKnowledgeTest({
-            root,
-            embedder: fakeEmbedder(inputs),
-            settings: {
-              inferenceServers: {
-                [server]: { baseUrl: "http://127.0.0.1:1234/v1", apiKey: "", enabled: true },
-              },
-              cmdeck: { memoryEmbedder: { serverId: server, model: "nomic-embed" } },
-            },
-          }),
+      }).pipe(Effect.provide(layerKnowledgeTest(withEmbedder(root, fakeEmbedder(inputs)))));
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.effect("stores no vector for a chunk replaced while it was embedded", () =>
+    Effect.gen(function* () {
+      const { root, library, write } = yield* makeLibrary({ "a.md": "Ship to production." });
+      const called = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const inner = fakeEmbedder([]);
+      const gated = HttpClient.make((request) =>
+        Deferred.succeed(called, undefined).pipe(
+          Effect.andThen(Deferred.await(release)),
+          Effect.andThen(inner.execute(request)),
         ),
       );
+      yield* Effect.gen(function* () {
+        const knowledge = yield* Knowledge;
+        const sourceId = yield* addAndIndex(library);
+        const searching = yield* knowledge
+          .search({ projectId: PROJECT, query: "deploy", limit: 1 })
+          .pipe(Effect.forkChild);
+        yield* Deferred.await(called);
+        // The new chunk takes the freed rowid of the one being embedded.
+        yield* write("a.md", "Add packages with pnpm install.");
+        yield* knowledge.indexNow(sourceId);
+        yield* Deferred.succeed(release, undefined);
+        yield* Fiber.join(searching);
+        const sql = yield* SqlClient.SqlClient;
+        expect(yield* sql`SELECT chunk_seq FROM knowledge_vectors`).toEqual([]);
+      }).pipe(Effect.provide(layerKnowledgeTest(withEmbedder(root, gated))));
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 });
@@ -291,6 +513,21 @@ describe("knowledge_search", () => {
       rendered.reduce((total, hit) => total + hit.excerpt.length + hit.path.length, 0),
     ).toBeLessThanOrEqual(40_000);
   });
+
+  it("counts the fences of a long backtick run against the cap", () => {
+    const hit = (content: string) => ({
+      sourceId: "s",
+      kind: "folder" as const,
+      path: "/docs/a.md",
+      lineStart: 1,
+      content,
+    });
+    const rendered = renderHits([hit("`".repeat(50_000)), hit("plain text")]);
+    expect(
+      rendered.reduce((total, entry) => total + entry.excerpt.length + entry.path.length, 0),
+    ).toBeLessThanOrEqual(40_000);
+    expect(rendered.at(-1)!.excerpt).toContain("plain text");
+  });
 });
 
 describe("ignore rules and chunks", () => {
@@ -316,5 +553,11 @@ describe("ignore rules and chunks", () => {
       chunks.map((chunk) => chunk.lineStart).toSorted((left, right) => left - right),
     );
     expect(chunks.at(-1)!.lineStart).toBeGreaterThan(1);
+  });
+
+  it("cites each chunk's own line when chunks start with the same word", () => {
+    const paragraph = "Heading one two three four five six seven eight nine";
+    const chunks = chunkText(Array.from({ length: 4 }, () => paragraph).join("\n\n"), 15);
+    expect(chunks.map((chunk) => chunk.lineStart)).toEqual([1, 3, 5, 7]);
   });
 });

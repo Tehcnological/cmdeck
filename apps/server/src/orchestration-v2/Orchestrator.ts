@@ -230,6 +230,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as ServerSettings from "../serverSettings.ts";
 import * as ApprovalGate from "../fork/approvalPolicy/ApprovalGate.ts";
 import { delegatedResultBlock } from "../fork/trustBoundary/envelope.ts";
+import { archiveIdleGate } from "../fork/worktreeHygiene/archiveIdleGate.ts";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
@@ -4620,18 +4621,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Thread ${command.threadId} has running delegated tasks. Wait for them or cancel them before archiving.`,
         });
       }
-      // CMDeck auto-archive: checked under the thread's dispatch lock, so a run that started meanwhile wins.
-      if (command.expectedIdle === true) {
-        const work = yield* projectionStore
-          .getThreadRecords(command.threadId, ["runs", "runtimeRequests"], { turnItemTypes: [] })
-          .pipe(mapDispatchError(command));
-        if (threadHasUnfinishedWork(work))
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: `Thread ${command.threadId} has work in progress, so it was not archived.`,
-          });
-      }
+      yield* archiveIdleGate(command, projectionStore);
     }
     if (command.type === "thread.unarchive" && thread.archivedAt === null) {
       return yield* new OrchestratorDispatchError({

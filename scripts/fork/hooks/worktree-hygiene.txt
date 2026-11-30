@@ -9,8 +9,9 @@ apps/web/src/components/settings/WorktreesSettings.tsx:<ForkSettingsSections pag
 apps/web/src/fork/settingsSectionModules.ts:export \* as worktreeHygiene
 apps/web/src/fork/settingsSearchModules.ts:export \* as worktreeHygiene
 # Pull request worktrees get the .worktreeinclude files too, before their setup script.
-apps/server/src/git/GitManager.ts:import \{ copyWorktreeIncludesQuietly \}
-apps/server/src/git/GitManager.ts:yield\* copyWorktreeIncludesQuietly\(input.cwd, created.worktree.path\);
+apps/server/src/git/GitManager.ts:import \{ withWorktreeIncludes \}
+apps/server/src/git/GitManager.ts:return yield\* withWorktreeIncludes\(input.cwd, gitCore.createWorktree\)\(
 # Auto-archive asks the orchestrator to re-check idleness under the thread's dispatch lock.
 packages/contracts/src/orchestrationV2.ts:expectedIdle: Schema.optional\(Schema.Boolean\)
-apps/server/src/orchestration-v2/Orchestrator.ts:if \(command.expectedIdle === true\)
+apps/server/src/orchestration-v2/Orchestrator.ts:import \{ archiveIdleGate \}
+apps/server/src/orchestration-v2/Orchestrator.ts:yield\* archiveIdleGate\(command, projectionStore\);
