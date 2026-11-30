@@ -12,6 +12,7 @@ import * as TextGenerationOperations from "@t3tools/provider-core/server/textGen
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -117,7 +118,25 @@ export const makeWorld = (options: {
   readonly hub?: Layer.Layer<MilestoneHub.MilestoneHub>;
 }) => {
   const model = makeModel();
-  const chat: { messages: Array<OrchestrationV2ConversationMessage> } = { messages: [] };
+  const chat: {
+    messages: ReadonlyArray<OrchestrationV2ConversationMessage>;
+    /** How many messages each pass asked the store to decode. */
+    reads: Array<number>;
+  } = { messages: [], reads: [] };
+  /** Replaces the thread's messages: index rows for the pass's query, payloads in the fake store. */
+  const say = (messages: ReadonlyArray<OrchestrationV2ConversationMessage>) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      chat.messages = messages;
+      yield* sql`DELETE FROM orchestration_v2_projection_messages`;
+      for (const item of messages) {
+        const at = DateTime.formatIso(item.createdAt);
+        yield* sql`INSERT INTO orchestration_v2_projection_messages
+          (message_id, thread_id, run_id, node_id, role, streaming, created_at, updated_at, payload_json)
+          VALUES (${item.id}, ${item.threadId}, ${item.runId}, NULL, ${item.role},
+            ${item.streaming ? 1 : 0}, ${at}, ${at}, '{}')`;
+      }
+    });
   const layer = Layer.effect(Lessons.Lessons, Lessons.make).pipe(
     Layer.provideMerge(Decisions.layer),
     Layer.provideMerge(MemoryStore.layer),
@@ -130,11 +149,14 @@ export const makeWorld = (options: {
       Layer.mock(ProjectionStore.ProjectionStoreV2)({
         findThread: (threadId) => Effect.succeed(threadId === thread.id ? thread : null),
         getMessageCount: () => Effect.sync(() => chat.messages.length),
-        getThreadRecords: (() =>
-          Effect.sync(() => ({
-            thread,
-            messages: chat.messages,
-          }))) as unknown as ProjectionStore.ProjectionStoreV2["Service"]["getThreadRecords"],
+        getMessagesById: (_threadId, ids) =>
+          Effect.sync(() => {
+            chat.reads.push(ids.length);
+            const wanted = new Set(ids);
+            return new Map(
+              chat.messages.filter((item) => wanted.has(item.id)).map((item) => [item.id, item]),
+            );
+          }),
       }),
     ),
     Layer.provide(
@@ -158,5 +180,5 @@ export const makeWorld = (options: {
     ),
     Layer.provide(NodeCrypto.layer),
   );
-  return { model, chat, layer };
+  return { model, chat, say, layer };
 };

@@ -28,7 +28,7 @@ off (polling stops at once), turn it back on, or delete it (which also deletes t
 Send the bot `/bind` and pick a thread from the list. From then on:
 
 - text you send becomes a new turn on that thread, as if typed in the composer;
-- when a run ends, you get its outcome and the agent's last reply;
+- when a run ends, you get its outcome and that run's last reply, if it gave one;
 - approval requests from that thread arrive with **Approve** and **Deny**.
 
 `/unbind` stops forwarding, and **Unbind** under **Settings → General → Telegram** does the same.
@@ -42,7 +42,8 @@ Only private chats with the bot are served; the bot ignores groups.
 Each approval button answers exactly the request it was sent for, once. If nobody answers within
 five minutes, CMDeck denies the request: silence never approves. A request already answered in
 CMDeck is left as it is. Your [approval policy](./approval-policy.md) still applies to approvals
-given from Telegram.
+given from Telegram: when it turns down an **Approve**, the bot tells you the policy denied it. If
+CMDeck could not pass your answer on, the buttons stay so you can press again.
 
 Messages to Telegram follow the channel's notification rules, so quiet hours and rate limits apply
 to them too. Text you send is passed to the agent with `@`, `$` and `/` mentions broken, so a
