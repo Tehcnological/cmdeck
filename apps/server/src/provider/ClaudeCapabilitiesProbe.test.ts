@@ -101,7 +101,7 @@ it.live.each(
         if (stderr.includes("\n")) onLine(stderr);
       },
     });
-    yield* Effect.addFinalizer(() => Effect.sync(() => abortController.abort()));
+    // No abort on teardown: with no SDK attached, nothing would handle the child's AbortError.
     options.spawnClaudeCodeProcess?.({
       command: process.execPath,
       args: ["-e", "process.stderr.write('[ERROR] Failed to load usage data: x\\n')"],
