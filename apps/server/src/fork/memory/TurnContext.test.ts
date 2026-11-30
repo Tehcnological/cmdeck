@@ -148,7 +148,7 @@ describe("TurnContext budget", () => {
             'full-access', 'active', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`;
           yield* (yield* WorkLedger.WorkLedger).setConductor(threadId, true);
 
-          const block = yield* TurnContext.TurnContext.use((turnContext) =>
+          const { text: block } = yield* TurnContext.TurnContext.use((turnContext) =>
             turnContext.contribute({
               thread: { id: threadId, projectId: ProjectId.make("project-app") },
               runId: RunId.make("run-1"),

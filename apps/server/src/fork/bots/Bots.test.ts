@@ -364,7 +364,7 @@ describe("Bots", () => {
       Effect.gen(function* () {
         const paragraph = `${"Check the release notes and the open issues. ".repeat(30)}Then report.`;
         const bot = yield* createBot("Triage", paragraph);
-        const block = yield* (yield* TurnContext.TurnContext).contribute({
+        const { text: block } = yield* (yield* TurnContext.TurnContext).contribute({
           thread: botThread(bot),
           runId: RunId.make("run-long"),
           message: { text: "Anything new?", createdBy: "system" },
