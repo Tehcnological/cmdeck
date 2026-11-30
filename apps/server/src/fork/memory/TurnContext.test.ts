@@ -80,12 +80,15 @@ describe("TurnContext", () => {
           inject: true,
         };
 
-        const block = yield* turnContext.contribute(input);
+        const { text: block, accepted } = yield* turnContext.contribute(input);
         expect(block).toContain(`Use pnpm, not npm (memory ${rule.id})`);
         expect(block).toContain(`The deploy script is scripts/ship.sh (memory ${fact.id})`);
         // Cut to fit, the long rule keeps its whole id.
         expect(block).toContain(`… (memory ${longRule.id})`);
         expect(block).not.toContain("lunch");
+        // Recorded only once the provider accepts the prompt.
+        expect(yield* sql`SELECT run_id FROM memory_injections`).toEqual([]);
+        yield* accepted;
         const injected = yield* sql<{ readonly itemId: string }>`
           SELECT item_id AS "itemId" FROM memory_injections WHERE run_id = 'run-1' ORDER BY item_id`;
         expect(injected.map(({ itemId }) => itemId)).toEqual(
@@ -93,7 +96,8 @@ describe("TurnContext", () => {
         );
 
         expect(
-          yield* turnContext.contribute({ ...input, runId: RunId.make("run-2"), inject: false }),
+          (yield* turnContext.contribute({ ...input, runId: RunId.make("run-2"), inject: false }))
+            .text,
         ).toBe("");
       }),
     );

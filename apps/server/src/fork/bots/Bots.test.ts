@@ -295,12 +295,14 @@ describe("Bots", () => {
             readonly id: BotProfile["threadId"];
             readonly projectId: ProjectId;
           }) =>
-            turnContext.contribute({
-              thread,
-              runId: RunId.make(`run-${thread.id}`),
-              message: { text: "Anything new?", createdBy: "system" },
-              inject: true,
-            });
+            turnContext
+              .contribute({
+                thread,
+                runId: RunId.make(`run-${thread.id}`),
+                message: { text: "Anything new?", createdBy: "system" },
+                inject: true,
+              })
+              .pipe(Effect.map(({ text }) => text));
 
           const block = yield* turn(botThread(bot));
           expect(block).toContain('## Bot "Triage"');
