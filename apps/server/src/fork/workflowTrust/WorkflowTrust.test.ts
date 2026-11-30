@@ -1,3 +1,5 @@
+// @effect-diagnostics nodeBuiltinImport:off -- directory junctions need node:fs symlink types.
+import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -148,6 +150,70 @@ it.effect.skipIf(!symlinksSupported)(
       );
       assert.equal(loaded, "approved");
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+// `link` makes `directory` reach the workflow in `real` and returns the path the runtime loads.
+const importsBesideTarget = (
+  link: (
+    real: string,
+    directory: string,
+  ) => Effect.Effect<string, never, Path.Path | FileSystem.FileSystem>,
+) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const services = yield* Layer.build(
+      WorkflowTrust.layer.pipe(Layer.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer))),
+    );
+    const trust = Context.get(services, WorkflowTrust.WorkflowTrust);
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" });
+    const real = path.join(root, "real", "flows");
+    yield* fileSystem.makeDirectory(real, { recursive: true });
+    yield* fileSystem.writeFileString(
+      path.join(root, "real", "tag.ts"),
+      `export const tag = (text: string): string => "beside target " + text;\n`,
+    );
+    const v1 = `import { tag } from "../tag.ts";\nexport default tag("v1");\n`;
+    const v2 = `export default "v2";\n`;
+    yield* fileSystem.writeFileString(path.join(real, "flow.ts"), v1);
+    const directory = path.join(root, "workflows");
+    const file = yield* link(real, directory);
+    yield* trust.record(directory, "flow.ts", v1, "user");
+
+    const loaded = yield* trust.gated(file, v1, (from) =>
+      Effect.gen(function* () {
+        // Written after the check: the approved bytes still run.
+        yield* fileSystem.writeFileString(path.join(real, "flow.ts"), v2);
+        return (NodeModule.createRequire(from)(from) as { default: unknown }).default;
+      }).pipe(Effect.orDie),
+    );
+    assert.equal(loaded, "beside target v1");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped);
+
+it.effect("a workflow reached through a junction imports beside its real folder", () =>
+  importsBesideTarget((real, directory) =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      // A directory junction on Windows (no privilege needed), a plain symlink elsewhere.
+      yield* Effect.promise(() => NodeFS.promises.symlink(real, directory, "junction"));
+      return path.join(directory, "flow.ts");
+    }),
+  ),
+);
+
+it.effect.skipIf(!symlinksSupported)(
+  "a symlinked workflow file imports beside its target, not the link",
+  () =>
+    importsBesideTarget((real, directory) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* fileSystem.makeDirectory(directory);
+        const file = path.join(directory, "flow.ts");
+        yield* fileSystem.symlink(path.join(real, "flow.ts"), file);
+        return file;
+      }).pipe(Effect.orDie),
+    ),
 );
 
 it.effect("a file saved with a byte order mark stays approved once approved", () =>

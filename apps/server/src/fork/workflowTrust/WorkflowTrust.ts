@@ -27,30 +27,34 @@ export const NEEDS_APPROVAL = WORKFLOW_NEEDS_APPROVAL;
 
 export type TrustSource = "preset" | "user";
 
-// Approved bytes by file address, served in place of what is on disk while that file loads.
+// An approved file's address, and its real path as checked, each to that real address.
+const redirects = new Map<string, string>();
+// Approved bytes by real address, served in place of what is on disk while that file loads.
 const serving = new Map<string, Uint8Array>();
-const servedAddress = (specifier: string) => {
-  if (serving.size === 0) return undefined;
+const addressIn = (known: ReadonlyMap<string, unknown>, specifier: string) => {
+  if (known.size === 0) return undefined;
   const address = specifier.startsWith("file:")
     ? specifier.replace(/[?#].*$/s, "")
     : /^(?:\/|[A-Za-z]:[\\/])/.test(specifier)
       ? NodeURL.pathToFileURL(specifier).href
       : undefined;
-  return address !== undefined && serving.has(address) ? address : undefined;
+  return address !== undefined && known.has(address) ? address : undefined;
 };
 let hooked = false;
 const serveApproved = () => {
   if (hooked) return;
   hooked = true;
   NodeModule.registerHooks({
-    // Kept at its own address: resolving would follow a symlink swapped in after the check.
+    // Sent to the real path found at the check, not resolved again: resolving would follow a
+    // symlink swapped in since. Loading from the real path keeps relative imports beside the target.
     resolve(specifier, context, next) {
-      const address = servedAddress(specifier);
+      const address = addressIn(redirects, specifier);
       if (address === undefined) return next(specifier, context);
-      return { url: specifier.startsWith("file:") ? specifier : address, shortCircuit: true };
+      const query = specifier.startsWith("file:") ? specifier.slice(address.length) : "";
+      return { url: redirects.get(address)! + query, shortCircuit: true };
     },
     load(url, context, next) {
-      const address = servedAddress(url);
+      const address = addressIn(serving, url);
       const source = address === undefined ? undefined : serving.get(address);
       return source === undefined ? next(url, context) : { ...next(url, context), source };
     },
@@ -135,9 +139,24 @@ const make = Effect.gen(function* () {
       if (trusted === sha256) {
         held.delete(file);
         serveApproved();
-        const address = NodeURL.pathToFileURL(path.resolve(file)).href;
-        serving.set(address, bytes);
-        return yield* load(file).pipe(Effect.ensuring(Effect.sync(() => serving.delete(address))));
+        const resolved = path.resolve(file);
+        // Gone since the read (an atomic save): load at its own address, as approved bytes still.
+        const real = yield* fileSystem
+          .realPath(resolved)
+          .pipe(Effect.orElseSucceed(() => resolved));
+        const address = NodeURL.pathToFileURL(resolved).href;
+        const realAddress = NodeURL.pathToFileURL(real).href;
+        redirects.set(address, realAddress).set(realAddress, realAddress);
+        serving.set(realAddress, bytes);
+        return yield* load(file).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              redirects.delete(address);
+              redirects.delete(realAddress);
+              serving.delete(realAddress);
+            }),
+          ),
+        );
       }
       if (trusted !== undefined) {
         yield* sql`DELETE FROM workflow_trust WHERE path = ${file}`;
