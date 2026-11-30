@@ -235,7 +235,14 @@ export const make = Effect.gen(function* () {
         servePort: config.tailscaleServePort,
       });
     }
-    return yield* status();
+    const after = yield* status();
+    // The holder check counts a proxy to an unresolved hostname as ours; the warning does not.
+    if (holder === "ours" && after.missing) {
+      return yield* fail(
+        `Tailscale Serve port ${String(config.tailscaleServePort)} forwards to a hostname CMDeck can't confirm is this server, so it left it alone. Point that route at 127.0.0.1 or free the port in Tailscale Serve, then try again.`,
+      );
+    }
+    return after;
   });
 
   const remove = Effect.fn("TailscaleServeCheck.remove")(function* () {

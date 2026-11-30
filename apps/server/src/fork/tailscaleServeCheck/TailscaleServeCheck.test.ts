@@ -199,6 +199,9 @@ describe("TailscaleServeCheck", () => {
     return Effect.gen(function* () {
       const check = yield* TailscaleServeCheck;
       expect(yield* check.status()).toEqual({ missing: true, port: 3773 });
+      const error = yield* check.fix().pipe(Effect.flip);
+      expect(error.message).toContain("can't confirm is this server");
+      expect(fake.changes).toEqual([]);
       state.serve = serveTo(3773, "localhost");
       expect(yield* check.status()).toEqual({ missing: false, port: 3773 });
     }).pipe(Effect.provide(layerCheck(fake)));
