@@ -2,10 +2,13 @@
 // test/test_work_ledger.py (Apache-2.0), adapted to the T3 ledger.
 import { WORK_WORKER_FIELDS } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 
 import { clampSummary, WorkerReport, WorkLedger } from "./WorkLedger.ts";
-import { layerWorkLedgerTest, threads } from "./workLedger.testkit.ts";
+import { layerWorkLedgerTest, layerWorkLedgerTestWith, threads } from "./workLedger.testkit.ts";
 
 const createItem = (title = "Fix the flaky upload test") =>
   WorkLedger.use((ledger) =>
@@ -26,6 +29,19 @@ const refusalCode = <A, E extends { readonly _tag: string }, R>(effect: Effect.E
 
 const isolated = <A, E>(effect: Effect.Effect<A, E, WorkLedger>) =>
   effect.pipe(Effect.provide(layerWorkLedgerTest));
+
+/** Once `hold(n)` is called, the next n thread lookups wait until all n have arrived. */
+const holdLookups = Effect.gen(function* () {
+  const pending = yield* Ref.make(0);
+  const open = yield* Deferred.make<void>();
+  const beforeLookup = Effect.gen(function* () {
+    const left = yield* Ref.modify(pending, (count) => [count, Math.max(0, count - 1)] as const);
+    if (left === 0) return;
+    if (left === 1) yield* Deferred.succeed(open, undefined);
+    yield* Deferred.await(open);
+  });
+  return { beforeLookup, hold: (count: number) => Ref.set(pending, count) };
+});
 
 describe("WorkLedger", () => {
   // Each case gets its own database: bindings from one would refuse the next.
@@ -126,6 +142,8 @@ describe("WorkLedger", () => {
           expect(yield* refusalCode(ledger.brief(threads.otherWorker, item.id))).toBe(
             "not_your_item",
           );
+          // A fork of the conductor has it as parent too, but is not its worker.
+          expect(yield* refusalCode(ledger.brief(threads.fork, item.id))).toBe("not_your_item");
           const brief = yield* ledger.brief(threads.worker, item.id);
           expect(brief).toEqual({
             itemId: item.id,
@@ -138,6 +156,57 @@ describe("WorkLedger", () => {
           // Claimed: a sibling cannot take it over, and the worker no longer needs the id.
           expect(yield* refusalCode(ledger.brief(threads.sibling, item.id))).toBe("not_your_item");
           expect((yield* ledger.brief(threads.worker)).itemId).toBe(item.id);
+        }),
+      ),
+    );
+
+    it.effect("concurrent claims bind one worker per item and one item per worker", () =>
+      Effect.gen(function* () {
+        const { beforeLookup, hold } = yield* holdLookups;
+        yield* Effect.gen(function* () {
+          const ledger = yield* WorkLedger;
+          const item = yield* createItem("shared");
+          // Both siblings pass the unbound check before either writes.
+          yield* hold(2);
+          const [workerClaim, siblingClaim] = yield* Effect.all(
+            [
+              Effect.result(ledger.brief(threads.worker, item.id)),
+              Effect.result(ledger.brief(threads.sibling, item.id)),
+            ],
+            { concurrency: "unbounded" },
+          );
+          expect([workerClaim, siblingClaim].filter(Result.isSuccess)).toHaveLength(1);
+          const winner = Result.isSuccess(workerClaim) ? threads.worker : threads.sibling;
+          const loser = winner === threads.worker ? threads.sibling : threads.worker;
+          expect((yield* ledger.list(threads.conductor))[0]?.workerThreadId).toBe(winner);
+          // The losing worker claims two other items at once and gets one of them.
+          const first = yield* createItem("first");
+          const second = yield* createItem("second");
+          yield* hold(2);
+          const pair = yield* Effect.forEach(
+            [first, second],
+            ({ id }) => Effect.result(ledger.brief(loser, id)),
+            { concurrency: "unbounded" },
+          );
+          expect(pair.filter(Result.isSuccess)).toHaveLength(1);
+          const bound = (yield* ledger.list(threads.conductor)).filter(
+            (entry) => entry.workerThreadId === loser,
+          );
+          expect(bound).toHaveLength(1);
+        }).pipe(Effect.provide(layerWorkLedgerTestWith(beforeLookup)));
+      }),
+    );
+
+    it.effect("a delegated worker cannot be made a conductor", () =>
+      isolated(
+        Effect.gen(function* () {
+          const ledger = yield* WorkLedger;
+          expect(yield* refusalCode(ledger.setConductor(threads.worker, true))).toBe(
+            "worker_cannot_conduct",
+          );
+          expect(yield* ledger.isConductor(threads.worker)).toBe(false);
+          yield* ledger.setConductor(threads.fork, true);
+          expect(yield* ledger.isConductor(threads.fork)).toBe(true);
         }),
       ),
     );

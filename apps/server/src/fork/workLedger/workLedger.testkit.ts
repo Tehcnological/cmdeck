@@ -19,38 +19,51 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as WorkLedger from "./WorkLedger.ts";
 
-/** A conductor with two delegated workers, a top-level thread, and another conductor's worker. */
+/**
+ * A conductor with two delegated workers and a fork, a top-level thread, and another conductor's
+ * worker.
+ */
 export const threads = {
   conductor: ThreadId.make("thread-conductor"),
   worker: ThreadId.make("thread-worker"),
   sibling: ThreadId.make("thread-sibling"),
+  fork: ThreadId.make("thread-fork"),
   stranger: ThreadId.make("thread-stranger"),
   otherConductor: ThreadId.make("thread-other-conductor"),
   otherWorker: ThreadId.make("thread-other-worker"),
 } as const;
 
-const parents: Partial<Record<ThreadId, ThreadId>> = {
-  [threads.worker]: threads.conductor,
-  [threads.sibling]: threads.conductor,
-  [threads.otherWorker]: threads.otherConductor,
+const parents: Partial<Record<ThreadId, readonly [ThreadId, "subagent" | "fork"]>> = {
+  [threads.worker]: [threads.conductor, "subagent"],
+  [threads.sibling]: [threads.conductor, "subagent"],
+  [threads.fork]: [threads.conductor, "fork"],
+  [threads.otherWorker]: [threads.otherConductor, "subagent"],
 };
 
-const threadOf = (threadId: ThreadId) =>
-  ({
+const threadOf = (threadId: ThreadId) => {
+  const [parentThreadId = null, relationshipToParent = null] = parents[threadId] ?? [];
+  return {
     id: threadId,
-    lineage: { parentThreadId: parents[threadId] ?? null },
-  }) as unknown as OrchestrationV2AppThread;
+    lineage: { parentThreadId, relationshipToParent },
+  } as unknown as OrchestrationV2AppThread;
+};
 
-/** WorkLedger over a fresh in-memory database with fork tables. */
-export const layerWorkLedgerTest = WorkLedger.layer.pipe(
-  Layer.provideMerge(SqlitePersistence.layerMemory),
-  Layer.provide(
-    Layer.mock(ProjectionStore.ProjectionStoreV2)({
-      findThread: (threadId) => Effect.succeed(threadOf(threadId)),
-    }),
-  ),
-  Layer.provide(NodeCrypto.layer),
-);
+/**
+ * WorkLedger over a fresh in-memory database with fork tables. `beforeLookup` runs before each
+ * thread lookup, so a test can hold concurrent calls between their reads and their writes.
+ */
+export const layerWorkLedgerTestWith = (beforeLookup: Effect.Effect<void> = Effect.void) =>
+  WorkLedger.layer.pipe(
+    Layer.provideMerge(SqlitePersistence.layerMemory),
+    Layer.provide(
+      Layer.mock(ProjectionStore.ProjectionStoreV2)({
+        findThread: (threadId) => beforeLookup.pipe(Effect.as(threadOf(threadId))),
+      }),
+    ),
+    Layer.provide(NodeCrypto.layer),
+  );
+
+export const layerWorkLedgerTest = layerWorkLedgerTestWith();
 
 /** The fork MCP tools on an in-process server, over `layerWorkLedgerTest`. */
 export const layerWorkLedgerToolsTest = ForkMcpToolkits.layer(
@@ -88,7 +101,7 @@ export const asAgentIn =
           threadId,
           providerSessionId: `provider-session-${threadId}`,
           providerInstanceId: ProviderInstanceId.make("codex"),
-          ...(parents[threadId] === undefined ? {} : { subagent: true }),
+          ...(parents[threadId]?.[1] === "subagent" ? { subagent: true } : {}),
         },
         client: undefined,
         capabilities: new Set<McpInvocationContext.McpCapability>(),
