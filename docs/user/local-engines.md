@@ -7,7 +7,8 @@ environment's computer, and pulls, loads and removes their models: LM Studio, Ol
 
 CMDeck never installs an engine or runs a package manager. An engine that is not installed shows a
 link to its install instructions; install it, then press **Refresh**. CMDeck looks for each engine on
-`PATH` and in its usual install folder (for example `~/.lmstudio/bin` for LM Studio's `lms`).
+`PATH` and in its usual install folder (for example `~/.lmstudio/bin` for LM Studio's `lms`). On
+Windows, a folder you add to your `PATH` while CMDeck runs is found on the next **Refresh**.
 
 ## Start an engine
 
