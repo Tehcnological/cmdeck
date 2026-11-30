@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
 import { Decisions, isLocalModelAddress, routeScheduledTask } from "./Decisions.ts";
 import {
   layerDecisionsTest,
@@ -144,6 +145,38 @@ describe("Decisions", () => {
       }).pipe(Effect.provide(layerDecisionsTest({ model, settings: { cmdeck: localModel } })));
     },
   );
+
+  it.effect("flags a local decision model that keeps hanging past its point's deadline", () => {
+    const model = makeFakeModel();
+    model.hang();
+    const fact: MemoryItem = {
+      id: "a",
+      scope: "global",
+      kind: "fact",
+      content: "Use pnpm",
+      provenance: "user_explicit",
+      status: "active",
+      originThreadId: null,
+      createdAt: "2026-11-27T00:00:00.000Z",
+      updatedAt: "2026-11-27T00:00:00.000Z",
+    };
+    return Effect.gen(function* () {
+      const decisions = yield* Decisions;
+      const backgroundModels = yield* BackgroundModels.BackgroundModels;
+      yield* decisions.setConsent({ point: "memoryNarrowing", projectId: null, source: "local" });
+      const narrow = yield* narrower;
+      for (let attempt = 0; attempt < BackgroundModels.SLOW_MODEL_TIMEOUTS; attempt++) {
+        const pending = yield* Effect.forkChild(
+          narrow({ projectId: project, text: "Which package manager?", facts: [fact] }),
+        );
+        yield* TestClock.adjust("5 seconds");
+        expect((yield* Fiber.join(pending)).map(({ id }) => id)).toEqual(["a"]);
+      }
+      expect(yield* backgroundModels.notices).toEqual([
+        { instanceId: LOCAL_GENERATOR, model: "qwen3", label: "127.0.0.1:11434", timeouts: 3 },
+      ]);
+    }).pipe(Effect.provide(layerDecisionsTest({ model, settings: { cmdeck: localModel } })));
+  });
 
   it.effect(
     "records consent per point and project, and refuses remote consent for every project",
