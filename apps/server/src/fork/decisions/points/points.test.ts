@@ -69,6 +69,33 @@ const used = (usedPercent: number): Partial<ServerProvider> => ({
     ],
   },
 });
+// A seat-based Codex workspace: plan windows with room, and an individual credit cap of zero.
+const seatBased = (planUsed: number, withPlanWindows = true): Partial<ServerProvider> => ({
+  usageLimits: {
+    checkedAt: "2026-11-27T11:00:00.000Z",
+    windows: [
+      ...(withPlanWindows
+        ? [
+            {
+              id: "primary",
+              kind: "session" as const,
+              label: "Session",
+              usedPercent: planUsed,
+              windowDurationMins: 300,
+              resetsAt: "2026-11-27T14:00:00.000Z",
+            },
+          ]
+        : []),
+      {
+        id: "individual",
+        kind: "monthly" as const,
+        label: "Monthly credit limit",
+        usedPercent: 100,
+        resetsAt: "2026-12-01T00:00:00.000Z",
+      },
+    ],
+  },
+});
 const select = (instanceId: string, model: string): ModelSelection => ({
   instanceId: ProviderInstanceId.make(instanceId),
   model,
@@ -110,6 +137,24 @@ describe("model routing", () => {
       { kind: "workflow", providers: [provider("task", used(95)), provider("fallback")] },
       task,
       "requested",
+    ],
+    [
+      "a seat-based Codex account with plan room keeps its model past a spent credit cap",
+      { providers: [provider("task", seatBased(20)), provider("fallback")] },
+      task,
+      "requested",
+    ],
+    [
+      "a seat-based Codex account near its plan limit still leaves headroom",
+      { providers: [provider("task", seatBased(95)), provider("fallback")] },
+      fallback,
+      "fallback",
+    ],
+    [
+      "a spent credit cap with no plan windows still moves to the fallback",
+      { providers: [provider("task", seatBased(0, false)), provider("fallback")] },
+      fallback,
+      "fallback",
     ],
     [
       "a limited tier model falls back to the task's model",

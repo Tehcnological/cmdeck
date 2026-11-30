@@ -665,7 +665,7 @@ describe("memory", () => {
           actor: "user",
         });
 
-        const block = yield* turnContext.contribute({
+        const { text: block } = yield* turnContext.contribute({
           thread: threads.main,
           runId: RunId.make("run-memory-off"),
           message: { text: "Use pnpm?", createdBy: "user" },
@@ -779,7 +779,7 @@ describe("memory embeddings", () => {
           content: "Use pnpm, not npm",
           actor: "user",
         });
-        const block = yield* turnContext.contribute({
+        const { text: block } = yield* turnContext.contribute({
           thread: threads.main,
           runId: RunId.make("run-memory-keywords"),
           message: { text: "Use pnpm?", createdBy: "user" },
@@ -934,12 +934,14 @@ describe("decisions", () => {
         },
       ],
     });
-    yield* Decisions.routeScheduledTask({
-      projectId,
-      prompt: "Summarize the open pull requests",
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt" },
-      schedule: { type: "interval", everyMs: 3_600_000 },
-    } as Parameters<typeof Decisions.routeScheduledTask>[0]);
+    yield* Decisions.routeScheduledTask(
+      {
+        projectId,
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt" },
+        schedule: { type: "interval", everyMs: 3_600_000 },
+      } as Parameters<typeof Decisions.routeScheduledTask>[0],
+      "Summarize the open pull requests",
+    );
   });
   const consentToEveryPoint = Effect.gen(function* () {
     const decisions = yield* Decisions.Decisions;

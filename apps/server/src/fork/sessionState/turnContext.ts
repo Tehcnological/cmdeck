@@ -70,7 +70,7 @@ export const sessionStateContributor = Effect.gen(function* () {
           count === 0
             ? Effect.void
             : state
-                .markInjected(input.thread.id)
+                .markInjected(card)
                 .pipe(
                   Effect.catchCause((cause) =>
                     Effect.logWarning("Session state injection not recorded", cause),

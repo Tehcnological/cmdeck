@@ -484,6 +484,60 @@ describe("MessagesTimeline work rows", () => {
     },
   );
 
+  it("shows the task card for a completion notification of a task on a linked environment", async () => {
+    setup();
+    const now = DateTime.makeUnsafe(CREATED_AT);
+    const taskId = NodeId.make("remote-task");
+    const remoteTask: OrchestrationV2Subagent = {
+      id: taskId,
+      threadId: ThreadId.make("thread-1"),
+      runId: null,
+      parentNodeId: NodeId.make("parent-root"),
+      origin: "app_owned",
+      createdBy: "agent",
+      driver: ProviderDriverKind.make("claudeAgent"),
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      providerThreadId: null,
+      childThreadId: null,
+      remoteChild: {
+        environmentId: EnvironmentId.make("environment-b"),
+        threadId: ThreadId.make("child-on-b"),
+        label: "Build box",
+      },
+      nativeTaskRef: null,
+      prompt: "Run the suite there",
+      title: "Run the suite there",
+      model: null,
+      status: "completed",
+      result: "Remote suite report",
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+    };
+    using _threadAtom = vi.spyOn(environmentThreadDetails, "threadAtom").mockReturnValue(
+      Atom.make({
+        projection: { subagents: [remoteTask], turnItems: [], visibleTurnItems: [] },
+      }) as never,
+    );
+    await using screen = await renderTimeline([
+      work("notification-remote", {
+        label: "Notification fallback",
+        tone: "info",
+        itemType: "notification",
+        projectedItem: v2Item("notification", {
+          id: "notification-remote",
+          // The child runs on the linked environment, so the notice names no thread here.
+          source: { kind: "delegated_task", taskIds: [taskId] },
+          outcome: "completed",
+          summary: "Notification fallback",
+        }),
+      }),
+    ]);
+    expect(screen.text()).toContain("Remote suite report");
+    expect(screen.text()).toContain("on Build box");
+    expect(screen.text()).not.toContain("Notification fallback");
+  });
+
   it("keeps expanded tool output outside the row's toggle button", async () => {
     setup();
     await using screen = await renderTimeline([

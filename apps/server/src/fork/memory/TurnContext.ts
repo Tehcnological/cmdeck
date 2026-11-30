@@ -44,7 +44,7 @@ export interface TurnContextSection {
   readonly kind: ContextBreakdownCategory;
   readonly title: string;
   readonly entries: ReadonlyArray<string>;
-  /** Told how many leading entries fit the budget and reached the provider. */
+  /** Told how many leading entries fit the budget, once the provider accepted the prompt. */
   readonly rendered?: (count: number) => Effect.Effect<void>;
 }
 
@@ -175,8 +175,13 @@ const disciplineContributor = Effect.gen(function* () {
 export class TurnContext extends Context.Service<
   TurnContext,
   {
-    /** The fenced block for the provider prompt, or "". Never fails the turn. */
-    readonly contribute: (input: TurnContextInput) => Effect.Effect<string>;
+    /**
+     * The fenced block for the provider prompt, or "", and what to record once the provider
+     * accepts that prompt. Never fails the turn.
+     */
+    readonly contribute: (
+      input: TurnContextInput,
+    ) => Effect.Effect<{ readonly text: string; readonly accepted: Effect.Effect<void> }>;
   }
 >()("t3/fork/memory/TurnContext") {}
 
@@ -201,8 +206,11 @@ const make = Effect.gen(function* () {
       );
       const present = sections.filter((section) => section !== undefined);
       const { text, counts, sizes } = renderBlock(present);
-      yield* Effect.forEach(present, (section, index) =>
-        section.rendered === undefined ? Effect.void : section.rendered(counts[index] ?? 0),
+      const accepted = Effect.forEach(
+        present,
+        (section, index) =>
+          section.rendered === undefined ? Effect.void : section.rendered(counts[index] ?? 0),
+        { discard: true },
       );
       yield* breakdown
         .record({
@@ -221,7 +229,7 @@ const make = Effect.gen(function* () {
         .pipe(
           Effect.catchCause((cause) => Effect.logWarning("Context breakdown not recorded", cause)),
         );
-      return text;
+      return { text, accepted };
     }),
   });
 });
@@ -235,7 +243,8 @@ export const layer = Layer.effect(TurnContext, make);
 export const forProviderTurnStart = Effect.serviceOption(TurnContext).pipe(
   Effect.map(
     Option.match({
-      onNone: () => (_input: TurnContextInput) => Effect.succeed(""),
+      onNone: () => (_input: TurnContextInput) =>
+        Effect.succeed({ text: "", accepted: Effect.void }),
       onSome: (turnContext) => turnContext.contribute,
     }),
   ),

@@ -298,11 +298,13 @@ const automationKind = (task: Pick<ScheduledTask, "schedule">): AutomationKind =
   task.schedule.type === "webhook" ? "webhook" : "scheduled";
 
 /**
- * The scheduler's one call: the model a scheduled task's new thread starts on. A runtime without
+ * The scheduler's one call: the model a scheduled task's new thread starts on, judged on the
+ * `prompt` the thread receives (a webhook's rendered request, not its template). A runtime without
  * the decision service, such as a scheduler test, keeps the task's own.
  */
 export const routeScheduledTask = (
-  task: Pick<ScheduledTask, "projectId" | "prompt" | "modelSelection" | "schedule">,
+  task: Pick<ScheduledTask, "projectId" | "modelSelection" | "schedule">,
+  prompt: string,
 ): Effect.Effect<ModelSelection> =>
   Effect.serviceOption(Decisions).pipe(
     Effect.flatMap(
@@ -313,7 +315,7 @@ export const routeScheduledTask = (
             .routeAutomation({
               kind: automationKind(task),
               projectId: task.projectId,
-              prompt: task.prompt,
+              prompt,
               requested: task.modelSelection,
             })
             .pipe(Effect.map((decided) => decided.value.selection)),

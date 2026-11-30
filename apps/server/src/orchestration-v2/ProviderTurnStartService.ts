@@ -2120,7 +2120,7 @@ export const layer: Layer.Layer<
         budget,
       } = handoffContext;
       const retryHandoff = resumedRetryHandoff ?? (yield* prepareRetryHandoff(handoffContext));
-      const forkContext = yield* forkTurnContext({
+      const { text: forkContext, accepted: forkContextAccepted } = yield* forkTurnContext({
         thread: projection.thread,
         runId: run.id,
         message: providerMessage,
@@ -2434,6 +2434,7 @@ export const layer: Layer.Layer<
               yield* Effect.forEach(
                 [
                   delivery.delivered,
+                  ...(compact ? [] : [forkContextAccepted]),
                   ...(sideChatContext === "" ||
                   sideChatHandoff === undefined ||
                   nativeThreadId == null

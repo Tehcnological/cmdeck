@@ -67,15 +67,17 @@ export interface ModelRoute {
 const sameSelection = (left: ModelSelection, right: ModelSelection) =>
   left.instanceId === right.instanceId && left.model === right.model;
 
-const nearLimit = (provider: ServerProvider, model: string, now: number) =>
-  (provider.usageLimits?.windows ?? []).some(
-    (window) =>
-      (window.usedPercent ?? 0) >= NEAR_LIMIT_PERCENT &&
-      (window.modelIds === undefined || window.modelIds.includes(model)) &&
-      (!window.resetsAt ||
-        !Number.isFinite(Date.parse(window.resetsAt)) ||
-        Date.parse(window.resetsAt) > now),
+// Counts a window past the threshold as spent, so the provider's own window rules (a Codex credit
+// cap behind plan windows, Cursor's model pools) decide which windows can hold a run back.
+const nearLimit = (provider: ServerProvider, model: string, now: number) => {
+  const usageLimits = provider.usageLimits;
+  if (usageLimits === undefined) return false;
+  const windows = usageLimits.windows.map((window) =>
+    (window.usedPercent ?? 0) >= NEAR_LIMIT_PERCENT ? { ...window, usedPercent: 100 } : window,
   );
+  const spent = { ...provider, usageLimits: { ...usageLimits, windows } };
+  return exhaustedUsageWindow(spent, now, model) !== undefined;
+};
 
 /** The first candidate that can run now, in order: the tier's model, the task's, the project fallback. */
 export const route = (input: ModelRoutingInput, tier: ComplexityTier): ModelRoute => {
