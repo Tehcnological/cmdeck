@@ -170,8 +170,12 @@ describe("server pick state", () => {
     const newer = pendingPick("pick-2");
     expect(answersPendingPick(newer, reply("pick-1"))).toBe(false);
     expect(answersPendingPick(newer, reply(null))).toBe(false);
-    expect(answersPendingPick(newer, { type: "elementPicked" })).toBe(false);
     expect(answersPendingPick(newer, reply("pick-2"))).toBe(true);
+  });
+
+  it("still takes a reply from a server that predates request ids", () => {
+    expect(answersPendingPick(pendingPick("pick-1"), { type: "elementPicked" })).toBe(true);
+    expect(answersPendingPick(IDLE_SERVER_PICK, { type: "elementPicked" })).toBe(false);
   });
 });
 

@@ -58,9 +58,10 @@ export function toggleServerPick(state: ServerPickState, tabKey: string): Server
 
 /** Only the reply to the pick still pending counts; one for a cancelled or timed-out pick is stale. */
 export function answersPendingPick(state: ServerPickState, message: unknown): boolean {
-  const requestId =
-    typeof message === "object" && message !== null ? Reflect.get(message, "requestId") : null;
-  return state.pending !== null && requestId === state.pending.requestId;
+  if (state.pending === null || typeof message !== "object" || message === null) return false;
+  // A server from before request ids sends no `requestId` at all; take its reply as before.
+  if (!("requestId" in message)) return true;
+  return Reflect.get(message, "requestId") === state.pending.requestId;
 }
 
 /** Returns true when the event belonged to the picker and must not reach the page. */
