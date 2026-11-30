@@ -338,4 +338,13 @@ describe("claudeUsageFetchError", () => {
       undefined,
     );
   });
+
+  // regression: #304 a line split across stderr chunks was shown half-written
+  it("waits for the rest of a line split across stderr chunks", () => {
+    const first = "2026-11-30T10:55:00.000Z [ERROR] Failed to load usage data: Requ";
+    expect(claudeUsageFetchError(first)).toBe(undefined);
+    expect(claudeUsageFetchError(`${first}est failed with status code 429.\n`)).toBe(
+      "Failed to load usage data: Request failed with status code 429",
+    );
+  });
 });

@@ -8,6 +8,7 @@ import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
 import {
+  CHATGPT_USAGE_URL,
   collectExternalUsageLinks as collectExternalUsageLinksWith,
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
   type LimitPool,
@@ -64,7 +65,11 @@ export function collectExternalUsageLinks(
     presentations,
     (provider, environment) =>
       resolve(msg("{provider} on {environment}", { provider, environment })),
-    (unavailable) => unavailableMessage(unavailable, resolve),
+    // Older servers send the ChatGPT reason uncoded, in English; the card then shows its own line.
+    (unavailable, url) =>
+      url === CHATGPT_USAGE_URL && !unavailable.code
+        ? undefined
+        : unavailableMessage(unavailable, resolve),
   );
 }
 
