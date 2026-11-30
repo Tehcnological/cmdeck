@@ -7,8 +7,10 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -20,6 +22,7 @@ import {
   makeFakeRunner,
   PROJECT_DIR,
 } from "../fork/checkScripts/checkScripts.testkit.ts";
+import { Decisions } from "../fork/decisions/Decisions.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -322,4 +325,80 @@ it.effect(
         expect(yield* Ref.get(launched)).toEqual(["Summarize the new release."]);
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("routing picks a model only for a run the check lets through", () =>
+  Effect.gen(function* () {
+    const { fake, launched, layer } = yield* harness({ inPlace: true });
+    const routed = yield* Ref.make(0);
+    const decisions = Layer.mock(Decisions)({
+      routeAutomation: (input) =>
+        Ref.update(routed, (count) => count + 1).pipe(
+          Effect.as({ value: { selection: input.requested } } as never),
+        ),
+    });
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const checks = yield* CheckScripts.CheckScripts;
+      const { task } = yield* service.upsert(
+        yield* taskInput({ type: "interval", everyMs: 3_600_000 }),
+      );
+      yield* checks.set({ taskId: task.id, check: nodeCheck, by: "user" });
+
+      yield* Ref.set(fake.next, { code: 10 });
+      yield* service.runNow({ id: task.id });
+      yield* Ref.set(fake.next, { code: 2 });
+      yield* service.runNow({ id: task.id });
+      expect(yield* Ref.get(routed)).toBe(0);
+
+      yield* Ref.set(fake.next, { code: 0, stdout: "v2" });
+      yield* service.runNow({ id: task.id });
+      expect(yield* Ref.get(routed)).toBe(1);
+      expect(yield* Ref.get(launched)).toHaveLength(1);
+    }).pipe(Effect.provide(Layer.merge(layer, decisions)));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("each task id gets its own state folder, and an old folder moves to it", () =>
+  Effect.gen(function* () {
+    const { fake, layer } = yield* harness({ inPlace: true });
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const checks = yield* CheckScripts.CheckScripts;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* Ref.set(fake.next, { code: 10 });
+      const stateDirOf = Effect.fn(function* (id: string) {
+        const { task } = yield* service.upsert({
+          ...(yield* taskInput({ type: "interval", everyMs: 3_600_000 })),
+          id: id as never,
+        });
+        yield* checks.set({ taskId: task.id, check: nodeCheck, by: "user" });
+        yield* service.runNow({ id: task.id });
+        return (yield* Ref.get(fake.calls)).at(-1)!.env!.CMDECK_STATE_DIR!;
+      });
+
+      const first = yield* stateDirOf("scheduled-task:watch/release");
+      const root = path.dirname(first);
+      // Folder names from before tasks were hashed: punctuation became `_`.
+      yield* fileSystem.makeDirectory(path.join(root, "scheduled-task_watch_tags"));
+      yield* fileSystem.writeFileString(
+        path.join(root, "scheduled-task_watch_tags", "cursor"),
+        "v1",
+      );
+      const migrated = yield* stateDirOf("scheduled-task:watch.tags");
+      expect(yield* fileSystem.readFileString(path.join(migrated, "cursor"))).toBe("v1");
+
+      const dirs = [
+        first,
+        migrated,
+        yield* stateDirOf("scheduled-task:watch:release"),
+        yield* stateDirOf("scheduled-task:Watch/Release"),
+        yield* stateDirOf("CON"),
+      ];
+      expect(new Set(dirs.map((dir) => dir.toLowerCase())).size).toBe(dirs.length);
+      expect(dirs.every((dir) => path.dirname(dir) === root)).toBe(true);
+      for (const dir of dirs) expect(yield* fileSystem.exists(dir)).toBe(true);
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

@@ -27,4 +27,6 @@ apps/web/src/components/settings/settingsSearch.ts:"/settings/scheduled-tasks", 
 apps/web/src/components/settings/settingsSearch.ts:"/settings/memory": "environment",
 apps/web/src/components/settings/SettingsSidebarNav.tsx:"/settings/memory": BrainIcon,
 apps/web/src/routeTree.gen.ts:ChatSettingsMemoryRouteImport
+# #97: Settings > Memory edits one machine at a time, with a machine picker and no "all machines".
+apps/web/src/routes/_chat.settings.tsx:pathname === "/settings/memory" \|\|
 # WI-2.08: the memory search embedder picker shows in Settings > General.

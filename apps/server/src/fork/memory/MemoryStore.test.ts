@@ -1,7 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
-import { type MemoryItem, ThreadId } from "@t3tools/contracts";
+import {
+  MEMORY_CONTENT_MAX_LENGTH,
+  MEMORY_LIST_PAGE_SIZE,
+  type MemoryItem,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import type * as MemoryAccess from "./MemoryAccess.ts";
@@ -431,6 +438,143 @@ describe("MemoryStore: a person's edits and thread modes", () => {
           ["run-1", rule.id],
         ]);
         expect(yield* store.injections(threads.worktree.id)).toEqual([]);
+      }),
+    );
+  });
+});
+
+describe("MemoryStore: an item another client changes mid-edit", () => {
+  it.layer(layerMemoryTest({ memoryEnabled: true }))((it) => {
+    // A single edit reads the clock between reading the item and saving it, so `during` runs there.
+    const onFirstClockRead = <A, E, R>(
+      during: Effect.Effect<void>,
+      effect: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.gen(function* () {
+        const clock = yield* Clock.Clock;
+        let pending = true;
+        const hooked: Clock.Clock = Object.create(clock);
+        Object.assign(hooked, {
+          currentTimeMillis: Effect.suspend(() => {
+            if (!pending) return clock.currentTimeMillis;
+            pending = false;
+            return during.pipe(Effect.andThen(clock.currentTimeMillis));
+          }),
+        });
+        return yield* effect.pipe(Effect.provideService(Clock.Clock, hooked));
+      });
+
+    it.effect("an edit keeps a retire saved between its read and its write", () =>
+      Effect.gen(function* () {
+        const store = yield* MemoryStore.MemoryStore;
+        const sql = yield* SqlClient.SqlClient;
+        const item = yield* store.remember({
+          context: yield* store.threadContext(threads.main),
+          scope: "global",
+          kind: "fact",
+          content: "Race: deploys go out on Tuesdays",
+          actor: "agent",
+        });
+        const retireElsewhere = sql`UPDATE memory_items SET status = 'retired',
+          updated_at = '2026-11-30T00:00:00.000Z' WHERE id = ${item.id}`.pipe(
+          Effect.orDie,
+          Effect.asVoid,
+        );
+
+        const edited = yield* onFirstClockRead(
+          retireElsewhere,
+          store.edit({ itemId: item.id, content: "Race: deploys go out on Thursdays" }),
+        );
+        expect(edited).toMatchObject({
+          status: "retired",
+          content: "Race: deploys go out on Thursdays",
+        });
+        const history = yield* store.revisions(item.id);
+        expect(history.at(-1)?.before?.status).toBe("retired");
+        expect(Option.getOrThrow(yield* store.get(item.id)).status).toBe("retired");
+      }),
+    );
+
+    it.effect("an accept does not bring back an item retired meanwhile", () =>
+      Effect.gen(function* () {
+        const store = yield* MemoryStore.MemoryStore;
+        const sql = yield* SqlClient.SqlClient;
+        const item = yield* store.remember({
+          context: yield* store.threadContext(threads.main),
+          scope: "global",
+          kind: "fact",
+          content: "Race: the API lives in api/",
+          actor: "agent",
+        });
+        const retireElsewhere = sql`UPDATE memory_items SET status = 'retired',
+          updated_at = '2026-11-30T00:00:00.000Z' WHERE id = ${item.id}`.pipe(
+          Effect.orDie,
+          Effect.asVoid,
+        );
+
+        expect((yield* onFirstClockRead(retireElsewhere, store.accept(item.id))).status).toBe(
+          "retired",
+        );
+        expect(Option.getOrThrow(yield* store.get(item.id)).status).toBe("retired");
+      }),
+    );
+  });
+});
+
+describe("MemoryStore: the content limit", () => {
+  it.layer(layerMemoryTest({ memoryEnabled: true }))((it) => {
+    it.effect("a bulk replace that would grow an item past the limit is refused", () =>
+      Effect.gen(function* () {
+        const store = yield* MemoryStore.MemoryStore;
+        const item = yield* store.remember({
+          context: yield* store.threadContext(threads.main),
+          scope: "global",
+          kind: "fact",
+          content: "a".repeat(100),
+          actor: "user",
+        });
+        const input = {
+          items: [item],
+          operation: {
+            type: "replace_text" as const,
+            find: "a",
+            replacement: "b".repeat(2_000),
+            matchCase: true,
+          },
+        };
+
+        const preview = yield* store.bulkEdit({ ...input, apply: false }).pipe(Effect.flip);
+        expect(preview.message).toContain(String(MEMORY_CONTENT_MAX_LENGTH));
+        yield* store.bulkEdit({ ...input, apply: true }).pipe(Effect.flip);
+        expect(Option.getOrThrow(yield* store.get(item.id)).content).toBe(item.content);
+        expect(yield* store.revisions(item.id)).toHaveLength(1);
+      }),
+    );
+  });
+});
+
+describe("MemoryStore: listing more than a page", () => {
+  it.layer(layerMemoryTest({ memoryEnabled: true }))((it) => {
+    it.effect("reaches every item a page at a time", () =>
+      Effect.gen(function* () {
+        const store = yield* MemoryStore.MemoryStore;
+        const context = yield* store.threadContext(threads.main);
+        const total = MEMORY_LIST_PAGE_SIZE + 3;
+        for (let index = 0; index < total; index++) {
+          yield* store.remember({
+            context,
+            scope: "global",
+            kind: "fact",
+            content: `Page item ${index}`,
+            actor: "user",
+          });
+        }
+
+        const first = yield* store.list({ scopeKind: "global" });
+        const second = yield* store.list({ scopeKind: "global", offset: MEMORY_LIST_PAGE_SIZE });
+        expect(first).toHaveLength(MEMORY_LIST_PAGE_SIZE);
+        expect(second).toHaveLength(3);
+        expect(new Set([...first, ...second].map((item) => item.id)).size).toBe(total);
       }),
     );
   });

@@ -6,6 +6,8 @@ CMDeck can remember rules and facts across threads and give them to agents at th
 
 Open **Settings → Memory** and turn on **Remember across threads**. While it is off, nothing is given to agents, nothing is saved, and agents' memory tools refuse.
 
+With several machines connected, the page shows one machine at a time: pick it at the top. Each machine has its own switch and its own memory.
+
 ## Save something
 
 - Type `/remember` followed by the text in a thread's composer, for example `/remember use pnpm, never npm`. It is saved as a rule for the thread's project and used from the next turn. The confirmation has **Undo**.
@@ -15,13 +17,13 @@ A **rule** is given to every turn it applies to. A **fact** is given only when i
 
 ## Review and edit
 
-**Settings → Memory** lists what is saved. Filter by status (active, proposed, retired) and scope (everywhere, one project, every checkout of a repository, a bot, one thread).
+**Settings → Memory** lists what is saved. Filter by status (active, proposed, retired) and scope (everywhere, one project, every checkout of a repository, a bot, one thread). The list shows 500 items at a time, most recently changed first; **Older** and **Newer** move between pages.
 
 - **Accept** a proposal to start using it.
 - **Edit** changes the text or whether it is a rule or a fact. Scope and source stay as they are.
 - **Retire** stops an item being used; **Restore** brings it back with the status it had, so a rejected proposal comes back as a proposal.
 - **History** shows every change. **Restore this version** saves that version again as a new change.
-- Select several items to accept, retire, restore or replace text in all of them. You see a preview of what changes before you apply it. If an item changed since you selected it, nothing is applied until you refresh.
+- Select several items, or **Select all** on the page, to accept, retire, restore or replace text in all of them. You see a preview of what changes before you apply it. If an item changed since you selected it, nothing is applied until you refresh. A replacement that would make an item longer than 4,000 characters is refused.
 
 Every change is kept, so every action can be undone, except forgetting a thread (below).
 
