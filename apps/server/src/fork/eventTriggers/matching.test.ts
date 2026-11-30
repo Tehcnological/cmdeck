@@ -3,6 +3,7 @@ import {
   type MilestoneEvent,
   MilestoneId,
   ProjectId,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   RunId,
   RuntimeRequestId,
   type ScheduledTaskEventSchedule,
@@ -188,6 +189,35 @@ describe("promptWithEvents", () => {
     const prompt = promptWithEvents("p".repeat(1_000), { events, more: 5 }, 6_000);
     expect(prompt.length).toBeLessThanOrEqual(6_000);
     expect(prompt).toContain(`${MAX_BATCH_EVENTS + 5} events started this run`);
+  });
+
+  it("stays within the limit when the task prompt leaves no room for the events", () => {
+    const batch = { events: [settled("failed")], more: 0 };
+    const nearLimit = "p".repeat(PROVIDER_SEND_TURN_MAX_INPUT_CHARS - 1);
+    expect(promptWithEvents(nearLimit, batch)).toBe(nearLimit);
+    for (let length = 1; length <= 600; length += 1) {
+      const prompt = promptWithEvents("p".repeat(length), batch, 600);
+      expect(prompt.length).toBeLessThanOrEqual(600);
+      expect(prompt.startsWith("p".repeat(length))).toBe(true);
+    }
+  });
+
+  it("never cuts the events through a surrogate pair", () => {
+    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+    for (const pad of ["", "x"]) {
+      const event: MilestoneEvent = {
+        ...envelope,
+        id: MilestoneId.make("wake"),
+        type: "pr.watch_wake",
+        pullRequests: [],
+        outcome: "failed",
+        summary: `${pad}${"😀".repeat(15_000)}`,
+        watchEnded: false,
+      };
+      const prompt = promptWithEvents("Triage it.", { events: [event], more: 0 });
+      expect(prompt).toContain("[… truncated]");
+      expect(prompt).not.toMatch(loneSurrogate);
+    }
   });
 });
 

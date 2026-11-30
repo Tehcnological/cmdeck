@@ -64,7 +64,8 @@ export const mergeBatches = (first: Batch, second: Batch): Batch =>
 
 /**
  * The prompt an event-triggered run sends: the task's, then the events as an untrusted block, cut
- * so the whole stays within `maxChars`.
+ * so the whole stays within `maxChars`. A prompt with no room left for even the intro is sent
+ * unchanged.
  */
 export function promptWithEvents(
   prompt: string,
@@ -78,16 +79,17 @@ export function promptWithEvents(
       ? `${listed + batch.more} events started this run; the first ${listed}:`
       : `${listed === 1 ? "This event" : `These ${listed} events`} started this run:`;
   const lines = batch.events.map((event) => JSON.stringify(event)).join("\n");
+  const head = `${prompt}\n\n${intro}\n`;
   const block = untrustedBlock(
     {
       label: "EVENTS",
       origin: "the events that started this run, whose titles and summaries others wrote",
       text: clip(lines, MAX_EVENT_CHARS),
-      maxChars: Math.max(0, maxChars - prompt.length - intro.length - 3),
+      maxChars: Math.max(0, maxChars - head.length),
     },
     nonce,
   );
-  return `${prompt}\n\n${intro}\n${block}`;
+  return block === "" ? prompt : `${head}${block}`;
 }
 
 /**
