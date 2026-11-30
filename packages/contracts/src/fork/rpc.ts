@@ -16,7 +16,10 @@ import * as Modules from "./rpcModules.ts";
  */
 export type ForkRpcScopes<
   Rpcs extends ReadonlyArray<Rpc.Any>,
-  ReadScopes extends Partial<Record<Rpcs[number]["_tag"], AuthEnvironmentScope>>,
+  // A read key that is not one of the module's methods (a typo, an upstream method) is an error:
+  // spread into `RPC_REQUIRED_SCOPES`, it would override that method's scope.
+  ReadScopes extends Partial<Record<Rpcs[number]["_tag"], AuthEnvironmentScope>> &
+    Record<Exclude<keyof ReadScopes, Rpcs[number]["_tag"]>, never>,
 > = Record<Exclude<Rpcs[number]["_tag"], keyof ReadScopes>, AuthEnvironmentScope>;
 
 /** The handlers a server module provides for one module's RPCs, keyed as in `rpcModules.ts`. */
@@ -58,6 +61,8 @@ export const ForkWsRpcGroup = RpcGroup.make(
   ...modules.flatMap((module): ReadonlyArray<Module["rpcs"][number]> => module.rpcs),
 );
 
+type ForkRpcTag = RpcGroup.Rpcs<typeof ForkWsRpcGroup>["_tag"];
+
 /**
  * Reads: only the server checks these (spread into `RPC_REQUIRED_SCOPES`), like upstream reads, so
  * clients read them with `request` from query atoms. A client-guarded method needs a command
@@ -66,9 +71,7 @@ export const ForkWsRpcGroup = RpcGroup.make(
 export const FORK_RPC_READ_SCOPES = {
   [CMDECK_WS_METHODS.status]: AuthOrchestrationReadScope,
   ...merged("readScopes"),
-} as const;
-
-type ForkRpcTag = RpcGroup.Rpcs<typeof ForkWsRpcGroup>["_tag"];
+} as const satisfies Partial<Record<ForkRpcTag, AuthEnvironmentScope>>;
 
 /** Spread into `CLIENT_GUARDED_RPC_SCOPES`; every fork method not in the read map needs one. */
 export const FORK_RPC_SCOPES = merged("scopes") satisfies Record<
