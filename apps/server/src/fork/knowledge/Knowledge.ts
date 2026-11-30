@@ -395,10 +395,11 @@ const make = Effect.gen(function* () {
       WHERE chunks.source_id IN ${sql.in(sourceIds)} AND vectors.chunk_seq IS NULL
       LIMIT ${EMBED_BATCH}`;
 
-  // A chunk deleted while it was embedded gets no vector.
+  // A chunk deleted or replaced while it was embedded gets no vector: a replacement can reuse the
+  // freed seq, so the content must still be the text that was embedded.
   const storeVectors = (
     signature: string,
-    chunks: ReadonlyArray<{ readonly seq: number }>,
+    chunks: ReadonlyArray<{ readonly seq: number; readonly content: string }>,
     vectors: ReadonlyArray<Float32Array>,
   ) =>
     sql.withTransaction(
@@ -407,7 +408,7 @@ const make = Effect.gen(function* () {
         (chunk, index) =>
           sql`INSERT INTO knowledge_vectors (chunk_seq, signature, vector)
             SELECT seq, ${signature}, ${MemoryEmbeddings.toBlob(vectors[index]!)}
-            FROM knowledge_chunks WHERE seq = ${chunk.seq}
+            FROM knowledge_chunks WHERE seq = ${chunk.seq} AND content = ${chunk.content}
             ON CONFLICT (chunk_seq) DO UPDATE SET signature = excluded.signature,
               vector = excluded.vector`,
         { discard: true },

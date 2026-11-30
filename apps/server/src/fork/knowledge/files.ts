@@ -70,19 +70,31 @@ export const resolveSourcePath = async (input: {
   readonly path: string;
 }): Promise<ResolvedSource> => {
   const requested = NodePath.resolve(input.projectRoot, input.path);
+  const outsideProject = {
+    _tag: "Refused",
+    message: "The notes folder must be inside the project.",
+  } as const;
+  const projectReal = await NodeFS.promises.realpath(input.projectRoot).catch(() => null);
   if (input.kind === "notes") {
-    if (!isWithin(input.env, input.projectRoot, requested)) {
-      return { _tag: "Refused", message: "The notes folder must be inside the project." };
+    if (projectReal === null || !isWithin(input.env, input.projectRoot, requested)) {
+      return outsideProject;
+    }
+    // Check the deepest folder that exists before creating any below it: a link there would
+    // otherwise have the folders made outside the project.
+    let existing = requested;
+    while ((await NodeFS.promises.lstat(existing).catch(() => null)) === null) {
+      existing = NodePath.dirname(existing);
+    }
+    const existingReal = await NodeFS.promises.realpath(existing).catch(() => null);
+    if (existingReal === null || !isWithin(input.env, projectReal, existingReal)) {
+      return outsideProject;
     }
     await NodeFS.promises.mkdir(requested, { recursive: true });
   }
   const real = await NodeFS.promises.realpath(requested).catch(() => null);
   if (real === null) return { _tag: "Refused", message: "Nothing exists at that path." };
-  if (input.kind === "notes") {
-    const projectReal = await NodeFS.promises.realpath(input.projectRoot).catch(() => null);
-    if (projectReal === null || !isWithin(input.env, projectReal, real)) {
-      return { _tag: "Refused", message: "The notes folder must be inside the project." };
-    }
+  if (input.kind === "notes" && (projectReal === null || !isWithin(input.env, projectReal, real))) {
+    return outsideProject;
   }
   const stat = await NodeFS.promises.stat(real);
   if (input.kind === "file" ? !stat.isFile() : !stat.isDirectory()) {
@@ -112,10 +124,22 @@ export interface Walk {
   readonly skipped: number;
 }
 
+/**
+ * Fails when `path`, or a folder above it, was swapped for a symlink or junction since the source
+ * was resolved: source paths are stored resolved, so a path still in place resolves to itself.
+ */
+const assertNotRelinked = async (path: string) => {
+  if ((await NodeFS.promises.realpath(path)) !== path) {
+    throw new Error(`${path} is now a link; remove the source and add it again.`);
+  }
+};
+
 /** A regular file's text, or null when it is not one, is binary, or outgrew the cap. */
 export const readText = async (
   absPath: string,
 ): Promise<{ readonly text: string; readonly hash: string } | null> => {
+  // A folder above the file swapped for a link since the walk makes it resolve elsewhere.
+  if ((await NodeFS.promises.realpath(absPath).catch(() => null)) !== absPath) return null;
   // O_NOFOLLOW refuses a file swapped for a symlink after the walk; Windows has no such flag.
   const flags = NodeFS.constants.O_RDONLY | (NodeFS.constants.O_NOFOLLOW ?? 0);
   const handle = await NodeFS.promises.open(absPath, flags).catch(() => null);
@@ -155,6 +179,7 @@ export const walkSource = async (
   shouldStop: () => boolean = () => false,
 ): Promise<Walk> => {
   if (kind === "file") {
+    await assertNotRelinked(root);
     const stat = await NodeFS.promises.lstat(root);
     if (!stat.isFile()) return { files: [], skipped: 0 };
     const tooLarge = stat.size > MAX_FILE_BYTES;
@@ -179,9 +204,10 @@ export const walkSource = async (
   const pending = [""];
   while (pending.length > 0 && !shouldStop()) {
     const relDir = pending.shift()!;
-    const entries = await NodeFS.promises
-      .readdir(NodePath.join(root, relDir), { withFileTypes: true })
-      .catch(() => []);
+    const dir = NodePath.join(root, relDir);
+    await assertNotRelinked(dir);
+    // An unreadable folder fails the run: an empty listing would drop its files from the index.
+    const entries = await NodeFS.promises.readdir(dir, { withFileTypes: true });
     for (const entry of entries.toSorted((left, right) => left.name.localeCompare(right.name))) {
       if (entry.isSymbolicLink()) continue;
       const relPath = relDir === "" ? entry.name : `${relDir}/${entry.name}`;
