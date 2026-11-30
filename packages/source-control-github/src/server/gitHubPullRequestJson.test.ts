@@ -1089,6 +1089,11 @@ describe("review thread decoding", () => {
     );
     const comments = reviewThreadConversation(result.threads.map((entry) => entry.thread));
     expect(comments.map((comment) => comment.id)).toEqual(["t1", "t2"]);
+    // Review round counting finds an inline-only review through the review its comments name.
+    expect(comments.map((comment) => comment.reviewUrl)).toEqual([
+      undefined,
+      "https://github.com/acme/web/pull/1#pullrequestreview-9",
+    ]);
     // A reply-only review has no text of its own; its link finds it through the reply it posted.
     expect(result.threads[0]?.thread.comments.map((comment) => comment.reviewUrl)).toEqual([
       undefined,
