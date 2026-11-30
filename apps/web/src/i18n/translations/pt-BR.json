@@ -8580,6 +8580,9 @@
   "6d8afa770f773281": "Adicionar rota direta",
   "90aadd4da681521f": "Ative o Acesso à rede para detectar o Tailscale.",
   "2ed13ae3a2e16654": "Inicie o Tailscale para configurar o acesso HTTPS pelo MagicDNS.",
+  "c7ec948ed034f7fa": "Os certificados HTTPS do Tailscale estão desativados nesta tailnet. Ative HTTPS Certificates na página DNS do console de administração do Tailscale. O CMDeck tenta de novo sozinho.",
+  "9c34f66268884949": "Outro app já usa a porta HTTPS {port} do Tailscale nesta máquina. Desative isto e escolha outra porta, ou remova a rota desse app (veja {command}).",
+  "90dfe96552ca1f30": "O Tailscale Serve está ativado, mas ainda não responde. O primeiro certificado HTTPS pode levar um minuto. Se continuar assim, execute {command} nesta máquina.",
   "bfd23dab48cdc7a8": "Baixando a atualização {version}",
   "aa3172300d041a08": "Atualização {version} baixada",
   "32ed25345c0b469c": "Atualização {version} disponível",
@@ -8697,6 +8700,7 @@
     }
   ],
   "2b382086196fdd96": "Distro padrão",
+  "3ab3f3bca71c83d6": "Abrir o console de administração do Tailscale",
   "dd2ebe5b11195240": "Mudanças na exposição na rede reiniciam o backend e precisam ser controladas onde o processo do servidor é iniciado.",
   "5efa21c55ba2ac54": "Esta conexão pode criar links de acesso, mas não pode ver os clientes autorizados.",
   "40335d08877bc746": "Aplicando…",

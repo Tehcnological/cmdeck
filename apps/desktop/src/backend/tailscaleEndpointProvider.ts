@@ -2,13 +2,17 @@ import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
 import {
   ExecutionEnvironmentDescriptor,
   type AdvertisedEndpoint,
+  type AdvertisedEndpointIssue,
   type AdvertisedEndpointProvider,
 } from "@t3tools/contracts";
+import * as NetService from "@t3tools/shared/Net";
 import {
   buildTailscaleHttpsBaseUrl,
+  DEFAULT_TAILSCALE_SERVE_PORT,
   isTailscaleIpv4Address,
   parseTailscaleStatus,
   probeTailscaleHttpsEndpoint,
+  readTailscaleServeRootHolder,
   readTailscaleStatus,
   type TailscaleStatus,
 } from "@t3tools/tailscale";
@@ -85,25 +89,59 @@ const probeServesThisBackend = (localHttpUrl: string) => (baseUrl: string) =>
     Effect.orElseSucceed(() => false),
   );
 
+// The server only logs why Serve failed, so read the cause from the same CLI state it sees.
+const diagnoseTailscaleServe = (input: {
+  readonly status: TailscaleStatus | null;
+  readonly localPort: number;
+  readonly servePort: number;
+}): Effect.Effect<AdvertisedEndpointIssue, never, ChildProcessSpawner.ChildProcessSpawner> =>
+  input.status?.httpsServeEnabled === false
+    ? Effect.succeed("tailscale-https-disabled")
+    : readTailscaleServeRootHolder(input.servePort, {
+        host: "127.0.0.1",
+        port: input.localPort,
+      }).pipe(
+        Effect.provide(NetService.layer),
+        Effect.map((holder) =>
+          holder === "other" ? "tailscale-serve-port-in-use" : "tailscale-serve-not-answering",
+        ),
+        Effect.orElseSucceed(() => "tailscale-serve-not-answering" as const),
+      );
+
 const resolveTailscaleMagicDnsAdvertisedEndpoint = Effect.fn(
   "resolveTailscaleMagicDnsAdvertisedEndpoint",
 )(function* (input: {
-  readonly dnsName: string | null;
-  readonly localHttpUrl: string;
+  readonly status: TailscaleStatus | null;
+  readonly port: number;
   readonly serveEnabled: boolean;
   readonly servePort?: number;
   readonly probe?: (baseUrl: string) => Effect.Effect<boolean, never, HttpClient.HttpClient>;
-}): Effect.fn.Return<Option.Option<AdvertisedEndpoint>, never, HttpClient.HttpClient> {
-  if (!input.dnsName) {
+}): Effect.fn.Return<
+  Option.Option<AdvertisedEndpoint>,
+  never,
+  HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
+> {
+  const dnsName = input.status?.magicDnsName;
+  if (!dnsName) {
     return Option.none();
   }
 
   const httpBaseUrl = buildTailscaleHttpsBaseUrl({
-    magicDnsName: input.dnsName,
+    magicDnsName: dnsName,
     ...(input.servePort === undefined ? {} : { servePort: input.servePort }),
   });
-  const probe = (input.probe ?? probeServesThisBackend(input.localHttpUrl))(httpBaseUrl);
+  const probe = (input.probe ?? probeServesThisBackend(`http://127.0.0.1:${input.port}`))(
+    httpBaseUrl,
+  );
   const isReachable = input.serveEnabled ? yield* probe : false;
+  const issue =
+    input.serveEnabled && !isReachable
+      ? yield* diagnoseTailscaleServe({
+          status: input.status,
+          localPort: input.port,
+          servePort: input.servePort ?? DEFAULT_TAILSCALE_SERVE_PORT,
+        })
+      : undefined;
 
   return Option.some(
     createAdvertisedEndpoint({
@@ -118,6 +156,7 @@ const resolveTailscaleMagicDnsAdvertisedEndpoint = Effect.fn(
       description: isReachable
         ? "HTTPS endpoint served by Tailscale Serve."
         : "MagicDNS hostname. Configure Tailscale Serve for HTTPS access.",
+      ...(issue === undefined ? {} : { issue }),
     }),
   );
 });
@@ -150,8 +189,8 @@ export const resolveTailscaleAdvertisedEndpoints = Effect.fn("resolveTailscaleAd
           : null;
     const ipEndpoints = resolveTailscaleIpAdvertisedEndpoints({ ...input, status });
     const magicDnsEndpoint = yield* resolveTailscaleMagicDnsAdvertisedEndpoint({
-      dnsName: status?.magicDnsName ?? null,
-      localHttpUrl: `http://127.0.0.1:${input.port}`,
+      status,
+      port: input.port,
       serveEnabled: input.serveEnabled === true,
       ...(input.servePort === undefined ? {} : { servePort: input.servePort }),
       ...(input.probe === undefined ? {} : { probe: input.probe }),
