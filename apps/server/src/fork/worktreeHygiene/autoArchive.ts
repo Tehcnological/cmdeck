@@ -24,6 +24,7 @@ import { makeIsManagedWorktreePath } from "../../worktreesDirectory.ts";
 import { git } from "./worktreeInclude.ts";
 
 const DAY_MS = 86_400_000;
+const BUSY = "the agent is still working";
 
 /** Why the worktree must stay, or null when it is clean, on its branch and fully pushed. */
 export async function worktreeKeepReason(cwd: string, branch: string): Promise<string | null> {
@@ -84,16 +85,26 @@ export const makeOnDomainEvent =
         !(yield* deps.isManagedWorktree(thread.worktreePath))
       )
         return;
+      const keep = (reason: string, runId: RunId | null) =>
+        runId === null
+          ? Effect.void
+          : deps.note(
+              thread.id,
+              runId,
+              `Pull request #${event.payload.number} was merged, but this thread was not archived because ${reason}. Archive it by hand when you are done.`,
+            );
       const reason =
         thread.activeRunId !== null
-          ? "the agent is still working"
+          ? BUSY
           : yield* deps.keepReason(thread.worktreePath, thread.branch);
-      if (reason === null) return yield* deps.archive(thread.id);
-      if (thread.latestRunId === null) return;
-      yield* deps.note(
-        thread.id,
-        thread.latestRunId,
-        `Pull request #${event.payload.number} was merged, but this thread was not archived because ${reason}. Archive it by hand when you are done.`,
+      if (reason !== null) return yield* keep(reason, thread.latestRunId);
+      yield* deps.archive(thread.id).pipe(
+        // The orchestrator refuses the archive when a run started during the Git checks.
+        Effect.catch((error) =>
+          Effect.flatMap(deps.thread(thread.id), (now) =>
+            !now || now.activeRunId === null ? Effect.fail(error) : keep(BUSY, now.latestRunId),
+          ),
+        ),
       );
     }).pipe(
       Effect.catchCause((cause) =>
