@@ -4,10 +4,24 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+  T3_CODE_ORCHESTRATION_SECTIONS,
   t3AcpPromptWithInstructions,
   t3OrchestrationPrompt,
   t3OrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
+
+describe("T3 orchestration instructions", () => {
+  it("send backups to snapshot_export and forbid archiving the CMDeck home by hand", () => {
+    // Asked for a backup, an agent ran Compress-Archive on ~/.cmdeck, secrets included.
+    for (const intent of ["Backup, export or move", "`snapshot_export`", "Never copy, zip"]) {
+      assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, intent);
+    }
+    // Codex truncates an entry over 4,000 bytes.
+    for (const section of T3_CODE_ORCHESTRATION_SECTIONS) {
+      assert.isBelow(new TextEncoder().encode(section).length, 4000);
+    }
+  });
+});
 
 describe("T3 device instructions", () => {
   it("route device work through device_open and give Claude the line that loads the tools", () => {

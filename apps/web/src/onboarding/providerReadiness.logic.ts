@@ -8,6 +8,8 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { FORK_AGENT_INSTALL_COMMANDS } from "../fork/agentInstall.logic";
+
 const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);
 const decodeCodexSettings = Schema.decodeUnknownOption(CodexSettings);
 const SAFE_SHELL_BINARY_PATTERN = /^[A-Za-z0-9_./:\\-]+$/;
@@ -54,12 +56,7 @@ const NATIVE_INSTALL_COMMANDS = {
     windows: "irm https://chatgpt.com/codex/install.ps1 | iex",
     posix: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
   },
-  // Pi has no native installer; this is the command its own status check names. `npm.cmd`, because
-  // PowerShell's default execution policy refuses the `npm.ps1` shim that a bare `npm` resolves to.
-  pi: {
-    windows: "npm.cmd install -g --ignore-scripts @earendil-works/pi-coding-agent",
-    posix: "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
-  },
+  ...FORK_AGENT_INSTALL_COMMANDS,
 } as const;
 
 export type InstallableAgentDriver = keyof typeof NATIVE_INSTALL_COMMANDS;

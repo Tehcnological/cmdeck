@@ -147,6 +147,72 @@ class EvalToolCallError extends Schema.TaggedError<EvalToolCallError>()("EvalToo
 }
 const DEFERRED_LIST =
   /(The following deferred tools are now available via ToolSearch\.[^\n]*\n)((?:[^\n]+\n)*)/;
+// A session with many connectors defers hundreds of tools, a few with backup or export in their
+// names (one real session had 445). Cases with `setup.connectors` bury T3's names among these.
+const CONNECTOR_SERVERS = [
+  "claude_ai_Notion",
+  "claude_ai_Google_Drive",
+  "claude_ai_Canva",
+  "claude_ai_Figma",
+  "claude_ai_Slack",
+  "claude_ai_Linear",
+  "claude_ai_Gmail",
+  "claude_ai_Cloudflare",
+  "claude_ai_Google_Calendar",
+  "rea",
+];
+const CONNECTOR_ACTIONS = [
+  "search",
+  "fetch",
+  "create_page",
+  "update_page",
+  "delete_page",
+  "duplicate_page",
+  "move_item",
+  "list_files",
+  "read_file",
+  "copy_file",
+  "share_file",
+  "download_file",
+  "upload_asset",
+  "restore_version",
+  "list_comments",
+  "create_comment",
+  "get_user",
+  "list_users",
+  "get_metadata",
+  "create_folder",
+  "list_folder_items",
+  "query_database",
+  "create_database",
+  "get_settings",
+  "update_settings",
+  "list_events",
+  "create_event",
+  "send_message",
+  "list_channels",
+  "get_screenshot",
+  "generate_image",
+  "whoami",
+  "list_sessions",
+  "get_session",
+  "trash_file",
+  "list_revisions",
+  "import_from_url",
+  "get_comments",
+  "list_templates",
+  "resolve_link",
+];
+const CONNECTOR_TOOLS = [
+  ...CONNECTOR_SERVERS.flatMap((server) =>
+    CONNECTOR_ACTIONS.map((action) => `mcp__${server}__${action}`),
+  ),
+  "mcp__claude_ai_Notion__backup_workspace",
+  "mcp__claude_ai_Google_Drive__export_file",
+  "mcp__claude_ai_Canva__export_design",
+  "mcp__claude_ai_Figma__export_video",
+  "mcp__rea__export_evidence_bundle",
+];
 const MODEL_LINE = /You are powered by the model named .+?\. The exact model ID is [\w.-]+\./;
 // API keys can be billed differently for requests that open with Claude Code's identity line,
 // so every copy of it becomes a neutral line. The rest of the captured prompt is unchanged.
@@ -356,6 +422,8 @@ export const McpToolUseCase = Schema.Struct({
     linkedEnvironments: Schema.optional(Schema.Boolean),
     /** false: the project is on no forge T3 reads, so T3 hides its forge tools. */
     forge: Schema.optional(Schema.Boolean),
+    /** Claude: `CONNECTOR_TOOLS` join the deferred list, as in a session with many connectors. */
+    connectors: Schema.optional(Schema.Boolean),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     /**
@@ -738,6 +806,7 @@ export const buildBase = (
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
     readonly agentFeedback?: Contracts.AgentFeedbackMode;
     readonly arm?: Arm;
+    readonly connectors?: boolean;
   },
 ) => {
   const t3 = visibleT3Tools(options);
@@ -753,7 +822,10 @@ export const buildBase = (
   if (systemTexts.filter((value) => value.includes(RUNTIME_MARKER)).length !== 1 || !deferredList) {
     throw new Error(`The template needs one ${RUNTIME_MARKER} block and a deferred tool list.`);
   }
-  const nativeDeferred = deferredList.split("\n").filter((name) => name && !isT3Name(name));
+  const nativeDeferred = [
+    ...deferredList.split("\n").filter((name) => name && !isT3Name(name)),
+    ...(options.connectors ? CONNECTOR_TOOLS : []),
+  ];
   const names = [
     ...nativeDeferred,
     ...t3.filter((tool) => !alwaysLoaded.has(tool.name)).map((tool) => tool.name),
@@ -1900,8 +1972,11 @@ const capabilities = ({ base }: Sample, value: unknown) =>
       }
     : value;
 
-/** ToolSearch: `select:a,b` loads those tools. Other queries load tools whose name has a word. */
-const searchTools = (base: Base, query: string, max: number) => {
+/**
+ * ToolSearch: `select:a,b` loads those tools. Other queries load tools with a word in the name or,
+ * ranked lower, the description, as Claude Code scores them.
+ */
+export const searchTools = (base: Base, query: string, max: number) => {
   if (query.startsWith("select:")) {
     const wanted = query.slice("select:".length).split(",");
     return base.deferred.filter((tool) =>
@@ -1912,9 +1987,19 @@ const searchTools = (base: Base, query: string, max: number) => {
     .toLowerCase()
     .split(/[\s+]+/)
     .filter(Boolean);
-  const hits = (tool: ApiTool) => words.filter((word) => tool.name.toLowerCase().includes(word));
-  const found = base.deferred.filter((tool) => hits(tool).length > 0);
-  return found.toSorted((a, b) => hits(b).length - hits(a).length).slice(0, max);
+  const score = (tool: ApiTool) =>
+    words.reduce(
+      (sum, word) =>
+        sum +
+        (tool.name.toLowerCase().includes(word)
+          ? 2
+          : valueText(tool.description).toLowerCase().includes(word)
+            ? 1
+            : 0),
+      0,
+    );
+  const found = base.deferred.filter((tool) => score(tool) > 0);
+  return found.toSorted((a, b) => score(b) - score(a)).slice(0, max);
 };
 
 /** Tools that act on the branch's PR when no number is passed. */
@@ -3331,6 +3416,7 @@ const main = Effect.gen(function* () {
     links: boolean,
     forge: boolean,
     agentFeedback: Contracts.AgentFeedbackMode = "off",
+    connectors = false,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3362,6 +3448,7 @@ const main = Effect.gen(function* () {
               browserAccess,
               agentFeedback,
               arm: flags.arm,
+              connectors,
             });
             return role === "native-subagent"
               ? Effect.promise(() =>
@@ -3372,14 +3459,15 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.connectors === true}`;
   const base = yield* buildFor("top", true, true, false, true);
-  const bases = new Map<string, Base>([["top:true:true:false:true:off", base]]);
+  const bases = new Map<string, Base>([["top:true:true:false:true:off:false", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role = "top", device, browser, links, forge, feedback] = key.split(":") as [
+    const [role = "top", device, browser, links, forge, feedback, connectors] = key.split(":") as [
       McpToolUseCase["setup"]["role"],
+      string,
       string,
       string,
       string,
@@ -3395,6 +3483,7 @@ const main = Effect.gen(function* () {
         links === "true",
         forge === "true",
         feedback as Contracts.AgentFeedbackMode,
+        connectors === "true",
       ),
     );
   }

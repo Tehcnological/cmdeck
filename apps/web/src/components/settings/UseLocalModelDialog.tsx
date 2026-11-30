@@ -19,6 +19,11 @@ import { msg, T, useGT, Var } from "gt-react";
 import { CheckIcon, CpuIcon, SearchIcon } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 
+import {
+  AGENT_ONBOARDING_THREAD_ID,
+  AgentInstallTerminal,
+  type AgentTerminalSession,
+} from "../../fork/AgentInstallTerminal";
 import { StartLmStudioServer } from "../../fork/localEngines/StartLmStudioServer";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { m } from "../../i18n/messages";
@@ -46,11 +51,6 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
-import {
-  AGENT_ONBOARDING_THREAD_ID,
-  AgentInstallTerminal,
-  type AgentTerminalSession,
-} from "../onboarding/WelcomePage";
 import { normalizeInferenceServerBaseUrl } from "./InferenceSettings.logic";
 import {
   describeBackgroundWriting,
@@ -334,7 +334,11 @@ export function UseLocalModelDialog({
     void runSearch(normalized.success);
   };
 
-  const install = progress.step === "incomplete" ? progress.install : undefined;
+  // The alert's agent, while it is still the one chosen; Install must not install a replaced choice.
+  const install =
+    progress.step === "incomplete" && progress.install?.driver === chosenDriver
+      ? progress.install
+      : undefined;
   const openInstall =
     install === undefined ||
     !isInstallableAgentDriver(install.driver) ||

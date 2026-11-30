@@ -29,6 +29,11 @@ export interface EngineAdapter {
   /** Absent where printing a version is slow (MLX starts Python). */
   readonly versionArgs?: ReadonlyArray<string>;
   readonly capabilities: LocalEngineCapabilities;
+  /**
+   * A GET only this engine answers this way, so another engine on its port is not taken for it.
+   * MLX has none; it is whatever none of the others claims.
+   */
+  readonly identity?: { readonly path: string; readonly matches: (body: string) => boolean };
   readonly supported: (platform: NodeJS.Platform, arch: string) => boolean;
   /**
    * `server`: the command is the long-lived server this process holds. `cli`: the command asks a
@@ -190,6 +195,10 @@ export function parseLmStudioModels(body: string): ReadonlyArray<LocalEngineMode
   );
 }
 
+const decodeLlamaCppProps = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ default_generation_settings: Schema.Struct({}) })),
+);
+
 const everywhere = () => true;
 const noModelActions = { pull: false, remove: false, loadUnload: false };
 
@@ -202,6 +211,10 @@ export const ADAPTERS: ReadonlyArray<EngineAdapter> = [
     installDirs: (home) => [`${home}/.lmstudio/bin`],
     versionArgs: ["version", "--json"],
     capabilities: { pull: true, remove: false, loadUnload: true },
+    identity: {
+      path: "/api/v0/models",
+      matches: (body) => parseLmStudioModels(body) !== undefined,
+    },
     supported: everywhere,
     start: "cli",
     buildStart: (config) => ({
@@ -227,6 +240,7 @@ export const ADAPTERS: ReadonlyArray<EngineAdapter> = [
         : ["/Applications/Ollama.app/Contents/Resources", "/opt/homebrew/bin", "/usr/local/bin"],
     versionArgs: ["--version"],
     capabilities: { pull: true, remove: true, loadUnload: true },
+    identity: { path: "/api/version", matches: (body) => Option.isSome(decodeVersionJson(body)) },
     supported: everywhere,
     start: "server",
     buildStart: (config) => {
@@ -250,6 +264,8 @@ export const ADAPTERS: ReadonlyArray<EngineAdapter> = [
     installDirs: () => ["/opt/homebrew/bin", "/usr/local/bin"],
     versionArgs: ["--version"],
     capabilities: noModelActions,
+    // Router mode answers /props with these settings too.
+    identity: { path: "/props", matches: (body) => Option.isSome(decodeLlamaCppProps(body)) },
     supported: everywhere,
     start: "server",
     buildStart: (config) => {

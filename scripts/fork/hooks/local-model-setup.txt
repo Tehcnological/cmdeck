@@ -1,6 +1,6 @@
 # #243: "Use a local model" installs its agent through full setup's terminal, and setup lists an agent awaiting install once.
-apps/web/src/components/onboarding/WelcomePage.tsx:export function AgentInstallTerminal\(
-apps/web/src/components/onboarding/WelcomePage.tsx:export interface AgentTerminalSession
-apps/web/src/components/onboarding/WelcomePage.tsx:export const AGENT_ONBOARDING_THREAD_ID
-apps/web/src/onboarding/providerReadiness.logic.ts:npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-apps/web/src/onboarding/welcomePage.logic.ts:const awaitingInstall = new Set
+# #254: the terminal, the setup row, Pi's install command and the one-row filter live in apps/web/src/fork/.
+apps/web/src/components/onboarding/WelcomePage.tsx:from "\.\./\.\./fork/AgentInstallTerminal"
+apps/web/src/components/onboarding/WelcomePage.tsx:<LocalModelSetupRow environmentId=
+apps/web/src/onboarding/providerReadiness.logic.ts:\.\.\.FORK_AGENT_INSTALL_COMMANDS,
+apps/web/src/onboarding/welcomePage.logic.ts:oneRowPerAgentAwaitingInstall\(
