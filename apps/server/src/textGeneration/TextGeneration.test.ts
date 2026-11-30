@@ -168,6 +168,36 @@ describe("TextGeneration local-first routing", () => {
     });
   });
 
+  it.effect("tunes reasoning on a local model the user picked, keeping a level they set", () => {
+    const thinking = {
+      optionDescriptors: [
+        {
+          id: "thinking",
+          label: "Thinking",
+          type: "select" as const,
+          options: ["off", "low", "high"].map((id) => ({ id, label: id })),
+        },
+      ],
+    };
+    const local = snapshot(piLocal, "pi", ["rtx/GLM-5.3-Flash"], { inference: "local" });
+    const fixture = setup({
+      providers: [
+        { ...local, models: local.models.map((model) => ({ ...model, capabilities: thinking })) },
+      ],
+      settings: { ...markedLocal, textGenerationModelSelectionExplicit: true },
+    });
+    const picked = { instanceId: piLocal, model: "rtx/GLM-5.3-Flash" };
+    const chosen = { ...picked, options: [{ id: "thinking", value: "high" }] };
+    return Effect.gen(function* () {
+      yield* fixture.commit(picked);
+      yield* fixture.commit(chosen);
+      expect(fixture.calls).toEqual([
+        { ...picked, options: [{ id: "thinking", value: "low" }] },
+        chosen,
+      ]);
+    });
+  });
+
   it.effect("keeps a model the user picked, even the built-in one", () => {
     const fixture = setup({
       providers: [

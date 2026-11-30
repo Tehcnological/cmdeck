@@ -1,6 +1,7 @@
 // One line per fork module, sorted. `.gitattributes` merges this file with merge=union.
 export * as agentRooms from "./agentRooms.rpc.ts";
 export * as audit from "./audit.rpc.ts";
+export * as backgroundModels from "./backgroundModels.rpc.ts";
 export * as bots from "./bots.rpc.ts";
 export * as checkScripts from "./checkScripts.rpc.ts";
 export * as contextBreakdown from "./contextBreakdown.rpc.ts";

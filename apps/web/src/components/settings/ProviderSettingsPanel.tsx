@@ -105,6 +105,7 @@ import { TextGeneratorsSettings } from "./TextGeneratorsSettings";
 import { UsageProviderSettings } from "./UsageProviderSettings";
 import { UsageAlertsSection } from "~/fork/UsageAlertsSection";
 import { AgentDisciplineSection } from "~/fork/AgentDisciplineSection";
+import { SlowModelNotices } from "~/fork/SlowModelNotices";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { CodexSetupSection, CodexManagedRuntimeFields } from "./CodexSetupSection";
@@ -1027,6 +1028,7 @@ export function EnvironmentProviderSettings({
 
   return (
     <>
+      <SlowModelNotices environmentId={environmentId} />
       <SettingsSection
         {...searchableSetting("providers")}
         variant="plain"

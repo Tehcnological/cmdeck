@@ -31,6 +31,7 @@ import * as Stream from "effect/Stream";
 import * as ServerConfig from "../../config.ts";
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
 import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
 import { Decisions } from "../decisions/Decisions.ts";
 import { IDLE } from "../lessons/Lessons.ts";
@@ -117,6 +118,7 @@ export const make = Effect.gen(function* () {
   const memory = yield* MemoryStore;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const textGenerators = yield* TextGenerators.TextGenerators;
+  const backgroundModels = yield* Effect.serviceOption(BackgroundModels.BackgroundModels);
   const hub = yield* MilestoneHub.MilestoneHub;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const home = yield* HostProcess.HomeDirectory;
@@ -410,7 +412,11 @@ export const make = Effect.gen(function* () {
     if (ineligibility({ thread, writes: before.writes, toolItems }) !== null) return 0;
     if ((yield* toolCountAt(threadId)) === toolItems.length) return 0;
     const model = before.choice.model;
-    const runner = yield* textGenerators.runner(model.instanceId);
+    const runner = yield* BackgroundModels.textGeneratorRunner(
+      backgroundModels,
+      textGenerators,
+      model.instanceId,
+    );
     if (runner === undefined) return 0;
     const reply = yield* runner({
       operation: SKILLS_OPERATION,

@@ -19,7 +19,6 @@ import {
   fallbackTextGenerationModelSelection,
   isImplicitTextGenerationSelection,
   localTextGenerationModelSelection,
-  withLowReasoningOption,
 } from "@t3tools/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
@@ -33,6 +32,7 @@ import * as SourceControlProviderRegistry from "../sourceControl/SourceControlPr
 import * as ThreadTitleLinks from "./ThreadTitleLinks.ts";
 import * as TextGenerators from "./TextGenerators.ts";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
+import * as BackgroundModels from "../fork/backgroundModels/BackgroundModels.ts";
 
 export type {
   BranchNameGenerationInput,
@@ -89,6 +89,7 @@ export const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
   const textGenerators = yield* TextGenerators.TextGenerators;
+  const backgroundModels = yield* Effect.serviceOption(BackgroundModels.BackgroundModels);
   const generate = Effect.fn("TextGeneration.generate")(function* <A>(
     operation: TextGenerationOp,
     requested: ModelSelection,
@@ -98,7 +99,11 @@ export const make = Effect.gen(function* () {
       modelSelection: ModelSelection,
     ) => Effect.Effect<A, TextGenerationError>,
   ) {
-    const textGenerator = yield* textGenerators.runner(requested.instanceId);
+    const textGenerator = yield* BackgroundModels.textGeneratorRunner(
+      backgroundModels,
+      textGenerators,
+      requested.instanceId,
+    );
     // A review guide reaches a text generator only through a fallback; it needs an agent instead.
     const textGeneratorId = requested.instanceId;
     const textGeneratorCannotRun =
@@ -149,14 +154,12 @@ export const make = Effect.gen(function* () {
     });
 
     let selection = requested;
-    let substituted = false;
     if (isImplicitTextGenerationSelection(settings, selection)) {
       const local = localTextGenerationModelSelection(snapshots, (provider) =>
         canRun(provider, ""),
       );
       if (local !== null) {
         selection = local;
-        substituted = true;
       } else if (localPolicy) return yield* noLocalModel;
     }
 
@@ -210,13 +213,7 @@ export const make = Effect.gen(function* () {
             fallbackWhere(true));
       if (fallback !== null) {
         selection = fallback;
-        substituted = true;
       } else if (localPolicy) return yield* noLocalModel;
-    }
-    // Only a selection T3 chose; one the user picked keeps the options they gave it.
-    if (substituted) {
-      const provider = snapshots.find((candidate) => candidate.instanceId === selection.instanceId);
-      if (provider?.inference === "local") selection = withLowReasoningOption(selection, provider);
     }
     if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
       return yield* new TextGenerationError({
@@ -232,11 +229,21 @@ export const make = Effect.gen(function* () {
           "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
       });
     }
-    return yield* installationGate.execute(
-      selection.instanceId,
-      resolveInstance(registry, operation, selection.instanceId).pipe(
-        Effect.flatMap((service) => invoke(service, selection)),
-      ),
+    const provider = snapshots.find((candidate) => candidate.instanceId === selection.instanceId);
+    return yield* BackgroundModels.runBackground(
+      backgroundModels,
+      operation,
+      selection,
+      provider,
+      (selection, service) =>
+        service
+          ? invoke(service, selection)
+          : installationGate.execute(
+              selection.instanceId,
+              resolveInstance(registry, operation, selection.instanceId).pipe(
+                Effect.flatMap((service) => invoke(service, selection)),
+              ),
+            ),
     );
   });
   return TextGeneration.of({
@@ -310,5 +317,6 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(TextGeneration, make).pipe(
+  Layer.provideMerge(BackgroundModels.layer),
   Layer.provideMerge(TextGenerators.layer),
 );

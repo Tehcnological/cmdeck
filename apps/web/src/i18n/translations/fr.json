@@ -14018,5 +14018,8 @@
   ],
   "461a4aac10ca5e99": "LM Studio n’a pas démarré.",
   "77dd24ec964428bc": "LM Studio est installé, mais son serveur ne tourne pas.",
-  "78473ac78e857342": "Démarrer le serveur LM Studio"
+  "78473ac78e857342": "Démarrer le serveur LM Studio",
+  "f80e5c359a712257": "{model} est trop lent pour l’écriture en arrière-plan",
+  "8284fd3a16934f24": "Sur {instance}, il a dépassé le délai {count, plural, one {{count} fois} other {{count} fois}} de suite en écrivant des titres, des noms de branche ou des messages de commit. Désactivez son raisonnement sur le serveur de modèles, ou choisissez un modèle plus rapide pour l’écriture en arrière-plan dans Réglages, Modèles.",
+  "c8a099a3332b70bd": "Ignorer"
 }

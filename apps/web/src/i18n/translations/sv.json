@@ -14025,5 +14025,8 @@
   ],
   "461a4aac10ca5e99": "LM Studio startade inte.",
   "77dd24ec964428bc": "LM Studio är installerat, men dess server körs inte.",
-  "78473ac78e857342": "Starta LM Studio-servern"
+  "78473ac78e857342": "Starta LM Studio-servern",
+  "f80e5c359a712257": "{model} är för långsam för skrivande i bakgrunden",
+  "8284fd3a16934f24": "På {instance} tog den för lång tid {count, plural, one {{count} gång} other {{count} gånger}} i rad när den skrev titlar, grennamn eller commit-meddelanden. Stäng av resonemanget på modellservern, eller välj en snabbare modell för skrivande i bakgrunden under Inställningar, Modeller.",
+  "c8a099a3332b70bd": "Avfärda"
 }

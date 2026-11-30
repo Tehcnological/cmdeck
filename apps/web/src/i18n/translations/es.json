@@ -14013,5 +14013,8 @@
   ],
   "461a4aac10ca5e99": "LM Studio no se inició.",
   "77dd24ec964428bc": "LM Studio está instalado, pero su servidor no está en marcha.",
-  "78473ac78e857342": "Iniciar el servidor de LM Studio"
+  "78473ac78e857342": "Iniciar el servidor de LM Studio",
+  "f80e5c359a712257": "{model} es demasiado lento para la escritura en segundo plano",
+  "8284fd3a16934f24": "En {instance}, agotó el tiempo de espera {count, plural, one {{count} vez} other {{count} veces}} seguidas al escribir títulos, nombres de rama o mensajes de commit. Desactiva su razonamiento en el servidor del modelo o elige un modelo más rápido para la escritura en segundo plano en Ajustes, Modelos.",
+  "c8a099a3332b70bd": "Descartar"
 }
