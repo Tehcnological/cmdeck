@@ -1211,7 +1211,8 @@ const codexLimitsNotRead = (checkedAt: string) =>
     message: "Codex did not finish its status check, so its limits were not read.",
   });
 
-// Adapted from pingdotgg/t3code#38718 (MIT): a bare "unsupported" is hidden from Usage, so every skip says why.
+// Adapted from pingdotgg/t3code#38718 (MIT): a bare "unsupported" is hidden from Usage, so a skip
+// the user can act on (custom endpoint, unread config) says why.
 function codexSkippedUsageLimits(
   snapshot: CodexAppServerProviderSnapshot,
   checkedAt: string,
@@ -1243,29 +1244,18 @@ function codexSkippedUsageLimits(
         : {}),
     };
   }
-  if (snapshot.account.account?.type === "apiKey") {
+  // daybreakEnabled is undefined only when `config/read` failed, so the route is unknown.
+  // Unsupported, not probeFailed: live updates on an unconfirmed route could be a proxy pool's.
+  if (snapshot.account.account?.type !== "apiKey" && snapshot.daybreakEnabled === undefined) {
     return makeUnavailableUsageLimits({
       checkedAt,
       reason: "unsupported",
-      code: "codex.apiKey",
-      message: "Codex signs in with an API key, which has no subscription limits.",
+      code: "codex.configUnread",
+      message: "Codex did not return its settings, so its limits were not read.",
     });
   }
-  // daybreakEnabled is undefined only when `config/read` failed, so the route is unknown.
-  // Unsupported, not probeFailed: live updates on an unconfirmed route could be a proxy pool's.
-  return snapshot.daybreakEnabled === undefined
-    ? makeUnavailableUsageLimits({
-        checkedAt,
-        reason: "unsupported",
-        code: "codex.configUnread",
-        message: "Codex did not return its settings, so its limits were not read.",
-      })
-    : makeUnavailableUsageLimits({
-        checkedAt,
-        reason: "unsupported",
-        code: "codex.otherProvider",
-        message: "Codex does not use an OpenAI model provider, so it has no ChatGPT limits.",
-      });
+  // An API key or another model provider has no subscription limits, like a Claude API key.
+  return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
 }
 
 export { makePendingCodexProvider };
