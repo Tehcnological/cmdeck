@@ -31,9 +31,13 @@ export class KeyValues extends Context.Service<
     readonly get: (key: string) => Effect.Effect<string | undefined>;
     readonly set: (key: string, valueJson: string) => Effect.Effect<void>;
     readonly delete: (key: string) => Effect.Effect<void>;
-    readonly list: (
-      prefix: string,
-    ) => Effect.Effect<ReadonlyArray<{ readonly key: string; readonly valueJson: string }>>;
+    readonly list: (prefix: string) => Effect.Effect<
+      ReadonlyArray<{
+        readonly key: string;
+        readonly valueJson: string;
+        readonly updatedAt: string;
+      }>
+    >;
     readonly transaction: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
   }
 >()("t3/workflows/stepServices/KeyValues") {}
@@ -311,11 +315,15 @@ export const layerKeyValues = Layer.effect(
         yield* sql`DELETE FROM workflow_store WHERE key = ${key}`.pipe(Effect.orDie);
       }),
       list: Effect.fn("KeyValues.list")(function* (prefix) {
-        const rows = yield* sql<{ key: string; value_json: string }>`
-          SELECT key, value_json FROM workflow_store
+        const rows = yield* sql<{ key: string; value_json: string; updated_at: string }>`
+          SELECT key, value_json, updated_at FROM workflow_store
           WHERE key >= ${prefix} AND key < ${after(prefix)} ORDER BY key
         `.pipe(Effect.orDie);
-        return rows.map((row) => ({ key: row.key, valueJson: row.value_json }));
+        return rows.map((row) => ({
+          key: row.key,
+          valueJson: row.value_json,
+          updatedAt: row.updated_at,
+        }));
       }),
       transaction: Effect.fn("KeyValues.transaction")(function* (effect) {
         return yield* sql.withTransaction(effect).pipe(Effect.catchTags({ SqlError: Effect.die }));
@@ -377,7 +385,7 @@ const entry = <A, I>(key: string, schema: Schema.Codec<A, I>) => {
   };
 };
 
-/** Every key that starts with `prefix`, in key order, with what it holds. */
+/** Every key that starts with `prefix`, in key order, with what it holds and when it was set. */
 const entries = <A, I>(prefix: string, schema: Schema.Codec<A, I>) => {
   const codec = Schema.fromJsonString(Schema.toCodecJson(schema));
   const decode = Schema.decodeEffect(codec);
@@ -386,7 +394,7 @@ const entries = <A, I>(prefix: string, schema: Schema.Codec<A, I>) => {
       Effect.forEach(rows, (row) =>
         Effect.mapBoth(decode(row.valueJson), {
           onFailure: (error) => new StoreValueError({ key: row.key, problem: String(error) }),
-          onSuccess: (value) => ({ key: row.key, value }),
+          onSuccess: (value) => ({ key: row.key, value, updatedAt: row.updatedAt }),
         }),
       ),
     ),

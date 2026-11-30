@@ -1,0 +1,5 @@
+# #159: workflow pull request listings follow the host's pages, and store entries say when they were set.
+apps/server/src/workflows/WorkflowForge.ts:import \{ followPullRequestPages \} from "\.\./fork/presets/pullRequestPages\.ts";
+apps/server/src/workflows/WorkflowForge.ts:const result = yield\* followPullRequestPages\(query\.limit, \(page\) =>
+apps/server/src/workflows/stepServices.ts:SELECT key, value_json, updated_at FROM workflow_store
+apps/server/src/workflows/stepServices.ts:onSuccess: \(value\) => \(\{ key: row\.key, value, updatedAt: row\.updatedAt \}\),
