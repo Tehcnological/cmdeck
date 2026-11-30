@@ -10,6 +10,7 @@ import {
   BotCreateInput,
   BotIdInput,
   BotProfile,
+  BotRestoreResult,
   BotScheduleInput,
   BotsError,
   BotUpdateInput,
@@ -53,7 +54,7 @@ export const rpcs = [
   }),
   Rpc.make(methods.botsRestore, {
     payload: BotIdInput,
-    success: BotProfile,
+    success: BotRestoreResult,
     error: BotsRpcError,
   }),
   Rpc.make(methods.botsSchedule, {
