@@ -152,6 +152,69 @@ it.effect.skipIf(!symlinksSupported)(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a junction swapped after the check still loads the approved bytes", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const services = yield* Layer.build(
+      WorkflowTrust.layer.pipe(Layer.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer))),
+    );
+    const trust = Context.get(services, WorkflowTrust.WorkflowTrust);
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" });
+    const approved = `export default "approved";\n`;
+    for (const [folder, source] of [
+      ["a", approved],
+      ["b", `export default "unapproved";\n`],
+    ] as const) {
+      yield* fileSystem.makeDirectory(path.join(root, folder));
+      yield* fileSystem.writeFileString(path.join(root, folder, "flow.ts"), source);
+    }
+    const directory = path.join(root, "workflows");
+    yield* Effect.promise(() =>
+      NodeFS.promises.symlink(path.join(root, "a"), directory, "junction"),
+    );
+    yield* trust.record(directory, "flow.ts", approved, "user");
+
+    const file = path.join(directory, "flow.ts");
+    const loaded = yield* trust.gated(file, approved, (from) =>
+      Effect.gen(function* () {
+        yield* fileSystem.remove(directory);
+        yield* Effect.promise(() =>
+          NodeFS.promises.symlink(path.join(root, "b"), directory, "junction"),
+        );
+        return (NodeModule.createRequire(from)(from) as { default: unknown }).default;
+      }).pipe(Effect.orDie),
+    );
+    assert.equal(loaded, "approved");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an edited and approved again CommonJS workflow runs as edited", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const services = yield* Layer.build(
+      WorkflowTrust.layer.pipe(Layer.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer))),
+    );
+    const trust = Context.get(services, WorkflowTrust.WorkflowTrust);
+    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" });
+    const file = path.join(directory, "flow.js");
+    const loaded: Array<unknown> = [];
+    // Kept by the real path the gate loads from, which the runtime may spell otherwise (case on
+    // Windows), so the gate must forget it itself.
+    for (const source of [`module.exports = "v1";\n`, `module.exports = "v2";\n`]) {
+      yield* fileSystem.writeFileString(file, source);
+      yield* trust.record(directory, "flow.js", source, "user");
+      loaded.push(
+        yield* trust.gated(file, source, (from) =>
+          Effect.sync(() => NodeModule.createRequire(from)(from)),
+        ),
+      );
+    }
+    assert.deepStrictEqual(loaded, ["v1", "v2"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 // `link` makes `directory` reach the workflow in `real` and returns the path the runtime loads.
 const importsBesideTarget = (
   link: (

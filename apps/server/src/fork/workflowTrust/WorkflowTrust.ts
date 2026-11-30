@@ -27,6 +27,7 @@ export const NEEDS_APPROVAL = WORKFLOW_NEEDS_APPROVAL;
 
 export type TrustSource = "preset" | "user";
 
+// Module-wide, so they assume one runtime whose loads run one at a time (its `loading` semaphore).
 // An approved file's address, and its real path as checked, each to that real address.
 const redirects = new Map<string, string>();
 // Approved bytes by real address, served in place of what is on disk while that file loads.
@@ -40,6 +41,9 @@ const addressIn = (known: ReadonlyMap<string, unknown>, specifier: string) => {
       : undefined;
   return address !== undefined && known.has(address) ? address : undefined;
 };
+// A file with no `import` or `export` loads as CommonJS, kept by the real path it loaded from.
+// That path is the gate's (the case on disk on Windows), so the gate forgets it around each load.
+const commonJs = NodeModule.createRequire(import.meta.url).cache;
 let hooked = false;
 const serveApproved = () => {
   if (hooked) return;
@@ -146,14 +150,17 @@ const make = Effect.gen(function* () {
           .pipe(Effect.orElseSucceed(() => resolved));
         const address = NodeURL.pathToFileURL(resolved).href;
         const realAddress = NodeURL.pathToFileURL(real).href;
+        const loadedFrom = NodeURL.fileURLToPath(realAddress);
         redirects.set(address, realAddress).set(realAddress, realAddress);
         serving.set(realAddress, bytes);
+        delete commonJs[loadedFrom];
         return yield* load(file).pipe(
           Effect.ensuring(
             Effect.sync(() => {
               redirects.delete(address);
               redirects.delete(realAddress);
               serving.delete(realAddress);
+              delete commonJs[loadedFrom];
             }),
           ),
         );
