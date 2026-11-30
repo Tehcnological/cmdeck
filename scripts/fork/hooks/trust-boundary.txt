@@ -1,0 +1,3 @@
+# WI-4.14 (#232): a delegated task's result reaches the parent's prompt inside an untrusted envelope.
+apps/server/src/orchestration-v2/Orchestrator.ts:import \{ delegatedResultBlock \} from "\.\./fork/trustBoundary/envelope\.ts";
+apps/server/src/orchestration-v2/Orchestrator.ts:const detail = `\$\{label\}:\\n\$\{delegatedResultBlock\(task\.result\)\}`;
