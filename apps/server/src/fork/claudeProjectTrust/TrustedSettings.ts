@@ -10,6 +10,8 @@ import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import { GATED_FOLDERS } from "./RepoSkills.ts";
+
 type Settings = Readonly<Record<string, unknown>>;
 
 /** A file that is there but is not JSON even to Claude Code's lenient reading: what it runs is unknown. */
@@ -31,7 +33,15 @@ export const listUnreadable = (
   file: Settings | Unreadable | undefined,
 ): ReadonlyArray<ClaudeProjectCommand> =>
   file instanceof Unreadable
-    ? [{ kind: "unreadable", source, event: file.file, detail: file.text.slice(0, 2000) }]
+    ? [
+        {
+          kind: "unreadable",
+          source,
+          event: file.file,
+          detail: file.text.slice(0, 2000),
+          ...(file.text.length > 2000 ? { truncated: true } : {}),
+        },
+      ]
     : [];
 
 const canonical = (value: unknown): unknown =>
@@ -46,15 +56,16 @@ const canonical = (value: unknown): unknown =>
       : value;
 
 /**
- * CMDeck ties trust to what the project's settings would run when the person trusted it: the
- * complete hooks, helper commands, `env` and `.mcp.json` servers as the files hold them, not the
- * list shown, so a server's `env`, headers or argument boundaries count too. Anything else
- * (CLAUDE.md, deny and ask rules, skills, commands, agents) is left out, so changing it never asks again.
+ * Trust covers the complete hooks, helper commands, `env` and `.mcp.json` servers as the files
+ * hold them (not the list shown, so a server's `env` or headers count) and the hash of each
+ * skill, slash command and subagent. CLAUDE.md and deny and ask rules are left out, so they never
+ * ask again.
  */
 export const fingerprint = (
   helperKeys: ReadonlyArray<string>,
   settings: ReadonlyArray<Settings | Unreadable | undefined>,
   mcp: Settings | Unreadable | undefined,
+  skills: ReadonlyMap<string, string>,
 ) => {
   const runs = (file: Settings | Unreadable | undefined, pick: (file: Settings) => unknown) =>
     file === undefined ? null : file instanceof Unreadable ? { unreadable: file.text } : pick(file);
@@ -70,6 +81,8 @@ export const fingerprint = (
             })),
           ),
           mcp: runs(mcp, (read) => read.mcpServers),
+          // Absent without any, so trust given before they counted still holds there.
+          ...(skills.size === 0 ? {} : { skills: Object.fromEntries(skills) }),
         }),
       ),
     )
@@ -139,6 +152,30 @@ export const leftOutList = (commands: ReadonlyArray<ClaudeProjectCommand>) =>
           return `env ${command.event}`;
         case "unreadable":
           return `unreadable ${command.event}`;
+        case "skill":
+          return `skill ${command.event}`;
+        case "command":
+          return `slash command ${command.event}`;
+        case "agent":
+          return `subagent ${command.event}`;
       }
     })
     .join(", ")}.`;
+
+// Case-insensitive: on Windows and macOS a `Settings.JSON` or `.MCP.json` linked into the
+// substitute is the file Claude Code reads under its lower-case name.
+const lowerCaseNotIn = (names: ReadonlyArray<string>) => (entry: string) =>
+  !names.includes(entry.toLowerCase());
+
+/**
+ * The `.claude` entries an untrusted session's substitute links in: not settings, skills, slash
+ * commands or subagents.
+ */
+export const linkedIntoClaudeFolder = lowerCaseNotIn([
+  "settings.json",
+  "settings.local.json",
+  ...Object.keys(GATED_FOLDERS),
+]);
+
+/** The folder entries the substitute links in: not `.claude`, `.git` or `.mcp.json`. */
+export const linkedIntoRoot = lowerCaseNotIn([".claude", ".git", ".mcp.json"]);

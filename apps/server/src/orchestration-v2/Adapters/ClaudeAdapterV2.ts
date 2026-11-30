@@ -202,6 +202,7 @@ import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as AgentDiscipline from "../../fork/agentDiscipline/AgentDiscipline.ts";
+import * as QueryDirectories from "../../fork/claudeProjectTrust/QueryDirectories.ts";
 import { projectCommandsForAgent } from "../../workspace/ProjectCommands.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
@@ -2818,7 +2819,10 @@ export function makeClaudeQueryOptions(input: {
   ];
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
-  return input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  return QueryDirectories.withoutProjectAddDirs(
+    input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd },
+    input.workspace?.extraRoots ?? [],
+  );
 }
 
 /**

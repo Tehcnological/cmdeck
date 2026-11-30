@@ -432,12 +432,16 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     });
     assert.deepEqual(options.additionalDirectories, [
       "/workspace",
-      "/repos/api",
       "/attachments",
       "../apps",
       "../lib",
       "/shared",
     ]);
+    // CMDeck: through settings, so Claude Code loads none of their skills (fork/claudeProjectTrust).
+    assert.deepEqual(
+      typeof options.settings === "object" ? options.settings.permissions : undefined,
+      { additionalDirectories: ["/repos/api"] },
+    );
     assert.isUndefined(options.extraArgs?.["add-dir"]);
     assert.include(
       (options.systemPrompt as { readonly append?: string }).append,
