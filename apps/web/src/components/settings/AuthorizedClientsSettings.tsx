@@ -931,9 +931,13 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
 }: AdvertisedEndpointListRowProps) {
   const gt = useGT();
   const isAvailable = endpoint.status === "available";
-  const needsTailscaleSetup = isTailscaleHttpsEndpoint(endpoint) && endpoint.status !== "available";
+  // An issue means Serve is turned on but not answering: offer to turn it off, not to set it up again.
+  const tailscaleServeNotAnswering =
+    isTailscaleHttpsEndpoint(endpoint) && !isAvailable && endpoint.issue !== undefined;
+  const needsTailscaleSetup =
+    isTailscaleHttpsEndpoint(endpoint) && !isAvailable && !tailscaleServeNotAnswering;
   const canDisableTailscaleServe =
-    isTailscaleHttpsEndpoint(endpoint) && endpoint.status === "available";
+    isTailscaleHttpsEndpoint(endpoint) && (isAvailable || tailscaleServeNotAnswering);
   const shouldShowEndpointUrl = !needsTailscaleSetup;
   const m = useMessages();
   const remoteDenial = managedCapabilityDenial(usePrimaryManagedPolicy(), "remoteClients", m);
@@ -991,7 +995,7 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
               {isUpdatingTailscaleServe ? gt("Restarting…") : gt("Disable")}
             </Button>
           ) : null}
-          {!needsTailscaleSetup && !isDefault ? (
+          {!needsTailscaleSetup && !tailscaleServeNotAnswering && !isDefault ? (
             <Button size="xs" variant="outline" onClick={() => onSetDefault(endpoint)}>
               <T>Set as default</T>
             </Button>

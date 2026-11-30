@@ -81,6 +81,61 @@ export function missingTailscaleEndpointDescription(
     : resolve(msg("Start Tailscale to set up HTTPS access through MagicDNS."));
 }
 
+const TAILSCALE_HTTPS_ADMIN_URL = "https://login.tailscale.com/admin/dns";
+
+/**
+ * The switch follows the saved Serve setting, not the probe: a Serve that never answered must still
+ * show as on, say why, and be possible to turn off. `issue` is null while it serves or is off.
+ */
+export function resolveTailscaleHttpsRow(
+  endpoint: Pick<AdvertisedEndpoint, "status" | "issue"> | null,
+  state: Pick<DesktopServerExposureState, "tailscaleServeEnabled" | "tailscaleServePort"> | null,
+  resolve: MessageResolver = m,
+): {
+  readonly checked: boolean;
+  readonly issue: string | null;
+  readonly adminConsoleUrl: string | null;
+} {
+  const checked = state?.tailscaleServeEnabled === true;
+  if (!checked || endpoint === null || endpoint.status === "available") {
+    return { checked, issue: null, adminConsoleUrl: null };
+  }
+  switch (endpoint.issue) {
+    case "tailscale-https-disabled":
+      return {
+        checked,
+        issue: resolve(
+          msg(
+            "Tailscale HTTPS certificates are off for this tailnet. Turn on HTTPS Certificates on the DNS page of the Tailscale admin console. CMDeck retries on its own.",
+          ),
+        ),
+        adminConsoleUrl: TAILSCALE_HTTPS_ADMIN_URL,
+      };
+    case "tailscale-serve-port-in-use":
+      return {
+        checked,
+        issue: resolve(
+          msg(
+            "Another app already serves Tailscale HTTPS port {port} on this machine. Turn this off and pick another port, or remove that app's route (see {command}).",
+            { port: String(state?.tailscaleServePort ?? 443), command: "tailscale serve status" },
+          ),
+        ),
+        adminConsoleUrl: null,
+      };
+    default:
+      return {
+        checked,
+        issue: resolve(
+          msg(
+            "Tailscale Serve is on but not answering yet. The first HTTPS certificate can take a minute. If this stays, run {command} on this machine.",
+            { command: "tailscale serve status" },
+          ),
+        ),
+        adminConsoleUrl: null,
+      };
+  }
+}
+
 export function resolveTailscaleServeBaseUrl(
   endpoint: Pick<AdvertisedEndpoint, "httpBaseUrl"> | null,
   port: number,

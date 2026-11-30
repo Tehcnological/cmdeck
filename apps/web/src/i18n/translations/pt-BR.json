@@ -8580,6 +8580,9 @@
   "6d8afa770f773281": "Adicionar rota direta",
   "90aadd4da681521f": "Ative o Acesso à rede para detectar o Tailscale.",
   "2ed13ae3a2e16654": "Inicie o Tailscale para configurar o acesso HTTPS pelo MagicDNS.",
+  "c7ec948ed034f7fa": "Os certificados HTTPS do Tailscale estão desativados nesta tailnet. Ative HTTPS Certificates na página DNS do console de administração do Tailscale. O CMDeck tenta de novo sozinho.",
+  "9c34f66268884949": "Outro app já usa a porta HTTPS {port} do Tailscale nesta máquina. Desative isto e escolha outra porta, ou remova a rota desse app (veja {command}).",
+  "90dfe96552ca1f30": "O Tailscale Serve está ativado, mas ainda não responde. O primeiro certificado HTTPS pode levar um minuto. Se continuar assim, execute {command} nesta máquina.",
   "bfd23dab48cdc7a8": "Baixando a atualização {version}",
   "aa3172300d041a08": "Atualização {version} baixada",
   "32ed25345c0b469c": "Atualização {version} disponível",
@@ -8697,6 +8700,7 @@
     }
   ],
   "2b382086196fdd96": "Distro padrão",
+  "3ab3f3bca71c83d6": "Abrir o console de administração do Tailscale",
   "dd2ebe5b11195240": "Mudanças na exposição na rede reiniciam o backend e precisam ser controladas onde o processo do servidor é iniciado.",
   "5efa21c55ba2ac54": "Esta conexão pode criar links de acesso, mas não pode ver os clientes autorizados.",
   "40335d08877bc746": "Aplicando…",
@@ -9607,6 +9611,22 @@
   "dc9a0b68d101e904": "Já vinculado. Vincular novamente renova o vínculo com o acesso escolhido.",
   "4474db19bf5700c9": "Outro endereço…",
   "791d30fae1b05310": "Escolha uma máquina",
+  "a32b1e20365878bb": "Este endereço usa http sem criptografia",
+  "3ed305f1e2aaf936": [
+    "O código de pareamento e as credenciais do vínculo seriam enviados sem criptografia, então vincular ali é recusado. Use o endereço https, o nome Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") ou o IP Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ") da máquina."
+  ],
   "9cab5bd6475291cf": "Verifique este endereço",
   "03ce9bea5f88ddbd": "Este app não pode confirmar que esta é uma das suas máquinas. O código de pareamento que você colar será enviado para lá.",
   "30b696434167411f": "Vinculado",

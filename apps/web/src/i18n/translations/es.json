@@ -8580,6 +8580,9 @@
   "6d8afa770f773281": "Añadir ruta directa",
   "90aadd4da681521f": "Activa el acceso a la red para detectar Tailscale.",
   "2ed13ae3a2e16654": "Inicia Tailscale para configurar el acceso HTTPS mediante MagicDNS.",
+  "c7ec948ed034f7fa": "Los certificados HTTPS de Tailscale están desactivados en esta tailnet. Activa HTTPS Certificates en la página DNS de la consola de administración de Tailscale. CMDeck volverá a intentarlo por sí solo.",
+  "9c34f66268884949": "Otra aplicación ya usa el puerto HTTPS {port} de Tailscale en este equipo. Desactiva esto y elige otro puerto, o quita la ruta de esa aplicación (consulta {command}).",
+  "90dfe96552ca1f30": "Tailscale Serve está activado pero aún no responde. El primer certificado HTTPS puede tardar un minuto. Si sigue así, ejecuta {command} en este equipo.",
   "bfd23dab48cdc7a8": "Descargando la actualización {version}",
   "aa3172300d041a08": "Actualización {version} descargada",
   "32ed25345c0b469c": "Actualización {version} disponible",
@@ -8697,6 +8700,7 @@
     }
   ],
   "2b382086196fdd96": "Distro predeterminada",
+  "3ab3f3bca71c83d6": "Abrir la consola de administración de Tailscale",
   "dd2ebe5b11195240": "Los cambios de exposición de red reinician el backend y deben controlarse donde se inicia el proceso del servidor.",
   "5efa21c55ba2ac54": "Esta conexión puede crear enlaces de acceso, pero no puede ver los clientes autorizados.",
   "40335d08877bc746": "Aplicando…",
@@ -9606,6 +9610,22 @@
   "dc9a0b68d101e904": "Ya está vinculado. Vincularlo de nuevo lo renueva con el acceso que elijas.",
   "4474db19bf5700c9": "Otra dirección…",
   "791d30fae1b05310": "Elige una máquina",
+  "a32b1e20365878bb": "Esta dirección usa http sin cifrar",
+  "3ed305f1e2aaf936": [
+    "Enviaría el código de emparejamiento y las credenciales del vínculo sin cifrar, así que se rechaza vincular ahí. Usa su dirección https, su nombre de Tailscale (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "), o su IP de Tailscale (",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ")."
+  ],
   "9cab5bd6475291cf": "Comprobar esta dirección",
   "03ce9bea5f88ddbd": "Esta app no puede confirmar que sea una de tus máquinas. El código de emparejamiento que pegues se envía allí.",
   "30b696434167411f": "Vinculado",

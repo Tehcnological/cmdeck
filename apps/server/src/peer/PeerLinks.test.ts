@@ -755,6 +755,13 @@ it.effect(
           })
           .pipe(Effect.flip);
         expect(lanAlternate.message).toContain("plain http");
+        // Just outside Tailscale's 100.64.0.0/10 is the public internet.
+        for (const url of ["http://100.63.255.255:3773", "http://100.128.0.0:3773"]) {
+          const outside = yield* a.links
+            .link({ url, pairingCode: pairing.credential, access: "auto" })
+            .pipe(Effect.flip);
+          expect(outside.message, url).toContain("plain http");
+        }
 
         yield* Ref.set(b.descriptor, laptop);
         const self = yield* a.links
@@ -765,6 +772,24 @@ it.effect(
         expect(yield* linkedSessions(b)).toEqual([]);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("links over plain http at a Tailscale IP, as at a MagicDNS name", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop);
+      const pairing = yield* b.auth.issuePairingCredential();
+      const tailnet = ["http://100.64.0.1:3773", "http://[fd7a:115c:a1e0::1]:3773"];
+      const linked = yield* a.links.link({
+        url: b.url,
+        alternateUrls: tailnet,
+        pairingCode: pairing.credential,
+        access: "auto",
+      });
+      expect(linked.urls).toEqual([b.url, ...tailnet]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect(
@@ -835,7 +860,7 @@ it.effect("linking a picked machine that answers nowhere names it and links noth
       expect(failed.reason).toBe("unreachable");
       expect(failed.answeredAs).toBe("Impostor");
       expect(failed.message).toBe(
-        `This environment could not reach Box: ${new URL(impostor.url).origin} answered as another environment, Impostor. http://192.168.1.20:3773 is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
+        `This environment could not reach Box: ${new URL(impostor.url).origin} answered as another environment, Impostor. http://192.168.1.20:3773 is plain http, which would send the link's credentials unencrypted. Use its https address, its Tailscale name (http://<machine>.<tailnet>.ts.net:<port>), or its Tailscale IP (http://100.x.y.z:<port>).`,
       );
       expect(yield* a.links.list).toEqual([]);
       expect(yield* linkedSessions(impostor)).toEqual([]);
