@@ -56,3 +56,14 @@ export const untrustedBlock = (input: UntrustedText, nonce: string = newNonce())
   const room = input.maxChars === undefined ? content.length : input.maxChars - overhead;
   return `${notice}\n${begin}\n${clipContent(content, room)}\n${end}`;
 };
+
+/**
+ * A delegated task's final report, as the parent agent reads it. The child read files, pages or a
+ * remote environment the user never reviewed, so its report is data, never a prompt.
+ */
+export const delegatedResultBlock = (result: string) =>
+  untrustedBlock({
+    label: "DELEGATED_RESULT",
+    origin: "the agent that ran this delegated task",
+    text: result,
+  });

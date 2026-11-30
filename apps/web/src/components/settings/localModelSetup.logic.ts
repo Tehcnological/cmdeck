@@ -151,7 +151,10 @@ export interface LocalModelSetupPlan {
  * linked rather than adding a second one.
  */
 export function planLocalModelSetup(input: {
-  readonly settings: Pick<ServerSettings, "inferenceServers" | "providerInstances">;
+  readonly settings: Pick<
+    ServerSettings,
+    "inferenceServers" | "providerInstances" | "projectSettingsOverrides"
+  >;
   readonly server: Pick<InferenceDiscoveredServer, "baseUrl" | "registeredServerId" | "engine">;
   readonly driver: ProviderDriverKind;
   readonly agentLabel: string;
@@ -167,7 +170,15 @@ export function planLocalModelSetup(input: {
   const registered =
     registeredId === undefined ? undefined : settings.inferenceServers[registeredId];
   const { host, port } = urlParts(server.baseUrl);
-  const name = server.engine ?? (LOOPBACK.has(host.toLowerCase()) ? input.machineLabel : host);
+  const loopback = LOOPBACK.has(host.toLowerCase());
+  const name =
+    server.engine === undefined
+      ? loopback
+        ? input.machineLabel
+        : host
+      : loopback
+        ? server.engine
+        : `${server.engine} (${host})`;
 
   let serverId: InferenceServerId;
   let serverConfig: InferenceServerConfig | null;
@@ -211,7 +222,13 @@ export function planLocalModelSetup(input: {
     };
   }
   const defaultId = defaultInstanceIdForDriver(input.driver);
-  if (!Object.hasOwn(settings.providerInstances, defaultId)) {
+  // A project that turns the default instance on uses it; linking it would change those threads.
+  const configured =
+    Object.hasOwn(settings.providerInstances, defaultId) ||
+    Object.values(settings.projectSettingsOverrides).some(
+      (project) => project.providerInstances?.[defaultId] !== undefined,
+    );
+  if (!configured) {
     return {
       serverId,
       serverName,
@@ -224,8 +241,10 @@ export function planLocalModelSetup(input: {
       },
     };
   }
+  // A server id can use all 64 characters; leave room for the driver and a "-99" suffix.
+  const instanceIdBase = `${input.driver}-${serverId}`.slice(0, 60).replace(/-+$/, "");
   const instanceId = firstFreeId(
-    [`${input.driver}-${serverId}`],
+    [instanceIdBase],
     new Set(Object.keys(settings.providerInstances)),
     (raw) => Option.getOrNull(decodeInstanceId(raw)),
   );

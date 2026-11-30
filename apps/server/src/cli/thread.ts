@@ -29,8 +29,8 @@ import * as Stdio from "effect/Stdio";
 import * as Stream from "effect/Stream";
 import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 
-import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
+import * as CliSignIn from "../fork/secrets/CliSignIn.ts"; // Fork: CLI sign-in
 import { mcpToolSession, type McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import { expandHomePath } from "../os-jank.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -267,22 +267,10 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
       return yield* new ThreadServerNotRunningError({ baseDir: config.baseDir });
     }
     const origin = runtimeState.value.origin;
-    const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
-    const issued = yield* Effect.acquireRelease(
-      environmentAuth.issueMcpClientSession({
-        label: flags.clientLabel ?? "t3 thread cli",
-        // The CLI runs as the machine's owner. New threads still start at
-        // the project's default mode, never at this ceiling by default.
-        access: "full-access",
-        peerLink: false,
-        client: { deviceType: "bot" },
-      }),
-      (session) =>
-        environmentAuth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
-    );
+    const token = yield* (yield* CliSignIn.CliSignIn).token(flags.clientLabel ?? "t3 thread cli"); // Fork: CLI sign-in
     const session = yield* mcpToolSession({
       endpoint: new URL("/mcp", origin).href,
-      authorization: `Bearer ${issued.token}`,
+      authorization: `Bearer ${token}`,
       clientName: "t3-thread-cli",
     }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
     return yield* run(makeThreadTools(session, origin));
@@ -290,7 +278,7 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
     Effect.scoped,
     Effect.provideService(References.MinimumLogLevel, minimumLogLevel),
     Effect.provide(
-      EnvironmentAuth.layerRuntime.pipe(
+      CliSignIn.layerCli(config.baseDir).pipe(
         Layer.provide(ServerConfig.layer(config)),
         Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
       ),

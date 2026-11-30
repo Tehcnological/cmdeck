@@ -23,6 +23,15 @@ t3 workflow start code-review --key app-pr-7 --input '{
 }'
 ```
 
+Windows PowerShell strips the quotes from `--input`. Save the input in a file and pass `--input-file` instead:
+
+```powershell
+@'
+{ "project": "C:/Users/user/app", "url": "https://github.com/acme/app/pull/7" }
+'@ | Set-Content input.json -Encoding UTF8
+t3 workflow start code-review --key app-pr-7 --input-file input.json
+```
+
 | Input       | Meaning                                                                                                                                                                                                              |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `project`   | The project's folder, or its id. The pull request's repository must be checked out there with an `origin` remote the head can be fetched from.                                                                       |

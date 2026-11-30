@@ -1,6 +1,6 @@
 # Untrusted content
 
-Some text CMDeck puts in an agent's prompt was not written by you: a check script's output, the events that start an event automation, or a specialist's report in an [agent room](./agent-rooms.md). Anyone who can reach those sources (a web page a script fetched, a pull request comment, a file a specialist read) could plant instructions in them.
+Some text CMDeck puts in an agent's prompt was not written by you: a check script's output, the events that start an event automation, a specialist's report in an [agent room](./agent-rooms.md), or a delegated task's result when it wakes the thread that delegated it. Anyone who can reach those sources (a web page a script fetched, a pull request comment, a file a specialist or delegated agent read) could plant instructions in them.
 
 CMDeck wraps that text in an envelope:
 

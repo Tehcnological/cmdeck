@@ -1,6 +1,7 @@
 // One line per fork module, sorted. `.gitattributes` merges this file with merge=union.
 export { layer as agentBrakes } from "./agentBrakes/AgentBrakes.ts";
 export { layer as bots } from "./bots/Bots.ts";
+export { layer as cliSignIn } from "./secrets/CliSignIn.ts";
 export { layer as cloudflareAccess } from "./cloudflareAccess/CloudflareAccess.ts";
 export { layer as contextBreakdown } from "./contextBreakdown/ContextBreakdown.ts";
 export { layer as knowledge } from "./knowledge/Knowledge.ts";

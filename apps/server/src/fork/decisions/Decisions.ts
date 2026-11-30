@@ -182,6 +182,10 @@ const make = Effect.gen(function* () {
         Effect.timeoutOption(spec.timeout),
       );
       if (Option.isNone(answers)) {
+        // It cuts the runner off before the runner's own timeout can count, so the count is kept here.
+        if (Option.isSome(backgroundModels)) {
+          yield* backgroundModels.value.recordTimeout(choice.model.instanceId, choice.model.model);
+        }
         yield* Effect.logInfo(`The ${spec.point} model timed out; its rule decided.`);
         return byRule;
       }
