@@ -3,6 +3,7 @@ import * as Layer from "effect/Layer";
 import * as RemoteMcpTokens from "../auth/RemoteMcpTokens.ts";
 import * as PublicAddressCheck from "../environment/PublicAddressCheck.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as AgentDiscipline from "./agentDiscipline/AgentDiscipline.ts";
 import * as AgentRooms from "./agentRooms/AgentRooms.ts";
 import * as LocalModels from "./localModels/LocalModels.ts";
@@ -53,7 +54,8 @@ export const layer = Layer.mergeAll(
     ApprovalPolicy.layer.pipe(Layer.provide(ProjectionStore.layer)),
     UsageAlerts.layer,
     CheckScriptAlerts.layer,
-    Heartbeat.layer,
+    // Layers memoize by reference, so these are the links Settings and agents use.
+    Heartbeat.layer.pipe(Layer.provide(PeerLinks.layer)),
     LoopGuard.layer,
     // Connects chat apps as channels; their listeners run inside Notifications' channel modules.
     Messaging.layer,

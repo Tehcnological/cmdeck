@@ -10,6 +10,12 @@ export const showsCompileAction = (input: {
   readonly canWrite: boolean;
 }) => isTexPath(input.relativePath) && input.compiler != null && input.canWrite;
 
+/** The editor saves after a debounce; compiling before that lands would build the old contents. */
+export const compileBlocked = (input: {
+  readonly running: boolean;
+  readonly savePending: boolean;
+}) => input.running || input.savePending;
+
 /** `file:line: message`, with what the compiler did not say left out. */
 export function diagnosticText(diagnostic: LatexDiagnostic): string {
   const where = [diagnostic.file, diagnostic.line].filter((part) => part !== null).join(":");

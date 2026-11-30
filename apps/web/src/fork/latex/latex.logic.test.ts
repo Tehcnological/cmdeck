@@ -1,7 +1,7 @@
 import type { LatexCompileResult } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { diagnosticText, failureLines, showsCompileAction } from "./latex.logic";
+import { compileBlocked, diagnosticText, failureLines, showsCompileAction } from "./latex.logic";
 
 describe("showsCompileAction", () => {
   it.each([
@@ -15,6 +15,17 @@ describe("showsCompileAction", () => {
     [{ relativePath: null, compiler: "tectonic", canWrite: true }, false],
   ] as const)("%o shows: %s", (input, expected) => {
     expect(showsCompileAction(input)).toBe(expected);
+  });
+});
+
+describe("compileBlocked", () => {
+  it.each([
+    [{ running: false, savePending: false }, false],
+    // An edit still in the save debounce would be missing from the PDF.
+    [{ running: false, savePending: true }, true],
+    [{ running: true, savePending: false }, true],
+  ] as const)("%o blocks: %s", (input, expected) => {
+    expect(compileBlocked(input)).toBe(expected);
   });
 });
 
