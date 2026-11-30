@@ -86,6 +86,19 @@ describe("makeOnDomainEvent", () => {
     }),
   );
 
+  it.effect("says the agent is still working when a run started during the Git checks", () =>
+    Effect.gen(function* () {
+      const late = harness({ enabled: true, keep: null, runStartsDuringChecks: true });
+      yield* late.onEvent(mergedEvent(recent));
+      expect(late.calls).toEqual([
+        "thread",
+        "git",
+        "thread",
+        "note: Pull request #7 was merged, but this thread was not archived because the agent is still working. Archive it by hand when you are done.",
+      ]);
+    }),
+  );
+
   it.effect("ignores an old or undated merge and another branch's pull request", () =>
     Effect.gen(function* () {
       const old = harness({ enabled: true, keep: null });

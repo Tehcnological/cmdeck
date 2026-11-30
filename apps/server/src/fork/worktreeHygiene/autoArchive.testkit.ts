@@ -36,9 +36,18 @@ export const mergedEvent = (
   },
 });
 
-export function harness(options: { enabled: boolean; keep: string | null; activeRunId?: RunId }) {
+const lateRunId = RunId.make("run-2");
+
+export function harness(options: {
+  enabled: boolean;
+  keep: string | null;
+  activeRunId?: RunId;
+  /** A run starts while the Git state is read, so the orchestrator refuses the archive. */
+  runStartsDuringChecks?: boolean;
+}) {
   const calls: string[] = [];
-  const deps: AutoArchiveDeps<never> = {
+  let lateRun = false;
+  const deps: AutoArchiveDeps<string> = {
     enabled: Effect.succeed(options.enabled),
     thread: () =>
       Effect.sync(() => {
@@ -48,13 +57,21 @@ export function harness(options: { enabled: boolean; keep: string | null; active
           archivedAt: null,
           worktreePath: "/worktrees/r/feat",
           branch: "feat",
-          activeRunId: options.activeRunId ?? null,
-          latestRunId: runId,
+          activeRunId: lateRun ? lateRunId : (options.activeRunId ?? null),
+          latestRunId: lateRun ? lateRunId : runId,
         };
       }),
     isManagedWorktree: () => Effect.succeed(true),
-    keepReason: () => Effect.sync(() => (calls.push("git"), options.keep)),
-    archive: () => Effect.sync(() => void calls.push("archive")),
+    keepReason: () =>
+      Effect.sync(() => {
+        calls.push("git");
+        lateRun = options.runStartsDuringChecks === true;
+        return options.keep;
+      }),
+    archive: () =>
+      lateRun
+        ? Effect.fail("Thread thread-1 has work in progress, so it was not archived.")
+        : Effect.sync(() => void calls.push("archive")),
     note: (_thread, _run, message) => Effect.sync(() => void calls.push(`note: ${message}`)),
   };
   return { calls, onEvent: makeOnDomainEvent(deps) };

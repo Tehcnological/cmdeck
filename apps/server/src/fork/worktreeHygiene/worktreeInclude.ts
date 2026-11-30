@@ -146,6 +146,22 @@ export const copyWorktreeIncludesQuietly = (source: string, worktree: string) =>
     Effect.asVoid,
   );
 
+/** Wraps a worktree creator so the new worktree gets the source checkout's include files. */
+export const withWorktreeIncludes =
+  <
+    Args extends ReadonlyArray<unknown>,
+    A extends { readonly worktree: { readonly path: string } },
+    E,
+    R,
+  >(
+    source: string,
+    create: (...args: Args) => Effect.Effect<A, E, R>,
+  ) =>
+  (...args: Args) =>
+    create(...args).pipe(
+      Effect.tap((created) => copyWorktreeIncludesQuietly(source, created.worktree.path)),
+    );
+
 // Git lists a directory it ignores as a whole, such as node_modules/, as one entry.
 // Only directories that a pattern matches or names a path inside are searched, and
 // only as deep as the pattern names, so creating a worktree does not walk every file
