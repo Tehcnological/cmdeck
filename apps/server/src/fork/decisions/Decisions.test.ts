@@ -278,12 +278,11 @@ describe("Decisions", () => {
     const requested = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };
     const scheduled = {
       projectId: project,
-      prompt: "hi",
       modelSelection: requested,
       schedule: { type: "interval", everyMs: 3_600_000 },
     } as Parameters<typeof routeScheduledTask>[0];
     return Effect.gen(function* () {
-      expect(yield* routeScheduledTask(scheduled)).toEqual(requested);
+      expect(yield* routeScheduledTask(scheduled, "hi")).toEqual(requested);
       expect(model.prompts).toEqual([]);
     }).pipe(Effect.provide(layerDecisionsTest({ model })));
   });
@@ -292,12 +291,14 @@ describe("Decisions", () => {
     Effect.gen(function* () {
       const requested = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };
       expect(
-        yield* routeScheduledTask({
-          projectId: project,
-          prompt: "hi",
-          modelSelection: requested,
-          schedule: { type: "interval", everyMs: 3_600_000 },
-        } as Parameters<typeof routeScheduledTask>[0]),
+        yield* routeScheduledTask(
+          {
+            projectId: project,
+            modelSelection: requested,
+            schedule: { type: "interval", everyMs: 3_600_000 },
+          } as Parameters<typeof routeScheduledTask>[0],
+          "hi",
+        ),
       ).toBe(requested);
       expect(yield* decideWake(tick)).toBe("wake");
       const annotated = yield* annotateApproval({
