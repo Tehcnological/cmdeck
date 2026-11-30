@@ -665,7 +665,7 @@ describe("memory", () => {
           actor: "user",
         });
 
-        const block = yield* turnContext.contribute({
+        const { text: block } = yield* turnContext.contribute({
           thread: threads.main,
           runId: RunId.make("run-memory-off"),
           message: { text: "Use pnpm?", createdBy: "user" },
@@ -779,7 +779,7 @@ describe("memory embeddings", () => {
           content: "Use pnpm, not npm",
           actor: "user",
         });
-        const block = yield* turnContext.contribute({
+        const { text: block } = yield* turnContext.contribute({
           thread: threads.main,
           runId: RunId.make("run-memory-keywords"),
           message: { text: "Use pnpm?", createdBy: "user" },

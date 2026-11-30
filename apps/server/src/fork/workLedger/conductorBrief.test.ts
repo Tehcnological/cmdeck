@@ -24,12 +24,14 @@ const layer = TurnContext.layer.pipe(
 
 const contextFor = (threadId: (typeof threads)[keyof typeof threads]) =>
   TurnContext.TurnContext.use((turnContext) =>
-    turnContext.contribute({
-      thread: { id: threadId, projectId: ProjectId.make("project-app") },
-      runId: RunId.make("run-1"),
-      message: { text: "Clear the flaky-test backlog", createdBy: "user" },
-      inject: true,
-    }),
+    turnContext
+      .contribute({
+        thread: { id: threadId, projectId: ProjectId.make("project-app") },
+        runId: RunId.make("run-1"),
+        message: { text: "Clear the flaky-test backlog", createdBy: "user" },
+        inject: true,
+      })
+      .pipe(Effect.map(({ text }) => text)),
   );
 
 describe("conductor brief", () => {
