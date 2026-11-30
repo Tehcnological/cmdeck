@@ -44,7 +44,7 @@ export function getOnboardingProviderState(provider: ServerProvider | undefined)
   return "attention";
 }
 
-// These need no Node/npm and install where provider maintenance recognizes native binaries.
+// Install where provider maintenance recognizes the agent's binary. Windows commands run in PowerShell.
 const NATIVE_INSTALL_COMMANDS = {
   claudeAgent: {
     windows: "irm https://claude.ai/install.ps1 | iex",
@@ -54,9 +54,10 @@ const NATIVE_INSTALL_COMMANDS = {
     windows: "irm https://chatgpt.com/codex/install.ps1 | iex",
     posix: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
   },
-  // Pi has no native installer; this is the command its own status check names.
+  // Pi has no native installer; this is the command its own status check names. `npm.cmd`, because
+  // PowerShell's default execution policy refuses the `npm.ps1` shim that a bare `npm` resolves to.
   pi: {
-    windows: "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
+    windows: "npm.cmd install -g --ignore-scripts @earendil-works/pi-coding-agent",
     posix: "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
   },
 } as const;

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   getOnboardingProviderState,
+  resolveOnboardingProviderInstallCommand,
   resolveOnboardingProviderLoginCommand,
 } from "./providerReadiness.logic";
 
@@ -69,6 +70,13 @@ describe("getOnboardingProviderState", () => {
     expect(getOnboardingProviderState({ ...readyCodex, installed: false, status: "error" })).toBe(
       "install",
     );
+  });
+});
+
+describe("resolveOnboardingProviderInstallCommand", () => {
+  it("runs npm's cmd shim on Windows, since PowerShell's default policy blocks npm.ps1", () => {
+    expect(resolveOnboardingProviderInstallCommand("pi", "windows")).toMatch(/^npm\.cmd install /);
+    expect(resolveOnboardingProviderInstallCommand("pi", "linux")).toMatch(/^npm install /);
   });
 });
 
