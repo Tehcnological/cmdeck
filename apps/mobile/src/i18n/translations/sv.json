@@ -516,6 +516,7 @@
   "7283ebfd16d09677": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
   "d3e9a9cb543b4b7b": "Miljön avvisade autentiseringsbegäran.",
   "0bf42b196261df62": "Miljöns slutpunkt hittades inte.",
+  "cfee7db2021147c3": "Den här värden tar bara emot anslutningar via Tailscale, SSH eller från värden själv. Anslut på något av de sätten, eller stäng av ”Endast privata anslutningsvägar” under Inställningar → Delning och åtkomst på värden.",
   "f5bf314f4bd18441": "Den här enheten väntar på godkännande på värden.",
   "94c2caab0a9d17a6": "Miljön kunde inte auktorisera anslutningen.",
   "d084f7f88e5bf041": "{host} frös i {seconds} s",

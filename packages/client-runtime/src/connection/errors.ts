@@ -272,6 +272,18 @@ export function mapRemoteEnvironmentError(
         hop: "server",
         via,
       });
+    // Not a credential problem: pairing again cannot fix it, and the host's other routes may pass.
+    case "EnvironmentRemoteTransportNotAllowedError":
+      return new ConnectionBlockedError({
+        reason: "configuration",
+        ...translatableDetail(
+          msg(
+            "This host only accepts connections over Tailscale, SSH, or from the host itself. Connect over one of those, or turn off Private transports only in Settings → Sharing & access on the host.",
+          ),
+        ),
+        hop: "server",
+        via,
+      });
     case "RemoteEnvironmentAuthTimeoutError":
       return new ConnectionTransientError({
         reason: "timeout",

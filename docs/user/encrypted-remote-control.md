@@ -71,6 +71,12 @@ this machine, Tailscale addresses (including Tailscale Serve on this machine),
 and SSH port forwards. Cloudflare Tunnel, Tailscale Funnel, reverse proxies and
 plain LAN addresses are refused with `REMOTE_TRANSPORT_NOT_ALLOWED`.
 
+Pairing links created in **Settings → Sharing & access** then use this machine's
+Tailscale address instead of its LAN address. If the machine has no Tailscale
+address, Settings says so instead of offering a link that cannot work. A device
+that opens a link over a refused transport is told why, and the link stays
+valid, so it can still be used over Tailscale or SSH.
+
 Two limits to know:
 
 - A forwarder on this machine that adds no proxy headers of its own (such as

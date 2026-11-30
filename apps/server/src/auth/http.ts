@@ -18,6 +18,9 @@ import {
   type EnvironmentResourceNotFoundReason,
   EnvironmentScopeRequiredError,
   EnvironmentAuthenticatedAuth,
+  EnvironmentRemoteTransportNotAllowedError,
+  REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+  REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
   EnvironmentAuthenticatedPrincipal,
   mcpClientScopes,
 } from "@t3tools/contracts";
@@ -241,6 +244,22 @@ const appendSessionCookie = (
     ),
   );
 
+/** Runs before any credential check, so a refused transport never uses up a pairing token. */
+const requireAllowedTransport =
+  /* Request instrumentation already owns the span; keep this helper in that context. */
+  Effect.fnUntraced(function* (settingsService: ServerSettings.ServerSettingsService["Service"]) {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const settings = yield* settingsService.getSettings.pipe(Effect.orDie);
+    if (
+      !transportAllowedByPolicy(classifyRequestTransport(request), settings.remoteTransportPolicy)
+    ) {
+      return yield* new EnvironmentRemoteTransportNotAllowedError({
+        code: REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+        message: REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
+      });
+    }
+  });
+
 export const requireEnvironmentScope = Effect.fn("environment.auth.requireScope")(function* (
   scope: AuthEnvironmentScope,
 ) {
@@ -264,22 +283,7 @@ export const layerAuthenticatedAuth = Layer.effect(
         // The transport policy guards every authenticated environment request,
         // not just the WebSocket upgrade.
         if (Option.isSome(settingsService)) {
-          const settings = yield* settingsService.value.getSettings.pipe(Effect.orDie);
-          if (
-            !transportAllowedByPolicy(
-              classifyRequestTransport(request),
-              settings.remoteTransportPolicy,
-            )
-          ) {
-            return HttpServerResponse.jsonUnsafe(
-              {
-                code: "REMOTE_TRANSPORT_NOT_ALLOWED",
-                message:
-                  "This host only accepts remote connections over private end-to-end-encrypted transports (Tailscale or SSH). Connect over one of those, or change the policy on the host.",
-              },
-              { status: 403 },
-            );
-          }
+          yield* requireAllowedTransport(settingsService.value);
         }
         const session = yield* serverAuth.authenticateHttpRequest(request).pipe(
           Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
@@ -332,6 +336,7 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.auth.session")(
           function* (args) {
             yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* requireAllowedTransport(serverSettings);
             const request = yield* HttpServerRequest.HttpServerRequest;
             const result = yield* serverAuth.getSessionState(request);
             const credential = EnvironmentAuth.selectRequestCredential(
@@ -365,6 +370,7 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.auth.browserSession")(
           function* (args) {
             yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* requireAllowedTransport(serverSettings);
             const request = yield* HttpServerRequest.HttpServerRequest;
             const previousCredential = EnvironmentAuth.selectRequestCredential(
               request,
@@ -420,6 +426,7 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.auth.token")(
           function* (args) {
             yield* annotateEnvironmentRequest(args.endpoint.name);
+            yield* requireAllowedTransport(serverSettings);
             const request = yield* HttpServerRequest.HttpServerRequest;
             const requestedScopes =
               args.payload.scope === undefined

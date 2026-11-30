@@ -156,6 +156,10 @@ import {
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 import { CloudflareTunnelSettings, RemoteMcpSettings } from "./RemoteAccessSettings";
 import {
+  pairingEndpointsAllowedByTransportPolicy,
+  urlAllowedByTransportPolicy,
+} from "../../fork/transportPolicy.logic";
+import {
   externalBaseUrl,
   remoteMcpAddresses,
   tunnelPairingEndpoint,
@@ -879,10 +883,19 @@ function ConnectionsSettingsContent({
   const accessSettings = accessEnvironment?.serverConfig?.settings;
   const accessPublicBaseUrl = accessSettings?.publicBaseUrl ?? "";
   const tunnelEndpoint = tunnelPairingEndpoint(accessPublicBaseUrl);
+  const accessTransportPolicy = accessSettings?.remoteTransportPolicy ?? null;
   // The tunnel address is only syntax-checked, so pairing offers it but never preselects it.
-  const pairingEndpoints = tunnelEndpoint
-    ? [...visibleDesktopAdvertisedEndpoints, tunnelEndpoint]
-    : visibleDesktopAdvertisedEndpoints;
+  const pairingEndpoints = pairingEndpointsAllowedByTransportPolicy(
+    tunnelEndpoint
+      ? [...visibleDesktopAdvertisedEndpoints, tunnelEndpoint]
+      : visibleDesktopAdvertisedEndpoints,
+    accessTransportPolicy,
+  );
+  const pairingFallbackUrl =
+    desktopServerExposureState?.endpointUrl &&
+    urlAllowedByTransportPolicy(desktopServerExposureState.endpointUrl, accessTransportPolicy)
+      ? desktopServerExposureState.endpointUrl
+      : null;
   const accessExternalBaseUrl = externalBaseUrl(
     accessPublicBaseUrl,
     defaultDesktopAdvertisedEndpoint?.httpBaseUrl ?? accessHttpBaseUrl,
@@ -1213,8 +1226,9 @@ function ConnectionsSettingsContent({
           ? null
           : (accessServerConfig?.transportSecurity?.identityPublicKey ?? null)
       }
-      endpointUrl={desktopServerExposureState?.endpointUrl}
+      endpointUrl={pairingFallbackUrl}
       endpoints={pairingEndpoints}
+      privateTransportsOnly={accessTransportPolicy === "private-e2ee-only"}
       defaultEndpointKey={defaultDesktopAdvertisedEndpointKey}
       isLoading={isLoadingDesktopAccessManagement}
       pairingLinks={pairingLinks}

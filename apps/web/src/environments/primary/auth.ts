@@ -9,7 +9,11 @@ import type {
   AuthSessionId,
   AuthSessionState,
 } from "@t3tools/contracts";
-import { EnvironmentHttpCommonError, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
+import {
+  EnvironmentHttpCommonError,
+  EnvironmentRemoteTransportNotAllowedError,
+  PRIMARY_LOCAL_ENVIRONMENT_ID,
+} from "@t3tools/contracts";
 import type { EnvironmentHttpCommonError as EnvironmentHttpCommonErrorType } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -103,6 +107,25 @@ class PrimaryEnvironmentPairingApprovalPendingError extends Schema.TaggedError<P
   }
 }
 
+export class PrimaryEnvironmentTransportNotAllowedError extends Schema.TaggedError<PrimaryEnvironmentTransportNotAllowedError>()(
+  "PrimaryEnvironmentTransportNotAllowedError",
+  {
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return m(
+      msg(
+        "This host only accepts connections over Tailscale, SSH, or from the host itself. Connect over one of those, or turn off Private transports only in Settings → Sharing & access on the host.",
+      ),
+    );
+  }
+}
+
+export const isPrimaryEnvironmentTransportNotAllowedError = Schema.is(
+  PrimaryEnvironmentTransportNotAllowedError,
+);
+
 export class PrimaryEnvironmentAuthSessionTimeoutError extends Schema.TaggedError<PrimaryEnvironmentAuthSessionTimeoutError>()(
   "PrimaryEnvironmentAuthSessionTimeoutError",
   {
@@ -127,6 +150,7 @@ export class PrimaryEnvironmentPairingCredentialRequiredError extends Schema.Tag
 }
 
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
+const isRemoteTransportNotAllowedError = Schema.is(EnvironmentRemoteTransportNotAllowedError);
 
 export interface ServerPairingLinkRecord {
   readonly id: string;
@@ -206,6 +230,9 @@ export async function fetchSessionState(): Promise<AuthSessionState> {
         ),
       );
     } catch (error) {
+      if (isRemoteTransportNotAllowedError(error)) {
+        throw new PrimaryEnvironmentTransportNotAllowedError({ cause: error });
+      }
       throw PrimaryEnvironmentRequestError.fromCause({
         operation: "fetch-session-state",
         cause: error,
@@ -264,6 +291,9 @@ async function exchangeBootstrapCredential(credential: string): Promise<AuthBrow
         error._tag === "EnvironmentConnectApprovalPendingError"
       ) {
         throw new PrimaryEnvironmentPairingApprovalPendingError({ cause: error });
+      }
+      if (isRemoteTransportNotAllowedError(error)) {
+        throw new PrimaryEnvironmentTransportNotAllowedError({ cause: error });
       }
       throw PrimaryEnvironmentRequestError.fromCause({
         operation: "exchange-bootstrap-credential",
