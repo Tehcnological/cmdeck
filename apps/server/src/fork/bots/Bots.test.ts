@@ -415,7 +415,7 @@ describe("Bots", () => {
     inWorld(() =>
       Effect.gen(function* () {
         const bot = yield* createBot("Triage", `${"x".repeat(599)}\u{1F600}${"y".repeat(100)}`);
-        const block = yield* (yield* TurnContext.TurnContext).contribute({
+        const { text: block } = yield* (yield* TurnContext.TurnContext).contribute({
           thread: botThread(bot),
           runId: RunId.make("run-emoji"),
           message: { text: "Anything new?", createdBy: "system" },
