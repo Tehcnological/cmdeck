@@ -887,6 +887,51 @@ describe("makeManagedServerProvider", () => {
     ).pipe(Effect.provide(layerAlwaysRunTest)),
   );
 
+  it.effect("drops earlier limits when a failed status check can't confirm the account", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const refreshCount = yield* Ref.make(0);
+        const provider = yield* makeManagedServerProvider<TestSettings>({
+          resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
+          getSettings: Effect.succeed({ enabled: true }),
+          streamSettings: Stream.empty,
+          haveSettingsChanged: (previous, next) => previous.enabled !== next.enabled,
+          initialSnapshot: () => Effect.succeed(initialSnapshot),
+          checkProvider: Ref.updateAndGet(refreshCount, (count) => count + 1).pipe(
+            Effect.map((count): ServerProvider =>
+              count === 1
+                ? {
+                    ...refreshedSnapshot,
+                    usageLimits: {
+                      checkedAt: "2026-04-10T00:00:01.000Z",
+                      windows: [
+                        { id: "primary", kind: "session", label: "Session", usedPercent: 10 },
+                      ],
+                    },
+                  }
+                : {
+                    ...refreshedSnapshotSecond,
+                    status: "warning",
+                    auth: { status: "unknown" },
+                    usageLimits: {
+                      checkedAt: "2026-04-10T00:00:03.000Z",
+                      windows: [],
+                      unavailable: { reason: "probeFailed" },
+                    },
+                  },
+            ),
+          ),
+          refreshInterval: "1 hour",
+        });
+        yield* Stream.take(provider.streamChanges, 1).pipe(Stream.runDrain);
+
+        const failed = yield* provider.refresh;
+        assert.deepStrictEqual(failed.usageLimits?.windows, []);
+        assert.strictEqual(failed.usageLimits?.unavailable?.reason, "probeFailed");
+      }),
+    ).pipe(Effect.provide(layerAlwaysRunTest)),
+  );
+
   it.effect.each([
     { name: "an empty reading", hasUsage: true, clearPlan: false },
     { name: "no reading", hasUsage: false, clearPlan: false },

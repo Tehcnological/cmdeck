@@ -61,6 +61,10 @@ export const ServerProviderUsageLimits = Schema.Struct({
     Schema.Struct({
       reason: Schema.Literals(["unsupported", "probeFailed"]),
       message: Schema.optional(TrimmedNonEmptyString),
+      /** Names the English `message` so clients can show it translated; unknown codes fall back to it. */
+      code: Schema.optional(TrimmedNonEmptyString),
+      /** Untranslated text (an error, a path) that the coded message embeds. */
+      detail: Schema.optional(TrimmedNonEmptyString),
     }),
   ),
 });
