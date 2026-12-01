@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodeUtil from "node:util";
 
 import type { ClaudeProjectCommand } from "@t3tools/contracts";
@@ -14,6 +15,7 @@ import type * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import { serverGitConfigEnv, unsetInheritedRepositoryEnv } from "../../vcs/VcsProcess.ts";
 import { GIT_CONFIG_ARGS } from "../worktreeHygiene/worktreeInclude.ts";
 
 /**
@@ -34,11 +36,14 @@ const TOTAL_ENTRIES = 20_000;
 const TOTAL_BYTES = 256 * 1024 * 1024;
 const TOTAL_TIME = Duration.seconds(10);
 // What the review lists, so the payload stays small.
-const MAX_LISTED = 100;
+const MAX_LISTED = 200;
 const MAX_PATHS = 20;
 const MAX_TEXT = 1_000;
 const CHUNK = 1024 * 1024;
 const OUTSIDE = "link to outside the project, not trusted";
+// Repositories and submodules inside the session's repository, which Git lists one at a time.
+const MAX_REPOSITORIES = 32;
+const MAX_NESTING = 4;
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 
@@ -86,7 +91,8 @@ const step: (
   if (Option.isNone(target)) return next;
   links.left -= 1;
   if (links.left < 0) return yield* new Unreviewable({ reason: "links loop" });
-  const parts = target.value.split(/[\\/]/);
+  // Outside Windows, `\` is part of a file name.
+  const parts = target.value.split(path.sep === "\\" ? /[\\/]/ : "/");
   let current = directory;
   if (path.isAbsolute(target.value)) {
     // shortcut: an absolute target with `..` in it is refused, not resolved; links in a project are relative.
@@ -119,8 +125,8 @@ const resolve = Effect.fn("RepoSkills.resolve")(function* (
   return current;
 });
 
-// shortcut: a file whose bytes change keeping its path, size, mtime and inode keeps its old hash;
-// Git writes a new file on checkout, so a pull is still seen. Key on content if that ever matters.
+// Keyed on ctime too, which every write sets and nothing can set back. shortcut: a rewrite in the
+// same clock tick as the change before the last hash keeps that hash; hash content if that matters.
 const hashCache = new Map<string, string>();
 const CACHE_LIMIT = 20_000;
 
@@ -131,9 +137,13 @@ const hashFile = Effect.fn("RepoSkills.hashFile")(function* (
   info: FileSystem.File.Info,
   limit: number,
 ) {
-  const key = Option.isSome(info.mtime)
-    ? `${file}\0${info.mtime.value.getTime()}\0${info.size}\0${Option.getOrElse(info.ino, () => "")}`
-    : undefined;
+  const stats = yield* Effect.promise(() =>
+    NodeFS.promises.stat(file, { bigint: true }).catch(() => undefined),
+  );
+  const key =
+    stats === undefined
+      ? undefined
+      : [file, stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join("\0");
   const cached = key === undefined ? undefined : hashCache.get(key);
   if (cached !== undefined) return { read: Number(info.size), digest: cached };
   const hashed = yield* Effect.scoped(
@@ -261,44 +271,79 @@ const projectFolders = Effect.fn("RepoSkills.projectFolders")(function* (
   return { folders, repository: undefined };
 });
 
-/**
- * The folders below `cwd` that hold a `.claude`, as Git lists them: tracked, or untracked and not
- * ignored, which is where Claude Code looks when the agent works in a subfolder. Git reads no
- * command from the repository's config here.
- */
-const nestedFolders = (cwd: string) =>
+const listFiles = (cwd: string, env: NodeJS.ProcessEnv, args: ReadonlyArray<string>) =>
   Effect.tryPromise({
     try: () =>
-      exec(
-        "git",
-        [
-          ...GIT_CONFIG_ARGS,
-          "ls-files",
-          "-z",
+      exec("git", [...GIT_CONFIG_ARGS, "ls-files", "-z", ...args], {
+        cwd,
+        env,
+        timeout: Duration.toMillis(TOTAL_TIME),
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    catch: () => new Unreviewable({ reason: "Git could not list the folders" }),
+  }).pipe(Effect.map(({ stdout }) => stdout.split("\0").filter((entry) => entry !== "")));
+
+/**
+ * The folders below `cwd` (resolved) that hold a `.claude` and Git does not ignore, where Claude
+ * Code looks once the agent works in them. Git does not enter a nested repository or submodule, so
+ * each is listed too, and is a folder of its own that `read` resolves. Git runs no repository command.
+ */
+const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
+  bounds: Bounds,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const folders = new Set<string>();
+  const repositories: Array<readonly [relative: string, depth: number]> = [["", 0]];
+  let found = 0;
+  for (let next = repositories.shift(); next !== undefined; next = repositories.shift()) {
+    const [relative, depth] = next;
+    const prefix = relative === "" ? [] : relative.split("/");
+    // One that leads outside is not listed; `read` leaves its folder out.
+    const directory = yield* resolve(bounds, cwd, prefix).pipe(Effect.option);
+    if (Option.isNone(directory)) continue;
+    const [files, staged] = yield* Effect.all(
+      [
+        listFiles(directory.value, env, [
           "--cached",
           "--others",
           "--exclude-standard",
           "--",
           ":(glob,icase)**/.claude",
           ":(glob,icase)**/.claude/**",
-        ],
-        { cwd, timeout: Duration.toMillis(TOTAL_TIME), maxBuffer: 16 * 1024 * 1024 },
-      ),
-    catch: () => new Unreviewable({ reason: "Git could not list the folders" }),
-  }).pipe(
-    Effect.map(({ stdout }) => {
-      const folders = new Set<string>();
-      for (const file of stdout.split("\0")) {
-        const parts = file.split("/");
-        parts.forEach((part, index) => {
-          if (index > 0 && part.toLowerCase() === ".claude") {
-            folders.add(parts.slice(0, index).join("/"));
-          }
-        });
+          ":(glob)**/*/",
+        ]),
+        listFiles(directory.value, env, ["--stage"]),
+      ],
+      { concurrency: 2 },
+    );
+    for (const file of files) {
+      const parts = [...prefix, ...file.split("/")];
+      parts.forEach((part, index) => {
+        if (index > 0 && part.toLowerCase() === ".claude") {
+          folders.add(parts.slice(0, index).join("/"));
+        }
+      });
+    }
+    // An untracked repository is listed as `name/`, a submodule as a mode 160000 entry.
+    const inner = new Set([
+      ...files.filter((file) => file.endsWith("/")).map((file) => file.slice(0, -1)),
+      ...staged
+        .filter((entry) => entry.startsWith("160000 "))
+        .map((entry) => entry.slice(entry.indexOf("\t") + 1)),
+    ]);
+    for (const repository of inner) {
+      found += 1;
+      if (depth >= MAX_NESTING || found > MAX_REPOSITORIES) {
+        return yield* new Unreviewable({ reason: "too many repositories inside this one" });
       }
-      return [...folders].toSorted();
-    }),
-  );
+      const nested = [...prefix, repository].join("/");
+      folders.add(nested);
+      repositories.push([nested, depth + 1]);
+    }
+  }
+  return [...folders].toSorted();
+});
 
 const NAMES = { skill: "skill", command: "slash command", agent: "subagent" } as const;
 
@@ -341,29 +386,62 @@ export const read = Effect.fn("RepoSkills.read")(function* (
     return { value: result.success.value } as const;
   });
   let unlisted = 0;
-  const leaveOut = (key: string, kind: keyof typeof NAMES, folder: GatedFolder, reason: string) => {
+  const leaveOut = (
+    key: string,
+    event: string,
+    kind: keyof typeof NAMES,
+    folder: GatedFolder,
+    reason: string,
+  ) => {
     hashes.set(key, `unreviewable:${NodeCrypto.randomUUID()}`);
-    commands.push({ kind, source: folder, event: key, detail: unreviewable(kind, reason) });
+    if (commands.length >= MAX_LISTED) unlisted += 1;
+    else commands.push({ kind, source: folder, event, detail: unreviewable(kind, reason) });
   };
 
   const { folders, repository } = yield* projectFolders(fileSystem, path, cwd, home);
+  const realRepository = repository === undefined ? undefined : yield* realPath(repository);
+  const realCwd = yield* realPath(cwd);
+  const platform = yield* HostProcess.Platform;
+  const env = {
+    ...process.env,
+    ...unsetInheritedRepositoryEnv(process.env, platform),
+    ...serverGitConfigEnv(process.env, platform),
+  };
   const nested =
-    repository === undefined
+    realRepository === undefined
       ? { value: [] }
-      : yield* timed(Effect.suspend(() => nestedFolders(cwd)));
+      : yield* timed(nestedFolders({ fileSystem, path, boundary: realRepository }, realCwd, env));
   if ("reason" in nested) {
-    leaveOut("**/.claude", "skill", "skills", `the folders below this one: ${nested.reason}`);
+    const reason = `the folders below this one: ${nested.reason}`;
+    leaveOut("**/.claude", "**/.claude", "skill", "skills", reason);
   }
-  const bases = [
-    ...folders,
+  // A folder below is found from `cwd` part by part, so one reached through a link that leads
+  // out of the repository is never read.
+  const bases: ReadonlyArray<readonly [string, Effect.Effect<string, Unreviewable>]> = [
+    ...folders.map((folder) => [folder, realPath(folder)] as const),
     ...("value" in nested ? nested.value : [])
       .filter((folder) => folder !== "")
-      .map((folder) => path.join(cwd, folder)),
+      .map(
+        (folder) =>
+          [
+            path.join(cwd, folder),
+            resolve(
+              { fileSystem, path, boundary: realRepository ?? realCwd },
+              realCwd,
+              folder.split("/"),
+            ),
+          ] as const,
+      ),
   ];
-  const realRepository = repository === undefined ? undefined : yield* realPath(repository);
 
-  for (const base of bases) {
-    const realBase = yield* realPath(base);
+  for (const [base, resolveBase] of bases) {
+    const resolvedBase = yield* timed(resolveBase);
+    if ("reason" in resolvedBase) {
+      const key = `${path.relative(cwd, base).replaceAll("\\", "/")}/.claude`;
+      leaveOut(key, key, "skill", "skills", resolvedBase.reason);
+      continue;
+    }
+    const realBase = resolvedBase.value;
     const bounds: Bounds = { fileSystem, path, boundary: realRepository ?? realBase };
     for (const folder of Object.keys(GATED_FOLDERS) as ReadonlyArray<GatedFolder>) {
       const kind = GATED_FOLDERS[folder];
@@ -372,7 +450,7 @@ export const read = Effect.fn("RepoSkills.read")(function* (
         .replaceAll("\\", "/");
       const root = yield* timed(resolve(bounds, realBase, [".claude", folder]));
       if ("reason" in root) {
-        leaveOut(folderKey, kind, folder, root.reason);
+        leaveOut(folderKey, folderKey, kind, folder, root.reason);
         continue;
       }
       const entries = (yield* fileSystem
@@ -388,8 +466,7 @@ export const read = Effect.fn("RepoSkills.read")(function* (
         }
         const walked = yield* timed(walk(bounds, root.value, entry, budget));
         if ("reason" in walked) {
-          hashes.set(key, `unreviewable:${NodeCrypto.randomUUID()}`);
-          commands.push({ kind, source: folder, event, detail: unreviewable(kind, walked.reason) });
+          leaveOut(key, event, kind, folder, walked.reason);
           continue;
         }
         const files = walked.value;

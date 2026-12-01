@@ -160,7 +160,9 @@ export const leftOutList = (commands: ReadonlyArray<ClaudeProjectCommand>) =>
           return `subagent ${command.event}`;
       }
     })
-    .join(", ")}.`;
+    .join(
+      ", ",
+    )}. Skills, slash commands and subagents in the project's other folders are left out as well.`;
 
 // Case-insensitive: on Windows and macOS a `Settings.JSON` or `.MCP.json` linked into the
 // substitute is the file Claude Code reads under its lower-case name.
