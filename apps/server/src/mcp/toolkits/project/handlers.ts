@@ -601,6 +601,12 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const provider = OrchestrationMcp.withWorkspaceModels(providers, cwd).find(
           (candidate) => candidate.instanceId === instanceId,
         );
+        // Refused before anything is made here: a thread on a missing instance cannot continue.
+        if (provider === undefined)
+          return yield* new OrchestratorMcpFailure({
+            code: "model_unavailable",
+            message: `The environment this thread is moving to has no provider instance "${instanceId}". Add it there, then move the thread again.`,
+          });
         yield* refuseAgentModePick({
           callerRuntimeMode: runtimeMode,
           picked: input.modelSelection.options,
