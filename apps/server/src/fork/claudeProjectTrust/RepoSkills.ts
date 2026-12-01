@@ -302,6 +302,8 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
     // One that leads outside is not listed; `read` leaves its folder out.
     const directory = yield* resolve(bounds, cwd, prefix).pipe(Effect.option);
     if (Option.isNone(directory)) continue;
+    // A submodule not checked out has no repository of its own, so Git would list the outer one.
+    if (relative !== "" && !NodeFS.existsSync(`${directory.value}/.git`)) continue;
     const [files, staged] = yield* Effect.all(
       [
         listFiles(directory.value, env, [

@@ -1015,6 +1015,34 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
     }),
   );
 
+  it.effect(
+    "a submodule that is not checked out, or left out of the checkout, can be trusted",
+    () =>
+      Effect.gen(function* () {
+        const { trust, cwd, write, trustNow } = yield* fixture;
+        yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+        yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
+        yield* write("empty/.keep", "");
+        for (const folder of ["empty", "absent"]) {
+          yield* Effect.promise(() =>
+            git(cwd, [
+              "update-index",
+              "--add",
+              "--cacheinfo",
+              `160000,${"1".repeat(40)},${folder}`,
+            ]),
+          );
+        }
+        const { commands } = yield* trust.read({ projectId, cwd });
+        assert.deepEqual(
+          commands.map(({ event }) => event),
+          ["release"],
+        );
+        yield* trustNow();
+        assert.strictEqual(yield* status(trust, cwd), "trusted");
+      }),
+  );
+
   it.effect("repositories nested past the bound are not reviewed", () =>
     Effect.gen(function* () {
       const { path, trust, cwd, write, trustNow } = yield* fixture;
