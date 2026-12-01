@@ -40,6 +40,7 @@ import * as PayloadSigner from "./PayloadSigner.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 import * as RemoteMcpTokens from "./RemoteMcpTokens.ts";
+import { classifyRequestTransport, isPrivateTransport } from "./transportSecurity.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import {
@@ -711,6 +712,7 @@ export const layerMcpClientAuthenticator = Layer.effect(
                 access: client.access,
                 linked: client.peerLink,
                 linkExpiresAt: client.linkExpiresAt,
+                privateTransport: isPrivateTransport(classifyRequestTransport(request)),
               }),
             ),
             Effect.catch((error) =>

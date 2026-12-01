@@ -104,5 +104,7 @@ CMDeck:
 Connections from this machine itself are still allowed without encryption.
 In this mode the host also refuses remote file downloads and uploads over plain
 HTTP, so remote devices can no longer play videos or open the previews listed
-above.
+above. A thread moved here from a linked environment can bring its Git work
+only when the link reaches this host over Tailscale; a move through a tunnel or
+reverse proxy is refused.
 Change it back to `"prefer"` (on) or `"off"` to let the official apps in again.
