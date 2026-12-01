@@ -1289,6 +1289,57 @@ it.effect("a client that is not a linked environment cannot import a thread", ()
   }),
 );
 
+it.effect("a retried import that landed is confirmed after its provider instance is gone", () =>
+  Effect.gen(function* () {
+    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched: [],
+      linked: true,
+      providers: [],
+    });
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const retry = (landed: boolean) =>
+      toolkit
+        .handle("t3_thread_import", {
+          source: {
+            environmentId: EnvironmentId.make("elsewhere"),
+            threadId: ThreadId.make("thread-there"),
+            handoffId: "handoff-landed",
+          },
+          projectId,
+          title: "Moved",
+          modelSelection,
+          messages: [],
+        })
+        .pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.provide(
+            Layer.mergeAll(
+              dependencies,
+              Layer.mock(ThreadImportService.ThreadImportService)({
+                landed: () => Effect.succeed(landed),
+                importThread: () =>
+                  Effect.succeed({
+                    threadId: ThreadId.make("thread:import:landed"),
+                    projectId,
+                    created: false,
+                    runId: null,
+                  }),
+              }),
+              Layer.mock(HandoffImport.HandoffImport)({}),
+            ),
+          ),
+        );
+    expect((yield* retry(true)).at(-1)?.result).toMatchObject({ created: false });
+    expect((yield* retry(false)).at(-1)?.result).toMatchObject({ code: "model_unavailable" });
+  }),
+);
+
 it.effect("a retried worktree launch replays after its base ref is gone", () =>
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];

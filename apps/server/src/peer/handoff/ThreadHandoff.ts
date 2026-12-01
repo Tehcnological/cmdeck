@@ -303,6 +303,8 @@ const make = Effect.gen(function* () {
         ),
       );
 
+  // CMDeck: links whose host refused the plain route once; later bundles skip it.
+  const plainUploadRefused = new Set<EnvironmentId>();
   /** Uploads the bundle there through its signed upload route. */
   const upload = Effect.fn("ThreadHandoff.upload")(function* (
     scope: McpInvocationContext.McpThreadInvocationScope,
@@ -335,6 +337,15 @@ const make = Effect.gen(function* () {
           }),
       ),
     );
+    const overLink = HandoffTransfer.uploadOverLink(
+      forwarding,
+      scope,
+      environmentId,
+      prepared.relativeUrl,
+      bytes,
+    ).pipe(Effect.mapError(fromRemote), Effect.as(prepared.attachmentId));
+    // CMDeck: a host that requires E2EE refuses this route remotely; send over the link instead.
+    if (plainUploadRefused.has(environmentId)) return yield* overLink;
     const response = yield* httpClient
       .execute(
         HttpClientRequest.post(`${resolved.url}${prepared.relativeUrl}`).pipe(
@@ -350,15 +361,10 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
-    // CMDeck: a host that requires E2EE refuses this route remotely; send over the link instead.
-    if (yield* HandoffTransfer.refusedForE2ee(response))
-      return yield* HandoffTransfer.uploadOverLink(
-        forwarding,
-        scope,
-        environmentId,
-        prepared.relativeUrl,
-        bytes,
-      ).pipe(Effect.mapError(fromRemote), Effect.as(prepared.attachmentId));
+    if (yield* HandoffTransfer.refusedForE2ee(response)) {
+      plainUploadRefused.add(environmentId);
+      return yield* overLink;
+    }
     if (response.status !== 204) {
       // The route answers a refusal with its reason as text.
       const detail = (yield* response.text.pipe(Effect.orElseSucceed(() => ""))).trim();
@@ -405,6 +411,12 @@ const make = Effect.gen(function* () {
         interactionMode: thread.interactionMode,
         messages: yield* conversation(threadId),
       };
+      const cwd = thread.worktreePath ?? project?.workspaceRoot;
+      const continuationPrompt = (withWork: boolean) =>
+        handoff.continuationPrompt ??
+        (withWork
+          ? DEFAULT_CONTINUATION
+          : "This thread was moved here with its conversation. Continue where it left off.");
       // A lost reply may hide an import that landed; a retry of it needs no new bundle.
       // Unless the thread is found there, the move packs and imports as it would anyway.
       if (handoff.confirmingImport === true) {
@@ -419,11 +431,14 @@ const make = Effect.gen(function* () {
           );
         if (landed) {
           return yield* forwarding
-            .call(scope, ProjectToolkit.tools.t3_thread_import, handoff.environmentId, importInput)
+            .call(scope, ProjectToolkit.tools.t3_thread_import, handoff.environmentId, {
+              ...importInput,
+              // The import may have landed before its continuation was sent; it is sent once.
+              continuationPrompt: continuationPrompt(cwd !== undefined),
+            })
             .pipe(Effect.mapError(fromRemote));
         }
       }
-      const cwd = thread.worktreePath ?? project?.workspaceRoot;
       const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
         Effect.mapError(
           () =>
@@ -453,11 +468,7 @@ const make = Effect.gen(function* () {
         handoff.environmentId,
         {
           ...importInput,
-          continuationPrompt:
-            handoff.continuationPrompt ??
-            (packed === undefined
-              ? "This thread was moved here with its conversation. Continue where it left off."
-              : DEFAULT_CONTINUATION),
+          continuationPrompt: continuationPrompt(packed !== undefined),
           ...(packed === undefined || attachmentId === undefined
             ? {}
             : {
@@ -982,7 +993,11 @@ const make = Effect.gen(function* () {
                   afterSequence: snapshot.snapshotSequence,
                   eventType: "run.updated",
                 })
-                .pipe(Stream.map((stored) => stored.event))
+                .pipe(
+                  Stream.map((stored) => stored.event),
+                  // CMDeck: a replay that overflows hands over to the live stream, keeping the tick.
+                  Stream.catch(() => threads.streamDomainEvents),
+                )
         ).pipe(
           Stream.filter(
             (event) =>
