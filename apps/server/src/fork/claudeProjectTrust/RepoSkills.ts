@@ -1,5 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
+import * as NodeUtil from "node:util";
 
 import type { ClaudeProjectCommand } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -9,13 +12,16 @@ import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import { serverGitConfigEnv, unsetInheritedRepositoryEnv } from "../../vcs/VcsProcess.ts";
+import { GIT_CONFIG_ARGS } from "../worktreeHygiene/worktreeInclude.ts";
+
 /**
- * The `.claude` folders whose entries Claude Code loads as skills, slash commands and subagents,
- * from the session's folder and each parent up to the repository root, and from every `--add-dir`
- * folder. Their frontmatter can pre-approve tools and add hooks, so each entry follows trust and
- * the substitute leaves the folders out.
+ * The `.claude` folders Claude Code loads skills, slash commands and subagents from: the session's
+ * folder, its parents up to the repository root, `--add-dir` folders and subfolders the agent
+ * works in. Their frontmatter can pre-approve tools and add hooks, so each entry follows trust.
  */
 export const GATED_FOLDERS = { skills: "skill", commands: "command", agents: "agent" } as const;
 type GatedFolder = keyof typeof GATED_FOLDERS;
@@ -24,15 +30,22 @@ type GatedFolder = keyof typeof GATED_FOLDERS;
 const MAX_ENTRIES = 2_000;
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_DEPTH = 16;
+const MAX_LINKS = 40;
 // What one read of a folder may cost in all, so many entries cannot stall a session start.
 const TOTAL_ENTRIES = 20_000;
 const TOTAL_BYTES = 256 * 1024 * 1024;
 const TOTAL_TIME = Duration.seconds(10);
 // What the review lists, so the payload stays small.
 const MAX_LISTED = 200;
-const MAX_PATHS = 50;
-const MAX_TEXT = 2_000;
+const MAX_PATHS = 20;
+const MAX_TEXT = 1_000;
 const CHUNK = 1024 * 1024;
+const OUTSIDE = "link to outside the project, not trusted";
+// Repositories and submodules inside the session's repository, which Git lists one at a time.
+const MAX_REPOSITORIES = 32;
+const MAX_NESTING = 4;
+
+const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 
 class Unreviewable extends Schema.TaggedError<Unreviewable>()("Unreviewable", {
   reason: Schema.String,
@@ -43,9 +56,97 @@ interface Budget {
   bytes: number;
 }
 
+/** Where links may lead: the repository root, or outside a repository the entry's own folder. */
+interface Bounds {
+  readonly fileSystem: FileSystem.FileSystem;
+  readonly path: Path.Path;
+  readonly boundary: string;
+}
+
+const isInside = ({ path, boundary }: Bounds, target: string) => {
+  const relative = path.relative(boundary, target);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+};
+
+/**
+ * `directory/name` with links resolved part by part, as the OS resolves them. `directory` is
+ * resolved and inside the bounds already. A link that leads out of them is never followed, so
+ * nothing outside is read or opened (a UNC link would contact its host).
+ */
+// Untraced: it runs for every file of every entry.
+const step: (
+  bounds: Bounds,
+  directory: string,
+  name: string,
+  links: { left: number },
+) => Effect.Effect<string, Unreviewable> = Effect.fnUntraced(function* (
+  bounds: Bounds,
+  directory: string,
+  name: string,
+  links: { left: number },
+) {
+  const { fileSystem, path } = bounds;
+  const next = path.join(directory, name);
+  const target = yield* fileSystem.readLink(next).pipe(Effect.option);
+  if (Option.isNone(target)) return next;
+  links.left -= 1;
+  if (links.left < 0) return yield* new Unreviewable({ reason: "links loop" });
+  // Outside Windows, `\` is part of a file name.
+  const parts = target.value.split(path.sep === "\\" ? /[\\/]/ : "/");
+  let current = directory;
+  if (path.isAbsolute(target.value)) {
+    // shortcut: an absolute target with `..` in it is refused, not resolved; links in a project are relative.
+    if (parts.includes("..") || !isInside(bounds, target.value)) {
+      return yield* new Unreviewable({ reason: OUTSIDE });
+    }
+    current = bounds.boundary;
+    parts.splice(0, parts.length, ...path.relative(bounds.boundary, target.value).split(path.sep));
+  }
+  for (const part of parts) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      current = path.dirname(current);
+      if (!isInside(bounds, current)) return yield* new Unreviewable({ reason: OUTSIDE });
+      continue;
+    }
+    current = yield* step(bounds, current, part, links);
+  }
+  return current;
+});
+
+const resolve = Effect.fn("RepoSkills.resolve")(function* (
+  bounds: Bounds,
+  directory: string,
+  parts: ReadonlyArray<string>,
+) {
+  const links = { left: MAX_LINKS };
+  let current = directory;
+  for (const part of parts) current = yield* step(bounds, current, part, links);
+  return current;
+});
+
+// Keyed on ctime too, which every write sets and nothing can set back. shortcut: a rewrite in the
+// same clock tick as the change before the last hash keeps that hash; hash content if that matters.
+const hashCache = new Map<string, string>();
+const CACHE_LIMIT = 20_000;
+
 /** The sha256 of a regular file, read in chunks; fails past `limit` bytes, even if it grew. */
-const hashFile = (fileSystem: FileSystem.FileSystem, file: string, limit: number) =>
-  Effect.scoped(
+const hashFile = Effect.fn("RepoSkills.hashFile")(function* (
+  fileSystem: FileSystem.FileSystem,
+  file: string,
+  info: FileSystem.File.Info,
+  limit: number,
+) {
+  const stats = yield* Effect.promise(() =>
+    NodeFS.promises.stat(file, { bigint: true }).catch(() => undefined),
+  );
+  const key =
+    stats === undefined
+      ? undefined
+      : [file, stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join("\0");
+  const cached = key === undefined ? undefined : hashCache.get(key);
+  if (cached !== undefined) return { read: Number(info.size), digest: cached };
+  const hashed = yield* Effect.scoped(
     Effect.gen(function* () {
       const handle = yield* fileSystem.open(file, { flag: "r" });
       const hash = NodeCrypto.createHash("sha256");
@@ -60,41 +161,53 @@ const hashFile = (fileSystem: FileSystem.FileSystem, file: string, limit: number
       return { read, digest: hash.digest("hex") };
     }),
   );
+  if (key !== undefined && hashed.read === Number(info.size)) {
+    if (hashCache.size >= CACHE_LIMIT) hashCache.clear();
+    hashCache.set(key, hashed.digest);
+  }
+  return hashed;
+});
 
 /**
  * Every file under `root` (or `root` itself), through links and junctions as Claude Code reads
- * them, with a hash of its bytes, in a fixed order. Only plain files and folders count, sizes are
- * checked before reading, and folders count toward the caps. Fails when it cannot all be read, so
- * nothing is trusted on part of its content.
+ * them, with a hash of its bytes and where it is, in a fixed order. Only plain files and folders
+ * inside the bounds count, sizes are checked before reading, and folders count toward the caps.
+ * Fails when it cannot all be read, so nothing is trusted on part of its content.
  */
 const walk = Effect.fn("RepoSkills.walk")(function* (
-  fileSystem: FileSystem.FileSystem,
-  path: Path.Path,
-  root: string,
+  bounds: Bounds,
+  directory: string,
+  entry: string,
   budget: Budget,
 ) {
-  const files: Array<readonly [string, string]> = [];
+  const { fileSystem } = bounds;
+  const files: Array<readonly [relative: string, digest: string, resolved: string]> = [];
   let entries = 0;
   let bytes = 0;
-  const pending: Array<readonly [absolute: string, relative: string, depth: number]> = [
-    [root, "", 0],
-  ];
+  const pending: Array<
+    readonly [directory: string, name: string, relative: string, depth: number]
+  > = [[directory, entry, "", 0]];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    const [absolute, relative, depth] = next;
+    const [parent, name, relative, depth] = next;
     if (depth > MAX_DEPTH) return yield* new Unreviewable({ reason: "folders nested too deep" });
     entries += 1;
     budget.entries -= 1;
     if (entries > MAX_ENTRIES) return yield* new Unreviewable({ reason: "too many files" });
     if (budget.entries < 0) return yield* new Unreviewable({ reason: "too much to review in all" });
+    const absolute = yield* step(bounds, parent, name, { left: MAX_LINKS });
     const info = yield* fileSystem.stat(absolute);
     if (info.type === "Directory") {
       const children = yield* fileSystem.readDirectory(absolute);
       if (entries + pending.length + children.length > MAX_ENTRIES) {
         return yield* new Unreviewable({ reason: "too many files" });
       }
-      for (const entry of children.toSorted().toReversed()) {
-        const child = relative === "" ? entry : `${relative}/${entry}`;
-        pending.push([path.join(absolute, entry), child, depth + 1]);
+      for (const child of children.toSorted().toReversed()) {
+        pending.push([
+          absolute,
+          child,
+          relative === "" ? child : `${relative}/${child}`,
+          depth + 1,
+        ]);
       }
       continue;
     }
@@ -108,27 +221,27 @@ const walk = Effect.fn("RepoSkills.walk")(function* (
         reason: Number(info.size) > MAX_BYTES - bytes ? "too large" : "too much to review in all",
       });
     }
-    const hashed = yield* hashFile(fileSystem, absolute, limit);
+    const hashed = yield* hashFile(fileSystem, absolute, info, limit);
     bytes += hashed.read;
     budget.bytes -= hashed.read;
-    files.push([relative, hashed.digest]);
+    files.push([relative, hashed.digest, absolute]);
   }
   return files;
 });
 
 /** The start of a file for the review, read no further than it shows. */
-const readStart = (fileSystem: FileSystem.FileSystem, file: string) =>
+const readStart = (fileSystem: FileSystem.FileSystem, file: string, max: number) =>
   Effect.scoped(
     Effect.gen(function* () {
       const handle = yield* fileSystem.open(file, { flag: "r" });
       const info = yield* handle.stat;
       if (info.type !== "File") return { text: "", truncated: false };
       // Four bytes per character at most, plus one to tell whether more follows.
-      const start = yield* handle.readAlloc(MAX_TEXT * 4 + 1);
+      const start = yield* handle.readAlloc(max * 4 + 1);
       const decoded = Option.isNone(start) ? "" : new TextDecoder().decode(start.value);
       return {
-        text: decoded.slice(0, MAX_TEXT),
-        truncated: decoded.length > MAX_TEXT || Number(info.size) > MAX_TEXT * 4 + 1,
+        text: decoded.slice(0, max),
+        truncated: decoded.length > max || Number(info.size) > max * 4 + 1,
       };
     }),
   ).pipe(Effect.orElseSucceed(() => ({ text: "", truncated: false })));
@@ -150,11 +263,88 @@ const projectFolders = Effect.fn("RepoSkills.projectFolders")(function* (
     const isRoot = yield* fileSystem
       .exists(path.join(directory, ".git"))
       .pipe(Effect.orElseSucceed(() => false));
+    if (isRoot) return { folders, repository: directory };
     const parent = path.dirname(directory);
-    if (isRoot || parent === directory) break;
+    if (parent === directory) break;
     directory = parent;
   }
-  return folders;
+  return { folders, repository: undefined };
+});
+
+const listFiles = (cwd: string, env: NodeJS.ProcessEnv, args: ReadonlyArray<string>) =>
+  Effect.tryPromise({
+    try: () =>
+      exec("git", [...GIT_CONFIG_ARGS, "ls-files", "-z", ...args], {
+        cwd,
+        env,
+        timeout: Duration.toMillis(TOTAL_TIME),
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    catch: () => new Unreviewable({ reason: "Git could not list the folders" }),
+  }).pipe(Effect.map(({ stdout }) => stdout.split("\0").filter((entry) => entry !== "")));
+
+/**
+ * The folders below `cwd` (resolved) that hold a `.claude` and Git does not ignore, where Claude
+ * Code looks once the agent works in them. Git does not enter a nested repository or submodule, so
+ * each is listed too, and is a folder of its own that `read` resolves. Git runs no repository command.
+ */
+const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
+  bounds: Bounds,
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const folders = new Set<string>();
+  const repositories: Array<readonly [relative: string, depth: number]> = [["", 0]];
+  let found = 0;
+  for (let next = repositories.shift(); next !== undefined; next = repositories.shift()) {
+    const [relative, depth] = next;
+    const prefix = relative === "" ? [] : relative.split("/");
+    // One that leads outside is not listed; `read` leaves its folder out.
+    const directory = yield* resolve(bounds, cwd, prefix).pipe(Effect.option);
+    if (Option.isNone(directory)) continue;
+    const [files, staged] = yield* Effect.all(
+      [
+        listFiles(directory.value, env, [
+          "--cached",
+          "--others",
+          "--exclude-standard",
+          "--",
+          ":(glob,icase)**/.claude",
+          ":(glob,icase)**/.claude/**",
+          ":(glob)**/*/",
+        ]),
+        listFiles(directory.value, env, ["--stage"]),
+      ],
+      { concurrency: 2 },
+    );
+    for (const file of files) {
+      const parts = [...prefix, ...file.split("/")];
+      parts.forEach((part, index) => {
+        if (index > 0 && part.toLowerCase() === ".claude") {
+          folders.add(parts.slice(0, index).join("/"));
+        }
+      });
+    }
+    // An untracked repository is listed as `name/`, a submodule as a mode 160000 entry.
+    const inner = new Set([
+      ...files.filter((file) => file.endsWith("/")).map((file) => file.slice(0, -1)),
+      ...staged
+        .filter((entry) => entry.startsWith("160000 "))
+        .map((entry) => entry.slice(entry.indexOf("\t") + 1)),
+    ]);
+    for (const repository of inner) {
+      // A submodule not checked out has no repository of its own and nothing to load.
+      if (!NodeFS.existsSync(`${directory.value}/${repository}/.git`)) continue;
+      found += 1;
+      if (depth >= MAX_NESTING || found > MAX_REPOSITORIES) {
+        return yield* new Unreviewable({ reason: "too many repositories inside this one" });
+      }
+      const nested = [...prefix, repository].join("/");
+      folders.add(nested);
+      repositories.push([nested, depth + 1]);
+    }
+  }
+  return [...folders].toSorted();
 });
 
 const NAMES = { skill: "skill", command: "slash command", agent: "subagent" } as const;
@@ -174,54 +364,138 @@ export const read = Effect.fn("RepoSkills.read")(function* (
   cwd: string,
 ) {
   const home = yield* HostProcess.HomeDirectory;
+  // Elsewhere a backslash is part of a name, so `a\b` and `a/b` must keep separate keys.
+  const slashes = (relative: string) =>
+    path.sep === "\\" ? relative.replaceAll("\\", "/") : relative;
   const commands: Array<ClaudeProjectCommand> = [];
   // A Map, so an entry named `__proto__` keeps its hash.
   const hashes = new Map<string, string>();
   const budget: Budget = { entries: TOTAL_ENTRIES, bytes: TOTAL_BYTES };
   const deadline = (yield* Clock.currentTimeMillis) + Duration.toMillis(TOTAL_TIME);
+  const realPath = (folder: string) =>
+    fileSystem.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
+  const timed = Effect.fn("RepoSkills.timed")(function* <A>(
+    effect: Effect.Effect<A, Unreviewable | PlatformError.PlatformError>,
+  ) {
+    const remaining = deadline - (yield* Clock.currentTimeMillis);
+    const result = yield* effect.pipe(
+      Effect.timeoutOption(Duration.millis(Math.max(0, remaining))),
+      Effect.result,
+    );
+    if (result._tag === "Failure") {
+      const reason =
+        result.failure._tag === "Unreviewable" ? result.failure.reason : "could not be read";
+      return { reason } as const;
+    }
+    if (Option.isNone(result.success)) return { reason: "took too long to read" } as const;
+    return { value: result.success.value } as const;
+  });
   let unlisted = 0;
-  for (const base of yield* projectFolders(fileSystem, path, cwd, home)) {
+  const leaveOut = (
+    key: string,
+    event: string,
+    kind: keyof typeof NAMES,
+    folder: GatedFolder,
+    reason: string,
+  ) => {
+    hashes.set(key, `unreviewable:${NodeCrypto.randomUUID()}`);
+    if (commands.length >= MAX_LISTED) unlisted += 1;
+    else commands.push({ kind, source: folder, event, detail: unreviewable(kind, reason) });
+  };
+
+  const { folders, repository } = yield* projectFolders(fileSystem, path, cwd, home);
+  const realRepository = repository === undefined ? undefined : yield* realPath(repository);
+  const realCwd = yield* realPath(cwd);
+  const platform = yield* HostProcess.Platform;
+  const env = {
+    ...process.env,
+    ...unsetInheritedRepositoryEnv(process.env, platform),
+    ...serverGitConfigEnv(process.env, platform),
+  };
+  const nested =
+    realRepository === undefined
+      ? { value: [] }
+      : yield* timed(nestedFolders({ fileSystem, path, boundary: realRepository }, realCwd, env));
+  if ("reason" in nested) {
+    const reason = `the folders below this one: ${nested.reason}`;
+    leaveOut("**/.claude", "**/.claude", "skill", "skills", reason);
+  }
+  // A folder below is found from `cwd` part by part, so one reached through a link that leads
+  // out of the repository is never read.
+  const bases: ReadonlyArray<readonly [string, Effect.Effect<string, Unreviewable>]> = [
+    ...folders.map((folder) => [folder, realPath(folder)] as const),
+    ...("value" in nested ? nested.value : [])
+      .filter((folder) => folder !== "")
+      .map(
+        (folder) =>
+          [
+            path.join(cwd, folder),
+            resolve(
+              { fileSystem, path, boundary: realRepository ?? realCwd },
+              realCwd,
+              folder.split("/"),
+            ),
+          ] as const,
+      ),
+  ];
+
+  for (const [base, resolveBase] of bases) {
+    const resolvedBase = yield* timed(resolveBase);
+    if ("reason" in resolvedBase) {
+      const key = `${slashes(path.relative(cwd, base))}/.claude`;
+      leaveOut(key, key, "skill", "skills", resolvedBase.reason);
+      continue;
+    }
+    const realBase = resolvedBase.value;
+    const bounds: Bounds = { fileSystem, path, boundary: realRepository ?? realBase };
     for (const folder of Object.keys(GATED_FOLDERS) as ReadonlyArray<GatedFolder>) {
       const kind = GATED_FOLDERS[folder];
-      const root = path.join(base, ".claude", folder);
+      const folderKey = slashes(path.relative(cwd, path.join(base, ".claude", folder)));
+      const root = yield* timed(resolve(bounds, realBase, [".claude", folder]));
+      if ("reason" in root) {
+        leaveOut(folderKey, folderKey, kind, folder, root.reason);
+        continue;
+      }
       const entries = (yield* fileSystem
-        .readDirectory(root)
+        .readDirectory(root.value)
         .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))).toSorted();
       for (const entry of entries) {
-        const absolute = path.join(root, entry);
-        const key = path.relative(cwd, absolute).replaceAll("\\", "/");
+        const key = `${folderKey}/${entry}`;
         const event = base === cwd ? entry : key;
         if (commands.length >= MAX_LISTED) {
           unlisted += 1;
           hashes.set(key, `unreviewable:${NodeCrypto.randomUUID()}`);
           continue;
         }
-        const remaining = deadline - (yield* Clock.currentTimeMillis);
-        const walked = yield* walk(fileSystem, path, absolute, budget).pipe(
-          Effect.timeoutOption(Duration.millis(Math.max(0, remaining))),
-          Effect.result,
-        );
-        if (walked._tag === "Failure" || Option.isNone(walked.success)) {
-          const reason =
-            walked._tag === "Success"
-              ? "took too long to read"
-              : walked.failure._tag === "Unreviewable"
-                ? walked.failure.reason
-                : "could not be read";
-          hashes.set(key, `unreviewable:${NodeCrypto.randomUUID()}`);
-          commands.push({ kind, source: folder, event, detail: unreviewable(kind, reason) });
+        const walked = yield* timed(walk(bounds, root.value, entry, budget));
+        if ("reason" in walked) {
+          leaveOut(key, event, kind, folder, walked.reason);
           continue;
         }
-        const files = walked.success.value;
+        const files = walked.value;
         const hash = NodeCrypto.createHash("sha256");
         for (const [file, fileHash] of files) hash.update(`${file}\0${fileHash}\n`);
         hashes.set(key, hash.digest("hex"));
-        // A skill's instructions are its SKILL.md; a command or subagent is its own file.
+        // A skill's instructions are its SKILL.md; a command or subagent is its own file, or each
+        // file of a folder of them.
         const isFile = files.length === 1 && files[0]?.[0] === "";
-        const start = yield* readStart(
-          fileSystem,
-          isFile ? absolute : path.join(absolute, "SKILL.md"),
-        );
+        const shown =
+          isFile || kind !== "skill"
+            ? files
+            : files.filter(([file]) => file.toLowerCase() === "skill.md");
+        const texts: Array<string> = [];
+        let length = 0;
+        let truncated = false;
+        for (const [file, , resolved] of shown) {
+          if (length >= MAX_TEXT) {
+            truncated = true;
+            break;
+          }
+          const start = yield* readStart(fileSystem, resolved, MAX_TEXT - length);
+          length += start.text.length;
+          truncated ||= start.truncated;
+          texts.push(isFile || kind === "skill" ? start.text : `${file}:\n${start.text}`);
+        }
         const paths = files.map(([file]) => file).filter((file) => file !== "");
         const listed = [
           ...paths.slice(0, MAX_PATHS),
@@ -231,8 +505,8 @@ export const read = Effect.fn("RepoSkills.read")(function* (
           kind,
           source: folder,
           event,
-          detail: [listed.join("\n"), start.text].filter((part) => part !== "").join("\n\n"),
-          ...(start.truncated ? { truncated: true } : {}),
+          detail: [listed.join("\n"), ...texts].filter((part) => part !== "").join("\n\n"),
+          ...(truncated ? { truncated: true } : {}),
         });
       }
     }

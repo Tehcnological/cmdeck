@@ -362,8 +362,9 @@ const make = Effect.gen(function* () {
   /** A folder of its own under the state directory, removed when the scope closes. */
   const scopedConfigRoot = (prefix: string) =>
     Effect.acquireRelease(
+      // cmdeck: Claude Code's search of parent folders stops at this `.git`, so none above load (fork/claudeProjectTrust).
       fileSystem
-        .makeDirectory(configRoots, { recursive: true })
+        .makeDirectory(path.join(configRoots, ".git"), { recursive: true })
         .pipe(
           Effect.andThen(fileSystem.makeTempDirectory({ directory: configRoots, prefix })),
           Effect.mapError(unprepared),
