@@ -6,8 +6,10 @@ import { CliError } from "effect/cli";
 import type * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -18,7 +20,13 @@ import * as ServerConfig from "../../config.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { readPublished } from "./CliSignIn.ts";
-import { SecretsKeyError } from "./SecretsKey.ts";
+import {
+  DESKTOP_KEY_FILE,
+  KEY_FILE,
+  KEYS_DIR_NAME,
+  SecretsKeyError,
+  TPM_KEY_FILE,
+} from "./SecretsKey.ts";
 
 const SETTINGS_PATH = "Settings > Sharing & access > Create link";
 
@@ -99,6 +107,31 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
     });
   }
   return { issued, serverIdentityKey: identityKey } satisfies Minted;
+});
+
+export const OPEN_DESKTOP_HINT =
+  "Open CMDeck desktop: it keeps the secrets key for this data folder, so `cmdeck serve` cannot start a server for it.";
+
+/** True when only the desktop app can unwrap a data folder's secrets key, the case `SecretsKey.resolve` refuses. */
+export const isDesktopKeyed = Effect.fn("CliPairing.isDesktopKeyed")(function* (
+  baseDirs: ReadonlyArray<string>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const has = (baseDir: string, file: string) =>
+    fileSystem
+      .exists(path.join(baseDir, KEYS_DIR_NAME, file))
+      .pipe(Effect.orElseSucceed(() => false));
+  for (const baseDir of baseDirs) {
+    if (
+      (yield* has(baseDir, DESKTOP_KEY_FILE)) &&
+      !(yield* has(baseDir, KEY_FILE)) &&
+      !(yield* has(baseDir, TPM_KEY_FILE))
+    ) {
+      return true;
+    }
+  }
+  return false;
 });
 
 /** Mints locally, or through the running server when the desktop app keeps the secrets key. */

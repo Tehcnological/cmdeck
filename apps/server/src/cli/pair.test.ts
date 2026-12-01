@@ -432,6 +432,27 @@ describe("t3 pair", () => {
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  // regression: #385 `cmdeck serve` cannot read a desktop-keyed data folder.
+  it.effect("tells a desktop install to open the app instead of `cmdeck serve`", () =>
+    Effect.gen(function* () {
+      const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3 pair desktop test-"));
+      NodeFS.mkdirSync(NodePath.join(baseDir, "keys"));
+      NodeFS.writeFileSync(NodePath.join(baseDir, "keys", "secrets.key.safestorage"), "wrapped");
+
+      const error = yield* provideCliTestLayers(
+        runCli(["pair", "--base-dir", baseDir]).pipe(Effect.flip),
+      );
+
+      const rendered = String(
+        typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
+      );
+      assert.include(rendered, "No running CMDeck server found.");
+      assert.include(rendered, "Open CMDeck desktop");
+      const { command } = yield* resolveHostCliCommand("serve", ["--base-dir", baseDir]);
+      assert.notInclude(rendered, `\`${command}\``);
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   // regression: #10516 minting opens the target database with this checkout's
   // migrations, so a worktree must never fall back to the live install.
   it.effect("does not fall back to the shared home from a linked worktree", () =>

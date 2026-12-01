@@ -68,6 +68,7 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
     inLinkedWorktree: Schema.Boolean,
     serveCommand: Schema.String,
     connectCommand: Schema.String,
+    desktopKeyed: Schema.optionalKey(Schema.Boolean), // Fork: desktop app holds the secrets key
   },
 ) {
   override get message(): string {
@@ -77,7 +78,9 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
       ...(this.inLinkedWorktree
         ? ["In a linked worktree, pass --base-dir to pair with a server outside it."]
         : []),
-      `Start one with \`${this.serveCommand}\`, or connect this machine with T3 Connect: \`${this.connectCommand}\`.`,
+      this.desktopKeyed === true
+        ? CliPairing.OPEN_DESKTOP_HINT
+        : `Start one with \`${this.serveCommand}\`, or connect this machine with T3 Connect: \`${this.connectCommand}\`.`,
     ].join("\n");
   }
 }
@@ -328,6 +331,7 @@ const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
     inLinkedWorktree,
     serveCommand: (yield* resolveHostCliCommand("serve", baseDirArgs)).command,
     connectCommand: (yield* resolveHostCliCommand("connect", baseDirArgs)).command,
+    desktopKeyed: yield* CliPairing.isDesktopKeyed(bases),
   });
 });
 
