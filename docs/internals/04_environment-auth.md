@@ -181,7 +181,10 @@ model.
   inside a submodule or below a link. So every folder below that this check does not ignore is
   checked for a `.claude` on disk, through links that stay inside the repository; a folder whose
   link leads out counts as one that cannot be trusted. With `core.ignorecase` off where names
-  ignore case, nothing counts as ignored. Past a few levels or a few dozen repositories, too many
+  ignore case, nothing counts as ignored. Only the session's folder is probed for that, so a
+  folder below it that alone ignores case (an ext4 casefold folder, a Windows folder set
+  case-insensitive on its own) can hold an ignored folder the scan skips but Claude Code loads
+  when the agent reaches it under another case; no clone or checkout makes such a folder. Past a few levels or a few dozen repositories, too many
   folders or entries in one, or the time cap, the scan fails closed. The scan runs when trust is
   read and when a session starts, so what appears below later (an install into a submodule, a
   branch switched mid-session) loads in a trusted session without being fingerprinted. Links

@@ -1171,6 +1171,22 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
     }),
   );
 
+  it.effect("long file names leave room for SKILL.md and are shown cut short", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write } = yield* fixture;
+      yield* write(".claude/skills/long/SKILL.md", `${"y".repeat(500)}\n`);
+      yield* Effect.forEach(
+        Array.from({ length: 7 }, (_, index) => index),
+        (index) => write(`.claude/skills/long/${"q".repeat(138)}${index}.md`, ""),
+        { discard: true },
+      );
+      const [long] = (yield* trust.read({ projectId, cwd })).commands;
+      assert.include(long?.detail ?? "", "y".repeat(500));
+      assert.include(long?.detail ?? "", `${"q".repeat(97)}...`);
+      assert.notInclude(long?.detail ?? "", "q".repeat(98));
+    }),
+  );
+
   it.effect("a large index alone does not stop the folders below being reviewed", () =>
     Effect.gen(function* () {
       const { trust, cwd, write, trustNow } = yield* fixture;

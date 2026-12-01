@@ -39,6 +39,9 @@ const TOTAL_TIME = Duration.seconds(10);
 const MAX_LISTED = 200;
 const MAX_PATHS = 20;
 const MAX_TEXT = 1_000;
+// The paths' share of the text, with long names cut, so they cannot crowd out the instructions.
+const MAX_PATHS_TEXT = 300;
+const MAX_NAME = 100;
 const CHUNK = 1024 * 1024;
 const OUTSIDE = "link to outside the project, not trusted";
 // Repositories and submodules inside the session's repository, which Git lists one at a time.
@@ -236,6 +239,10 @@ const walk = Effect.fn("RepoSkills.walk")(function* (
   return files;
 });
 
+/** A path as the review shows it; the hash still covers it whole. */
+const shorten = (file: string) =>
+  file.length > MAX_NAME ? `${file.slice(0, MAX_NAME - 3)}...` : file;
+
 /** The start of a file for the review, read no further than it shows. */
 const readStart = (fileSystem: FileSystem.FileSystem, file: string, max: number) =>
   Effect.scoped(
@@ -383,6 +390,8 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
     Effect.map((value) => value.join("").trim() === "true"),
     Effect.orElseSucceed(() => false),
   );
+  // shortcut: only the session's folder is probed, so a folder below that alone ignores case
+  // (ext4 casefold, Windows per-folder case) is missed; no clone makes one, probe each if one does.
   const useIgnored = byCase || !ignoresCase(cwd);
   const ignored = new Set(useIgnored ? yield* ignoredFolders(path, cwd, "", env) : []);
   const seen = new Set<string>();
@@ -395,11 +404,13 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
     const next: typeof level = [];
     const push = (folder: (typeof level)[number]) => {
       const key = `${folder[2]}\0${folder[1]}`;
-      if (seen.has(key)) return;
+      if (seen.has(key)) return Effect.void;
       seen.add(key);
       next.push(folder);
+      return seen.size > MAX_FOLDERS
+        ? Effect.fail(new Unreviewable({ reason: "too many folders" }))
+        : Effect.void;
     };
-    if (seen.size > MAX_FOLDERS) return yield* new Unreviewable({ reason: "too many folders" });
     // Few at once, so the scan leaves room in Node's shared file system threads.
     const listed = yield* Effect.forEach(level, ([, directory]) => listFolder(directory), {
       concurrency: 2,
@@ -429,7 +440,7 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
         const absolute = path.join(directory, child.name);
         if (!linked && ignored.has(absolute)) continue;
         if (child.isDirectory()) {
-          push([childRelative, absolute, linked, depth]);
+          yield* push([childRelative, absolute, linked, depth]);
           continue;
         }
         if (!child.isSymbolicLink()) continue;
@@ -442,7 +453,7 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
         }
         const info = yield* fileSystem.stat(target.value).pipe(Effect.option);
         if (Option.isSome(info) && info.value.type === "Directory") {
-          push([childRelative, target.value, true, depth]);
+          yield* push([childRelative, target.value, true, depth]);
         }
       }
     }
@@ -596,8 +607,8 @@ export const read = Effect.fn("RepoSkills.read")(function* (
         const paths = files.map(([file]) => file).filter((file) => file !== "");
         const listed: Array<string> = [];
         let length = 0;
-        for (const file of paths.slice(0, MAX_PATHS)) {
-          if (length + file.length + 1 > MAX_TEXT) break;
+        for (const file of paths.slice(0, MAX_PATHS).map(shorten)) {
+          if (length + file.length + 1 > MAX_PATHS_TEXT) break;
           listed.push(file);
           length += file.length + 1;
         }
@@ -606,7 +617,7 @@ export const read = Effect.fn("RepoSkills.read")(function* (
         const texts: Array<string> = [];
         let truncated = false;
         for (const [file, , resolved] of shown) {
-          const label = isFile || kind === "skill" ? "" : `${file}:\n`;
+          const label = isFile || kind === "skill" ? "" : `${shorten(file)}:\n`;
           // The label and the blank line before it count toward the text too.
           length += label.length + 2;
           if (length >= MAX_TEXT) {
