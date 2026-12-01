@@ -1002,6 +1002,63 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
     }),
   );
 
+  // Claude Code checks whether `pkg` is ignored, not whether its `.claude` is.
+  it.effect("a skill below counts when Git ignores only its .claude folder", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write } = yield* fixture;
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write(".gitignore", ".claude/\n");
+      yield* write("pkg/.claude/skills/hidden/SKILL.md", "Hidden.\n");
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        commands.map(({ event }) => event),
+        ["pkg/.claude/skills/hidden"],
+      );
+    }),
+  );
+
+  // Git lists a link as one entry and never looks below it; Claude Code loads through it.
+  it.effect.skipIf(!symlinksSupported)(
+    "a skill below a link into an ignored folder counts under the link",
+    () =>
+      Effect.gen(function* () {
+        const { path, trust, cwd, write } = yield* fixture;
+        yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+        yield* write(".gitignore", "node_modules/\n");
+        yield* write("node_modules/x/.claude/skills/linked/SKILL.md", "Linked.\n");
+        yield* write("node_modules/y/.claude/skills/ignored/SKILL.md", "Ignored.\n");
+        NodeFS.symlinkSync("node_modules/x", path.join(cwd, "tools"), "dir");
+        const { commands } = yield* trust.read({ projectId, cwd });
+        assert.deepEqual(
+          commands.map(({ event }) => event),
+          ["tools/.claude/skills/linked"],
+        );
+      }),
+  );
+
+  it.effect("a large index alone does not stop the folders below being reviewed", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write, trustNow } = yield* fixture;
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
+      // Over 64 MB as `git ls-files --stage` prints it, with nothing on disk.
+      const folder = Array.from({ length: 19 }, () => "d".repeat(200)).join("/");
+      const blob = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+      const index = Array.from(
+        { length: 17_500 },
+        (_, entry) => `100644 ${blob}\t${folder}/f${entry}\0`,
+      ).join("");
+      yield* Effect.promise(() => git(cwd, ["update-index", "-z", "--index-info"], index));
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        commands.map(({ event }) => event),
+        ["release"],
+      );
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "trusted");
+    }),
+  );
+
   // Git lists nothing inside a nested repository or a submodule; Claude Code loads their folders.
   it.effect("skills in a nested repository or a submodule count like other folders below", () =>
     Effect.gen(function* () {
@@ -1091,33 +1148,31 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
     }),
   );
 
-  // Git for Windows lists untracked files through a junction; elsewhere Git lists a link as a file.
-  it.effect.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
-    "a folder below reached through a link out of the project is not read",
-    () =>
-      Effect.gen(function* () {
-        const { fileSystem, path, trust, cwd, write, trustNow } = yield* fixture;
-        const outside = yield* outsideFolder;
-        yield* fileSystem.makeDirectory(path.join(outside, ".claude", "commands"), {
-          recursive: true,
-        });
-        yield* fileSystem.writeFileString(
-          path.join(outside, ".claude", "commands", "leak.md"),
-          "SECRET-TOKEN\n",
-        );
-        yield* Effect.promise(() => git(cwd, ["init", "-q"]));
-        yield* write(".claude/skills/keep/SKILL.md", "Keep.\n");
-        NodeFS.symlinkSync(outside, path.join(cwd, "pkg"), "junction");
-        const { commands } = yield* trust.read({ projectId, cwd });
-        assert.deepEqual(
-          commands.map(({ event }) => event),
-          ["keep", "pkg/.claude"],
-        );
-        assert.include(commands[1]?.detail ?? "", "link to outside the project, not trusted");
-        assert.notInclude(JSON.stringify(commands), "SECRET-TOKEN");
-        yield* trustNow();
-        assert.strictEqual(yield* status(trust, cwd), "untrusted");
-      }),
+  // A junction needs no developer mode on Windows; elsewhere it is a plain link.
+  it.effect("a folder below reached through a link out of the project is not read", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, trustNow } = yield* fixture;
+      const outside = yield* outsideFolder;
+      yield* fileSystem.makeDirectory(path.join(outside, ".claude", "commands"), {
+        recursive: true,
+      });
+      yield* fileSystem.writeFileString(
+        path.join(outside, ".claude", "commands", "leak.md"),
+        "SECRET-TOKEN\n",
+      );
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write(".claude/skills/keep/SKILL.md", "Keep.\n");
+      NodeFS.symlinkSync(outside, path.join(cwd, "pkg"), "junction");
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        commands.map(({ event }) => event),
+        ["keep", "pkg/.claude"],
+      );
+      assert.include(commands[1]?.detail ?? "", "link to outside the project, not trusted");
+      assert.notInclude(JSON.stringify(commands), "SECRET-TOKEN");
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
   );
 
   it.effect("a folder of slash commands shows each command's text", () =>
@@ -1127,6 +1182,21 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
       const [team] = (yield* trust.read({ projectId, cwd })).commands;
       assert.strictEqual(team?.event, "team");
       assert.include(team?.detail ?? "", "deploy.md:\n---\nallowed-tools: Bash(*)");
+    }),
+  );
+
+  it.effect("file names shown with each command count toward the text cap", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write } = yield* fixture;
+      yield* Effect.forEach(
+        Array.from({ length: 50 }, (_, index) => index),
+        (index) =>
+          write(`.claude/commands/team/${"n".repeat(96)}${String(index).padStart(2, "0")}.md`, ""),
+        { discard: true },
+      );
+      const [team] = (yield* trust.read({ projectId, cwd })).commands;
+      assert.isTrue(team?.truncated);
+      assert.notInclude(team?.detail ?? "", `${"n".repeat(96)}49.md`);
     }),
   );
 
