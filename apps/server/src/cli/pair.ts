@@ -596,7 +596,7 @@ export const pairCommand = Command.make("pair", {
             Effect.provide(ServerConfig.layer(config)),
           ),
         }),
-        { ...pairing, origin: target.state.origin },
+        pairing,
       );
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential, { serverIdentityKey });
 
