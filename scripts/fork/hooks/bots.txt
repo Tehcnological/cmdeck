@@ -1,3 +1,5 @@
 # WI-2.04: bots list in Settings > Threads, and a badge on bot threads in the sidebar.
 apps/web/src/components/sidebar/SidebarThreadRow.tsx:import \{ BotThreadBadge \} from "\.\./\.\./fork/BotThreadBadge";
 apps/web/src/components/sidebar/SidebarThreadRow.tsx:<BotThreadBadge environmentId=\{thread\.environmentId\} threadId=\{thread\.id\} />
+# #368: Bots refuses deleting a bot whose thread runs delegated work, with a readable reason.
+apps/server/src/orchestration-v2/Orchestrator.ts:export const hasRunningDelegatedTasks = \(subagents

@@ -1,5 +1,5 @@
 import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
-import { EnvironmentId, ProjectId, ServerConfig } from "@t3tools/contracts";
+import { type BotProfile, EnvironmentId, ProjectId, ServerConfig } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { expect, it, vi } from "vite-plus/test";
@@ -96,14 +96,46 @@ vi.mock(import("../state/entities"), async (original) => ({
   useProjects: () => projects,
   useServerConfigs: () => new Map([[environmentId, config]]),
 }));
+const { BUSY_REASON } = vi.hoisted(() => ({
+  BUSY_REASON:
+    "This bot can't be deleted while delegated work runs in its thread. Stop that work first, or wait for it to finish.",
+}));
+
+// Every bot command fails as the server does when the bot's thread runs delegated work.
+vi.mock(import("../state/use-atom-command"), async () => {
+  const { AsyncResult } = await import("effect/reactivity");
+  const Cause = await import("effect/Cause");
+  const { BotsError } = await import("@t3tools/contracts");
+  return {
+    useAtomCommand: (() => async () =>
+      AsyncResult.failure(Cause.fail(new BotsError({ reason: BUSY_REASON })))) as never,
+  };
+});
 vi.mock(import("./bots"), async (original) => {
   const actual = await original();
   const { AsyncResult, Atom } = await import("effect/reactivity");
-  const noBots = Atom.make(AsyncResult.success([]));
+  const { ProjectId, ThreadId } = await import("@t3tools/contracts");
+  const releaseWatcher: BotProfile = {
+    id: "bot-1",
+    name: "Release Watcher",
+    instructions: "Watch releases.",
+    projectId: ProjectId.make("repo-project"),
+    threadId: ThreadId.make("bot-thread"),
+    modelSelection: { instanceId: "codex", model: "gpt-5" } as never,
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    memoryScope: "bot:bot-1",
+    scheduledTaskIds: [],
+    channelBindings: [],
+    status: "active",
+    createdAt: "2026-11-14T00:00:00.000Z",
+    updatedAt: "2026-11-14T00:00:00.000Z",
+  };
+  const oneBot = Atom.make(AsyncResult.success([releaseWatcher]));
   const allowed = Atom.make(true);
   return {
     ...actual,
-    botList: (() => noBots) as never,
+    botList: (() => oneBot) as never,
     createBot: { ...actual.createBot, permissionAtom: () => allowed } as never,
   };
 });
@@ -126,4 +158,18 @@ it("closes the New bot form the command palette opened", async () => {
   await expect.element(name).toBeVisible();
   await screen.getByRole("button", { name: "Cancel" }).click();
   await expect.element(name).not.toBeInTheDocument();
+});
+
+it("says why a bot could not be deleted", async () => {
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <SettingsPageContainer>
+        <BotsSection />
+      </SettingsPageContainer>
+    </SettingsScopeProvider>,
+    { router: "/settings/threads" },
+  );
+
+  await screen.getByRole("button", { name: "Delete" }).click();
+  await expect.element(screen.getByRole("alert")).toHaveTextContent(BUSY_REASON);
 });

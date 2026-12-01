@@ -3179,6 +3179,7 @@
   "a0e0e2640219f1b0": "Escolha um projeto",
   "57da56b547951c60": "Instruções: para que serve o bot e como ele trabalha",
   "3d6dd07cf7925d12": "Instruções do bot",
+  "493c838bcca401c6": "Não foi possível alterar o bot. Tente novamente.",
   "01fbf59512f8e528": "Excluído. Restaurar traz de volta o thread, os agendamentos e a memória.",
   "4fac7da74ab80024": "Sem agendamento",
   "b3e3bf86a8b3d681": "{count, plural, one {# agendamento} other {# agendamentos}}",

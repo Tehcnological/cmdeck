@@ -3179,6 +3179,7 @@
   "a0e0e2640219f1b0": "Choose a project",
   "57da56b547951c60": "Instructions: what the bot is for and how it works",
   "3d6dd07cf7925d12": "Bot instructions",
+  "493c838bcca401c6": "Could not change the bot. Try again.",
   "01fbf59512f8e528": "Deleted. Restoring brings back its thread, schedules and memory.",
   "4fac7da74ab80024": "No schedule",
   "b3e3bf86a8b3d681": "{count, plural, one {# schedule} other {# schedules}}",
