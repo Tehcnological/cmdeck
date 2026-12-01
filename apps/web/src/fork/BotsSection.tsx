@@ -1,12 +1,19 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
   BOT_INSTRUCTIONS_MAX_CHARS,
   type BotProfile,
+  BotsError,
   botNameProblem,
   type EnvironmentId,
   ProjectId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
+import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
@@ -37,6 +44,7 @@ export const NEW_BOT_TARGET = "new-bot";
 
 const NO_BOTS: ReadonlyArray<BotProfile> = [];
 const FORM_CLASS = "grid gap-2 px-3 py-3 sm:px-4";
+const isBotsError = Schema.is(BotsError);
 
 /** Settings > Threads: persistent bots, each a pinned thread with instructions and private memory. */
 export function BotsSection() {
@@ -206,16 +214,22 @@ function BotRow(props: {
   const { bot, environmentId } = props;
   const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const wake = useAtomCommand(wakeBot);
   const remove = useAtomCommand(deleteBot);
   const restore = useAtomCommand(restoreBot);
   const deleted = bot.status === "deleted";
 
-  const run = async (action: () => Promise<{ readonly _tag: string }>) => {
+  const run = async (action: () => Promise<AtomCommandResult<unknown, unknown>>) => {
     setBusy(true);
+    setError(null);
     const result = await action();
     setBusy(false);
-    if (result._tag === "Success") props.onChanged();
+    if (result._tag === "Success") return props.onChanged();
+    if (isAtomCommandInterrupted(result)) return;
+    const failure = squashAtomCommandFailure(result);
+    // The server's reason says what to do next; anything else is a dropped connection or a bug.
+    setError(isBotsError(failure) ? failure.message : gt("Could not change the bot. Try again."));
   };
 
   const schedules = bot.scheduledTaskIds.length;
@@ -232,6 +246,11 @@ function BotRow(props: {
         <>
           <span className="line-clamp-2 whitespace-pre-line">{bot.instructions}</span>
           <span className="block">{status}</span>
+          {error === null ? null : (
+            <span role="alert" className="block text-destructive-foreground">
+              {error}
+            </span>
+          )}
         </>
       }
       control={

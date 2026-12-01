@@ -134,6 +134,15 @@ const makeWorld = Effect.fnUntraced(function* (
         }
         return { sequence: 1, storedEvents: [] };
       }),
+    // Shaped as the orchestrator stores a running delegate_task, so Bots reads it as busy.
+    getThreadRecords: (threadId) =>
+      Ref.get(busy).pipe(
+        Effect.map((ids) => ({
+          subagents: ids.has(threadId)
+            ? [{ origin: "app_owned", childThreadId: "child", status: "running" }]
+            : [],
+        })),
+      ) as never,
     getThreadShell: (threadId) =>
       Effect.all([Ref.get(threadModes), Ref.get(archived)]).pipe(
         Effect.map(([modes, archivedIds]) => ({
@@ -678,7 +687,9 @@ describe("Bots", () => {
         yield* Ref.set(busy, new Set([bot.threadId]));
 
         const error = yield* bots.delete(bot.id).pipe(Effect.flip);
-        expect(error.message).toContain("archive the bot's thread");
+        expect(error.message).toBe(
+          "This bot can't be deleted while delegated work runs in its thread. Stop that work first, or wait for it to finish.",
+        );
         const [after] = yield* bots.list;
         expect(after?.status).toBe("active");
         expect((yield* Ref.get(tasks)).map((task) => task.enabled)).toEqual([true]);

@@ -602,7 +602,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           (candidate) => candidate.instanceId === instanceId,
         );
         // Refused before anything is made here: a thread on a missing instance cannot continue.
-        if (provider === undefined)
+        // A retry of an import that already landed only confirms it.
+        const imports = yield* ThreadImportService.ThreadImportService;
+        if (provider === undefined && !(yield* imports.landed(input.source)))
           return yield* new OrchestratorMcpFailure({
             code: "model_unavailable",
             message: `The environment this thread is moving to has no provider instance "${instanceId}". Add it there, then move the thread again.`,
@@ -618,7 +620,6 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           modelSelection: input.modelSelection,
           supportedRuntimeModes: provider?.supportedRuntimeModes,
         });
-        const imports = yield* ThreadImportService.ThreadImportService;
         const handoffs = yield* HandoffImport.HandoffImport;
         const bundle = input.bundle;
         const workspace =

@@ -1,8 +1,7 @@
-// A CLI command signs itself in through the secret store, but a desktop app keeps the secrets key
-// in the OS keychain, out of the CLI's reach. So a backend the desktop app started publishes one
-// session in its keys folder for as long as it runs, and a CLI command that cannot open the
-// secret store uses that.
-import { AuthSessionId } from "@t3tools/contracts";
+// A desktop app keeps the secrets key in the OS keychain, out of CLI commands' reach. So its backend
+// publishes sessions in its keys folder while it runs, for CLI commands that cannot open the secret
+// store: one for MCP, one that may mint pairing links, and the E2EE identity key `cmdeck pair` pins.
+import { AuthSessionId, AuthStandardClientScopes } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -14,13 +13,20 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
+import * as ServerE2eeIdentity from "../../auth/ServerE2eeIdentity.ts";
 import * as ServerConfig from "../../config.ts";
 import * as SecretsKey from "./SecretsKey.ts";
 
 /** In the keys folder, which agents' file tools cannot reach. */
 export const SESSION_FILE = "cli-session.json";
 
-const PublishedSession = Schema.Struct({ sessionId: AuthSessionId, token: Schema.String });
+const Session = Schema.Struct({ sessionId: AuthSessionId, token: Schema.String });
+const PublishedSession = Schema.Struct({
+  ...Session.fields,
+  /** Holds the scopes a pairing link can grant. Older backends leave it out. */
+  pairing: Schema.optionalKey(Session),
+  identityKey: Schema.optionalKey(Schema.String),
+});
 const PublishedSessionJson = Schema.fromJsonString(PublishedSession);
 const decodePublished = Schema.decodeUnknownOption(PublishedSessionJson);
 const encodePublished = Schema.encodeSync(PublishedSessionJson);
@@ -28,7 +34,7 @@ const encodePublished = Schema.encodeSync(PublishedSessionJson);
 const sessionFile = (path: Path.Path, baseDir: string) =>
   path.join(baseDir, SecretsKey.KEYS_DIR_NAME, SESSION_FILE);
 
-const readPublished = Effect.fn("CliSignIn.readPublished")(function* (baseDir: string) {
+export const readPublished = Effect.fn("CliSignIn.readPublished")(function* (baseDir: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const text = yield* fileSystem
@@ -109,8 +115,15 @@ export const layer = Layer.effectDiscard(
     // A backend that crashed left its session behind.
     const stale = yield* readPublished(config.baseDir);
     if (Option.isSome(stale)) {
-      yield* auth.revokeSession(stale.value.sessionId).pipe(Effect.ignore({ log: true }));
+      for (const { sessionId } of [
+        stale.value,
+        ...(stale.value.pairing ? [stale.value.pairing] : []),
+      ]) {
+        yield* auth.revokeSession(sessionId).pipe(Effect.ignore({ log: true }));
+      }
     }
+    const revoke = (issued: { readonly sessionId: AuthSessionId }) =>
+      auth.revokeSession(issued.sessionId).pipe(Effect.ignore({ log: true }));
     const session = yield* Effect.acquireRelease(
       auth.issueMcpClientSession({
         label: "t3 cli",
@@ -118,12 +131,30 @@ export const layer = Layer.effectDiscard(
         peerLink: false,
         client: { deviceType: "bot" },
       }),
-      (issued) => auth.revokeSession(issued.sessionId).pipe(Effect.ignore({ log: true })),
+      revoke,
     );
+    // The pairing endpoint only hands out scopes its caller holds.
+    const pairing = yield* Effect.acquireRelease(
+      auth.issueSession({ scopes: AuthStandardClientScopes, subject: "cli", label: "t3 pair" }),
+      revoke,
+    );
+    // Published even with E2EE off: `cmdeck pair` reads the current mode when it runs.
+    const identity = yield* Effect.serviceOption(ServerE2eeIdentity.ServerE2eeIdentity);
+    const identityKey = Option.isSome(identity)
+      ? yield* identity.value.getDescriptor.pipe(
+          Effect.map((descriptor) => descriptor.publicKeyBase64Url),
+          Effect.option,
+        )
+      : Option.none();
     yield* Effect.addFinalizer(() => fileSystem.remove(file).pipe(Effect.ignore({ log: true })));
     yield* writeFileStringAtomically({
       filePath: file,
-      contents: encodePublished({ sessionId: session.sessionId, token: session.token }),
+      contents: encodePublished({
+        sessionId: session.sessionId,
+        token: session.token,
+        pairing: { sessionId: pairing.sessionId, token: pairing.token },
+        ...(Option.isSome(identityKey) ? { identityKey: identityKey.value } : {}),
+      }),
     });
   }).pipe(
     // Only CLI commands need it, so the server starts without it.

@@ -112,6 +112,8 @@ export interface CheckScriptsShape {
     readonly taskId: ScheduledTaskId;
     readonly sha256: string;
   }) => Effect.Effect<void, CheckScriptError>;
+  /** Ticks after any check is saved, removed or approved, so every client reads the list again. */
+  readonly changes: Effect.Effect<Stream.Stream<number>, never, Scope.Scope>;
   /** Reports from now on, for the notification service; subscribed when this runs. */
   readonly subscribeReports: Effect.Effect<Stream.Stream<CheckReport>, never, Scope.Scope>;
 }
@@ -131,6 +133,7 @@ export class CheckScripts extends Context.Reference<CheckScriptsShape>(
       list: Effect.succeed([]),
       set: () => Effect.fail(unavailable),
       approve: () => Effect.fail(unavailable),
+      changes: Effect.succeed(Stream.empty),
       subscribeReports: Effect.succeed(Stream.empty),
     }),
   },
@@ -160,6 +163,9 @@ const make = Effect.gen(function* () {
   const audit = yield* AuditLog.AuditLog;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const reports = yield* PubSub.unbounded<CheckReport>();
+  const changed = yield* PubSub.unbounded<number>();
+  let changeCount = 0;
+  const tick = Effect.suspend(() => PubSub.publish(changed, ++changeCount));
 
   const hexDigest = (text: string) =>
     digester
@@ -379,6 +385,7 @@ const make = Effect.gen(function* () {
         ? cause
         : new CheckScriptError({ reason: "Could not save the check script." }),
     ),
+    Effect.tap(() => tick),
   );
 
   const approve: CheckScriptsShape["approve"] = Effect.fn("CheckScripts.approve")(
@@ -399,6 +406,7 @@ const make = Effect.gen(function* () {
         ? cause
         : new CheckScriptError({ reason: "Could not approve the check script." }),
     ),
+    Effect.tap(() => tick),
   );
 
   const service: CheckScriptsShape = {
@@ -407,6 +415,7 @@ const make = Effect.gen(function* () {
     list,
     set,
     approve,
+    changes: PubSub.subscribe(changed).pipe(Effect.map(Stream.fromSubscription)),
     subscribeReports: PubSub.subscribe(reports).pipe(Effect.map(Stream.fromSubscription)),
   };
   return service;

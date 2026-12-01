@@ -16,6 +16,7 @@ import {
   orderForDisplay,
   stateTone,
   statusTone,
+  workLedgerEmptyHint,
 } from "./workLedger.logic";
 import { setConductor, workLedgerQuery } from "./workLedger";
 
@@ -63,6 +64,10 @@ export function WorkLedgerPanel({ threadRef }: { readonly threadRef: ScopedThrea
   };
 
   const items = orderForDisplay(ledger?.items ?? []);
+  const emptyHint = workLedgerEmptyHint({
+    conductor: ledger?.conductor === true,
+    delegated: isDelegatedShell(shell),
+  });
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -91,10 +96,15 @@ export function WorkLedgerPanel({ threadRef }: { readonly threadRef: ScopedThrea
       ) : null}
       {ledger !== null && items.length === 0 ? (
         <p className="p-4 text-muted-foreground text-sm">
-          {ledger.conductor ? (
+          {emptyHint === "conductor" ? (
             <T>
               No work items yet. Tell this thread the goal: it plans the items, starts a worker for
               each, and lists them here.
+            </T>
+          ) : emptyHint === "worker" ? (
+            <T>
+              This thread is a worker: it reports on its work item to the conductor that started it.
+              Open the conductor thread to see every work item.
             </T>
           ) : (
             <T>

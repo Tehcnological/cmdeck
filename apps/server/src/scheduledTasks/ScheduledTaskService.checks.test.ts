@@ -264,6 +264,32 @@ it.effect("an agent's script does not run until a person approves its exact byte
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
+it.effect("saving, approving or removing a check ticks the stream clients refresh from", () =>
+  Effect.gen(function* () {
+    const { layer } = yield* harness();
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const checks = yield* CheckScripts.CheckScripts;
+      const { task } = yield* service.upsert(
+        yield* taskInput({ type: "interval", everyMs: 3_600_000 }),
+      );
+      const changes = yield* checks.changes;
+
+      const proposed = yield* checks.set({ taskId: task.id, check: nodeCheck, by: "agent" });
+      yield* checks.approve({ taskId: task.id, sha256: proposed!.sha256 });
+      yield* checks.set({
+        taskId: task.id,
+        check: { ...nodeCheck, script: `${nodeCheck.script};` },
+        by: "agent",
+      });
+      yield* checks.set({ taskId: task.id, check: null, by: "user" });
+      expect(Array.from(yield* changes.pipe(Stream.take(4), Stream.runCollect))).toEqual([
+        1, 2, 3, 4,
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(layer));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect("a report-only check sends its output as a notification and starts no turn", () =>
   Effect.gen(function* () {
     const { fake, launched, layer } = yield* harness();
