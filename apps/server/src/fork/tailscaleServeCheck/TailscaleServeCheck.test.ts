@@ -10,10 +10,12 @@ import * as NetService from "@t3tools/shared/Net";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as TestClock from "effect/testing/TestClock";
 import { ChildProcessSpawner } from "effect/process";
 import * as RpcTest from "effect/rpc/RpcTest";
 
@@ -57,14 +59,16 @@ const handle = (result: {
 
 /**
  * A fake `tailscale.exe`: reads answer from `state`, every other call is recorded as a change.
- * `serve --bg` publishes this server and `off` clears every route.
+ * `serve --bg` publishes this server and `off` clears every route. With `serveHangs`, `serve --bg`
+ * applies the route but never exits, as a CLI that times out after tailscaled took the change.
  */
 function fakeTailscale(
-  state: { serve: string; installed?: boolean },
+  state: { serve: string; installed?: boolean; serveHangs?: boolean },
   listening = new Set<number>(),
 ) {
   const changes: Array<string> = [];
   const turnedOff = Deferred.makeUnsafe<void>();
+  const serving = Deferred.makeUnsafe<void>();
   const spawner = ChildProcessSpawner.make((command) => {
     const { command: executable, args } = command as unknown as {
       readonly command: string;
@@ -78,9 +82,15 @@ function fakeTailscale(
     const off = args.at(-1) === "off";
     state.serve = off ? "{}" : serveTo(3773);
     if (off) Deferred.doneUnsafe(turnedOff, Effect.void);
+    if (!off && state.serveHangs) {
+      Deferred.doneUnsafe(serving, Effect.void);
+      return Effect.succeed(
+        ChildProcessSpawner.makeHandle({ ...handle({}), exitCode: Effect.never }),
+      );
+    }
     return Effect.succeed(handle({}));
   });
-  return { changes, spawner, listening, turnedOff };
+  return { changes, spawner, listening, turnedOff, serving };
 }
 
 function layerCheck(
@@ -218,6 +228,41 @@ describe("TailscaleServeCheck", () => {
         "tailscale.exe serve --bg --https=443 http://127.0.0.1:3773",
         OFF,
       ]);
+    }).pipe(Effect.provide(layerCheck(fake)));
+  });
+
+  it.effect("keeps the record of a route whose serve command timed out", () => {
+    const state = { serve: "{}", serveHangs: true };
+    const fake = fakeTailscale(state);
+    return Effect.gen(function* () {
+      const check = yield* TailscaleServeCheck;
+      const fixing = yield* check.fix().pipe(Effect.flip, Effect.forkChild);
+      yield* Deferred.await(fake.serving);
+      yield* TestClock.adjust("11 seconds");
+      expect((yield* Fiber.join(fixing)).message).toContain("did not answer in time");
+      // tailscaled applied the route before the CLI timed out, so Remove still finds it.
+      expect(yield* check.status()).toEqual({ missing: false, port: 3773, addedServePort: 443 });
+      expect(yield* check.remove()).toEqual({ missing: true, port: 3773 });
+      expect(fake.changes.at(-1)).toBe(OFF);
+    }).pipe(Effect.provide(layerCheck(fake)));
+  });
+
+  it.effect("leaves the current name's route alone after a rename", () => {
+    const state = { serve: "{}" };
+    const fake = fakeTailscale(state);
+    return Effect.gen(function* () {
+      const check = yield* TailscaleServeCheck;
+      yield* check.fix();
+      // The route CMDeck added sits under the old name; another app holds the current one.
+      state.serve = JSON.stringify({
+        TCP: { "443": { HTTPS: true } },
+        Web: {
+          "old-name.tail.ts.net:443": { Handlers: { "/": { Proxy: "http://127.0.0.1:3773" } } },
+          "desktop.tail.ts.net:443": { Handlers: { "/": { Proxy: "http://127.0.0.1:8080" } } },
+        },
+      });
+      yield* check.remove();
+      expect(fake.changes).toEqual(["tailscale.exe serve --bg --https=443 http://127.0.0.1:3773"]);
     }).pipe(Effect.provide(layerCheck(fake)));
   });
 
