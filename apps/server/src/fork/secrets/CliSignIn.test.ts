@@ -14,6 +14,7 @@ import * as NetService from "@t3tools/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -32,6 +33,7 @@ import {
   persistServerRuntimeState,
 } from "../../serverRuntimeState.ts";
 import * as CliSignIn from "./CliSignIn.ts";
+import * as CliPairing from "./CliPairing.ts";
 import * as SecretsKey from "./SecretsKey.ts";
 
 const platform = Layer.mergeAll(
@@ -188,6 +190,25 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
   }).pipe(Effect.scoped, Effect.provide(platform)),
 );
 
+it.effect("cmdeck pair sends its sign-in only to a server on this machine", () =>
+  Effect.gen(function* () {
+    const { baseDir } = yield* desktopHome;
+    const refused = yield* Effect.flip(
+      CliPairing.orThroughRunningApp(
+        Effect.fail(new SecretsKey.SecretsKeyError({ problem: "Locked.", recovery: "" })),
+        {
+          config: { baseDir } as never,
+          origin: "http://203.0.113.9:3773",
+          scopes: [],
+          ttl: Option.none(),
+          label: Option.none(),
+        },
+      ),
+    );
+    assert.include(refused.message, "is not on this machine");
+  }).pipe(Effect.scoped, Effect.provide(platform)),
+);
+
 it.effect("cmdeck pair mints its link through the running desktop server", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -266,6 +287,18 @@ it.effect("cmdeck pair mints its link through the running desktop server", () =>
     const ttl = yield* Effect.flip(pair("--ttl", "1m"));
     assert.include(ttl.message, "--ttl");
     assert.strictEqual(requests.length, 1);
+
+    // With E2EE on, a link without the server's key would not pin it.
+    yield* fs.writeFileString(
+      sessionFile,
+      JSON.stringify({
+        sessionId: "mcp",
+        token: "mcp-token",
+        pairing: { sessionId: "pair", token: "pair-token" },
+      }),
+    );
+    const unpinned = yield* Effect.flip(pair());
+    assert.include(unpinned.message, "no E2EE key");
 
     // An older backend published no pairing session: name the Settings path instead.
     yield* fs.writeFileString(sessionFile, JSON.stringify(published));

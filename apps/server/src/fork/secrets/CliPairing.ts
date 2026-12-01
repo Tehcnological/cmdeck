@@ -12,6 +12,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 
 import * as ServerConfig from "../../config.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
@@ -45,6 +46,12 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
     readonly label: Option.Option<string>;
   },
 ) {
+  // The origin comes from a file outside `keys/`; the sign-in goes only to this machine.
+  if (!isLocalLoopbackHost(new URL(input.origin).hostname)) {
+    return yield* new PairThroughAppError({
+      detail: `${keyError.problem} The running server's recorded address ${input.origin} is not on this machine, so \`cmdeck pair\` won't send it a sign-in.`,
+    });
+  }
   const published = yield* readPublished(input.config.baseDir);
   const pairing = Option.flatMap(published, (file) => Option.fromNullishOr(file.pairing));
   if (Option.isNone(pairing)) {
@@ -79,16 +86,16 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
   const settings = yield* ServerSettings.readServerSettingsFromDisk.pipe(
     Effect.provide(Layer.merge(ServerConfig.layer(input.config), ManagedPolicy.layer)),
   );
-  return {
-    issued,
-    // A pin makes the client demand E2EE, which a host with it off refuses.
-    serverIdentityKey:
-      settings.e2eeMode === "off"
-        ? undefined
-        : Option.getOrUndefined(
-            Option.flatMap(published, (file) => Option.fromNullishOr(file.identityKey)),
-          ),
-  } satisfies Minted;
+  // A pin makes the client demand E2EE, which a host with it off refuses.
+  if (settings.e2eeMode === "off") return { issued, serverIdentityKey: undefined } satisfies Minted;
+  const identityKey = Option.flatMap(published, (file) => Option.fromNullishOr(file.identityKey));
+  if (Option.isNone(identityKey)) {
+    return yield* new PairThroughAppError({
+      detail:
+        "Its running server published no E2EE key, so a link would not pin it. Restart the app to update it.",
+    });
+  }
+  return { issued, serverIdentityKey: identityKey.value } satisfies Minted;
 });
 
 /** Mints locally, or through the running server when the desktop app keeps the secrets key. */
