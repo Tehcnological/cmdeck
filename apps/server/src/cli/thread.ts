@@ -266,11 +266,11 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
     if (Option.isNone(runtimeState)) {
       return yield* new ThreadServerNotRunningError({ baseDir: config.baseDir });
     }
-    const origin = runtimeState.value.origin;
-    const token = yield* (yield* CliSignIn.CliSignIn).token(flags.clientLabel ?? "t3 thread cli"); // Fork: CLI sign-in
+    const signIn = yield* (yield* CliSignIn.CliSignIn).token(flags.clientLabel ?? "t3 thread cli"); // Fork: CLI sign-in
+    const origin = signIn.origin ?? runtimeState.value.origin; // Fork: CLI sign-in
     const session = yield* mcpToolSession({
       endpoint: new URL("/mcp", origin).href,
-      authorization: `Bearer ${token}`,
+      authorization: `Bearer ${signIn.token}`,
       clientName: "t3-thread-cli",
     }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
     return yield* run(makeThreadTools(session, origin));

@@ -1,6 +1,6 @@
 // `cmdeck pair` mints links in the server's database, which a desktop-held secrets key keeps it out
 // of. Then it asks the running server for the link instead, signed in with the session that
-// server published for CLI commands.
+// server published for CLI commands, at the address it published beside it.
 import { type AuthGrantScope, EnvironmentHttpApi } from "@t3tools/contracts";
 import type * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
@@ -12,7 +12,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 
 import * as ServerConfig from "../../config.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
@@ -40,21 +39,17 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
   keyError: SecretsKeyError,
   input: {
     readonly config: ServerConfig.ServerConfig["Service"];
-    readonly origin: string;
     readonly scopes: ReadonlyArray<AuthGrantScope>;
     readonly ttl: Option.Option<Duration.Duration>;
     readonly label: Option.Option<string>;
   },
 ) {
-  // The origin comes from a file outside `keys/`; the sign-in goes only to this machine.
-  if (!isLocalLoopbackHost(new URL(input.origin).hostname)) {
-    return yield* new PairThroughAppError({
-      detail: `${keyError.problem} The running server's recorded address ${input.origin} is not on this machine, so \`cmdeck pair\` won't send it a sign-in.`,
-    });
-  }
   const published = yield* readPublished(input.config.baseDir);
-  const pairing = Option.flatMap(published, (file) => Option.fromNullishOr(file.pairing));
-  if (Option.isNone(pairing)) {
+  if (
+    Option.isNone(published) ||
+    published.value.pairing === undefined ||
+    published.value.origin === undefined
+  ) {
     return yield* new PairThroughAppError({
       detail: `${keyError.problem} Its running server left no sign-in for \`cmdeck pair\`; restart the app to update it.`,
     });
@@ -65,9 +60,11 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
         "While the desktop app keeps the secrets key, `cmdeck pair` cannot set --ttl. Leave it out for a 5-minute link.",
     });
   }
+  // Never the address in `userdata`, which a process that cannot read `keys/` may rewrite.
+  const { origin, pairing } = published.value;
   const client = yield* HttpApiClient.make(EnvironmentHttpApi, {
-    baseUrl: input.origin,
-    transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(pairing.value.token)),
+    baseUrl: origin,
+    transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(pairing.token)),
   }).pipe(Effect.provide(FetchHttpClient.layer));
   const issued = yield* client.auth
     .pairingCredential({
@@ -78,7 +75,7 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
       Effect.mapError(
         (cause) =>
           new PairThroughAppError({
-            detail: `The CMDeck server at ${input.origin} did not create the link: ${cause.message}`,
+            detail: `The CMDeck server at ${origin} did not create the link: ${cause.message}`,
             cause,
           }),
       ),
@@ -88,14 +85,14 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
   );
   // A pin makes the client demand E2EE, which a host with it off refuses.
   if (settings.e2eeMode === "off") return { issued, serverIdentityKey: undefined } satisfies Minted;
-  const identityKey = Option.flatMap(published, (file) => Option.fromNullishOr(file.identityKey));
-  if (Option.isNone(identityKey)) {
+  const identityKey = published.value.identityKey;
+  if (identityKey === undefined) {
     return yield* new PairThroughAppError({
       detail:
         "Its running server published no E2EE key, so a link would not pin it. Restart the app to update it.",
     });
   }
-  return { issued, serverIdentityKey: identityKey.value } satisfies Minted;
+  return { issued, serverIdentityKey: identityKey } satisfies Minted;
 });
 
 /** Mints locally, or through the running server when the desktop app keeps the secrets key. */

@@ -1,10 +1,12 @@
 // A desktop app keeps the secrets key in the OS keychain, out of CLI commands' reach. So its backend
 // publishes sessions in its keys folder while it runs, for CLI commands that cannot open the secret
 // store: one for MCP, one that may mint pairing links, and the E2EE identity key `cmdeck pair` pins.
+// The address to send them to is published beside them: `userdata` is not protected like `keys/`.
 import { AuthSessionId, AuthStandardClientScopes } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as HttpServer from "effect/http/HttpServer";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -15,6 +17,7 @@ import type * as Scope from "effect/Scope";
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerE2eeIdentity from "../../auth/ServerE2eeIdentity.ts";
 import * as ServerConfig from "../../config.ts";
+import { loopbackUrlHostForAddress } from "../../startupAccess.ts";
 import * as SecretsKey from "./SecretsKey.ts";
 
 /** In the keys folder, which agents' file tools cannot reach. */
@@ -23,6 +26,8 @@ export const SESSION_FILE = "cli-session.json";
 const Session = Schema.Struct({ sessionId: AuthSessionId, token: Schema.String });
 const PublishedSession = Schema.Struct({
   ...Session.fields,
+  /** The running server's own address. Older backends leave it out; CLI commands then sign nothing in. */
+  origin: Schema.optionalKey(Schema.String),
   /** Holds the scopes a pairing link can grant. Older backends leave it out. */
   pairing: Schema.optionalKey(Session),
   identityKey: Schema.optionalKey(Schema.String),
@@ -50,8 +55,17 @@ type IssueError = Effect.Error<
 export class CliSignIn extends Context.Service<
   CliSignIn,
   {
-    /** A bearer token for the running server's MCP endpoint, good until the scope closes. */
-    readonly token: (label: string) => Effect.Effect<string, IssueError, Scope.Scope>;
+    /**
+     * A bearer token for the running server's MCP endpoint, good until the scope closes. With
+     * `origin`, the token came from the running server and may be sent only there.
+     */
+    readonly token: (
+      label: string,
+    ) => Effect.Effect<
+      { readonly token: string; readonly origin?: string },
+      IssueError,
+      Scope.Scope
+    >;
   }
 >()("t3/fork/secrets/CliSignIn") {}
 
@@ -72,7 +86,7 @@ const ownSession = Layer.effect(
           }),
           (issued) => auth.revokeSession(issued.sessionId).pipe(Effect.ignore({ log: true })),
         );
-        return session.token;
+        return { token: session.token };
       }),
     });
   }),
@@ -86,18 +100,17 @@ export const layerCli = (baseDir: string) =>
       Layer.effect(
         CliSignIn,
         readPublished(baseDir).pipe(
-          Effect.flatMap(
-            Option.match({
-              onNone: () => Effect.fail(error),
-              onSome: ({ token }) =>
-                // Shared by every command, so it outlives this one: the server revokes it.
-                Effect.succeed(
-                  CliSignIn.of({
-                    token: Effect.fn("CliSignIn.published")(() => Effect.succeed(token)),
-                  }),
-                ),
-            }),
-          ),
+          Effect.flatMap((published) => {
+            const file = Option.getOrUndefined(published);
+            if (file?.origin === undefined) return Effect.fail(error);
+            const { token, origin } = file;
+            // Shared by every command, so it outlives this one: the server revokes it.
+            return Effect.succeed(
+              CliSignIn.of({
+                token: Effect.fn("CliSignIn.published")(() => Effect.succeed({ token, origin })),
+              }),
+            );
+          }),
         ),
       ),
     ),
@@ -108,6 +121,9 @@ export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     if (config.cmdeckSecretsKey === undefined) return;
+    const address = (yield* HttpServer.HttpServer).address;
+    if (typeof address === "string" || !("port" in address)) return;
+    const origin = `http://${loopbackUrlHostForAddress(address)}:${address.port}`;
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -133,7 +149,10 @@ export const layer = Layer.effectDiscard(
       }),
       revoke,
     );
-    // The pairing endpoint only hands out scopes its caller holds.
+    // The pairing endpoint only hands out scopes its caller holds. Accepted trade-off: that is every
+    // standard client scope for 30 days, so its one power beyond the MCP session is `access:write`, and
+    // a device paired with that scope keeps access after these sessions are revoked. Only a process that
+    // can read `keys/` gets it, and that process already holds the full-access MCP session above.
     const pairing = yield* Effect.acquireRelease(
       auth.issueSession({ scopes: AuthStandardClientScopes, subject: "cli", label: "t3 pair" }),
       revoke,
@@ -146,12 +165,23 @@ export const layer = Layer.effectDiscard(
           Effect.option,
         )
       : Option.none();
-    yield* Effect.addFinalizer(() => fileSystem.remove(file).pipe(Effect.ignore({ log: true })));
+    // An overlapping restart may already have published the next backend's file: leave that one.
+    yield* Effect.addFinalizer(() =>
+      readPublished(config.baseDir).pipe(
+        Effect.flatMap((current) =>
+          Option.isSome(current) && current.value.sessionId === session.sessionId
+            ? fileSystem.remove(file)
+            : Effect.void,
+        ),
+        Effect.ignore({ log: true }),
+      ),
+    );
     yield* writeFileStringAtomically({
       filePath: file,
       contents: encodePublished({
         sessionId: session.sessionId,
         token: session.token,
+        origin,
         pairing: { sessionId: pairing.sessionId, token: pairing.token },
         ...(Option.isSome(identityKey) ? { identityKey: identityKey.value } : {}),
       }),

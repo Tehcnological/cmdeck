@@ -14,7 +14,8 @@ import * as NetService from "@t3tools/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
+import { HttpServer } from "effect/http";
+import * as NetAddress from "effect/net/NetAddress";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -24,6 +25,7 @@ import { Command } from "effect/cli";
 import { vi } from "vite-plus/test";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
+import * as ServerE2eeIdentity from "../../auth/ServerE2eeIdentity.ts";
 import { pairCommand } from "../../cli/pair.ts";
 import { workflowCommand } from "../../cli/workflow.ts";
 import * as ServerConfig from "../../config.ts";
@@ -33,7 +35,6 @@ import {
   persistServerRuntimeState,
 } from "../../serverRuntimeState.ts";
 import * as CliSignIn from "./CliSignIn.ts";
-import * as CliPairing from "./CliPairing.ts";
 import * as SecretsKey from "./SecretsKey.ts";
 
 const platform = Layer.mergeAll(
@@ -83,13 +84,15 @@ it.effect("a CLI command signs in with the session the desktop backend published
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const { baseDir, sessionFile } = yield* desktopHome;
+    const published = { sessionId: "published-session", token: "published-token" };
+    // `server-runtime.json` names port 3773; only the address beside the token counts.
     yield* fs.writeFileString(
       sessionFile,
-      JSON.stringify({ sessionId: "published-session", token: "published-token" }),
+      JSON.stringify({ ...published, origin: "http://127.0.0.1:4999" }),
     );
-    const authorizations: Array<string | undefined> = [];
+    const calls: Array<{ endpoint: string; authorization: string | undefined }> = [];
     using _session = vi.spyOn(McpBridge, "mcpToolSession").mockImplementation((input) => {
-      authorizations.push(input.authorization);
+      calls.push({ endpoint: input.endpoint, authorization: input.authorization });
       return Effect.succeed({
         call: () => Effect.succeed({ structuredContent: { run, steps: [] } }),
       });
@@ -104,7 +107,14 @@ it.effect("a CLI command signs in with the session the desktop backend published
     ]);
 
     yield* start;
-    assert.deepStrictEqual(authorizations, ["Bearer published-token"]);
+    assert.deepStrictEqual(calls, [
+      { endpoint: "http://127.0.0.1:4999/mcp", authorization: "Bearer published-token" },
+    ]);
+
+    // An older backend published no address, so its token goes nowhere.
+    yield* fs.writeFileString(sessionFile, JSON.stringify(published));
+    assert.strictEqual((yield* Effect.flip(start))._tag, "SecretsKeyError");
+    assert.strictEqual(calls.length, 1);
 
     // Without a published session it still says why it cannot sign in.
     yield* fs.remove(sessionFile);
@@ -156,6 +166,20 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
       CliSignIn.layer.pipe(
         Layer.provide(auth),
         Layer.provide(
+          Layer.succeed(
+            HttpServer.HttpServer,
+            HttpServer.HttpServer.of({
+              address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 43_123),
+              serve: (() => Effect.void) as HttpServer.HttpServer["Service"]["serve"],
+            }),
+          ),
+        ),
+        Layer.provide(
+          Layer.mock(ServerE2eeIdentity.ServerE2eeIdentity)({
+            getDescriptor: Effect.succeed({ publicKeyBase64Url: "server-key", fingerprint: "fp" }),
+          }),
+        ),
+        Layer.provide(
           Layer.effect(
             ServerConfig.ServerConfig,
             Effect.map(ServerConfig.ServerConfig, (config) =>
@@ -172,7 +196,9 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
         assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(sessionFile)), {
           sessionId: "cli-session",
           token: "new-token",
+          origin: "http://127.0.0.1:43123",
           pairing: { sessionId: "pair-session", token: "pair-token" },
+          identityKey: "server-key",
         });
       }),
     );
@@ -184,28 +210,20 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
     ]);
     assert.isFalse(yield* fs.exists(sessionFile));
 
+    // An overlapping restart published the next backend's file before this one stopped: keep it.
+    const next = JSON.stringify({ sessionId: "next-session", token: "next", origin: "http://x" });
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* Layer.build(backend(true));
+        yield* fs.writeFileString(sessionFile, next);
+      }),
+    );
+    assert.strictEqual(yield* fs.readFileString(sessionFile), next);
+    yield* fs.remove(sessionFile);
+
     // A backend that opens its own key file publishes nothing: the CLI can sign itself in.
     yield* Effect.scoped(Layer.build(backend(false)));
     assert.isFalse(yield* fs.exists(sessionFile));
-  }).pipe(Effect.scoped, Effect.provide(platform)),
-);
-
-it.effect("cmdeck pair sends its sign-in only to a server on this machine", () =>
-  Effect.gen(function* () {
-    const { baseDir } = yield* desktopHome;
-    const refused = yield* Effect.flip(
-      CliPairing.orThroughRunningApp(
-        Effect.fail(new SecretsKey.SecretsKeyError({ problem: "Locked.", recovery: "" })),
-        {
-          config: { baseDir } as never,
-          origin: "http://203.0.113.9:3773",
-          scopes: [],
-          ttl: Option.none(),
-          label: Option.none(),
-        },
-      ),
-    );
-    assert.include(refused.message, "is not on this machine");
   }).pipe(Effect.scoped, Effect.provide(platform)),
 );
 
@@ -215,56 +233,73 @@ it.effect("cmdeck pair mints its link through the running desktop server", () =>
     const path = yield* Path.Path;
     const { baseDir, sessionFile } = yield* desktopHome;
     const requests: Array<{ authorization: string | undefined; body: unknown }> = [];
-    const server = yield* Effect.acquireRelease(
-      Effect.callback<NodeHttp.Server>((resume) => {
-        const created = NodeHttp.createServer((request, response) => {
-          if (request.url === "/.well-known/t3/environment") {
-            response.writeHead(200, { "content-type": "application/json" });
-            response.end(
-              JSON.stringify({
-                environmentId: "desktop",
-                label: "desktop",
-                platform: { os: "windows", arch: "x64" },
-                serverVersion: "0.0.1",
-                orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-                capabilities: { repositoryIdentity: true },
-              }),
-            );
-            return;
-          }
-          let body = "";
-          request.on("data", (chunk) => (body += String(chunk)));
-          request.on("end", () => {
-            requests.push({ authorization: request.headers.authorization, body: JSON.parse(body) });
-            response.writeHead(200, { "content-type": "application/json" });
-            response.end(
-              JSON.stringify({
-                id: "link-1",
-                credential: "PAIRCODE2345",
-                expiresAt: "2026-12-01T00:00:00.000Z",
-              }),
-            );
-          });
-        });
-        created.listen(0, "127.0.0.1", () => resume(Effect.succeed(created)));
-      }),
-      (created) => Effect.sync(() => created.close()),
-    );
-    const address = server.address();
-    assert.isTrue(typeof address === "object" && address !== null);
-    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const decoyRequests: Array<string | undefined> = [];
+    const listen = (handler: NodeHttp.RequestListener) =>
+      Effect.acquireRelease(
+        Effect.callback<NodeHttp.Server>((resume) => {
+          const created = NodeHttp.createServer(handler);
+          created.listen(0, "127.0.0.1", () => resume(Effect.succeed(created)));
+        }),
+        (created) => Effect.sync(() => created.close()),
+      ).pipe(
+        Effect.map((server) => {
+          const address = server.address();
+          return typeof address === "object" && address !== null ? address.port : 0;
+        }),
+      );
+    // A process that can write `userdata` pointed `server-runtime.json` at a port it owns. It
+    // answers the probe like a CMDeck server and records anything else sent to it.
+    const decoyPort = yield* listen((request, response) => {
+      if (request.url === "/.well-known/t3/environment") {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(
+          JSON.stringify({
+            environmentId: "desktop",
+            label: "desktop",
+            platform: { os: "windows", arch: "x64" },
+            serverVersion: "0.0.1",
+            orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+            capabilities: { repositoryIdentity: true },
+          }),
+        );
+        return;
+      }
+      decoyRequests.push(request.url);
+      response.writeHead(404).end();
+    });
+    // The running server, at the address it published beside its sign-in.
+    const port = yield* listen((request, response) => {
+      let body = "";
+      request.on("data", (chunk) => (body += String(chunk)));
+      request.on("end", () => {
+        requests.push({ authorization: request.headers.authorization, body: JSON.parse(body) });
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(
+          JSON.stringify({
+            id: "link-1",
+            credential: "PAIRCODE2345",
+            expiresAt: "2026-12-01T00:00:00.000Z",
+          }),
+        );
+      });
+    });
     yield* persistServerRuntimeState({
       path: path.join(baseDir, "userdata", "server-runtime.json"),
       state: yield* makePersistedServerRuntimeState({
         config: { host: "127.0.0.1", devUrl: undefined },
-        port,
+        port: decoyPort,
       }),
     });
     yield* fs.writeFileString(
       path.join(baseDir, "userdata", "settings.json"),
       JSON.stringify({ e2eeMode: "prefer" }),
     );
-    const published = { sessionId: "mcp", token: "mcp-token", identityKey: "server-key" };
+    const published = {
+      sessionId: "mcp",
+      token: "mcp-token",
+      origin: `http://127.0.0.1:${port}`,
+      identityKey: "server-key",
+    };
     yield* fs.writeFileString(
       sessionFile,
       JSON.stringify({ ...published, pairing: { sessionId: "pair", token: "pair-token" } }),
@@ -279,6 +314,7 @@ it.effect("cmdeck pair mints its link through the running desktop server", () =>
         body: { scopes: ["access:read"], label: "phone" },
       },
     ]);
+    assert.deepStrictEqual(decoyRequests, []);
     const output = (yield* TestConsole.logLines).join("\n");
     assert.include(output, "#token=PAIRCODE2345");
     assert.include(output, "server-key");
@@ -294,11 +330,26 @@ it.effect("cmdeck pair mints its link through the running desktop server", () =>
       JSON.stringify({
         sessionId: "mcp",
         token: "mcp-token",
+        origin: published.origin,
         pairing: { sessionId: "pair", token: "pair-token" },
       }),
     );
     const unpinned = yield* Effect.flip(pair());
     assert.include(unpinned.message, "no E2EE key");
+
+    // An older backend published no address: the token goes nowhere.
+    const sent = requests.length;
+    yield* fs.writeFileString(
+      sessionFile,
+      JSON.stringify({
+        sessionId: "mcp",
+        token: "mcp-token",
+        pairing: { sessionId: "pair", token: "pair-token" },
+      }),
+    );
+    assert.include((yield* Effect.flip(pair())).message, "left no sign-in");
+    assert.strictEqual(requests.length, sent);
+    assert.deepStrictEqual(decoyRequests, []);
 
     // An older backend published no pairing session: name the Settings path instead.
     yield* fs.writeFileString(sessionFile, JSON.stringify(published));
