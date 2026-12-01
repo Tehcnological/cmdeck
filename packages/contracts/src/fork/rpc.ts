@@ -44,7 +44,8 @@ export type CmdeckSubscriptionRpcTag =
   | typeof CMDECK_WS_METHODS.agentRoomChanges
   | typeof CMDECK_WS_METHODS.claudeProjectTrustChanges
   | typeof CMDECK_WS_METHODS.loopPausesChanges
-  | typeof CMDECK_WS_METHODS.botsChanges;
+  | typeof CMDECK_WS_METHODS.botsChanges
+  | typeof CMDECK_WS_METHODS.checkScriptsChanges;
 
 /** Raised when a fork RPC changes incompatibly, so a client can tell which fork methods a server has. */
 export const CMDECK_RPC_VERSION = 1;

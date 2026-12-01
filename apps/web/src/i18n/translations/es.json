@@ -3386,6 +3386,7 @@
   "0c115bfd09904e1f": "Iniciar director",
   "5e65160d8243f16e": "No se pudo leer el registro de trabajo.",
   "2ae3558106b32551": "Aún no hay tareas. Dile a este hilo el objetivo: planifica las tareas, inicia un worker para cada una y las muestra aquí.",
+  "8f58e9496dc622cc": "Este hilo es un worker: informa sobre su tarea al director que lo inició. Abre el hilo del director para ver todas las tareas.",
   "86749f9bb57c1b4f": "Inicia un director para que este hilo divida un objetivo en tareas, inicie un worker para cada una y revise lo que informan.",
   "a7eb923c92109e8e": "Abrir worker",
   "2819389e8a78beaf": "Archivar hilos con worktree fusionado",
