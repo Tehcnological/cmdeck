@@ -223,4 +223,6 @@ signed URL stays the only grant, so add new asset kinds to `resolveAsset`, not t
 `e2eeMode: "require"` the plain asset and upload routes refuse non-loopback requests. A thread
 moved here over a peer link then sends its git bundle in chunks through the link's own `/mcp`
 ([`handoffTransfer`](../../apps/server/src/fork/handoffTransfer/HandoffTransfer.ts)), which
-already carries the moved conversation; it is TLS or tailnet encryption, not this E2EE.
+already carries the moved conversation. That is tailnet encryption, not this E2EE, so the tool
+takes chunks only from a link that reaches the host over loopback or Tailscale: a TLS-terminating
+tunnel or proxy would see the bytes.

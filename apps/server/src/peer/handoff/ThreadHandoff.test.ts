@@ -318,12 +318,27 @@ const makeLaptop = (
   options?: {
     /** Packing fails after the first time, as when the checkout has changed since. */
     readonly laterPacksFail?: boolean;
-    /** Uploads reach the box as from another machine on the tailnet, not from loopback. */
-    readonly uploadsFromTailnet?: boolean;
+    /** Requests reach the box as forwarded from this address, not from loopback. */
+    readonly forwardedFor?: string;
   },
 ) =>
   Effect.gen(function* () {
-    const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+    const httpClient =
+      options?.forwardedFor === undefined
+        ? FetchHttpClient.layer
+        : Layer.effect(
+            HttpClient.HttpClient,
+            HttpClient.HttpClient.pipe(
+              Effect.map(
+                HttpClient.mapRequest(
+                  HttpClientRequest.setHeader("x-forwarded-for", options.forwardedFor),
+                ),
+              ),
+            ),
+          ).pipe(Layer.provide(FetchHttpClient.layer));
+    const linking = yield* layerLinkingEnvironment(laptop, undefined, undefined, httpClient).pipe(
+      Layer.build,
+    );
     const core = yield* layerOrchestration("laptop", laptopRepo, captured, holdTurn).pipe(
       Layer.provideMerge(
         ServerSecretStore.layer.pipe(
@@ -415,20 +430,7 @@ const makeLaptop = (
       Layer.provide(VcsProcess.layer),
       Layer.provide(NodeCrypto.layer),
       // Uploads go to the box's own address, not the test server's.
-      Layer.provide(
-        options?.uploadsFromTailnet === true
-          ? Layer.effect(
-              HttpClient.HttpClient,
-              HttpClient.HttpClient.pipe(
-                Effect.map(
-                  HttpClient.mapRequest(
-                    HttpClientRequest.setHeader("x-forwarded-for", "100.64.0.7"),
-                  ),
-                ),
-              ),
-            ).pipe(Layer.provide(FetchHttpClient.layer))
-          : FetchHttpClient.layer,
-      ),
+      Layer.provide(httpClient),
       Layer.provideMerge(NodeServices.layer),
       Layer.fresh,
     );
@@ -1154,7 +1156,7 @@ it.live("a thread moves to an environment that requires end-to-end encryption", 
       // The box refuses plain uploads from anywhere but itself.
       yield* b.routeSettings.updateSettings({ e2eeMode: "require" });
       const a = yield* makeLaptop(laptopRepo, turns, undefined, undefined, undefined, {
-        uploadsFromTailnet: true,
+        forwardedFor: "100.64.0.7",
       });
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, laptopRepo);
@@ -1167,6 +1169,34 @@ it.live("a thread moves to an environment that requires end-to-end encryption", 
       expect((yield* git(there.thread.worktreePath!, ["log", "-1", "--format=%s"])).trim()).toBe(
         "unpushed fix",
       );
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a host that requires end-to-end encryption takes no move through a proxy", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      // One server reads one setting; the test box splits its routes from its services.
+      yield* b.routeSettings.updateSettings({ e2eeMode: "require" });
+      yield* b.settings.updateSettings({ e2eeMode: "require" });
+      const a = yield* makeLaptop(laptopRepo, turns, undefined, undefined, undefined, {
+        forwardedFor: "203.0.113.7",
+      });
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopRepo);
+      yield* workOnBranch(laptopRepo);
+
+      const failed = yield* a.handoff
+        .start({ threadId, environmentId: box.environmentId })
+        .pipe(Effect.flip);
+      expect(failed.message).toContain("only over Tailscale");
+      expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toMatchObject({
+        state: "failed",
+      });
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
