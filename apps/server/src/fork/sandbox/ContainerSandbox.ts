@@ -561,6 +561,7 @@ const make = Effect.gen(function* () {
   const scope: AgentScopeShape = {
     wrap,
     oomKilled: inner.oomKilled,
+    controlGroups: inner.controlGroups,
     stop: Effect.fn("ContainerSandbox.stop")(function* (unit) {
       if (!unit.startsWith(CONTAINER_PREFIX)) return yield* inner.stop(unit);
       for (const runtime of yield* cleanupRuntimes) yield* remove(runtime, [unit]);

@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import type { HeartbeatSettings } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -47,7 +48,12 @@ export const layerHeartbeatTest = (options: {
     Layer.provideMerge(ServerSettings.layerTest({ cmdeck: { heartbeat: options.heartbeat } })),
     Layer.provideMerge(
       EventSink.layer.pipe(
-        Layer.provideMerge(Layer.merge(EventStore.layer, ProjectionStore.layer)),
+        Layer.provideMerge(
+          Layer.merge(
+            EventStore.layer,
+            ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
+          ),
+        ),
       ),
     ),
     Layer.provideMerge(Sqlite.layerMemory),

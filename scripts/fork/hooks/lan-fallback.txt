@@ -19,6 +19,7 @@ apps/web/src/connection/platform.ts:Context.add\(ClientCapabilities.PinsLanCerti
 apps/web/src/components/settings/ConnectionsSettings.logic.ts:endpoint.kind !== "lan-tls"
 # Desktop main verifies the pins from the saved catalog.
 apps/desktop/src/ipc/methods/connectionCatalog.ts:yield\* syncLanPins\(catalog\);
+apps/desktop/src/ipc/methods/connectionCatalog.ts:yield\* syncLanPins\(typeof input === "string" \? input : input.catalog\);
 # Preview tunnels from desktop main verify the same pins on their Node TLS socket.
 apps/desktop/src/preview/LoopbackTunnel.ts:import \{ pinnedWsOptions \} from "../fork/lanFallbackPins.ts";
 apps/desktop/src/preview/LoopbackTunnel.ts:new NodeWS.WebSocket\(url, pinnedWsOptions\(url\)\)

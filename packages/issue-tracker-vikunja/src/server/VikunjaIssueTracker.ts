@@ -37,11 +37,16 @@ const DESCRIPTOR: StandaloneIssueTrackerDescriptor = {
   displayName: "Vikunja",
   host: VIKUNJA_DEFAULT_HOST,
   scopeNoun: "project",
-  requiresBaseUrl: true,
-  baseUrlPlaceholder: "https://vikunja.example.com",
   credential: {
     label: "API token",
     helpUrl: null,
+    fields: [
+      {
+        key: VikunjaApi.BASE_URL_FIELD,
+        label: "Server URL",
+        placeholder: "https://vikunja.example.com",
+      },
+    ],
   },
 };
 
@@ -402,8 +407,12 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, VikunjaApi.Vi
             ),
           ),
 
-      probeCredential: Effect.fn("VikunjaIssueTracker.probeCredential")(function* (token, baseUrl) {
-        const rawBaseUrl = baseUrl ?? (yield* vikunja.resolveBaseUrl()) ?? "";
+      probeCredential: Effect.fn("VikunjaIssueTracker.probeCredential")(function* ({
+        token,
+        fields,
+      }) {
+        const rawBaseUrl =
+          fields[VikunjaApi.BASE_URL_FIELD] ?? (yield* vikunja.resolveBaseUrl()) ?? "";
         const normalized = normalizeVikunjaBaseUrl(rawBaseUrl);
         if (normalized === null) {
           return yield* failed(

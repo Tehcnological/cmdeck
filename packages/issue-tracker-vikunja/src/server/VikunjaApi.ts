@@ -255,21 +255,26 @@ function parseRetryAfter(value: string | undefined, now: number): number | undef
   return Number.isFinite(timestamp) && timestamp > now ? timestamp : undefined;
 }
 
+/** The credential field that holds the instance URL. */
+export const BASE_URL_FIELD = "baseUrl";
+
 export const make = Effect.gen(function* () {
   const config = yield* VikunjaApiConfig.pipe(Effect.orDie);
   const httpClient = yield* HttpClient.HttpClient;
   const host = yield* IssueTrackerHost.IssueTrackerHost;
 
+  // The server URL is the credential's `baseUrl` field (see the descriptor in VikunjaIssueTracker).
   const resolveBaseUrl: VikunjaApi["Service"]["resolveBaseUrl"] = () =>
-    (host.credentials.getBaseUrl
-      ? host.credentials.getBaseUrl(KIND)
-      : Effect.succeed(Option.none<string>())
-    ).pipe(
-      Effect.map((stored) => {
-        const raw = Option.isSome(stored) ? stored.value : config.fallbackBaseUrl;
-        return normalizeVikunjaBaseUrl(raw);
-      }),
-    );
+    host.credentials
+      .get(KIND)
+      .pipe(
+        Effect.map((stored) =>
+          normalizeVikunjaBaseUrl(
+            (Option.isSome(stored) ? stored.value.fields[BASE_URL_FIELD] : undefined) ??
+              config.fallbackBaseUrl,
+          ),
+        ),
+      );
 
   const requireCredentials = Effect.fn("VikunjaApi.requireCredentials")(function* (
     operation: string,
@@ -300,7 +305,7 @@ export const make = Effect.gen(function* () {
         "Vikunja has no server URL configured on this server.",
       );
     }
-    return { token: storedToken.value, baseUrl };
+    return { token: storedToken.value.token, baseUrl };
   });
 
   const requestJson = Effect.fn("VikunjaApi.requestJson")(function* <A>(input: {

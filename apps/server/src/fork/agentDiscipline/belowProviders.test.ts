@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -38,5 +39,5 @@ it.effect("the provider-level and orchestration-level agent discipline are one i
       ),
     );
     expect(Context.get(context, SeenByAdapters)).toBe(Context.get(context, SeenByOrchestration));
-  }).pipe(Effect.scoped),
+  }).pipe(Effect.scoped, Effect.provide(NodeCrypto.layerDigest)),
 );

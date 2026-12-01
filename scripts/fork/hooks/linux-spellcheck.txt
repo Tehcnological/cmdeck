@@ -1,0 +1,3 @@
+# Linux spellcheck is a desktop setting (off by default): upstream's OS-language dictionaries apply off Linux only.
+apps/desktop/src/preview/BrowserSession.ts:if \(platform !== "darwin" && platform !== "linux"\)
+apps/desktop/src/window/DesktopWindow.ts:if \(environment\.platform !== "darwin" && environment\.platform !== "linux"\)

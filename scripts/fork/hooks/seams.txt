@@ -18,3 +18,5 @@ apps/web/src/components/settings/SettingsPanels.tsx:<ForkSettingsSections page="
 # Translation catalogs merge entry by entry (scripts/fork/merge-json-catalog.ts).
 .gitattributes:merge=cmdeck-json-catalog
 package.json:node scripts/fork/merge-json-catalog\.ts --install
+# The fork's Oh My Pi provider package is kept clean of unused exports like upstream's.
+scripts/knip-check.ts:"packages/provider-omp",

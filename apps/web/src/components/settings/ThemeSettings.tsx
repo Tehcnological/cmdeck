@@ -97,8 +97,18 @@ function downloadThemeFile(filename: string, contents: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-function ThemeVariantTooltip({ label, children }: { label: string; children: ReactElement }) {
-  return <SharedTooltipTrigger render={children} label={label} />;
+function ThemeVariantTooltip({
+  label,
+  children,
+  holdPositionOnExit = false,
+}: {
+  label: string;
+  children: ReactElement;
+  holdPositionOnExit?: boolean;
+}) {
+  return (
+    <SharedTooltipTrigger render={children} label={label} holdPositionOnExit={holdPositionOnExit} />
+  );
 }
 
 function ThemeLibraryCard({
@@ -148,6 +158,9 @@ function ThemeLibraryCard({
       selected: options.find(({ option }) => option.activeModes.includes(mode)) ?? options[0],
     };
   });
+  const hasOpenRadialPicker = radialModeGroups.some(
+    (group) => group.mode === radialModeOpen && group.options.length > 1,
+  );
   return (
     <SharedTooltipTrigger
       render={
@@ -173,7 +186,15 @@ function ThemeLibraryCard({
                   }
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") setRadialModeOpen(null);
+                  if (event.key !== "Escape" || !hasOpenRadialPicker) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const trigger = event.currentTarget.querySelector<HTMLButtonElement>(
+                    `[data-radial-trigger="${radialModeOpen}"]`,
+                  );
+                  // Focus first: the trigger's onFocus reopen is batched before this close.
+                  if (event.target !== trigger) trigger?.focus();
+                  setRadialModeOpen(null);
                 }}
                 onMouseLeave={() => setRadialModeOpen(null)}
               >
@@ -208,6 +229,7 @@ function ThemeLibraryCard({
                           }
                           aria-pressed={isActive}
                           className="absolute left-1/2 top-2 z-20 flex size-14 items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-5 focus-visible:outline-foreground/60"
+                          data-radial-trigger={mode}
                           style={{
                             transform: `translateX(calc(-50% + ${rootOffsetX}px))`,
                           }}
@@ -260,6 +282,7 @@ function ThemeLibraryCard({
                             return (
                               <ThemeVariantTooltip
                                 key={option.label}
+                                holdPositionOnExit
                                 label={
                                   mode === "light"
                                     ? gt("Use {label} for light mode", { label: option.label })
@@ -794,7 +817,7 @@ export function ThemeLibrary({
             openThemeEditor({
               editingThemeId: null,
               seedThemeId: null,
-              seedName: `${standardTheme.label} copy`,
+              seedName: gt("{label} copy", { label: standardTheme.label }),
               initialAppearance,
             })
           }
@@ -814,7 +837,7 @@ export function ThemeLibrary({
               openThemeEditor({
                 editingThemeId: null,
                 seedThemeId: maintainerTheme.id,
-                seedName: `${maintainerTheme.label} copy`,
+                seedName: gt("{label} copy", { label: maintainerTheme.label }),
                 initialAppearance,
               })
             }
@@ -838,7 +861,7 @@ export function ThemeLibrary({
               openThemeEditor({
                 editingThemeId: null,
                 seedThemeId: environmentTheme.id,
-                seedName: `${environmentTheme.label} copy`,
+                seedName: gt("{label} copy", { label: environmentTheme.label }),
                 initialAppearance,
               })
             }
@@ -862,7 +885,7 @@ export function ThemeLibrary({
             openThemeEditor({
               editingThemeId: null,
               seedThemeId: customTheme.id,
-              seedName: `${customTheme.label} copy`,
+              seedName: gt("{label} copy", { label: customTheme.label }),
               initialAppearance,
             })
           }
@@ -958,7 +981,7 @@ export function ThemeLibrary({
           toastManager.add(
             stackedThreadToast({
               type: "success",
-              title: `${importedTheme.label} added`,
+              title: gt("{label} added", { label: importedTheme.label }),
               description: gt("It’s now active."),
             }),
           );

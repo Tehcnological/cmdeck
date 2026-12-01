@@ -1,0 +1,8 @@
+# Vikunja (self-hosted issue tracker): registered beside upstream's trackers; its server URL is a credential field.
+apps/server/src/issue/IssueTrackerRegistry.ts:const STANDALONE_TRACKERS = \[LinearDriver\.make, JiraDriver\.make, VikunjaDriver\.make\];
+apps/server/src/issue/IssueTrackerConnections.ts:\.\.\.\(probe\.host === undefined \? \{\} : \{ host: probe\.host \}\), // Fork: self-hosted trackers
+apps/server/src/issue/IssueTrackerConnections.ts:\.\.\.\(probe\.baseUrl === undefined \? \{\} : \{ baseUrl: probe\.baseUrl \}\), // Fork: self-hosted trackers
+apps/server/src/issue/IssueTrackerConnections.ts:\.\.\.\(probed\.host === undefined \? \{\} : \{ host: probed\.host \}\), // Fork: self-hosted trackers
+apps/server/src/issue/IssueTrackerConnections.ts:\.\.\.\(probed\.baseUrl === undefined \? \{\} : \{ baseUrl: probed\.baseUrl \}\), // Fork: self-hosted trackers
+apps/web/src/components/issue/issuePresentation.tsx:vikunja: \{ providerName: "Vikunja", Icon: VikunjaIcon \},
+apps/web/src/components/settings/IssueTrackerSettings.tsx:vikunja: VikunjaIcon,
