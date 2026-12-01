@@ -220,4 +220,9 @@ and `attachments.uploadChunk` fills an upload URL
 ([`AssetTransfer.ts`](../../apps/server/src/assets/AssetTransfer.ts)). CMDeck clients pinned to the
 host's E2EE key use them instead of HTTP so a TLS-terminating hop never sees attachment bytes; the
 signed URL stays the only grant, so add new asset kinds to `resolveAsset`, not to the RPCs. Under
-`e2eeMode: "require"` the plain asset and upload routes refuse non-loopback requests.
+`e2eeMode: "require"` the plain asset and upload routes refuse non-loopback requests. A thread
+moved here over a peer link then sends its git bundle in chunks through the link's own `/mcp`
+([`handoffTransfer`](../../apps/server/src/fork/handoffTransfer/HandoffTransfer.ts)), which
+already carries the moved conversation. That is tailnet encryption, not this E2EE, so the tool
+takes chunks only from a link that reaches the host over loopback or Tailscale: a TLS-terminating
+tunnel or proxy would see the bytes.

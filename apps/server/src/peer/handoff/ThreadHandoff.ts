@@ -16,6 +16,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -34,10 +35,12 @@ import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ThreadImportService from "../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
+import * as HandoffTransfer from "../../fork/handoffTransfer/HandoffTransfer.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
@@ -128,6 +131,7 @@ const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
+  const digest = yield* Digest.Digest;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -346,6 +350,15 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
+    // CMDeck: a host that requires E2EE refuses this route remotely; send over the link instead.
+    if (yield* HandoffTransfer.refusedForE2ee(response))
+      return yield* HandoffTransfer.uploadOverLink(
+        forwarding,
+        scope,
+        environmentId,
+        prepared.relativeUrl,
+        bytes,
+      ).pipe(Effect.mapError(fromRemote), Effect.as(prepared.attachmentId));
     if (response.status !== 204) {
       // The route answers a refusal with its reason as text.
       const detail = (yield* response.text.pipe(Effect.orElseSucceed(() => ""))).trim();
@@ -383,6 +396,33 @@ const make = Effect.gen(function* () {
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
       );
+      const importInput = {
+        source: { environmentId: hereId, threadId, handoffId: handoff.handoffId },
+        projectId,
+        title: thread.title,
+        modelSelection: thread.modelSelection,
+        runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
+        interactionMode: thread.interactionMode,
+        messages: yield* conversation(threadId),
+      };
+      // A lost reply may hide an import that landed; a retry of it needs no new bundle.
+      // Unless the thread is found there, the move packs and imports as it would anyway.
+      if (handoff.confirmingImport === true) {
+        const importedId = yield* ThreadImportService.importedThreadIdOf(importInput.source).pipe(
+          Effect.provideService(Digest.Digest, digest),
+        );
+        const landed = yield* forwarding
+          .readThread(scope, handoff.environmentId, { threadId: importedId, limit: 1 })
+          .pipe(
+            Effect.as(true),
+            Effect.orElseSucceed(() => false),
+          );
+        if (landed) {
+          return yield* forwarding
+            .call(scope, ProjectToolkit.tools.t3_thread_import, handoff.environmentId, importInput)
+            .pipe(Effect.mapError(fromRemote));
+        }
+      }
       const cwd = thread.worktreePath ?? project?.workspaceRoot;
       const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
         Effect.mapError(
@@ -412,17 +452,7 @@ const make = Effect.gen(function* () {
         ProjectToolkit.tools.t3_thread_import,
         handoff.environmentId,
         {
-          source: {
-            environmentId: hereId,
-            threadId,
-            handoffId: handoff.handoffId,
-          },
-          projectId,
-          title: thread.title,
-          modelSelection: thread.modelSelection,
-          runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
-          interactionMode: thread.interactionMode,
-          messages: yield* conversation(threadId),
+          ...importInput,
           continuationPrompt:
             handoff.continuationPrompt ??
             (packed === undefined
@@ -933,18 +963,27 @@ const make = Effect.gen(function* () {
     forkParked(
       Effect.gen(function* () {
         // Moves a restart cut short, or that were waiting for a turn that ended meanwhile.
-        const shells = yield* projections.getShellSnapshot().pipe(
-          Effect.map((snapshot) => snapshot.threads),
-          Effect.orElseSucceed(() => []),
-        );
+        const snapshot = yield* projections
+          .getShellSnapshot()
+          .pipe(Effect.orElseSucceed(() => undefined));
         yield* Effect.forEach(
-          shells.filter(
+          (snapshot?.threads ?? []).filter(
             (shell) => shell.handoff?.state === "pending" || shell.handoff?.state === "departing",
           ),
           (shell) => settle(shell.id),
           { discard: true },
         );
-        yield* threads.streamDomainEvents.pipe(
+        // Turns that end while the sweep settles moves are replayed from the snapshot on.
+        yield* (
+          snapshot === undefined
+            ? threads.streamDomainEvents
+            : threads
+                .streamStoredEventsFrom({
+                  afterSequence: snapshot.snapshotSequence,
+                  eventType: "run.updated",
+                })
+                .pipe(Stream.map((stored) => stored.event))
+        ).pipe(
           Stream.filter(
             (event) =>
               event.type === "run.updated" &&
@@ -953,6 +992,8 @@ const make = Effect.gen(function* () {
               ),
           ),
           Stream.map((event) => event.threadId),
+          // That replay is bounded; drain it while a long move settles.
+          Stream.buffer({ capacity: "unbounded" }),
           Stream.merge(
             Stream.tick("30 seconds").pipe(
               Stream.flatMap(() => Stream.fromIterable([...recovering.keys()])),
