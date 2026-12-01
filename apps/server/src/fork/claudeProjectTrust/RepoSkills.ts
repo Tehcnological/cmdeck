@@ -327,9 +327,10 @@ const ignoredFolders = Effect.fn("RepoSkills.ignoredFolders")(function* (
     cwd,
     env,
     ["check-ignore", "-z", "--stdin"],
-    candidates.map((entry) => `${prefix}${entry}\0`).join(""),
+    // Without the trailing slash, as Claude Code asks: `dist/*` ignores `dist/` but not `dist`.
+    candidates.map((entry) => `${prefix}${entry.slice(0, -1)}\0`).join(""),
   ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-  return ignored.map((entry) => path.join(cwd, entry.replace(/^\.\//, "").replace(/\/$/, "")));
+  return ignored.map((entry) => path.join(cwd, entry.replace(/^\.\//, "")));
 });
 
 /** Whether `directory` is also found under its name in other letter cases. */

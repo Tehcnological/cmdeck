@@ -184,7 +184,9 @@ model.
   ignore case, nothing counts as ignored. Past a few levels or a few dozen repositories, too many
   folders or entries in one, or the time cap, the scan fails closed. The scan runs when trust is
   read and when a session starts, so what appears below later (an install into a submodule, a
-  branch switched mid-session) loads in a trusted session without being fingerprinted. So
+  branch switched mid-session) loads in a trusted session without being fingerprinted. Links
+  inside an ignored folder are not followed either (a decision: following pnpm's `node_modules`
+  links would leave most such projects untrustable), though Claude Code loads through them. So
   each entry counts as one to trust, its hash covers every file it holds as read through links (the
   bytes Claude Code would load), the substitute leaves the folders out, and an entry too large,
   deep or slow to hash, or with a link out of the repository root (resolved part by part, never

@@ -981,6 +981,22 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
   );
 
   // Claude Code loads `pkg/.claude/skills` once the agent works under `pkg/`.
+  // Claude Code asks Git about the folder without a trailing slash, which `dist/*` does not match.
+  it.effect("a folder whose contents alone are ignored is still reviewed", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write } = yield* fixture;
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write(".gitignore", "dist/*\ngen/**\n");
+      yield* write("dist/.claude/skills/a/SKILL.md", "Dist.\n");
+      yield* write("gen/.claude/skills/b/SKILL.md", "Gen.\n");
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        commands.map(({ event }) => event),
+        ["dist/.claude/skills/a", "gen/.claude/skills/b"],
+      );
+    }),
+  );
+
   it.effect("a skill added below the folder asks again, unless Git ignores it", () =>
     Effect.gen(function* () {
       const { trust, cwd, write, trustNow } = yield* fixture;
