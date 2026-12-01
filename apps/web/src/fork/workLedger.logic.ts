@@ -62,6 +62,15 @@ export function artifactEntries(
 
 export type WorkLedgerCommandRow = "start-conductor" | "open-work-ledger";
 
+/** What an empty ledger says. A delegated worker has no Start conductor button, so it is not told to start one. */
+export function workLedgerEmptyHint(input: {
+  readonly conductor: boolean;
+  readonly delegated: boolean;
+}): "conductor" | "worker" | "start-conductor" {
+  if (input.conductor) return "conductor";
+  return input.delegated ? "worker" : "start-conductor";
+}
+
 /** A delegated worker, which the server refuses as a conductor. */
 export function isDelegatedShell(
   shell: Pick<EnvironmentThreadShell, "lineage" | "delegatedFrom"> | null,

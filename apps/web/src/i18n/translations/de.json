@@ -3387,6 +3387,7 @@
   "0c115bfd09904e1f": "Dirigent starten",
   "5e65160d8243f16e": "Die Arbeitsliste konnte nicht gelesen werden.",
   "2ae3558106b32551": "Noch keine Arbeitspunkte. Nenne diesem Thread das Ziel: Er plant die Punkte, startet für jeden einen Worker und listet sie hier auf.",
+  "8f58e9496dc622cc": "Dieser Thread ist ein Worker: Er berichtet über seinen Arbeitspunkt an den Dirigenten, der ihn gestartet hat. Öffne den Thread des Dirigenten, um alle Arbeitspunkte zu sehen.",
   "86749f9bb57c1b4f": "Starte einen Dirigenten, damit dieser Thread ein Ziel in Arbeitspunkte aufteilt, für jeden einen Worker startet und deren Berichte prüft.",
   "a7eb923c92109e8e": "Worker öffnen",
   "2819389e8a78beaf": "Threads mit gemergtem Worktree archivieren",

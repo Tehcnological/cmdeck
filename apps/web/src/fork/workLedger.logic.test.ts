@@ -7,6 +7,7 @@ import {
   openWorkerThreadIds,
   orderForDisplay,
   workLedgerCommandRows,
+  workLedgerEmptyHint,
 } from "./workLedger.logic";
 
 const item = (overrides: Partial<WorkItem>): WorkItem => ({
@@ -85,6 +86,12 @@ describe("work ledger panel logic", () => {
     expect(
       workLedgerCommandRows({ hasThread: true, canChangeConductor: true, delegated: true }),
     ).toEqual(["open-work-ledger"]);
+  });
+
+  it("tells a delegated worker's empty ledger nothing about starting a conductor", () => {
+    expect(workLedgerEmptyHint({ conductor: false, delegated: true })).toBe("worker");
+    expect(workLedgerEmptyHint({ conductor: false, delegated: false })).toBe("start-conductor");
+    expect(workLedgerEmptyHint({ conductor: true, delegated: false })).toBe("conductor");
   });
 
   it("sorts artifacts by key", () => {

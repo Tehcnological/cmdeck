@@ -3386,6 +3386,7 @@
   "0c115bfd09904e1f": "Starta dirigent",
   "5e65160d8243f16e": "Det gick inte att läsa arbetsloggen.",
   "2ae3558106b32551": "Inga arbetsuppgifter ännu. Ge den här tråden målet: den planerar uppgifterna, startar en worker för varje och listar dem här.",
+  "8f58e9496dc622cc": "Den här tråden är en worker: den rapporterar sin arbetsuppgift till dirigenten som startade den. Öppna dirigentens tråd för att se alla arbetsuppgifter.",
   "86749f9bb57c1b4f": "Starta en dirigent så delar den här tråden upp ett mål i arbetsuppgifter, startar en worker för varje och kontrollerar vad de rapporterar.",
   "a7eb923c92109e8e": "Öppna worker",
   "2819389e8a78beaf": "Arkivera trådar med mergade worktrees",

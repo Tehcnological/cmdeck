@@ -3386,6 +3386,7 @@
   "0c115bfd09904e1f": "Démarrer un chef d’orchestre",
   "5e65160d8243f16e": "Impossible de lire le registre de travail.",
   "2ae3558106b32551": "Aucune tâche pour l’instant. Donnez l’objectif à ce fil : il planifie les tâches, lance un worker pour chacune et les liste ici.",
+  "8f58e9496dc622cc": "Ce fil est un worker : il rend compte de sa tâche au chef d’orchestre qui l’a lancé. Ouvrez le fil du chef d’orchestre pour voir toutes les tâches.",
   "86749f9bb57c1b4f": "Démarrez un chef d’orchestre pour que ce fil découpe un objectif en tâches, lance un worker pour chacune et vérifie leurs rapports.",
   "a7eb923c92109e8e": "Ouvrir le worker",
   "2819389e8a78beaf": "Archiver les fils au worktree fusionné",

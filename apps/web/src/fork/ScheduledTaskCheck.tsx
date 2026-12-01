@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import {
   CHECK_SKIP_EXIT_CODE,
@@ -51,10 +52,17 @@ import {
   readCurrentCheck,
 } from "./scheduledTaskCheck.logic";
 
+/** Ticks when a person or an agent saves, removes or approves any task's check. */
+const checkChanges = createEnvironmentRpcSubscriptionAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:cmdeck:check-script-changes",
+  tag: CMDECK_WS_METHODS.checkScriptsChanges,
+});
+
 const checkList = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:check-scripts",
   tag: CMDECK_WS_METHODS.checkScriptsList,
   staleTimeMs: 0,
+  refreshTrigger: ({ environmentId }) => checkChanges({ environmentId, input: {} }),
 });
 
 const setCheck = createEnvironmentRpcCommand(connectionAtomRuntime, {
