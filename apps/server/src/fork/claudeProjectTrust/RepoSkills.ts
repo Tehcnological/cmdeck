@@ -302,8 +302,6 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
     // One that leads outside is not listed; `read` leaves its folder out.
     const directory = yield* resolve(bounds, cwd, prefix).pipe(Effect.option);
     if (Option.isNone(directory)) continue;
-    // A submodule not checked out has no repository of its own, so Git would list the outer one.
-    if (relative !== "" && !NodeFS.existsSync(`${directory.value}/.git`)) continue;
     const [files, staged] = yield* Effect.all(
       [
         listFiles(directory.value, env, [
@@ -335,6 +333,8 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
         .map((entry) => entry.slice(entry.indexOf("\t") + 1)),
     ]);
     for (const repository of inner) {
+      // A submodule not checked out has no repository of its own and nothing to load.
+      if (!NodeFS.existsSync(`${directory.value}/${repository}/.git`)) continue;
       found += 1;
       if (depth >= MAX_NESTING || found > MAX_REPOSITORIES) {
         return yield* new Unreviewable({ reason: "too many repositories inside this one" });

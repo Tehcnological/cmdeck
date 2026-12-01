@@ -1039,16 +1039,15 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
         yield* Effect.promise(() => git(cwd, ["init", "-q"]));
         yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
         yield* write("empty/.keep", "");
-        for (const folder of ["empty", "absent"]) {
-          yield* Effect.promise(() =>
-            git(cwd, [
-              "update-index",
-              "--add",
-              "--cacheinfo",
-              `160000,${"1".repeat(40)},${folder}`,
-            ]),
-          );
-        }
+        // More than the nested repository bound, which these must not count toward.
+        const folders = ["empty", ...Array.from({ length: 40 }, (_, index) => `absent${index}`)];
+        yield* Effect.promise(() =>
+          git(cwd, [
+            "update-index",
+            "--add",
+            ...folders.flatMap((folder) => ["--cacheinfo", `160000,${"1".repeat(40)},${folder}`]),
+          ]),
+        );
         const { commands } = yield* trust.read({ projectId, cwd });
         assert.deepEqual(
           commands.map(({ event }) => event),
