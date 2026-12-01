@@ -1,7 +1,14 @@
+// @effect-diagnostics nodeBuiltinImport:off - stands in for the running server over real HTTP.
+import * as NodeHttp from "node:http";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AuthSessionId } from "@t3tools/contracts";
+import {
+  AuthSessionId,
+  AuthStandardClientScopes,
+  ORCHESTRATION_PROTOCOL_VERSION,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -16,6 +23,7 @@ import { Command } from "effect/cli";
 import { vi } from "vite-plus/test";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
+import { pairCommand } from "../../cli/pair.ts";
 import { workflowCommand } from "../../cli/workflow.ts";
 import * as ServerConfig from "../../config.ts";
 import * as McpBridge from "../../mcp/AcpMcpStdioBridge.ts";
@@ -114,7 +122,11 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
     // A backend that crashed left this behind.
     yield* fs.writeFileString(
       sessionFile,
-      JSON.stringify({ sessionId: "crashed-session", token: "old-token" }),
+      JSON.stringify({
+        sessionId: "crashed-session",
+        token: "old-token",
+        pairing: { sessionId: "crashed-pairing", token: "old-pairing-token" },
+      }),
     );
     const revoked: Array<string> = [];
     const auth = Layer.mock(EnvironmentAuth.EnvironmentAuth)({
@@ -122,6 +134,19 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
         Effect.map(DateTime.now, (expiresAt) => {
           assert.strictEqual(input.access, "full-access");
           return { sessionId: AuthSessionId.make("cli-session"), token: "new-token", expiresAt };
+        }),
+      issueSession: (input) =>
+        Effect.map(DateTime.now, (expiresAt) => {
+          assert.deepStrictEqual(input?.scopes, AuthStandardClientScopes);
+          return {
+            sessionId: AuthSessionId.make("pair-session"),
+            token: "pair-token",
+            method: "bearer-access-token" as const,
+            scopes: AuthStandardClientScopes,
+            subject: "cli",
+            client: { deviceType: "bot" as const },
+            expiresAt,
+          };
         }),
       revokeSession: (sessionId) => Effect.sync(() => (revoked.push(sessionId), true)),
     });
@@ -141,18 +166,114 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
     yield* Effect.scoped(
       Effect.gen(function* () {
         yield* Layer.build(backend(true));
-        assert.deepStrictEqual(revoked, ["crashed-session"]);
+        assert.deepStrictEqual(revoked, ["crashed-session", "crashed-pairing"]);
         assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(sessionFile)), {
           sessionId: "cli-session",
           token: "new-token",
+          pairing: { sessionId: "pair-session", token: "pair-token" },
         });
       }),
     );
-    assert.deepStrictEqual(revoked, ["crashed-session", "cli-session"]);
+    assert.sameMembers(revoked, [
+      "crashed-session",
+      "crashed-pairing",
+      "cli-session",
+      "pair-session",
+    ]);
     assert.isFalse(yield* fs.exists(sessionFile));
 
     // A backend that opens its own key file publishes nothing: the CLI can sign itself in.
     yield* Effect.scoped(Layer.build(backend(false)));
     assert.isFalse(yield* fs.exists(sessionFile));
   }).pipe(Effect.scoped, Effect.provide(platform)),
+);
+
+it.effect("cmdeck pair mints its link through the running desktop server", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { baseDir, sessionFile } = yield* desktopHome;
+    const requests: Array<{ authorization: string | undefined; body: unknown }> = [];
+    const server = yield* Effect.acquireRelease(
+      Effect.callback<NodeHttp.Server>((resume) => {
+        const created = NodeHttp.createServer((request, response) => {
+          if (request.url === "/.well-known/t3/environment") {
+            response.writeHead(200, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                environmentId: "desktop",
+                label: "desktop",
+                platform: { os: "windows", arch: "x64" },
+                serverVersion: "0.0.1",
+                orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+                capabilities: { repositoryIdentity: true },
+              }),
+            );
+            return;
+          }
+          let body = "";
+          request.on("data", (chunk) => (body += String(chunk)));
+          request.on("end", () => {
+            requests.push({ authorization: request.headers.authorization, body: JSON.parse(body) });
+            response.writeHead(200, { "content-type": "application/json" });
+            response.end(
+              JSON.stringify({
+                id: "link-1",
+                credential: "PAIRCODE2345",
+                expiresAt: "2026-12-01T00:00:00.000Z",
+              }),
+            );
+          });
+        });
+        created.listen(0, "127.0.0.1", () => resume(Effect.succeed(created)));
+      }),
+      (created) => Effect.sync(() => created.close()),
+    );
+    const address = server.address();
+    assert.isTrue(typeof address === "object" && address !== null);
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    yield* persistServerRuntimeState({
+      path: path.join(baseDir, "userdata", "server-runtime.json"),
+      state: yield* makePersistedServerRuntimeState({
+        config: { host: "127.0.0.1", devUrl: undefined },
+        port,
+      }),
+    });
+    yield* fs.writeFileString(
+      path.join(baseDir, "userdata", "settings.json"),
+      JSON.stringify({ e2eeMode: "prefer" }),
+    );
+    const published = { sessionId: "mcp", token: "mcp-token", identityKey: "server-key" };
+    yield* fs.writeFileString(
+      sessionFile,
+      JSON.stringify({ ...published, pairing: { sessionId: "pair", token: "pair-token" } }),
+    );
+    const pair = (...args: ReadonlyArray<string>) =>
+      Command.runWith(pairCommand, { version: "0.0.0" })(["--base-dir", baseDir, ...args]);
+
+    yield* pair("--scope", "access:read", "--label", "phone");
+    assert.deepStrictEqual(requests, [
+      {
+        authorization: "Bearer pair-token",
+        body: { scopes: ["access:read"], label: "phone" },
+      },
+    ]);
+    const output = (yield* TestConsole.logLines).join("\n");
+    assert.include(output, "#token=PAIRCODE2345");
+    assert.include(output, "server-key");
+
+    // The server takes no TTL, so a link cannot quietly outlive the one asked for.
+    const ttl = yield* Effect.flip(pair("--ttl", "1m"));
+    assert.include(ttl.message, "--ttl");
+    assert.strictEqual(requests.length, 1);
+
+    // An older backend published no pairing session: name the Settings path instead.
+    yield* fs.writeFileString(sessionFile, JSON.stringify(published));
+    const older = yield* Effect.flip(pair());
+    assert.include(older.message, "Settings > Sharing & access > Create link");
+  }).pipe(
+    Effect.scoped,
+    Effect.provideService(HostProcess.Environment, {}),
+    Effect.provide(Layer.merge(platform, TestConsole.layer)),
+  ),
 );

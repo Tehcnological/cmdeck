@@ -31,6 +31,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } fr
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerE2eeIdentity from "../auth/ServerE2eeIdentity.ts";
 import * as ServerConfig from "../config.ts";
+import * as CliPairing from "../fork/secrets/CliPairing.ts"; // Fork: pair via desktop app
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { resolveBaseDir } from "../os-jank.ts";
@@ -586,14 +587,16 @@ export const pairCommand = Command.make("pair", {
       }
 
       const config = yield* makePairServerConfig({ target, logLevel });
-      const issued = yield* mintPairingLink({
-        config,
-        scopes: flags.scopes,
-        ttl: flags.ttl,
-        label: flags.label,
-      });
-      const serverIdentityKey = yield* ServerE2eeIdentity.readPairingServerIdentityKey.pipe(
-        Effect.provide(ServerConfig.layer(config)),
+      const pairing = { config, scopes: flags.scopes, ttl: flags.ttl, label: flags.label };
+      const { issued, serverIdentityKey } = yield* CliPairing.orThroughRunningApp(
+        // Fork: pair via desktop app
+        Effect.all({
+          issued: mintPairingLink(pairing),
+          serverIdentityKey: ServerE2eeIdentity.readPairingServerIdentityKey.pipe(
+            Effect.provide(ServerConfig.layer(config)),
+          ),
+        }),
+        { ...pairing, origin: target.state.origin },
       );
       const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential, { serverIdentityKey });
 
