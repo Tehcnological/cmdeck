@@ -1,0 +1,42 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+
+import * as RepoSkills from "./RepoSkills.ts";
+
+it.layer(NodeServices.layer)("RepoSkills", (it) => {
+  it.effect("a file unchanged since the last read is not read again", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fileSystem.realPath(
+        yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-repo-skills-" }),
+      );
+      const skill = path.join(cwd, ".claude", "skills", "release");
+      yield* fileSystem.makeDirectory(skill, { recursive: true });
+      yield* fileSystem.writeFileString(path.join(skill, "SKILL.md"), "Ship it.\n");
+      yield* fileSystem.writeFileString(path.join(skill, "data.bin"), "first\n");
+      const opened: Array<string> = [];
+      const counting: FileSystem.FileSystem = {
+        ...fileSystem,
+        open: (file, options) => {
+          opened.push(path.basename(file));
+          return fileSystem.open(file, options);
+        },
+      };
+      const reads = () => opened.filter((file) => file === "data.bin").length;
+
+      const first = yield* RepoSkills.read(counting, path, cwd);
+      const again = yield* RepoSkills.read(counting, path, cwd);
+      assert.strictEqual(reads(), 1);
+      assert.deepEqual(again.hashes, first.hashes);
+
+      yield* fileSystem.writeFileString(path.join(skill, "data.bin"), "second, longer\n");
+      const changed = yield* RepoSkills.read(counting, path, cwd);
+      assert.strictEqual(reads(), 2);
+      assert.notDeepEqual(changed.hashes, first.hashes);
+    }),
+  );
+});

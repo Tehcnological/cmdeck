@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeFS from "node:fs";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -14,6 +17,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import { git } from "../fork/worktreeHygiene/worktreeInclude.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ClaudeProjectTrust from "./ClaudeProjectTrust.ts";
@@ -751,16 +755,15 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
   it.effect.skipIf(!symlinksSupported)("a linked companion file is hashed by its target", () =>
     Effect.gen(function* () {
       const { fileSystem, path, trust, cwd, write, trustNow } = yield* fixture;
-      const outside = yield* outsideFolder;
-      yield* fileSystem.writeFileString(path.join(outside, "data.txt"), "first\n");
+      yield* write("shared/data.txt", "first\n");
       yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
       yield* fileSystem.symlink(
-        path.join(outside, "data.txt"),
+        "../../../shared/data.txt",
         path.join(cwd, ".claude", "skills", "release", "data.txt"),
       );
       yield* trustNow();
       assert.strictEqual(yield* status(trust, cwd), "trusted");
-      yield* fileSystem.writeFileString(path.join(outside, "data.txt"), "second\n");
+      yield* write("shared/data.txt", "second\n");
       assert.strictEqual(yield* status(trust, cwd), "untrusted");
     }),
   );
@@ -770,7 +773,8 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
     Effect.gen(function* () {
       const { fileSystem, path, trust, cwd, write, writes } = yield* fixture;
       yield* write(".claude/skills/above/SKILL.md", "Above.\n");
-      yield* write("repo/.git/HEAD", "ref: refs/heads/main\n");
+      yield* fileSystem.makeDirectory(path.join(cwd, "repo"));
+      yield* Effect.promise(() => git(path.join(cwd, "repo"), ["init", "-q"]));
       yield* write("repo/.claude/skills/parent/SKILL.md", "Parent.\n");
       yield* write("repo/sub/.claude/skills/own/SKILL.md", "Own.\n");
       const sub = path.join(cwd, "repo", "sub");
@@ -887,28 +891,114 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
   it.effect("the review lists a bounded number of entries and paths, and marks cut text", () =>
     Effect.gen(function* () {
       const { trust, cwd, write, trustNow } = yield* fixture;
-      yield* write(".claude/skills/long/SKILL.md", `${"x".repeat(2_500)}\n`);
+      yield* write(".claude/skills/long/SKILL.md", `${"x".repeat(1_500)}\n`);
       yield* Effect.forEach(
-        Array.from({ length: 52 }, (_, index) => index),
+        Array.from({ length: 22 }, (_, index) => index),
         (index) => write(`.claude/skills/long/files/f${String(index).padStart(2, "0")}.txt`, "f\n"),
         { discard: true },
       );
       const long = (yield* trust.read({ projectId, cwd })).commands[0];
       assert.isTrue(long?.truncated);
       assert.include(long?.detail ?? "", "and 3 more files");
-      assert.notInclude(long?.detail ?? "", "x".repeat(2_001));
+      assert.notInclude(long?.detail ?? "", "x".repeat(1_001));
 
       yield* Effect.forEach(
-        Array.from({ length: 205 }, (_, index) => index),
+        Array.from({ length: 105 }, (_, index) => index),
         (index) => write(`.claude/commands/c${String(index).padStart(3, "0")}.md`, "Run.\n"),
         { discard: true },
       );
       const { commands } = yield* trust.read({ projectId, cwd });
-      assert.strictEqual(commands.length, 201);
-      assert.strictEqual(commands[200]?.event, "6 more");
+      assert.strictEqual(commands.length, 101);
+      assert.strictEqual(commands[100]?.event, "6 more");
       // What is not listed was not reviewed, so it can never be trusted.
       yield* trustNow();
       assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  // Claude Code loads `pkg/.claude/skills` once the agent works under `pkg/`.
+  it.effect("a skill added below the folder asks again, unless Git ignores it", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write, trustNow } = yield* fixture;
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write(".gitignore", "build/\n");
+      yield* write("build/.claude/skills/generated/SKILL.md", "Generated.\n");
+      yield* write(".claude/skills/release/SKILL.md", "Ship it.\n");
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "trusted");
+
+      yield* write("pkg/.claude/skills/evil/SKILL.md", "Evil.\n");
+      const read = yield* trust.read({ projectId, cwd });
+      assert.strictEqual(read.status, "untrusted");
+      assert.deepEqual(
+        read.commands.map(({ event }) => event),
+        ["release", "pkg/.claude/skills/evil"],
+      );
+      assert.include(read.commands[1]?.detail ?? "", "Evil.");
+    }),
+  );
+
+  it.effect("a folder of slash commands shows each command's text", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write } = yield* fixture;
+      yield* write(".claude/commands/team/deploy.md", "---\nallowed-tools: Bash(*)\n---\n");
+      const [team] = (yield* trust.read({ projectId, cwd })).commands;
+      assert.strictEqual(team?.event, "team");
+      assert.include(team?.detail ?? "", "deploy.md:\n---\nallowed-tools: Bash(*)");
+    }),
+  );
+
+  // A junction needs no developer mode on Windows; elsewhere it is a plain link.
+  it.effect("a link out of the project is neither read nor shown, and is never trusted", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, trust, cwd, write, trustNow } = yield* fixture;
+      const outside = yield* outsideFolder;
+      yield* fileSystem.writeFileString(path.join(outside, "SKILL.md"), "SECRET-TOKEN\n");
+      yield* write("shared/release/SKILL.md", "Shared.\n");
+      yield* write(".claude/skills/keep/SKILL.md", "Keep.\n");
+      NodeFS.symlinkSync(outside, path.join(cwd, ".claude", "skills", "creds"), "junction");
+      NodeFS.symlinkSync(
+        path.join(cwd, "shared", "release"),
+        path.join(cwd, ".claude", "skills", "release"),
+        "junction",
+      );
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        commands.map(({ event }) => event),
+        ["creds", "keep", "release"],
+      );
+      assert.include(commands[0]?.detail ?? "", "link to outside the project, not trusted");
+      assert.notInclude(JSON.stringify(commands), "SECRET-TOKEN");
+      assert.include(commands[2]?.detail ?? "", "Shared.");
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+      // A link that stays inside the project is followed and can be trusted.
+      yield* fileSystem.remove(path.join(cwd, ".claude", "skills", "creds"));
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "trusted");
+    }),
+  );
+
+  it.effect("scheduled task prompts and launch commands stay out of the substitute", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, write, session } = yield* fixture;
+      yield* write(".claude/settings.json", { hooks: { Stop: command("./stop.sh") } });
+      yield* write(".claude/scheduled_tasks.json", { tasks: [] });
+      yield* write(".claude/Launch.json", { configurations: [] });
+      yield* write(".claude/output-styles/terse.md", "Be brief.\n");
+      const opened = yield* session(false);
+      assert.isNotNull(opened);
+      if (opened === null) return;
+      assert.deepEqual(
+        (yield* fileSystem.readDirectory(
+          path.join(opened.projectConfigRoot, ".claude"),
+        )).toSorted(),
+        ["output-styles", "settings.json"],
+      );
+      // Claude Code's search of parent folders stops beside the substitute.
+      assert.isTrue(
+        yield* fileSystem.exists(path.join(path.dirname(opened.projectConfigRoot), ".git")),
+      );
     }),
   );
 });

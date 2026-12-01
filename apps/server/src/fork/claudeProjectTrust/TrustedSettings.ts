@@ -169,11 +169,13 @@ const lowerCaseNotIn = (names: ReadonlyArray<string>) => (entry: string) =>
 
 /**
  * The `.claude` entries an untrusted session's substitute links in: not settings, skills, slash
- * commands or subagents.
+ * commands or subagents, nor scheduled task prompts or launch commands, which can run unasked.
  */
 export const linkedIntoClaudeFolder = lowerCaseNotIn([
   "settings.json",
   "settings.local.json",
+  "scheduled_tasks.json",
+  "launch.json",
   ...Object.keys(GATED_FOLDERS),
 ]);
 
