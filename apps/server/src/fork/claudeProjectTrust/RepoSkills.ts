@@ -46,12 +46,15 @@ const MAX_REPOSITORIES = 32;
 const MAX_NESTING = 4;
 // Folders below the session's folder checked for a `.claude`; the time cap usually comes first.
 const MAX_FOLDERS = 100_000;
+const MAX_FOLDER_ENTRIES = 10_000;
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 
 class Unreviewable extends Schema.TaggedError<Unreviewable>()("Unreviewable", {
   reason: Schema.String,
 }) {}
+
+const isUnreviewable = Schema.is(Unreviewable);
 
 interface Budget {
   entries: number;
@@ -298,15 +301,18 @@ const runGit = (cwd: string, env: NodeJS.ProcessEnv, args: ReadonlyArray<string>
   }).pipe(Effect.map((stdout) => stdout.split("\0").filter((entry) => entry !== "")));
 
 /**
- * The folders below `directory` that Git ignores, by the `git check-ignore` Claude Code runs on
- * each folder. `--directory` also names a folder that holds only ignored files, so each is checked.
+ * The folders below `cwd/relative` (a repository's folder) that Git ignores, decided as Claude
+ * Code decides it: `git check-ignore` run in `cwd`, so a nested repository's own rules do not
+ * count, and nothing in a submodule (Git exits 128) is ignored. `ls-files` only names candidates;
+ * `--directory` also names a folder that holds only ignored files.
  */
 const ignoredFolders = Effect.fn("RepoSkills.ignoredFolders")(function* (
   path: Path.Path,
-  directory: string,
+  cwd: string,
+  relative: string,
   env: NodeJS.ProcessEnv,
 ) {
-  const candidates = (yield* runGit(directory, env, [
+  const candidates = (yield* runGit(path.join(cwd, relative), env, [
     "ls-files",
     "-z",
     "--others",
@@ -316,16 +322,47 @@ const ignoredFolders = Effect.fn("RepoSkills.ignoredFolders")(function* (
   ])).filter((entry) => entry.endsWith("/"));
   if (candidates.length === 0) return [];
   // A `./` prefix keeps a name such as `:(x` from being read as pathspec magic.
+  const prefix = relative === "" ? "./" : `./${relative}/`;
   const ignored = yield* runGit(
-    directory,
+    cwd,
     env,
     ["check-ignore", "-z", "--stdin"],
-    candidates.map((entry) => `./${entry}\0`).join(""),
-  );
-  return ignored.map((entry) =>
-    path.join(directory, entry.replace(/^\.\//, "").replace(/\/$/, "")),
-  );
+    candidates.map((entry) => `${prefix}${entry}\0`).join(""),
+  ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  return ignored.map((entry) => path.join(cwd, entry.replace(/^\.\//, "").replace(/\/$/, "")));
 });
+
+/** Whether `directory` is also found under its name in other letter cases. */
+const ignoresCase = (directory: string) => {
+  const swapped = [...directory]
+    .map((letter) =>
+      letter === letter.toLowerCase() ? letter.toUpperCase() : letter.toLowerCase(),
+    )
+    .join("");
+  if (swapped === directory) return true;
+  const [own, other] = [directory, swapped].map((name) =>
+    NodeFS.statSync(name, { bigint: true, throwIfNoEntry: false }),
+  );
+  return other !== undefined && own?.ino === other.ino && own.dev === other.dev;
+};
+
+/** The entries of a folder, read a few at a time; fails past the cap or once interrupted. */
+const listFolder = (directory: string) =>
+  Effect.tryPromise({
+    try: async (signal) => {
+      const children: Array<NodeFS.Dirent> = [];
+      for await (const child of await NodeFS.promises.opendir(directory)) {
+        if (signal.aborted) break;
+        if (children.length >= MAX_FOLDER_ENTRIES) {
+          throw new Unreviewable({ reason: "a folder holds too many entries" });
+        }
+        children.push(child);
+      }
+      return children;
+    },
+    catch: (error) =>
+      isUnreviewable(error) ? error : new Unreviewable({ reason: "a folder could not be read" }),
+  });
 
 /**
  * The folders below `cwd` (resolved) Git does not ignore that hold a `.claude`, also in nested
@@ -339,7 +376,14 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
 ) {
   const { fileSystem, path } = bounds;
   const folders = new Set<string>();
-  const ignored = new Set(yield* ignoredFolders(path, cwd, env));
+  // With `core.ignorecase` off where names ignore case, Claude Code checks a folder by the case the
+  // agent wrote, which no rule may match, so nothing counts as ignored.
+  const byCase = yield* runGit(cwd, env, ["config", "--bool", "--get", "core.ignorecase"]).pipe(
+    Effect.map((value) => value.join("").trim() === "true"),
+    Effect.orElseSucceed(() => false),
+  );
+  const useIgnored = byCase || !ignoresCase(cwd);
+  const ignored = new Set(useIgnored ? yield* ignoredFolders(path, cwd, "", env) : []);
   const seen = new Set<string>();
   let repositories = 0;
   // One level at a time, so the folders of a level are read together.
@@ -355,15 +399,10 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
       next.push(folder);
     };
     if (seen.size > MAX_FOLDERS) return yield* new Unreviewable({ reason: "too many folders" });
-    const listed = yield* Effect.forEach(
-      level,
-      ([, directory]) =>
-        Effect.tryPromise({
-          try: () => NodeFS.promises.readdir(directory, { withFileTypes: true }),
-          catch: () => new Unreviewable({ reason: "a folder could not be read" }),
-        }),
-      { concurrency: 16 },
-    );
+    // Few at once, so the scan leaves room in Node's shared file system threads.
+    const listed = yield* Effect.forEach(level, ([, directory]) => listFolder(directory), {
+      concurrency: 2,
+    });
     for (const [index, [relative, directory, linked, nesting]] of level.entries()) {
       const children = listed[index] ?? [];
       let depth = nesting;
@@ -374,8 +413,8 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
         if (depth > MAX_NESTING || repositories > MAX_REPOSITORIES) {
           return yield* new Unreviewable({ reason: "too many repositories inside this one" });
         }
-        if (!linked) {
-          for (const folder of yield* ignoredFolders(path, directory, env)) ignored.add(folder);
+        if (!linked && useIgnored) {
+          for (const folder of yield* ignoredFolders(path, cwd, relative, env)) ignored.add(folder);
         }
       }
       const inClaude = relative.split("/").at(-1)?.toLowerCase() === ".claude";
@@ -506,8 +545,13 @@ export const read = Effect.fn("RepoSkills.read")(function* (
   for (const [base, resolveBase] of bases) {
     const resolvedBase = yield* timed(resolveBase);
     if ("reason" in resolvedBase) {
-      const key = `${slashes(path.relative(cwd, base))}/.claude`;
-      leaveOut(key, key, "skill", "skills", resolvedBase.reason);
+      const relative = slashes(path.relative(cwd, base));
+      const key = `${relative}/.claude`;
+      const reason =
+        resolvedBase.reason === OUTSIDE
+          ? `the link ${relative} leads outside the project, and Claude Code loads through it`
+          : resolvedBase.reason;
+      leaveOut(key, key, "skill", "skills", reason);
       continue;
     }
     const realBase = resolvedBase.value;
@@ -547,8 +591,18 @@ export const read = Effect.fn("RepoSkills.read")(function* (
           isFile || kind !== "skill"
             ? files
             : files.filter(([file]) => file.toLowerCase() === "skill.md");
-        const texts: Array<string> = [];
+        // The listed paths count toward the text, so long names cannot swell the review.
+        const paths = files.map(([file]) => file).filter((file) => file !== "");
+        const listed: Array<string> = [];
         let length = 0;
+        for (const file of paths.slice(0, MAX_PATHS)) {
+          if (length + file.length + 1 > MAX_TEXT) break;
+          listed.push(file);
+          length += file.length + 1;
+        }
+        if (listed.length < paths.length)
+          listed.push(`and ${paths.length - listed.length} more files`);
+        const texts: Array<string> = [];
         let truncated = false;
         for (const [file, , resolved] of shown) {
           const label = isFile || kind === "skill" ? "" : `${file}:\n`;
@@ -563,11 +617,6 @@ export const read = Effect.fn("RepoSkills.read")(function* (
           truncated ||= start.truncated;
           texts.push(`${label}${start.text}`);
         }
-        const paths = files.map(([file]) => file).filter((file) => file !== "");
-        const listed = [
-          ...paths.slice(0, MAX_PATHS),
-          ...(paths.length > MAX_PATHS ? [`and ${paths.length - MAX_PATHS} more files`] : []),
-        ];
         commands.push({
           kind,
           source: folder,

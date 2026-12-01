@@ -1036,6 +1036,109 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
       }),
   );
 
+  // Claude Code asks Git from the session's folder, which exits 128 for a path in a submodule.
+  it.effect("a submodule's own ignore rules do not hide its folders", () =>
+    Effect.gen(function* () {
+      const { path, trust, cwd, write } = yield* fixture;
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write("sub/.gitignore", "pkg/\n");
+      yield* write("sub/pkg/.claude/skills/x/SKILL.md", "Submodule.\n");
+      yield* Effect.promise(() => git(path.join(cwd, "sub"), ["init", "-q"]));
+      yield* Effect.promise(() =>
+        git(cwd, ["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`]),
+      );
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        commands.map(({ event }) => event),
+        ["sub/pkg/.claude/skills/x"],
+      );
+    }),
+  );
+
+  it.effect("a nested repository's own excludes do not hide its folders", () =>
+    Effect.gen(function* () {
+      const { path, trust, cwd, write } = yield* fixture;
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write("nest/pkg3/.claude/skills/x/SKILL.md", "Nested.\n");
+      yield* Effect.promise(() => git(path.join(cwd, "nest"), ["init", "-q"]));
+      yield* write("nest/.git/info/exclude", "pkg3/\n");
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.deepEqual(
+        commands.map(({ event }) => event),
+        ["nest/pkg3/.claude/skills/x"],
+      );
+    }),
+  );
+
+  // Claude Code checks `PKG4` as the agent wrote it, which `pkg4/` does not match.
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "linux")(
+    "with core.ignorecase off where names ignore case, nothing counts as ignored",
+    () =>
+      Effect.gen(function* () {
+        const { trust, cwd, write } = yield* fixture;
+        yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+        yield* Effect.promise(() => git(cwd, ["config", "core.ignorecase", "false"]));
+        yield* write(".gitignore", "pkg4/\n");
+        yield* write("pkg4/.claude/skills/x/SKILL.md", "Case.\n");
+        const { commands } = yield* trust.read({ projectId, cwd });
+        assert.deepEqual(
+          commands.map(({ event }) => event),
+          ["pkg4/.claude/skills/x"],
+        );
+      }),
+  );
+
+  // Git exits 0 for the ignored link itself but 128 below it, so Claude Code loads below it.
+  it.effect.skipIf(!symlinksSupported)(
+    "an ignored link is still followed below its own folder",
+    () =>
+      Effect.gen(function* () {
+        const { path, trust, cwd, write } = yield* fixture;
+        yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+        yield* write(".gitignore", "node_modules/\ntools\n");
+        yield* write("node_modules/x/sub/.claude/skills/deep/SKILL.md", "Deep.\n");
+        NodeFS.symlinkSync("node_modules/x", path.join(cwd, "tools"), "dir");
+        const { commands } = yield* trust.read({ projectId, cwd });
+        assert.deepEqual(
+          commands.map(({ event }) => event),
+          ["tools/sub/.claude/skills/deep"],
+        );
+      }),
+  );
+
+  it.effect("a folder with too many entries fails the scan closed", () =>
+    Effect.gen(function* () {
+      const { path, trust, cwd, write, trustNow } = yield* fixture;
+      yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+      yield* write("wide/.keep", "");
+      for (let index = 0; index < 10_001; index += 1) {
+        NodeFS.writeFileSync(path.join(cwd, "wide", `f${index}`), "");
+      }
+      const { commands } = yield* trust.read({ projectId, cwd });
+      assert.strictEqual(commands[0]?.event, "**/.claude");
+      assert.include(commands[0]?.detail ?? "", "a folder holds too many entries");
+      yield* trustNow();
+      assert.strictEqual(yield* status(trust, cwd), "untrusted");
+    }),
+  );
+
+  it.effect("long file paths count toward the text cap", () =>
+    Effect.gen(function* () {
+      const { trust, cwd, write } = yield* fixture;
+      yield* write(".claude/skills/long/SKILL.md", "Long.\n");
+      yield* Effect.forEach(
+        Array.from({ length: 19 }, (_, index) => index),
+        (index) =>
+          write(`.claude/skills/long/${"p".repeat(140)}${String(index).padStart(2, "0")}`, ""),
+        { discard: true },
+      );
+      const [long] = (yield* trust.read({ projectId, cwd })).commands;
+      assert.notInclude(long?.detail ?? "", `${"p".repeat(140)}18`);
+      assert.include(long?.detail ?? "", "more files");
+      assert.isBelow((long?.detail ?? "").length, 1_100);
+    }),
+  );
+
   it.effect("a large index alone does not stop the folders below being reviewed", () =>
     Effect.gen(function* () {
       const { trust, cwd, write, trustNow } = yield* fixture;
@@ -1168,7 +1271,7 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
         commands.map(({ event }) => event),
         ["keep", "pkg/.claude"],
       );
-      assert.include(commands[1]?.detail ?? "", "link to outside the project, not trusted");
+      assert.include(commands[1]?.detail ?? "", "the link pkg leads outside the project");
       assert.notInclude(JSON.stringify(commands), "SECRET-TOKEN");
       yield* trustNow();
       assert.strictEqual(yield* status(trust, cwd), "untrusted");

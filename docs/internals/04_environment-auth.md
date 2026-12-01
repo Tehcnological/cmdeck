@@ -175,13 +175,16 @@ model.
   commands and subagents (`.claude/skills`, `commands`, `agents`) follow trust too (issue #232):
   their frontmatter can pre-approve tools and add hooks. Claude Code loads them from the session's
   folder and each parent up to the repository root, from every `--add-dir` folder, and from
-  folders below the session's folder once the agent works in them, when `git check-ignore` does
-  not ignore that folder, even if it ignores the `.claude` inside (in trusted sessions too). So
-  every folder below that Git does not ignore is checked for a `.claude` on disk, inside nested
-  repositories and submodules, and through links that stay inside the repository, below which
-  Git can ignore nothing; a folder whose link leads out counts as one that cannot be trusted. Past
-  a few levels or a few dozen repositories, too many folders or the time cap, the scan fails
-  closed. So
+  folders below the session's folder once the agent works in them, unless `git check-ignore` run
+  in the session's folder ignores that folder, even if it ignores the `.claude` inside (in trusted
+  sessions too). That check skips a nested repository's own rules and fails, so ignores nothing,
+  inside a submodule or below a link. So every folder below that this check does not ignore is
+  checked for a `.claude` on disk, through links that stay inside the repository; a folder whose
+  link leads out counts as one that cannot be trusted. With `core.ignorecase` off where names
+  ignore case, nothing counts as ignored. Past a few levels or a few dozen repositories, too many
+  folders or entries in one, or the time cap, the scan fails closed. The scan runs when trust is
+  read and when a session starts, so what appears below later (an install into a submodule, a
+  branch switched mid-session) loads in a trusted session without being fingerprinted. So
   each entry counts as one to trust, its hash covers every file it holds as read through links (the
   bytes Claude Code would load), the substitute leaves the folders out, and an entry too large,
   deep or slow to hash, or with a link out of the repository root (resolved part by part, never
