@@ -7,3 +7,5 @@ apps/server/src/workflows/WorkflowRuntime.ts:replacing\?: string,
 apps/server/src/workflows/WorkflowRuntime.ts:const moved = yield\* replacedMeanwhile\(fileSystem, file, name, replacing\);
 apps/server/src/workflows/WorkflowRuntime.ts:if \(moved !== undefined\) return refusal\(\[moved\]\);
 apps/server/src/workflows/WorkflowRuntime.ts:save\(name, source, replacing\)
+# #365: a preset that defines one workflow at two versions names it once in Workflows > Definitions.
+apps/web/src/components/workflows/WorkflowDefinitionEditor.tsx:workflowNames\(candidate\.workflows\)

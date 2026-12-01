@@ -13,7 +13,7 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { SettingsSection } from "../../components/settings/settingsLayout";
 import { useSettingsScope } from "../../components/settings/SettingsScopeContext";
@@ -30,6 +30,7 @@ import {
 } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   configFromForm,
@@ -99,6 +100,17 @@ function LocalEngines({ environmentId }: { readonly environmentId: EnvironmentId
     const timer = setInterval(refresh, interval);
     return () => clearInterval(timer);
   }, [interval, refresh]);
+
+  const servers = useAtomValue(
+    serverEnvironment.settingsValueAtom(environmentId),
+  )?.inferenceServers;
+  const seenServers = useRef(servers);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the server marks an engine registered by matching its inference server list, so re-read the engines when that list changes.
+  useEffect(() => {
+    if (seenServers.current === servers) return;
+    seenServers.current = servers;
+    refresh();
+  }, [servers, refresh]);
 
   const run: Run = async (label, action) => {
     setBusy(label);
