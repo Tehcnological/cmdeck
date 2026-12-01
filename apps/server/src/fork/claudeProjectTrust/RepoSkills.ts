@@ -364,6 +364,9 @@ export const read = Effect.fn("RepoSkills.read")(function* (
   cwd: string,
 ) {
   const home = yield* HostProcess.HomeDirectory;
+  // Elsewhere a backslash is part of a name, so `a\b` and `a/b` must keep separate keys.
+  const slashes = (relative: string) =>
+    path.sep === "\\" ? relative.replaceAll("\\", "/") : relative;
   const commands: Array<ClaudeProjectCommand> = [];
   // A Map, so an entry named `__proto__` keeps its hash.
   const hashes = new Map<string, string>();
@@ -439,7 +442,7 @@ export const read = Effect.fn("RepoSkills.read")(function* (
   for (const [base, resolveBase] of bases) {
     const resolvedBase = yield* timed(resolveBase);
     if ("reason" in resolvedBase) {
-      const key = `${path.relative(cwd, base).replaceAll("\\", "/")}/.claude`;
+      const key = `${slashes(path.relative(cwd, base))}/.claude`;
       leaveOut(key, key, "skill", "skills", resolvedBase.reason);
       continue;
     }
@@ -447,9 +450,7 @@ export const read = Effect.fn("RepoSkills.read")(function* (
     const bounds: Bounds = { fileSystem, path, boundary: realRepository ?? realBase };
     for (const folder of Object.keys(GATED_FOLDERS) as ReadonlyArray<GatedFolder>) {
       const kind = GATED_FOLDERS[folder];
-      const folderKey = path
-        .relative(cwd, path.join(base, ".claude", folder))
-        .replaceAll("\\", "/");
+      const folderKey = slashes(path.relative(cwd, path.join(base, ".claude", folder)));
       const root = yield* timed(resolve(bounds, realBase, [".claude", folder]));
       if ("reason" in root) {
         leaveOut(folderKey, folderKey, kind, folder, root.reason);

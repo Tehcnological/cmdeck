@@ -922,6 +922,22 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
       }),
   );
 
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "folders whose names differ only by a backslash are fingerprinted apart",
+    () =>
+      Effect.gen(function* () {
+        const { trust, cwd, write, trustNow } = yield* fixture;
+        yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+        yield* write("pkg/name/.claude/skills/x/SKILL.md", "Slash.\n");
+        yield* write("pkg\\name/.claude/skills/x/SKILL.md", "Backslash.\n");
+        yield* trustNow();
+        assert.strictEqual(yield* status(trust, cwd), "trusted");
+
+        yield* write("pkg/name/.claude/skills/x/SKILL.md", "Changed.\n");
+        assert.strictEqual(yield* status(trust, cwd), "untrusted");
+      }),
+  );
+
   it.effect("a file over the size cap is not reviewed", () =>
     Effect.gen(function* () {
       const { fileSystem, path, trust, cwd, write } = yield* fixture;
