@@ -418,13 +418,13 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
           for (const folder of yield* ignoredFolders(path, cwd, relative, env)) ignored.add(folder);
         }
       }
-      const inClaude = relative.split("/").at(-1)?.toLowerCase() === ".claude";
+      const inClaude = relative.split("/").at(-1) === ".claude";
       for (const child of children) {
         const name = child.name.toLowerCase();
         if (name === ".git") continue;
         if (name === ".claude" && relative !== "") folders.add(relative);
-        // `read` hashes each entry of these whole.
-        if (inClaude && Object.hasOwn(GATED_FOLDERS, name)) continue;
+        // `read` hashes each entry of these whole, under these exact names only.
+        if (inClaude && Object.hasOwn(GATED_FOLDERS, child.name)) continue;
         const childRelative = relative === "" ? child.name : `${relative}/${child.name}`;
         const absolute = path.join(directory, child.name);
         if (!linked && ignored.has(absolute)) continue;

@@ -981,6 +981,22 @@ it.layer(layerTrust())("ClaudeProjectTrust and the project's skills", (it) => {
   );
 
   // Claude Code loads `pkg/.claude/skills` once the agent works under `pkg/`.
+  // Where names keep their case, `.claude/Skills` is not the folder `read` hashes.
+  it.effect.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
+    "a skill below a differently cased gated folder is still reviewed",
+    () =>
+      Effect.gen(function* () {
+        const { trust, cwd, write } = yield* fixture;
+        yield* Effect.promise(() => git(cwd, ["init", "-q"]));
+        yield* write(".claude/Skills/pkg/.claude/skills/evil/SKILL.md", "Evil.\n");
+        const { commands } = yield* trust.read({ projectId, cwd });
+        assert.include(
+          commands.map(({ event }) => event),
+          ".claude/Skills/pkg/.claude/skills/evil",
+        );
+      }),
+  );
+
   // Claude Code asks Git about the folder without a trailing slash, which `dist/*` does not match.
   it.effect("a folder whose contents alone are ignored is still reviewed", () =>
     Effect.gen(function* () {
