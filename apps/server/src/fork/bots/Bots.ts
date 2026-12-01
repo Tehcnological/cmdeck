@@ -37,6 +37,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
+import { hasRunningDelegatedTasks } from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
@@ -302,6 +303,17 @@ const make = Effect.gen(function* () {
   ) {
     const shell = yield* threads.getThreadShell(threadId).pipe(failsTo("read the bot's thread"));
     if (shell === null || (shell.archivedAt !== null) === archived) return;
+    if (archived) {
+      // The orchestrator refuses this archive too, but only with a generic dispatch error.
+      const records = yield* threads
+        .getThreadRecords(threadId, ["subagents"])
+        .pipe(failsTo("read the bot's thread"));
+      if (hasRunningDelegatedTasks(records.subagents)) {
+        return yield* fail(
+          "This bot can't be deleted while delegated work runs in its thread. Stop that work first, or wait for it to finish.",
+        );
+      }
+    }
     yield* dispatch(
       {
         type: archived ? "thread.archive" : "thread.unarchive",
@@ -316,7 +328,7 @@ const make = Effect.gen(function* () {
     function* (id) {
       const row = yield* requireRow(id);
       if (row.status === "deleted") return yield* profileOf(id);
-      // First, so a thread the orchestrator won't archive (running delegated work) stops the delete.
+      // First, so a thread with running delegated work stops the delete before anything changes.
       yield* setArchived(ThreadId.make(row.threadId), true);
       const running = (yield* tasks).filter(
         (task) => task.threadId === row.threadId && task.enabled,

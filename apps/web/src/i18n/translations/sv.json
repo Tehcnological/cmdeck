@@ -3179,6 +3179,7 @@
   "a0e0e2640219f1b0": "Välj ett projekt",
   "57da56b547951c60": "Instruktioner: vad botten är till för och hur den arbetar",
   "3d6dd07cf7925d12": "Bottens instruktioner",
+  "493c838bcca401c6": "Det gick inte att ändra boten. Försök igen.",
   "01fbf59512f8e528": "Borttagen. Återställning tar tillbaka tråden, schemana och minnet.",
   "4fac7da74ab80024": "Inget schema",
   "b3e3bf86a8b3d681": "{count, plural, one {# schema} other {# scheman}}",

@@ -3180,6 +3180,7 @@
   "a0e0e2640219f1b0": "Projekt wählen",
   "57da56b547951c60": "Anweisungen: wofür der Bot da ist und wie er arbeitet",
   "3d6dd07cf7925d12": "Bot-Anweisungen",
+  "493c838bcca401c6": "Der Bot konnte nicht geändert werden. Versuche es erneut.",
   "01fbf59512f8e528": "Gelöscht. Beim Wiederherstellen kehren Thread, Zeitpläne und Speicher zurück.",
   "4fac7da74ab80024": "Kein Zeitplan",
   "b3e3bf86a8b3d681": "{count, plural, one {# Zeitplan} other {# Zeitpläne}}",

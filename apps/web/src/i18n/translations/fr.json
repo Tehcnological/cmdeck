@@ -3179,6 +3179,7 @@
   "a0e0e2640219f1b0": "Choisir un projet",
   "57da56b547951c60": "Instructions : à quoi sert le bot et comment il travaille",
   "3d6dd07cf7925d12": "Instructions du bot",
+  "493c838bcca401c6": "Impossible de modifier le bot. Réessayez.",
   "01fbf59512f8e528": "Supprimé. La restauration rétablit son fil, ses planifications et sa mémoire.",
   "4fac7da74ab80024": "Aucune planification",
   "b3e3bf86a8b3d681": "{count, plural, one {# planification} other {# planifications}}",

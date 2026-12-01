@@ -3179,6 +3179,7 @@
   "a0e0e2640219f1b0": "Wybierz projekt",
   "57da56b547951c60": "Instrukcje: do czego służy bot i jak działa",
   "3d6dd07cf7925d12": "Instrukcje bota",
+  "493c838bcca401c6": "Nie udało się zmienić bota. Spróbuj ponownie.",
   "01fbf59512f8e528": "Usunięto. Przywrócenie odzyska jego wątek, harmonogramy i pamięć.",
   "4fac7da74ab80024": "Brak harmonogramu",
   "b3e3bf86a8b3d681": "{count, plural, one {# harmonogram} few {# harmonogramy} many {# harmonogramów} other {# harmonogramu}}",
