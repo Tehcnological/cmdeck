@@ -160,7 +160,9 @@ export const leftOutList = (commands: ReadonlyArray<ClaudeProjectCommand>) =>
           return `subagent ${command.event}`;
       }
     })
-    .join(", ")}.`;
+    .join(
+      ", ",
+    )}. Skills, slash commands and subagents in the project's other folders are left out as well.`;
 
 // Case-insensitive: on Windows and macOS a `Settings.JSON` or `.MCP.json` linked into the
 // substitute is the file Claude Code reads under its lower-case name.
@@ -169,11 +171,13 @@ const lowerCaseNotIn = (names: ReadonlyArray<string>) => (entry: string) =>
 
 /**
  * The `.claude` entries an untrusted session's substitute links in: not settings, skills, slash
- * commands or subagents.
+ * commands or subagents, nor scheduled task prompts or launch commands, which can run unasked.
  */
 export const linkedIntoClaudeFolder = lowerCaseNotIn([
   "settings.json",
   "settings.local.json",
+  "scheduled_tasks.json",
+  "launch.json",
   ...Object.keys(GATED_FOLDERS),
 ]);
 

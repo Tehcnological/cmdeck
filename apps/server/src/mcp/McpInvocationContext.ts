@@ -48,6 +48,8 @@ export interface McpClientCaller {
   readonly linked?: boolean | undefined;
   /** When a peer link's session ends unless it is used again, answered as `T3-Link-Expires-At`. */
   readonly linkExpiresAt?: DateTime.Utc | undefined;
+  /** The request reached this server over loopback or Tailscale (`classifyRequestTransport`). */
+  readonly privateTransport?: boolean | undefined;
   /**
    * Narrower modes the client asked for on this request (`T3-Mode-Limit`):
    * another environment passing on the limits of the agent it calls for.

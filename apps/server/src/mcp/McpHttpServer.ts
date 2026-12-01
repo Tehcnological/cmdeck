@@ -113,6 +113,7 @@ import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import * as AgentHopHeader from "../fork/agentBrakes/headers.ts";
 import * as ForkMcpToolkits from "../fork/mcpToolkits.ts";
+import * as HandoffTransferTools from "../fork/handoffTransfer/mcpTools.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
@@ -1368,7 +1369,7 @@ const layerFeedbackToolkit = toolkitRegistration(FeedbackToolkit, FeedbackHandle
 export const layerAttachmentToolkit = toolkitRegistration(
   AttachmentToolkit,
   AttachmentHandlers.layer,
-);
+).pipe(Layer.merge(HandoffTransferTools.register(toolkitRegistration)));
 
 export const layerPullRequestsToolkit = toolkitRegistration(
   PullRequestsToolkit,

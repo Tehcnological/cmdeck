@@ -1,0 +1,16 @@
+# #359: a thread move to a host with e2eeMode "require" sends its git bundle over the link's /mcp.
+apps/server/src/mcp/McpHttpServer.ts:import \* as HandoffTransferTools from "\.\./fork/handoffTransfer/mcpTools\.ts";
+apps/server/src/mcp/McpHttpServer.ts:\.pipe\(Layer\.merge\(HandoffTransferTools\.register\(toolkitRegistration\)\)\);
+apps/server/src/peer/handoff/ThreadHandoff.ts:import \* as HandoffTransfer from "\.\./\.\./fork/handoffTransfer/HandoffTransfer\.ts";
+apps/server/src/peer/handoff/ThreadHandoff.ts:if \(yield\* HandoffTransfer\.refusedForE2ee\(response\)\)
+# Under e2eeMode "require" the chunk tool takes a link's bytes only over loopback or Tailscale.
+apps/server/src/mcp/McpInvocationContext.ts:readonly privateTransport\?: boolean \| undefined;
+apps/server/src/auth/McpOAuth.ts:import \{ classifyRequestTransport, isPrivateTransport \} from "\./transportSecurity\.ts";
+apps/server/src/auth/McpOAuth.ts:privateTransport: isPrivateTransport\(classifyRequestTransport\(request\)\),
+# #360: fixes to upstream's handoff until upstream has its own. A lost import reply is confirmed
+# before packing again; the startup sweep replays turn ends from its snapshot; an import refuses
+# a provider instance the destination lacks.
+apps/server/src/orchestration-v2/ThreadImportService.ts:export const importedThreadIdOf =
+apps/server/src/peer/handoff/ThreadHandoff.ts:ThreadImportService\.importedThreadIdOf\(importInput\.source\)
+apps/server/src/peer/handoff/ThreadHandoff.ts:afterSequence: snapshot\.snapshotSequence,
+apps/server/src/mcp/toolkits/project/handlers.ts:has no provider instance
