@@ -44,12 +44,17 @@ const OUTSIDE = "link to outside the project, not trusted";
 // Repositories and submodules inside the session's repository, which Git lists one at a time.
 const MAX_REPOSITORIES = 32;
 const MAX_NESTING = 4;
+// Folders below the session's folder checked for a `.claude`; the time cap usually comes first.
+const MAX_FOLDERS = 100_000;
+const MAX_FOLDER_ENTRIES = 10_000;
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 
 class Unreviewable extends Schema.TaggedError<Unreviewable>()("Unreviewable", {
   reason: Schema.String,
 }) {}
+
+const isUnreviewable = Schema.is(Unreviewable);
 
 interface Budget {
   entries: number;
@@ -125,8 +130,10 @@ const resolve = Effect.fn("RepoSkills.resolve")(function* (
   return current;
 });
 
-// Keyed on ctime too, which every write sets and nothing can set back. shortcut: a rewrite in the
-// same clock tick as the change before the last hash keeps that hash; hash content if that matters.
+// Keyed on ctime too, which every write sets; outside Windows nothing can set it back, while on
+// Windows a process allowed to write the file can (`SetFileInformationByHandle`). shortcut: a
+// rewrite in the same clock tick as the change before the last hash keeps that hash, as does one
+// that resets ctime on Windows; hash content if that matters.
 const hashCache = new Map<string, string>();
 const CACHE_LIMIT = 20_000;
 
@@ -271,78 +278,175 @@ const projectFolders = Effect.fn("RepoSkills.projectFolders")(function* (
   return { folders, repository: undefined };
 });
 
-const listFiles = (cwd: string, env: NodeJS.ProcessEnv, args: ReadonlyArray<string>) =>
+const runGit = (cwd: string, env: NodeJS.ProcessEnv, args: ReadonlyArray<string>, input?: string) =>
   Effect.tryPromise({
-    try: () =>
-      exec("git", [...GIT_CONFIG_ARGS, "ls-files", "-z", ...args], {
+    try: async () => {
+      const child = exec("git", [...GIT_CONFIG_ARGS, ...args], {
         cwd,
         env,
         timeout: Duration.toMillis(TOTAL_TIME),
         maxBuffer: 64 * 1024 * 1024,
-      }),
+      });
+      child.child.stdin?.on("error", () => undefined);
+      child.child.stdin?.end(input ?? "");
+      try {
+        return (await child).stdout;
+      } catch (error) {
+        // `git check-ignore` exits 1 when nothing matched.
+        if (args[0] === "check-ignore" && (error as { code?: unknown }).code === 1) return "";
+        throw error;
+      }
+    },
     catch: () => new Unreviewable({ reason: "Git could not list the folders" }),
-  }).pipe(Effect.map(({ stdout }) => stdout.split("\0").filter((entry) => entry !== "")));
+  }).pipe(Effect.map((stdout) => stdout.split("\0").filter((entry) => entry !== "")));
 
 /**
- * The folders below `cwd` (resolved) that hold a `.claude` and Git does not ignore, where Claude
- * Code looks once the agent works in them. Git does not enter a nested repository or submodule, so
- * each is listed too, and is a folder of its own that `read` resolves. Git runs no repository command.
+ * The folders below `cwd/relative` (a repository's folder) that Git ignores, decided as Claude
+ * Code decides it: `git check-ignore` run in `cwd`, so a nested repository's own rules do not
+ * count, and nothing in a submodule (Git exits 128) is ignored. `ls-files` only names candidates;
+ * `--directory` also names a folder that holds only ignored files.
+ */
+const ignoredFolders = Effect.fn("RepoSkills.ignoredFolders")(function* (
+  path: Path.Path,
+  cwd: string,
+  relative: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const candidates = (yield* runGit(path.join(cwd, relative), env, [
+    "ls-files",
+    "-z",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--directory",
+  ])).filter((entry) => entry.endsWith("/"));
+  if (candidates.length === 0) return [];
+  // A `./` prefix keeps a name such as `:(x` from being read as pathspec magic.
+  const prefix = relative === "" ? "./" : `./${relative}/`;
+  const ignored = yield* runGit(
+    cwd,
+    env,
+    ["check-ignore", "-z", "--stdin"],
+    // Without the trailing slash, as Claude Code asks: `dist/*` ignores `dist/` but not `dist`.
+    candidates.map((entry) => `${prefix}${entry.slice(0, -1)}\0`).join(""),
+  ).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  return ignored.map((entry) => path.join(cwd, entry.replace(/^\.\//, "")));
+});
+
+/** Whether `directory` is also found under its name in other letter cases. */
+const ignoresCase = (directory: string) => {
+  const swapped = [...directory]
+    .map((letter) =>
+      letter === letter.toLowerCase() ? letter.toUpperCase() : letter.toLowerCase(),
+    )
+    .join("");
+  if (swapped === directory) return true;
+  const [own, other] = [directory, swapped].map((name) =>
+    NodeFS.statSync(name, { bigint: true, throwIfNoEntry: false }),
+  );
+  return other !== undefined && own?.ino === other.ino && own.dev === other.dev;
+};
+
+/** The entries of a folder, read a few at a time; fails past the cap or once interrupted. */
+const listFolder = (directory: string) =>
+  Effect.tryPromise({
+    try: async (signal) => {
+      const children: Array<NodeFS.Dirent> = [];
+      for await (const child of await NodeFS.promises.opendir(directory)) {
+        if (signal.aborted) break;
+        if (children.length >= MAX_FOLDER_ENTRIES) {
+          throw new Unreviewable({ reason: "a folder holds too many entries" });
+        }
+        children.push(child);
+      }
+      return children;
+    },
+    catch: (error) =>
+      isUnreviewable(error) ? error : new Unreviewable({ reason: "a folder could not be read" }),
+  });
+
+/**
+ * The folders below `cwd` (resolved) Git does not ignore that hold a `.claude`, also in nested
+ * repositories and through links inside the bounds, below which Git (so Claude Code) ignores
+ * nothing. One whose link leads out is listed unopened, so `read` leaves it out.
  */
 const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
   bounds: Bounds,
   cwd: string,
   env: NodeJS.ProcessEnv,
 ) {
+  const { fileSystem, path } = bounds;
   const folders = new Set<string>();
-  const repositories: Array<readonly [relative: string, depth: number]> = [["", 0]];
-  let found = 0;
-  for (let next = repositories.shift(); next !== undefined; next = repositories.shift()) {
-    const [relative, depth] = next;
-    const prefix = relative === "" ? [] : relative.split("/");
-    // One that leads outside is not listed; `read` leaves its folder out.
-    const directory = yield* resolve(bounds, cwd, prefix).pipe(Effect.option);
-    if (Option.isNone(directory)) continue;
-    const [files, staged] = yield* Effect.all(
-      [
-        listFiles(directory.value, env, [
-          "--cached",
-          "--others",
-          "--exclude-standard",
-          "--",
-          ":(glob,icase)**/.claude",
-          ":(glob,icase)**/.claude/**",
-          ":(glob)**/*/",
-        ]),
-        listFiles(directory.value, env, ["--stage"]),
-      ],
-      { concurrency: 2 },
-    );
-    for (const file of files) {
-      const parts = [...prefix, ...file.split("/")];
-      parts.forEach((part, index) => {
-        if (index > 0 && part.toLowerCase() === ".claude") {
-          folders.add(parts.slice(0, index).join("/"));
-        }
-      });
-    }
-    // An untracked repository is listed as `name/`, a submodule as a mode 160000 entry.
-    const inner = new Set([
-      ...files.filter((file) => file.endsWith("/")).map((file) => file.slice(0, -1)),
-      ...staged
-        .filter((entry) => entry.startsWith("160000 "))
-        .map((entry) => entry.slice(entry.indexOf("\t") + 1)),
-    ]);
-    for (const repository of inner) {
+  // With `core.ignorecase` off where names ignore case, Claude Code checks a folder by the case the
+  // agent wrote, which no rule may match, so nothing counts as ignored.
+  const byCase = yield* runGit(cwd, env, ["config", "--bool", "--get", "core.ignorecase"]).pipe(
+    Effect.map((value) => value.join("").trim() === "true"),
+    Effect.orElseSucceed(() => false),
+  );
+  const useIgnored = byCase || !ignoresCase(cwd);
+  const ignored = new Set(useIgnored ? yield* ignoredFolders(path, cwd, "", env) : []);
+  const seen = new Set<string>();
+  let repositories = 0;
+  // One level at a time, so the folders of a level are read together.
+  let level: Array<
+    readonly [relative: string, directory: string, linked: boolean, nesting: number]
+  > = [["", cwd, false, 0]];
+  while (level.length > 0) {
+    const next: typeof level = [];
+    const push = (folder: (typeof level)[number]) => {
+      const key = `${folder[2]}\0${folder[1]}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      next.push(folder);
+    };
+    if (seen.size > MAX_FOLDERS) return yield* new Unreviewable({ reason: "too many folders" });
+    // Few at once, so the scan leaves room in Node's shared file system threads.
+    const listed = yield* Effect.forEach(level, ([, directory]) => listFolder(directory), {
+      concurrency: 2,
+    });
+    for (const [index, [relative, directory, linked, nesting]] of level.entries()) {
+      const children = listed[index] ?? [];
+      let depth = nesting;
       // A submodule not checked out has no repository of its own and nothing to load.
-      if (!NodeFS.existsSync(`${directory.value}/${repository}/.git`)) continue;
-      found += 1;
-      if (depth >= MAX_NESTING || found > MAX_REPOSITORIES) {
-        return yield* new Unreviewable({ reason: "too many repositories inside this one" });
+      if (relative !== "" && children.some((child) => child.name === ".git")) {
+        depth += 1;
+        repositories += 1;
+        if (depth > MAX_NESTING || repositories > MAX_REPOSITORIES) {
+          return yield* new Unreviewable({ reason: "too many repositories inside this one" });
+        }
+        if (!linked && useIgnored) {
+          for (const folder of yield* ignoredFolders(path, cwd, relative, env)) ignored.add(folder);
+        }
       }
-      const nested = [...prefix, repository].join("/");
-      folders.add(nested);
-      repositories.push([nested, depth + 1]);
+      const inClaude = relative.split("/").at(-1) === ".claude";
+      for (const child of children) {
+        const name = child.name.toLowerCase();
+        if (child.name === ".git") continue;
+        if (name === ".claude" && relative !== "") folders.add(relative);
+        // `read` hashes each entry of these whole, under these exact names only.
+        if (inClaude && Object.hasOwn(GATED_FOLDERS, child.name)) continue;
+        const childRelative = relative === "" ? child.name : `${relative}/${child.name}`;
+        const absolute = path.join(directory, child.name);
+        if (!linked && ignored.has(absolute)) continue;
+        if (child.isDirectory()) {
+          push([childRelative, absolute, linked, depth]);
+          continue;
+        }
+        if (!child.isSymbolicLink()) continue;
+        const target = yield* step(bounds, directory, child.name, { left: MAX_LINKS }).pipe(
+          Effect.option,
+        );
+        if (Option.isNone(target)) {
+          folders.add(childRelative);
+          continue;
+        }
+        const info = yield* fileSystem.stat(target.value).pipe(Effect.option);
+        if (Option.isSome(info) && info.value.type === "Directory") {
+          push([childRelative, target.value, true, depth]);
+        }
+      }
     }
+    level = next;
   }
   return [...folders].toSorted();
 });
@@ -442,8 +546,13 @@ export const read = Effect.fn("RepoSkills.read")(function* (
   for (const [base, resolveBase] of bases) {
     const resolvedBase = yield* timed(resolveBase);
     if ("reason" in resolvedBase) {
-      const key = `${slashes(path.relative(cwd, base))}/.claude`;
-      leaveOut(key, key, "skill", "skills", resolvedBase.reason);
+      const relative = slashes(path.relative(cwd, base));
+      const key = `${relative}/.claude`;
+      const reason =
+        resolvedBase.reason === OUTSIDE
+          ? `the link ${relative} leads outside the project, and Claude Code loads through it`
+          : resolvedBase.reason;
+      leaveOut(key, key, "skill", "skills", reason);
       continue;
     }
     const realBase = resolvedBase.value;
@@ -483,10 +592,23 @@ export const read = Effect.fn("RepoSkills.read")(function* (
           isFile || kind !== "skill"
             ? files
             : files.filter(([file]) => file.toLowerCase() === "skill.md");
-        const texts: Array<string> = [];
+        // The listed paths count toward the text, so long names cannot swell the review.
+        const paths = files.map(([file]) => file).filter((file) => file !== "");
+        const listed: Array<string> = [];
         let length = 0;
+        for (const file of paths.slice(0, MAX_PATHS)) {
+          if (length + file.length + 1 > MAX_TEXT) break;
+          listed.push(file);
+          length += file.length + 1;
+        }
+        if (listed.length < paths.length)
+          listed.push(`and ${paths.length - listed.length} more files`);
+        const texts: Array<string> = [];
         let truncated = false;
         for (const [file, , resolved] of shown) {
+          const label = isFile || kind === "skill" ? "" : `${file}:\n`;
+          // The label and the blank line before it count toward the text too.
+          length += label.length + 2;
           if (length >= MAX_TEXT) {
             truncated = true;
             break;
@@ -494,13 +616,8 @@ export const read = Effect.fn("RepoSkills.read")(function* (
           const start = yield* readStart(fileSystem, resolved, MAX_TEXT - length);
           length += start.text.length;
           truncated ||= start.truncated;
-          texts.push(isFile || kind === "skill" ? start.text : `${file}:\n${start.text}`);
+          texts.push(`${label}${start.text}`);
         }
-        const paths = files.map(([file]) => file).filter((file) => file !== "");
-        const listed = [
-          ...paths.slice(0, MAX_PATHS),
-          ...(paths.length > MAX_PATHS ? [`and ${paths.length - MAX_PATHS} more files`] : []),
-        ];
         commands.push({
           kind,
           source: folder,
