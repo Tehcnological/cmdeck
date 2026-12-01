@@ -67,6 +67,7 @@ import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "../PeerLinks.testkit.ts";
 import * as RemoteDelegation from "../RemoteDelegation.ts";
+import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffImport from "./HandoffImport.ts";
 import * as ThreadHandoff from "./ThreadHandoff.ts";
@@ -308,6 +309,12 @@ const serveBox = (
     };
   });
 
+/** An import as a destination that stopped before continuing it received it. */
+const withoutContinuation = <T>(input: T): T => {
+  const { continuationPrompt: _skipped, ...rest } = input as T & { continuationPrompt?: string };
+  return rest as T;
+};
+
 /** The laptop: a real orchestrator with a thread mid-conversation, linked to the box. */
 const makeLaptop = (
   laptopRepo: string,
@@ -320,18 +327,35 @@ const makeLaptop = (
     readonly laterPacksFail?: boolean;
     /** Requests reach the box as forwarded from this address, not from loopback. */
     readonly forwardedFor?: string;
+    /** The box stops after persisting an import whose reply is lost, before continuing it. */
+    readonly lostRepliesSkipContinuation?: boolean;
+    /** Replaying stored events fails, as when the replay overflows its buffer. */
+    readonly replayFails?: boolean;
+    /** Counts bundles sent to the box's plain upload route. */
+    readonly plainUploads?: Ref.Ref<number>;
   },
 ) =>
   Effect.gen(function* () {
+    const { forwardedFor, plainUploads } = options ?? {};
     const httpClient =
-      options?.forwardedFor === undefined
+      forwardedFor === undefined && plainUploads === undefined
         ? FetchHttpClient.layer
         : Layer.effect(
             HttpClient.HttpClient,
             HttpClient.HttpClient.pipe(
-              Effect.map(
-                HttpClient.mapRequest(
-                  HttpClientRequest.setHeader("x-forwarded-for", options.forwardedFor),
+              Effect.map((client) =>
+                client.pipe(
+                  HttpClient.mapRequest((request) =>
+                    forwardedFor === undefined
+                      ? request
+                      : HttpClientRequest.setHeader(request, "x-forwarded-for", forwardedFor),
+                  ),
+                  HttpClient.tapRequest((request) =>
+                    plainUploads !== undefined &&
+                    request.url.includes(ATTACHMENT_UPLOAD_ROUTE_PREFIX)
+                      ? Ref.update(plainUploads, (count) => count + 1)
+                      : Effect.void,
+                  ),
                 ),
               ),
             ),
@@ -360,7 +384,19 @@ const makeLaptop = (
               return PeerForwarding.PeerForwarding.of({
                 ...peer,
                 call: (scope, tool, environmentId, input) =>
-                  peer.call(scope, tool, environmentId, input).pipe(
+                  Ref.get(lostImportReplies).pipe(
+                    Effect.flatMap((count) =>
+                      peer.call(
+                        scope,
+                        tool,
+                        environmentId,
+                        count > 0 &&
+                          options?.lostRepliesSkipContinuation === true &&
+                          tool.name === "t3_thread_import"
+                          ? withoutContinuation(input)
+                          : input,
+                      ),
+                    ),
                     Effect.tap(() =>
                       tool.name === "t3_thread_import"
                         ? Ref.getAndUpdate(lostImportReplies, (count) =>
@@ -426,6 +462,15 @@ const makeLaptop = (
         }),
       ),
       Layer.provide(Layer.succeedContext(linking)),
+      Layer.provide(
+        options?.replayFails === true
+          ? Layer.succeed(ThreadManagement.ThreadManagementService, {
+              ...Context.get(core, ThreadManagement.ThreadManagementService),
+              streamStoredEventsFrom: () =>
+                Stream.fail(new Orchestrator.OrchestratorDomainEventStreamError({})),
+            })
+          : Layer.empty,
+      ),
       Layer.provide(Layer.succeedContext(core)),
       Layer.provide(VcsProcess.layer),
       Layer.provide(NodeCrypto.layer),
@@ -1133,6 +1178,52 @@ it.live("a restart does not settle turns that ended before it", () =>
   ).pipe(Effect.provide(layerTestHost)),
 );
 
+it.live("a startup replay that fails still settles turns that end after it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { laptopRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const releases = yield* Queue.unbounded<void>();
+      const a = yield* makeLaptop(laptopRepo, turns, Queue.take(releases), undefined, undefined, {
+        replayFails: true,
+      });
+      yield* Queue.offer(releases, undefined);
+      yield* seedThread(a, laptopRepo);
+
+      const settles = yield* Queue.unbounded<void>();
+      const tracer = Tracer.make({
+        span: (options) => {
+          if (options.name === "ThreadHandoff.settle") Queue.offerUnsafe(settles, undefined);
+          return new Tracer.NativeSpan(options);
+        },
+      });
+      yield* a.handoff.start_().pipe(Effect.withTracer(tracer));
+      yield* a.orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("command:send:after-failed-replay"),
+        threadId,
+        messageId: MessageId.make("message:after-failed-replay"),
+        text: "A turn after the replay failed.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      yield* until(a.orchestrator, threadId, (projection) =>
+        projection.runs.some((run) => run.status === "running"),
+      );
+      yield* Queue.offer(releases, undefined);
+      yield* idle(a.orchestrator, threadId);
+      yield* Queue.take(settles).pipe(
+        Effect.timeoutOrElse({
+          duration: "10 seconds",
+          orElse: () => Effect.die("the handoff worker stopped with the replay"),
+        }),
+      );
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
 /** The laptop's thread on a branch, with an unpushed commit, as a move packs it. */
 const workOnBranch = (laptopRepo: string) =>
   Effect.gen(function* () {
@@ -1169,6 +1260,50 @@ it.live("a thread moves to an environment that requires end-to-end encryption", 
       expect((yield* git(there.thread.worktreePath!, ["log", "-1", "--format=%s"])).trim()).toBe(
         "unpushed fix",
       );
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a host that refused a plain upload is sent later bundles over the link only", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      yield* b.routeSettings.updateSettings({ e2eeMode: "require" });
+      const plainUploads = yield* Ref.make(0);
+      const a = yield* makeLaptop(laptopRepo, turns, undefined, undefined, undefined, {
+        forwardedFor: "100.64.0.7",
+        plainUploads,
+      });
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopRepo);
+      yield* workOnBranch(laptopRepo);
+      const second = ThreadId.make("thread:laptop-second");
+      yield* a.orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("command:create:second"),
+        threadId: second,
+        projectId: ProjectId.make("project:laptop"),
+        title: "Second",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: laptopRepo,
+      });
+
+      for (const moving of [threadId, second]) {
+        const moved = yield* a.handoff.start({
+          threadId: moving,
+          environmentId: box.environmentId,
+        });
+        expect(moved?.state).toBe("departed");
+      }
+      expect(yield* Ref.get(plainUploads)).toBe(1);
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
@@ -1228,6 +1363,32 @@ it.live("a move whose import landed but went unanswered finishes without packing
       if (moved?.state !== "departed") return yield* Effect.die(`still ${moved?.state}`);
       const there = yield* idle(b.orchestrator, moved.threadId);
       expect(there.thread.branch).toBe("fix/login");
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a move whose import landed before its continuation was sent continues there", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      const dropped = yield* Ref.make(2);
+      const a = yield* makeLaptop(laptopRepo, turns, undefined, dropped, undefined, {
+        lostRepliesSkipContinuation: true,
+      });
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopRepo);
+
+      yield* Effect.flip(a.handoff.start({ threadId, environmentId: box.environmentId }));
+      yield* a.handoff.settle(threadId);
+      const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+      if (moved?.state !== "departed") return yield* Effect.die(`still ${moved?.state}`);
+      const there = yield* b.orchestrator.getThreadProjection(moved.threadId);
+      expect(
+        there.messages.some((message) => message.text.includes("Continue where it left off.")),
+      ).toBe(true);
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
