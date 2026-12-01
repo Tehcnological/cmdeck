@@ -2,6 +2,7 @@
 // of. Then it asks the running server for the link instead, signed in with the session that
 // server published for CLI commands, at the address it published beside it.
 import { type AuthGrantScope, EnvironmentHttpApi } from "@t3tools/contracts";
+import { CliError } from "effect/cli";
 import type * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -27,6 +28,11 @@ export class PairThroughAppError extends Schema.TaggedError<PairThroughAppError>
 ) {
   override get message(): string {
     return `${this.detail} Or create the link in the desktop app: ${SETTINGS_PATH}.`;
+  }
+
+  // The message says what to do instead, so the CLI prints it instead of a stack trace.
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 

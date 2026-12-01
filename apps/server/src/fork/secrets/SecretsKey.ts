@@ -2,6 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import { lock } from "proper-lockfile";
 
+import { CliError } from "effect/cli";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -32,6 +33,11 @@ export class SecretsKeyError extends Schema.TaggedError<SecretsKeyError>()("Secr
 }) {
   override get message(): string {
     return `${this.problem} ${this.recovery}`;
+  }
+
+  // The message says how to recover, so the CLI prints it instead of a stack trace.
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
