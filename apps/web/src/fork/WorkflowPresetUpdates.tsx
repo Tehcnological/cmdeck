@@ -88,14 +88,18 @@ export function WorkflowPresetUpdates({
               )}
         </AlertTitle>
         <AlertDescription>
-          <T>
-            CMDeck ships newer versions of presets you added. Review the changes before updating:
-            the file you have now is copied to the preset-backups folder first.
-          </T>
-          {canUpdate ? null : (
-            <p>
-              <T>Updating needs terminal access to this server.</T>
-            </p>
+          {offered.length === 0 ? null : (
+            <>
+              <T>
+                CMDeck ships newer versions of presets you added. Review the changes before
+                updating: the file you have now is copied to the preset-backups folder first.
+              </T>
+              {canUpdate ? null : (
+                <p>
+                  <T>Updating needs terminal access to this server.</T>
+                </p>
+              )}
+            </>
           )}
           {notice === null ? null : (
             <p className={cn("break-all", notice.tone === "failed" && "text-destructive")}>

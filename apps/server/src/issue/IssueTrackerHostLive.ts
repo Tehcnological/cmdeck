@@ -17,6 +17,7 @@ import {
 import * as IssueTrackerHost from "@t3tools/source-control-core/server/IssueTrackerHost";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { readIssueTrackerSecret } from "../fork/vikunja/legacyBaseUrl.ts";
 
 export function issueTrackerSecretName(
   tracker: IssueTrackerKind,
@@ -56,8 +57,9 @@ const make = Effect.gen(function* () {
   return IssueTrackerHost.IssueTrackerHost.of({
     credentials: {
       get: (tracker) =>
-        Effect.flatMap(IssueTrackerHost.IssueTrackerAccount, (accountId) =>
-          secrets.get(issueTrackerSecretName(tracker, accountId)),
+        Effect.flatMap(
+          IssueTrackerHost.IssueTrackerAccount,
+          (accountId) => readIssueTrackerSecret(secrets, tracker, accountId), // Fork: pre-sync Vikunja URL
         ).pipe(
           Effect.map(Option.map(decodeIssueTrackerCredential)),
           Effect.mapError(
