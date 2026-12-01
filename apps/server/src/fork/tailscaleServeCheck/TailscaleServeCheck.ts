@@ -172,17 +172,25 @@ export const make = Effect.gen(function* () {
     );
 
   // Only a route that still forwards to the server it was added for goes; another app may hold
-  // the port by now.
+  // the port by now. One under a former machine name stays too, since `off` acts on the current one.
   const takeBack = Effect.fn("TailscaleServeCheck.takeBack")(function* (route: AddedRoute) {
-    const routes = yield* provide(
-      readTailscaleServeRoutesTo({ host: route.localHost, port: route.localPort }),
+    const [routes, tailscale] = yield* provide(
+      Effect.all(
+        [
+          readTailscaleServeRoutesTo({ host: route.localHost, port: route.localPort }),
+          readTailscaleStatus,
+        ],
+        { concurrency: 2 },
+      ),
     ).pipe(explain);
     const ours = routes.some(
       (found) =>
         found.servePort === route.servePort &&
         found.mount === "/" &&
         found.owner === undefined &&
-        found.ambiguous === undefined,
+        found.ambiguous === undefined &&
+        tailscale.magicDnsName !== null &&
+        found.host?.toLowerCase() === tailscale.magicDnsName.toLowerCase(),
     );
     if (ours) {
       yield* provide(disableTailscaleServe({ servePort: route.servePort })).pipe(explain);
@@ -225,10 +233,13 @@ export const make = Effect.gen(function* () {
           localHost: formatHostForUrl(target.host),
         }),
       ).pipe(
-        explain,
-        Effect.tapError(() =>
-          config.tailscaleServeEnabled ? Effect.void : Effect.ignore(forget(servePort)),
+        // A timed-out CLI may still have applied the route, so its record stays for Remove.
+        Effect.tapError((cause) =>
+          config.tailscaleServeEnabled || cause._tag === "TailscaleCommandTimeoutError"
+            ? Effect.void
+            : Effect.ignore(forget(servePort)),
         ),
+        explain,
       );
       yield* Effect.logInfo("Tailscale Serve route added on request", {
         localPort: port,
