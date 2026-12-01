@@ -21,3 +21,7 @@ export interface DiskChange {
 /** The warning after a save: the change the person saved over is settled, any later one stays. */
 export const staleAfterSave = (now: DiskChange | null, overwrote: DiskChange | null) =>
   now === overwrote ? null : now;
+
+/** A file's workflow names for the list: `name@version` tags without versions, each name once. */
+export const workflowNames = (tags: ReadonlyArray<string>) =>
+  [...new Set(tags.map((tag) => tag.replace(/@\d+$/, "")))].join(", ");

@@ -25,7 +25,12 @@ import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "../files/useEditableAfterHighlight";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { type DiskChange, diskChange, staleAfterSave } from "./WorkflowDefinitionEditor.logic";
+import {
+  type DiskChange,
+  diskChange,
+  staleAfterSave,
+  workflowNames,
+} from "./WorkflowDefinitionEditor.logic";
 import { WorkflowsEmpty } from "./WorkflowRunsView";
 
 type DefinitionEditor = Editor<"file", undefined, undefined>;
@@ -556,7 +561,7 @@ export default function WorkflowDefinitionEditor({
                       <span className="block truncate text-xs text-muted-foreground">
                         {candidate.workflows.length === 0
                           ? gt("Defines no workflows")
-                          : candidate.workflows.map((tag) => tag.replace(/@\d+$/, "")).join(", ")}
+                          : workflowNames(candidate.workflows)}
                       </span>
                     </span>
                     {candidate.problems.length > 0 ? (
