@@ -40,3 +40,6 @@ apps/web/src/components/ClaudeProjectTrust.tsx:skills: "\.claude/skills",
 apps/web/src/components/ClaudeProjectTrust.tsx:\(truncated\)
 apps/web/src/components/chat/useClaudeProjectTrustBanner.tsx:Its skills, slash commands and subagents load too\.
 apps/web/src/components/settings/ProjectClaudeTrustSettings.tsx:Its skills, slash commands and subagents load too\.
+# Issue #355: an empty .git next to the substitutes stops Claude Code's search of parent folders above the state folder.
+apps/server/src/provider/ClaudeProjectTrust.ts:// cmdeck: Claude Code's search of parent folders stops at this `\.git`
+apps/server/src/provider/ClaudeProjectTrust.ts:\.makeDirectory\(path\.join\(configRoots, "\.git"\), \{ recursive: true \}\)

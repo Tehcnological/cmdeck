@@ -174,10 +174,15 @@ model.
   trust is a client RPC only, under the same lint rule as the layout commands. Skills, slash
   commands and subagents (`.claude/skills`, `commands`, `agents`) follow trust too (issue #232):
   their frontmatter can pre-approve tools and add hooks. Claude Code loads them from the session's
-  folder and each parent up to the repository root, and from every `--add-dir` folder. So each
-  entry counts as one to trust, its hash covers every file it holds as read through links (the
+  folder and each parent up to the repository root, from every `--add-dir` folder, and from
+  folders below the session's folder that Git does not ignore once the agent works in them (in
+  trusted sessions too, so `git ls-files` lists those `.claude` folders for the fingerprint, again inside each nested repository and submodule, which Git does not enter; past a few levels or a few dozen repositories the scan fails closed). So
+  each entry counts as one to trust, its hash covers every file it holds as read through links (the
   bytes Claude Code would load), the substitute leaves the folders out, and an entry too large,
-  deep or slow to hash gets a fresh hash on every read so it can never be trusted. The session's
+  deep or slow to hash, or with a link out of the repository root (resolved part by part, never
+  opened, so a UNC link contacts no host), gets a fresh hash on every read so it can never be
+  trusted. File hashes are cached by path, size, mtime, ctime and inode. Claude Code also searches the
+  folders above the substitute up to a `.git`, so an empty `.git` sits beside the substitutes. The session's
   folder is never an `--add-dir` while the substitute is in use, and a thread's other folders are
   granted through `permissions.additionalDirectories` in the flag settings, which loads none of
   their `.claude` entries (checked against the real CLI).
