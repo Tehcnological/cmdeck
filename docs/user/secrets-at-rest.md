@@ -30,7 +30,7 @@ CMDeck refuses to start, rather than lose or replace your secrets, and says what
 
 - **No key was found.** Restore `secrets.key` or `secrets.key.cred` into `keys` from a backup.
 - **The key does not open any secret.** A different key is in `keys`. Restore the one that encrypted the secrets.
-- **The key is kept by the desktop app.** A command such as `cmdeck auth` was run on a data folder the desktop app owns. Use the desktop app for that folder. `cmdeck thread` and `cmdeck workflow` still work while the app is running: its server leaves them a sign-in in `keys/cli-session.json` and revokes it when it stops.
+- **The key is kept by the desktop app.** A command such as `cmdeck auth` was run on a data folder the desktop app owns. Use the desktop app for that folder. `cmdeck thread`, `cmdeck workflow` and `cmdeck pair` still work while the app is running: its server leaves them a sign-in in `keys/cli-session.json` and revokes it when it stops. While the app runs, `cmdeck pair` cannot set `--ttl`; its links last 5 minutes.
 - **The TPM2 could not unseal the key.** The disk moved to another machine, or the TPM was reset.
 
 If the key is truly lost, move `userdata/secrets` aside and start CMDeck again. It creates a new key and empty secrets: sign in to your providers again, re-enter any keys you typed into Settings, and pair your devices again.
