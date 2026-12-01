@@ -1,7 +1,8 @@
 /**
  * Vikunja accounts connected before the 0f7ae4e8ae upstream sync kept their server URL in a separate
- * `-base-url` secret. The URL is now the credential's `baseUrl` field, so the first read folds the old
- * secret into the credential and removes it.
+ * `-base-url` secret. The URL is now the credential's `baseUrl` field, so each read folds the old
+ * secret into the credential it returns. Reads never write: a write here would race connect and
+ * disconnect (which hold the account lock) and could bring back a disconnected token.
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -34,11 +35,10 @@ export const readIssueTrackerSecret = Effect.fn("Vikunja.readIssueTrackerSecret"
   if (Option.isNone(legacy)) return stored;
   const credential = decodeIssueTrackerCredential(stored.value);
   // A URL entered again after the sync wins over the old one.
-  const migrated = encodeIssueTrackerCredential({
-    token: credential.token,
-    fields: { baseUrl: new TextDecoder().decode(legacy.value), ...credential.fields },
-  });
-  yield* secrets.set(name, migrated);
-  yield* secrets.remove(legacyName);
-  return Option.some(migrated);
+  return Option.some(
+    encodeIssueTrackerCredential({
+      token: credential.token,
+      fields: { baseUrl: new TextDecoder().decode(legacy.value), ...credential.fields },
+    }),
+  );
 });

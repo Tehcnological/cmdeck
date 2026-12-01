@@ -38,7 +38,7 @@ const legacySecrets = () =>
   ]);
 
 describe("pre-sync Vikunja server URL", () => {
-  it.effect("is folded into the credential the tracker reads, and the old secret removed", () => {
+  it.effect("is folded into the credential the tracker reads, without writing any secret", () => {
     const secrets = legacySecrets();
     return Effect.gen(function* () {
       const host = yield* IssueTrackerHost.IssueTrackerHost;
@@ -47,13 +47,8 @@ describe("pre-sync Vikunja server URL", () => {
         token: "fake-token-1",
         fields: { baseUrl: "https://work.vikunja.example" },
       });
-      expect(Object.fromEntries(secrets)).toEqual({
-        "issue-tracker-dmlrdW5qYQ-token": JSON.stringify({
-          token: "fake-token-1",
-          fields: { baseUrl: "https://work.vikunja.example" },
-        }),
-      });
-      // Read again from the new layout alone.
+      // A read that wrote could race a disconnect and bring the token back.
+      expect(Object.fromEntries(secrets)).toEqual(Object.fromEntries(legacySecrets()));
       expect(yield* host.credentials.get(VIKUNJA_KIND)).toEqual(credential);
     }).pipe(Effect.provide(IssueTrackerHostLive.layer.pipe(Layer.provide(fakeSecrets(secrets)))));
   });
@@ -106,7 +101,7 @@ describe("pre-sync Vikunja server URL", () => {
           fields: { baseUrl: "https://home.vikunja.example:8443" },
         },
       ]);
-      expect([...secrets.keys()]).toEqual([`issue-tracker-dmlrdW5qYQ-account-${ADDED}-token`]);
+      expect(secrets.size).toBe(2);
     }).pipe(Effect.provide(layer));
   });
 });
