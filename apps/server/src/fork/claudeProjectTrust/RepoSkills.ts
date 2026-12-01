@@ -421,7 +421,7 @@ const nestedFolders = Effect.fn("RepoSkills.nestedFolders")(function* (
       const inClaude = relative.split("/").at(-1) === ".claude";
       for (const child of children) {
         const name = child.name.toLowerCase();
-        if (name === ".git") continue;
+        if (child.name === ".git") continue;
         if (name === ".claude" && relative !== "") folders.add(relative);
         // `read` hashes each entry of these whole, under these exact names only.
         if (inClaude && Object.hasOwn(GATED_FOLDERS, child.name)) continue;
