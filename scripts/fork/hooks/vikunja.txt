@@ -6,3 +6,7 @@ apps/server/src/issue/IssueTrackerConnections.ts:\.\.\.\(probed\.host === undefi
 apps/server/src/issue/IssueTrackerConnections.ts:\.\.\.\(probed\.baseUrl === undefined \? \{\} : \{ baseUrl: probed\.baseUrl \}\), // Fork: self-hosted trackers
 apps/web/src/components/issue/issuePresentation.tsx:vikunja: \{ providerName: "Vikunja", Icon: VikunjaIcon \},
 apps/web/src/components/settings/IssueTrackerSettings.tsx:vikunja: VikunjaIcon,
+apps/server/src/issue/IssueTrackerHostLive.ts:import \{ readIssueTrackerSecret \} from "\.\./fork/vikunja/legacyBaseUrl\.ts";
+apps/server/src/issue/IssueTrackerHostLive.ts:\(accountId\) => readIssueTrackerSecret\(secrets, tracker, accountId\), // Fork: pre-sync Vikunja URL
+apps/server/src/issue/IssueTrackerConnections.ts:import \{ readIssueTrackerSecret \} from "\.\./fork/vikunja/legacyBaseUrl\.ts";
+apps/server/src/issue/IssueTrackerConnections.ts:readIssueTrackerSecret\(secrets, api\.kind, accountId\)\.pipe\(
