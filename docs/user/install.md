@@ -75,7 +75,7 @@ Turn it on in **Settings → General → Spellcheck**.
 
 ### The `cmdeck` command
 
-The desktop app bundles the command-line tool as `cmdeck`, with `t3` as a second name, and sets it up on first launch (manage anytime under **Settings → About → cmdeck command**). On macOS and Linux it adds a `cmdeck` link in `~/.local/bin` (or `~/bin`), and a `t3` link beside it when no other `t3` is there; on Windows it adds the app's command folder, which holds both, to your `PATH`. Use **Add to PATH** if needed, then open a new terminal. Another `t3`, such as the official T3 Code's, stays as it is; use `cmdeck` for CMDeck.
+The desktop app bundles the command-line tool as `cmdeck`, with `t3` as a second name, and sets it up on first launch (manage anytime under **Settings → About → cmdeck command**). On macOS and Linux it adds a `cmdeck` link in `~/.local/bin` (or `~/bin`), and a `t3` link beside it when no other `t3` is there; on Windows it adds the app's command folder, which holds both, to your `PATH`, and both run from Command Prompt, PowerShell and Git Bash. Use **Add to PATH** if needed, then open a new terminal. Another `t3`, such as the official T3 Code's, stays as it is; use `cmdeck` for CMDeck.
 
 - **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 

@@ -265,6 +265,18 @@ describe("planUninstall", () => {
     expect(plan.refusals.join("\n")).toContain(".t3");
   });
 
+  it.skipIf(!win)("removes the Git Bash launchers beside the Windows .cmd ones", () => {
+    const fake = makeHome();
+    const bin = NodePath.join(fake.dataDir, "bin");
+    const posix = ["cmdeck", "t3"].map((name) =>
+      write(NodePath.join(bin, name), `#!/bin/sh\n# ${CLI_SHIM_MARKER}\n`),
+    );
+    const foreign = write(fake.j(".local", "bin", "cmdeck"), "#!/bin/sh\necho mine\n");
+    const selected = targets(planUninstall(input(fake, { removeData: false })));
+    expect(selected).toEqual(expect.arrayContaining(posix));
+    expect(selected).not.toContain(foreign);
+  });
+
   it("skips marked launchers that link outside CMDeck's bin folder", () => {
     const fake = makeHome();
     const elsewhere = launcher(fake.j("elsewhere"), CLI_SHIM_MARKER);

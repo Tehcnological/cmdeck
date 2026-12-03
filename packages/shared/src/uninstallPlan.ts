@@ -241,7 +241,8 @@ export function planUninstall(input: UninstallPlanInput): UninstallPlan {
 
   const binDir = path.join(dataDir, "bin");
   const realBinDir = realPath(binDir) ?? binDir;
-  const launcherNames = win ? ["cmdeck.cmd", "t3.cmd"] : ["cmdeck", "t3"];
+  // Windows also gets an extensionless sh launcher beside each `.cmd`, for Git Bash.
+  const launcherNames = win ? ["cmdeck.cmd", "t3.cmd", "cmdeck", "t3"] : ["cmdeck", "t3"];
   const launcherDirs = [
     binDir,
     path.join(home, ".local", "bin"),

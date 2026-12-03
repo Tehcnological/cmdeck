@@ -215,6 +215,22 @@ if ((Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $version)) {
   }
 }
 
+# CMDeck: Git Bash and MSYS2 do not run a .cmd by its bare name, so an sh launcher goes beside each
+# shim, like npm's. Only over nothing or an unedited one into this home, as `t3 update` writes it.
+function Write-PosixLauncher([string] $cmdShim) {
+  $launcher = $cmdShim -replace '\.cmd$', ''
+  if (Test-Path -LiteralPath $launcher) {
+    $text = [System.IO.File]::ReadAllText($launcher, [System.Text.Encoding]::UTF8)
+    if ($text -cnotmatch "^#!/bin/sh`nexec '((?:[^']|'\\'')*)' `"\`$@`"`n$") { return }
+    $existing = [System.IO.Path]::GetFullPath($Matches[1].Replace("'\''", "'"))
+    $prefix = [System.IO.Path]::GetFullPath($versionsDir).TrimEnd('\', '/') + '\'
+    if (-not ($existing.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase) -and
+      ($existing.Substring($prefix.Length) -match '^[^\\/]+\\t3\.exe$'))) { return }
+  }
+  $exe = (Join-Path $targetDir 't3.exe').Replace('\', '/').Replace("'", "'\''")
+  [System.IO.File]::WriteAllText($launcher, "#!/bin/sh`nexec '$exe' `"`$@`"`n", (New-Object System.Text.UTF8Encoding $false))
+}
+
 Step "Setting up the t3 command..."
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
 $shim = Join-Path $binDir "t3.cmd"
@@ -238,6 +254,7 @@ if (Test-Path -LiteralPath $shim) {
 # UTF-8 without a BOM: cmd.exe reads the shim as-is, and ASCII would corrupt
 # non-ASCII characters in the user's home path.
 [System.IO.File]::WriteAllText($shim, "@echo off`r`n`"$(Join-Path $targetDir 't3.exe')`" %*", (New-Object System.Text.UTF8Encoding $false))
+Write-PosixLauncher $shim
 # Pruning keeps what this shim points at; a background service cannot see $binDir otherwise.
 $launchers = Join-Path $t3Home "runtime\launchers"
 $shimPath = (Resolve-Path -LiteralPath $shim).Path
@@ -258,6 +275,7 @@ if (-not $cmdeckOwned) {
 }
 if ($cmdeckOwned) {
   [System.IO.File]::WriteAllText($cmdeckShim, "@echo off`r`n`"$(Join-Path $targetDir 't3.exe')`" %*", (New-Object System.Text.UTF8Encoding $false))
+  Write-PosixLauncher $cmdeckShim
   $cmdeckShimPath = (Resolve-Path -LiteralPath $cmdeckShim).Path
   if (-not ((Get-Content $launchers) -contains $cmdeckShimPath)) {
     [System.IO.File]::AppendAllText($launchers, "$cmdeckShimPath`r`n", (New-Object System.Text.UTF8Encoding $false))

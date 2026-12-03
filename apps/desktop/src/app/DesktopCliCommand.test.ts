@@ -432,6 +432,12 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect(yield* fs.readFileString(`${launcherDir}/cmdeck.cmd`)).toContain(
         DesktopCliShim.MARKER,
       );
+      // Git Bash runs the extensionless one beside it, with forward-slash paths.
+      const posix = yield* fs.readFileString(`${launcherDir}/cmdeck`);
+      expect(posix).toMatch(new RegExp(`^#!/bin/sh\\n# ${DesktopCliShim.MARKER}\\n`));
+      expect(posix).toContain(`app='${process.execPath.replaceAll("\\", "/")}'`);
+      expect(posix).toMatch(/^exec "\$app" '[^\\]+' "\$@"$/m);
+      expect(posix).toMatch(/^export T3CODE_CLI_PATH='.*[\\/]cmdeck\.cmd'$/m);
       yield* command.uninstall;
       expect(registry.path).toBe(userPath);
 

@@ -119,6 +119,19 @@ it.live("cmdeck pair --ttl prints the desktop refusal without a stack trace", ()
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.live("cmdeck pair with no running server prints its hint without a stack trace", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "cmdeck-cli-no-server-" });
+    const keysDir = path.join(baseDir, SecretsKey.KEYS_DIR_NAME);
+    yield* fs.makeDirectory(keysDir, { recursive: true });
+    yield* fs.writeFileString(path.join(keysDir, SecretsKey.DESKTOP_KEY_FILE), "wrapped");
+    const result = yield* runCli(["pair", "--base-dir", baseDir]);
+    assertMessageOnly(result, "No running CMDeck server found.");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.live("a thread command the desktop key keeps out prints the key error without a trace", () =>
   Effect.gen(function* () {
     const { baseDir } = yield* desktopHome;

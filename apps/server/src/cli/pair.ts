@@ -25,7 +25,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag } from "effect/cli";
+import { CliError, Command, Flag, GlobalFlag } from "effect/cli"; // Fork: CliError for user errors
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -82,6 +82,11 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
         ? CliPairing.OPEN_DESKTOP_HINT
         : `Start one with \`${this.serveCommand}\`, or connect this machine with T3 Connect: \`${this.connectCommand}\`.`,
     ].join("\n");
+  }
+
+  // Fork: the message says what to do, so the CLI prints it without a stack trace.
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
