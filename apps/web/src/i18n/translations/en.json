@@ -3200,6 +3200,8 @@
   "f7881d53cbdad141": "Wake now",
   "a369f4292800bf80": "Add schedule",
   "40a2b0980cccf0f5": "Bot",
+  "34fe9c0a9cc55ed7": "Revoke this session? The cmdeck CLI on this machine stops working until CMDeck restarts.",
+  "50dc6dfbfe875332": "Used by the cmdeck CLI on this machine",
   "822958da80bd8f28": "Cloudflare Access",
   "38bc59abfe2ffd41": "cloudflare access tunnel jwt assertion zero trust sign in pwa phone",
   "dbb4df2e2f30acd2": "Check Cloudflare Access sign-ins",

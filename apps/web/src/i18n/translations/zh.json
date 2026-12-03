@@ -3204,6 +3204,8 @@
   "f7881d53cbdad141": "立即唤醒",
   "a369f4292800bf80": "添加计划",
   "40a2b0980cccf0f5": "机器人",
+  "34fe9c0a9cc55ed7": "撤销此会话？在重启 CMDeck 之前，这台机器上的 cmdeck CLI 将无法使用。",
+  "50dc6dfbfe875332": "由这台机器上的 cmdeck CLI 使用",
   "822958da80bd8f28": "Cloudflare Access",
   "38bc59abfe2ffd41": "cloudflare access 隧道 jwt 登录 零信任 pwa 手机 电话",
   "dbb4df2e2f30acd2": "检查 Cloudflare Access 登录",

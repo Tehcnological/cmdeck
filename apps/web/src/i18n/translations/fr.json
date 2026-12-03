@@ -3200,6 +3200,8 @@
   "f7881d53cbdad141": "Réveiller maintenant",
   "a369f4292800bf80": "Ajouter une planification",
   "40a2b0980cccf0f5": "Bot",
+  "34fe9c0a9cc55ed7": "Révoquer cette session ? La CLI cmdeck de cette machine cessera de fonctionner jusqu’au redémarrage de CMDeck.",
+  "50dc6dfbfe875332": "Utilisée par la CLI cmdeck sur cette machine",
   "822958da80bd8f28": "Cloudflare Access",
   "38bc59abfe2ffd41": "cloudflare access tunnel jwt connexion zero trust pwa mobile téléphone",
   "dbb4df2e2f30acd2": "Vérifier les connexions Cloudflare Access",

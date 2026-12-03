@@ -4,6 +4,7 @@
 // The address to send them to is published beside them: `userdata` is not protected like `keys/`.
 import { AuthSessionId, AuthStandardClientScopes } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { CliError } from "effect/cli";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HttpServer from "effect/http/HttpServer";
@@ -17,7 +18,9 @@ import type * as Scope from "effect/Scope";
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerE2eeIdentity from "../../auth/ServerE2eeIdentity.ts";
 import * as ServerConfig from "../../config.ts";
+import { AcpMcpBridgeError } from "../../mcp/AcpMcpStdioBridge.ts";
 import { loopbackUrlHostForAddress } from "../../startupAccess.ts";
+import * as PublishedCliSessions from "./publishedCliSessions.ts";
 import * as SecretsKey from "./SecretsKey.ts";
 
 /** In the keys folder, which agents' file tools cannot reach. */
@@ -47,6 +50,38 @@ export const readPublished = Effect.fn("CliSignIn.readPublished")(function* (bas
     .pipe(Effect.orElseSucceed(() => ""));
   return decodePublished(text);
 });
+
+/** The server rejected the session its backend published: someone revoked it in Sharing & access. */
+export class CliSessionRevokedError extends Schema.TaggedError<CliSessionRevokedError>()(
+  "CliSessionRevokedError",
+  { cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return "CMDeck's CLI session for this machine was revoked; restart CMDeck to restore it.";
+  }
+
+  // The message says how to recover, so the CLI prints it instead of a stack trace.
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
+const isMcpBridgeError = Schema.is(AcpMcpBridgeError);
+
+/**
+ * Turns the MCP endpoint's 401 into `CliSessionRevokedError` when the token is the published one,
+ * which only a restart replaces. Reissuing it here would undo the user's revoke.
+ */
+export const explainRevoked =
+  (signIn: { readonly origin?: string }) =>
+  <A, E extends { readonly cause: unknown }, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.mapError((error) =>
+        signIn.origin !== undefined && isMcpBridgeError(error.cause) && error.cause.status === 401
+          ? new CliSessionRevokedError({ cause: error })
+          : error,
+      ),
+    );
 
 type IssueError = Effect.Error<
   ReturnType<EnvironmentAuth.EnvironmentAuth["Service"]["issueMcpClientSession"]>
@@ -138,15 +173,25 @@ export const layer = Layer.effectDiscard(
         yield* auth.revokeSession(sessionId).pipe(Effect.ignore({ log: true }));
       }
     }
+    // Marked so Sharing & access can say the CLI uses them.
+    const publish = (issued: { readonly sessionId: AuthSessionId }) =>
+      Effect.sync(() => PublishedCliSessions.add(issued.sessionId));
     const revoke = (issued: { readonly sessionId: AuthSessionId }) =>
-      auth.revokeSession(issued.sessionId).pipe(Effect.ignore({ log: true }));
+      auth
+        .revokeSession(issued.sessionId)
+        .pipe(
+          Effect.ignore({ log: true }),
+          Effect.ensuring(Effect.sync(() => PublishedCliSessions.remove(issued.sessionId))),
+        );
     const session = yield* Effect.acquireRelease(
-      auth.issueMcpClientSession({
-        label: "t3 cli",
-        access: "full-access",
-        peerLink: false,
-        client: { deviceType: "bot" },
-      }),
+      auth
+        .issueMcpClientSession({
+          label: "t3 cli",
+          access: "full-access",
+          peerLink: false,
+          client: { deviceType: "bot" },
+        })
+        .pipe(Effect.tap(publish)),
       revoke,
     );
     // The pairing endpoint only hands out scopes its caller holds. Accepted trade-off: that is every
@@ -154,7 +199,9 @@ export const layer = Layer.effectDiscard(
     // a device paired with that scope keeps access after these sessions are revoked. Only a process that
     // can read `keys/` gets it, and that process already holds the full-access MCP session above.
     const pairing = yield* Effect.acquireRelease(
-      auth.issueSession({ scopes: AuthStandardClientScopes, subject: "cli", label: "t3 pair" }),
+      auth
+        .issueSession({ scopes: AuthStandardClientScopes, subject: "cli", label: "t3 pair" })
+        .pipe(Effect.tap(publish)),
       revoke,
     );
     // Published even with E2EE off: `cmdeck pair` reads the current mode when it runs.

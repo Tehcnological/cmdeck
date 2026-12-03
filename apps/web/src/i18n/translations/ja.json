@@ -3198,6 +3198,8 @@
   "f7881d53cbdad141": "今すぐ起動",
   "a369f4292800bf80": "スケジュールを追加",
   "40a2b0980cccf0f5": "ボット",
+  "34fe9c0a9cc55ed7": "このセッションを取り消しますか？CMDeck を再起動するまで、このマシンの cmdeck CLI は動作しなくなります。",
+  "50dc6dfbfe875332": "このマシンの cmdeck CLI が使用中",
   "822958da80bd8f28": "Cloudflare Access",
   "38bc59abfe2ffd41": "cloudflare access トンネル jwt サインイン ゼロトラスト pwa スマホ 電話",
   "dbb4df2e2f30acd2": "Cloudflare Access のサインインを確認する",

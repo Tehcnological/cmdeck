@@ -3200,6 +3200,8 @@
   "f7881d53cbdad141": "Väck nu",
   "a369f4292800bf80": "Lägg till schema",
   "40a2b0980cccf0f5": "Bot",
+  "34fe9c0a9cc55ed7": "Återkalla den här sessionen? cmdeck-CLI:t på den här datorn slutar fungera tills CMDeck startas om.",
+  "50dc6dfbfe875332": "Används av cmdeck-CLI:t på den här datorn",
   "822958da80bd8f28": "Cloudflare Access",
   "38bc59abfe2ffd41": "cloudflare access tunnel jwt inloggning zero trust pwa mobil telefon",
   "dbb4df2e2f30acd2": "Kontrollera inloggningar i Cloudflare Access",

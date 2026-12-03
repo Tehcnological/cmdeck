@@ -120,6 +120,7 @@ import {
   usePrimaryEnvironment,
 } from "~/state/environments";
 import { requestConfirmDialog } from "~/confirmDialog";
+import { useConfirmCliSessionRevoke } from "~/fork/cliSessions"; // Fork: CLI sessions
 import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -841,6 +842,7 @@ function ConnectionsSettingsContent({
         { onSaved: () => resolve(true), onFailed: () => resolve(false) },
       ),
     );
+  const confirmCliSessionRevoke = useConfirmCliSessionRevoke(); // Fork: CLI sessions
   const requestRevokeClientSession = (sessionId: ServerClientSessionRecord["sessionId"]) => {
     const session = desktopClientSessions.find((candidate) => candidate.sessionId === sessionId);
     if (session?.subject === CLOUD_CONNECT_SESSION_SUBJECT) {
@@ -848,7 +850,7 @@ function ConnectionsSettingsContent({
         handleRevokeDesktopClientSession(sessionId),
       );
     } else {
-      void handleRevokeDesktopClientSession(sessionId);
+      void confirmCliSessionRevoke(session, () => handleRevokeDesktopClientSession(sessionId)); // Fork: CLI sessions
     }
   };
   const requestRevokeOtherClients = () => {
