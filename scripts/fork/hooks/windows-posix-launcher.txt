@@ -1,0 +1,7 @@
+# #390: an sh launcher beside each Windows .cmd launcher, for Git Bash and MSYS2.
+apps/desktop/src/app/DesktopCliShim.ts:yield\* writeFile\(fs, path, shimPath\.replace\(/\\.cmd\$/i, ""\), posix\)
+apps/server/src/cli/install.ts:yield\* writeWindowsPosixLauncher\(link, executable, versionsDir\)
+apps/server/src/cli/update.ts:yield\* writeWindowsPosixLauncher\(shimPath, input\.targetEntryPath, versionsDir\)
+apps/server/src/cli/uninstall.ts:yield\* removeWindowsPosixLauncher\(launcher, plan\.versionsDir\)
+scripts/install.ps1:Write-PosixLauncher \$shim
+scripts/install.ps1:Write-PosixLauncher \$cmdeckShim

@@ -52,6 +52,7 @@ import {
   SERVICE_LAUNCHER_PROTOCOL,
 } from "../cloud/serviceProtocol.ts";
 import { runStagedServicePreflight } from "../cloud/servicePreflight.ts";
+import { writeWindowsPosixLauncher } from "../fork/windowsPosixLauncher.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpdates.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -249,6 +250,7 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
           () => new CliUpdateError({ reason: `Could not rewrite the t3 launcher at ${shimPath}.` }),
         ),
       );
+    yield* writeWindowsPosixLauncher(shimPath, input.targetEntryPath, versionsDir);
     return Option.some(shimPath);
   }
 
