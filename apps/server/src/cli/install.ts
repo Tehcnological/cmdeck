@@ -19,6 +19,7 @@ import {
   recordPinnedRuntimeLauncher,
   writePosixLauncher,
 } from "../cloud/pinnedRuntime.ts";
+import { writeWindowsPosixLauncher } from "../fork/windowsPosixLauncher.ts";
 import {
   detectCliRunner,
   hostShellWord,
@@ -123,6 +124,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
     yield* fs
       .writeFileString(link, `@echo off\r\n"${executable}" %*`, occupied ? {} : { flag: "wx" })
       .pipe(Effect.mapError(failed(`Could not write ${link}.`)));
+    yield* writeWindowsPosixLauncher(link, executable, versionsDir);
   } else {
     yield* writePosixLauncher({ launcher: link, executable, exclusive: !occupied }).pipe(
       Effect.mapError(failed(`Could not write ${link}.`)),

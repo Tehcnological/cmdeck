@@ -411,9 +411,17 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3
       expect(await NodeFSP.readFile(shim, "utf8")).toContain(
         NodePath.join(upgrade.target, "t3.exe"),
       );
+      // Git Bash runs the extensionless sh launchers beside the shims.
+      const posix = `#!/bin/sh\nexec '${NodePath.join(upgrade.target, "t3.exe").replaceAll("\\", "/")}' "$@"\n`;
+      expect(await NodeFSP.readFile(NodePath.join(binDir, "t3"), "utf8")).toBe(posix);
+      expect(await NodeFSP.readFile(NodePath.join(binDir, "cmdeck"), "utf8")).toBe(posix);
 
+      const mine = "#!/bin/sh\necho mine\n";
+      await NodeFSP.writeFile(NodePath.join(binDir, "t3"), mine);
       const again = await installOver({ script: "install.ps1", home, binDir });
       expect(again.code, again.output).toBe(0);
+      expect(await NodeFSP.readFile(NodePath.join(binDir, "t3"), "utf8")).toBe(mine);
+      expect(await NodeFSP.readFile(NodePath.join(binDir, "cmdeck"), "utf8")).toBe(posix);
 
       // Another t3 first on PATH still runs, so the installer names this one in full.
       const otherBin = NodePath.join(root, "other");
