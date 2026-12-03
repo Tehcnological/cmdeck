@@ -155,6 +155,39 @@ export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment[
 export const cmdeckLauncherPath = (environment: DesktopEnvironment.DesktopEnvironment["Service"]) =>
   commandPath(environment, "cmdeck");
 
+const writeFile = Effect.fn("DesktopCliShim.writeFile")(
+  function* (
+    fs: FileSystem.FileSystem,
+    path: DesktopEnvironment.DesktopEnvironment["Service"]["path"],
+    shimPath: string,
+    content: string,
+  ) {
+    const existing = yield* fs.readFileString(shimPath).pipe(Effect.option);
+    if (Option.isSome(existing) && !existing.value.includes(MARKER)) {
+      yield* logWarning("leaving a launcher the app did not write", { shimPath });
+      return Option.none<string>();
+    }
+    if (Option.getOrUndefined(existing) !== content) {
+      yield* fs.makeDirectory(path.dirname(shimPath), { recursive: true });
+      // Unique per call: backend startup and the first-launch command install can race here.
+      const staging = `${shimPath}.${process.pid}.${yield* Random.nextIntBetween(0, 0xffffff)}.tmp`;
+      yield* fs.writeFileString(staging, content, { mode: 0o755 });
+      yield* fs.rename(staging, shimPath);
+      yield* logInfo("installed launcher", { shimPath });
+    }
+    return Option.some(shimPath);
+  },
+  (effect, _fs, _path, shimPath) =>
+    effect.pipe(
+      Effect.catchCause((cause) =>
+        logWarning("could not install launcher", { shimPath, cause: Cause.pretty(cause) }).pipe(
+          Effect.as(Option.none<string>()),
+        ),
+      ),
+      Effect.withSpan("desktop.cliShim.install"),
+    ),
+);
+
 const writeLauncher = Effect.fn("DesktopCliShim.writeLauncher")(function* (
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
   shimPath: string,
@@ -174,30 +207,18 @@ const writeLauncher = Effect.fn("DesktopCliShim.writeLauncher")(function* (
         onNone: () => ({ kind: "direct" as const, executable: process.execPath, entry }),
       });
   const content = renderCliShim({ target, shimPath, t3Home: environment.baseDir });
-
-  return yield* Effect.gen(function* () {
-    const existing = yield* fs.readFileString(shimPath).pipe(Effect.option);
-    if (Option.isSome(existing) && !existing.value.includes(MARKER)) {
-      yield* logWarning("leaving a launcher the app did not write", { shimPath });
-      return Option.none<string>();
-    }
-    if (Option.getOrUndefined(existing) !== content) {
-      yield* fs.makeDirectory(path.dirname(shimPath), { recursive: true });
-      // Unique per call: backend startup and the first-launch command install can race here.
-      const staging = `${shimPath}.${process.pid}.${yield* Random.nextIntBetween(0, 0xffffff)}.tmp`;
-      yield* fs.writeFileString(staging, content, { mode: 0o755 });
-      yield* fs.rename(staging, shimPath);
-      yield* logInfo("installed launcher", { shimPath });
-    }
-    return Option.some(shimPath);
-  }).pipe(
-    Effect.catchCause((cause) =>
-      logWarning("could not install launcher", { shimPath, cause: Cause.pretty(cause) }).pipe(
-        Effect.as(Option.none<string>()),
-      ),
-    ),
-    Effect.withSpan("desktop.cliShim.install"),
-  );
+  // Git Bash and MSYS2 do not run a `.cmd` by bare name, so an sh launcher goes beside it, like npm's.
+  // It keeps the `.cmd` as T3CODE_CLI_PATH: that is what the CLI names to PowerShell and spawns.
+  if (windows) {
+    const slashes = (value: string) => value.replaceAll("\\", "/");
+    const posix = renderCliShim({
+      target: { kind: "direct", executable: slashes(process.execPath), entry: slashes(entry) },
+      shimPath,
+      t3Home: environment.baseDir,
+    });
+    yield* writeFile(fs, path, shimPath.replace(/\.cmd$/i, ""), posix);
+  }
+  return yield* writeFile(fs, path, shimPath, content);
 });
 
 /** Writes the `t3` and `cmdeck` launchers; returns the `t3` one, which the app's own CLI uses. */

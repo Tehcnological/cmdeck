@@ -312,6 +312,11 @@ it.layer(NodeServices.layer)("t3 update launcher", (it) => {
 
       assert.equal(Option.getOrUndefined(repointed), launcher);
       assert.equal(yield* fs.readFileString(launcher), `@echo off\r\n"${targetEntryPath}" %*`);
+      // So is the sh launcher Git Bash runs beside it.
+      assert.equal(
+        yield* fs.readFileString(launcher.slice(0, -".cmd".length)),
+        posixLauncherScript(targetEntryPath.replaceAll("\\", "/")),
+      );
     }).pipe(
       Effect.scoped,
       Effect.provideService(HostProcess.Platform, "win32"),

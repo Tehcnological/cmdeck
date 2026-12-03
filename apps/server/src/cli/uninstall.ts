@@ -35,6 +35,7 @@ import {
   type UninstallPlanInput,
 } from "@t3tools/shared/uninstallPlan";
 import { findWindowsShim } from "./update.ts";
+import { removeWindowsPosixLauncher } from "../fork/windowsPosixLauncher.ts";
 
 export class CliUninstallError extends Schema.TaggedError<CliUninstallError>()(
   "CliUninstallError",
@@ -448,6 +449,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
           () => new CliUninstallError({ reason: `Could not remove the launcher at ${launcher}.` }),
         ),
       );
+    yield* removeWindowsPosixLauncher(launcher, plan.versionsDir);
     yield* Console.log(`Removed ${launcher}.`);
   }
 
