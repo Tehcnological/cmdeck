@@ -20,6 +20,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
@@ -54,6 +55,9 @@ const LINK_REDIRECT_URI = "http://127.0.0.1/t3code-peer-link";
  */
 export const probeTimeout = (origin: string) =>
   isLocalLoopbackHost(new URL(origin).hostname) ? Duration.seconds(3) : Duration.seconds(10);
+/** How long linking waits for someone to approve it on a peer that holds new devices for approval. */
+export const APPROVAL_WAIT = Duration.minutes(5);
+const APPROVAL_POLL = Duration.seconds(2);
 /** How long a listing waits on a link's addresses; a real call still gives a waking peer `probeTimeout`. */
 const LIST_PROBE_TIMEOUT = Duration.seconds(3);
 
@@ -400,30 +404,58 @@ const make = Effect.gen(function* () {
       );
       const state = Base64Url.encode(yield* random.randomBytes(16));
       const resource = `${origin}/mcp`;
-      const decided = yield* client.mcpOAuth
-        .decision({
-          headers: {},
-          payload: {
-            authorization: {
-              response_type: "code",
-              client_id: registered.client_id,
-              redirect_uri: LINK_REDIRECT_URI,
-              code_challenge: challenge,
-              code_challenge_method: "S256",
-              state: Redacted.make(state),
-              resource,
-            },
-            decision: { _tag: "pairing-code", access: input.access, code: input.pairingCode },
+      const decide = client.mcpOAuth.decision({
+        headers: {},
+        payload: {
+          authorization: {
+            response_type: "code",
+            client_id: registered.client_id,
+            redirect_uri: LINK_REDIRECT_URI,
+            code_challenge: challenge,
+            code_challenge_method: "S256",
+            state: Redacted.make(state),
+            resource,
           },
-        })
-        .pipe(
-          Effect.catchTags({
-            AuthMcpApprovalError: (error) =>
-              Effect.fail(
-                new PeerLinkError({ reason: "pairing_rejected", message: error.message }),
-              ),
-          }),
-        );
+          decision: { _tag: "pairing-code", access: input.access, code: input.pairingCode },
+        },
+      });
+      // A peer that holds new devices for approval answers "pending" until someone approves this
+      // one there; the same code then signs in. Asks at most once per `APPROVAL_POLL`.
+      let waited = false;
+      const decided = yield* Effect.gen(function* () {
+        while (true) {
+          const pace = yield* Effect.forkChild(Effect.sleep(APPROVAL_POLL), {
+            startImmediately: true,
+          });
+          const answer = yield* Effect.result(decide);
+          if (Result.isSuccess(answer)) return answer.success;
+          const error = answer.failure;
+          if (error._tag !== "AuthMcpApprovalError") return yield* error;
+          if (error.reason !== "approval_pending") {
+            return yield* new PeerLinkError({
+              reason: "pairing_rejected",
+              message: waited
+                ? "That machine declined the link, or its pairing code expired before anyone approved it."
+                : error.message,
+            });
+          }
+          waited = true;
+          yield* Fiber.join(pace);
+        }
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: APPROVAL_WAIT,
+          orElse: () =>
+            Effect.fail(
+              new PeerLinkError({
+                reason: waited ? "pairing_rejected" : "unreachable",
+                message: waited
+                  ? "Nobody approved the link on that machine within 5 minutes. Approve it there in Settings → Sharing & access, then link again."
+                  : `${origin} stopped answering while linking.`,
+              }),
+            ),
+        }),
+      );
       const redirect = URL.parse(decided.redirectTo);
       if (redirect === null) {
         return yield* new PeerLinkError({

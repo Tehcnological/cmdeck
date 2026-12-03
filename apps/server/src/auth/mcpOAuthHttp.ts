@@ -163,7 +163,16 @@ export const layer = HttpApiBuilder.group(
           if (decision._tag === "deny") return { redirectTo: oauth.deny(resolved) };
           return yield* oauth.approve({ request, authorization: resolved, decision }).pipe(
             Effect.map((redirectTo) => ({ redirectTo })),
-            Effect.mapError((error) => new AuthMcpApprovalError({ message: error.message })),
+            Effect.mapError(
+              (error) =>
+                new AuthMcpApprovalError({
+                  message: error.message,
+                  ...(error._tag === "ServerAuthMcpApprovalCodeError" &&
+                  error.reason === "approval_pending"
+                    ? { reason: error.reason }
+                    : {}),
+                }),
+            ),
           );
         }),
       )

@@ -78,6 +78,7 @@ import {
 } from "./ConnectionsSettings.logic";
 import { isPickOnlyEndpointId } from "./RemoteAccessSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { LinkedEnvironmentsOffNote } from "../../fork/LinkedEnvironmentsOffNote";
 import { CliSessionNote } from "~/fork/cliSessions"; // Fork: CLI sessions
 
 export function AccessScopeSummary({
@@ -679,6 +680,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
+      <LinkedEnvironmentsOffNote environmentId={environmentId} />
       {/* The wizard needs T3 Connect; without it, Remote MCP below covers other apps. */}
       {hasCloudPublicConfig() ? (
         <Button size="xs" variant="outline" onClick={() => openUseInAnotherApp(environmentId)}>

@@ -101,7 +101,7 @@ class PrimaryEnvironmentPairingApprovalPendingError extends Schema.TaggedError<P
   override get message(): string {
     return m(
       msg(
-        "This device is waiting for approval. Ask someone already connected to approve it in Settings → Access, then try again.",
+        "This device is waiting for approval. Ask someone already connected to approve it in Settings → Sharing & access, then try again.",
       ),
     );
   }
