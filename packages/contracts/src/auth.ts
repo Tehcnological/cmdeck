@@ -672,7 +672,11 @@ export type AuthMcpApprovalDecisionRequest = typeof AuthMcpApprovalDecisionReque
 
 export class AuthMcpApprovalError extends Schema.TaggedError<AuthMcpApprovalError>()(
   "AuthMcpApprovalError",
-  { message: Schema.String },
+  {
+    message: Schema.String,
+    /** The code is held until someone approves this device on that machine; asking again may succeed. */
+    reason: Schema.optionalKey(Schema.Literal("approval_pending")),
+  },
   { httpApiStatus: 400 },
 ) {}
 

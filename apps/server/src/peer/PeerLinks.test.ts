@@ -263,6 +263,62 @@ it.effect(
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+/** B holds new devices for approval, and A has asked it once with a fresh code. */
+const linkAwaitingApproval = Effect.gen(function* () {
+  const b = yield* serveB(box);
+  yield* b.settings.updateSettings({ requireConnectDeviceApproval: true });
+  const a = yield* makeA(laptop);
+  const pairing = yield* b.auth.issuePairingCredential();
+  const linking = yield* a.links
+    .link({ url: b.url, pairingCode: pairing.credential, access: "auto" })
+    .pipe(Effect.forkScoped);
+  expect(yield* Queue.take(b.decided)).toBe(400);
+  return { b, pairing, linking };
+});
+
+it.effect("a link waits while the peer holds it for approval, then finishes once approved", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { b, pairing, linking } = yield* linkAwaitingApproval;
+      expect(yield* b.auth.approveConnectDevice(pairing.id)).toBe(true);
+      yield* TestClock.adjust(Duration.seconds(2));
+      expect((yield* Fiber.join(linking)).label).toBe("Box");
+      expect(yield* linkedSessions(b)).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a link held for approval fails clearly when the peer declines it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { b, pairing, linking } = yield* linkAwaitingApproval;
+      expect(yield* b.auth.revokePairingLink(pairing.id)).toBe(true);
+      yield* TestClock.adjust(Duration.seconds(2));
+      expect(yield* Fiber.join(linking).pipe(Effect.flip)).toMatchObject({
+        reason: "pairing_rejected",
+        message:
+          "That machine declined the link, or its pairing code expired before anyone approved it.",
+      });
+      expect(yield* linkedSessions(b)).toEqual([]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a link held for approval stops waiting after five minutes", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { b, linking } = yield* linkAwaitingApproval;
+      yield* TestClock.adjust(PeerLinks.APPROVAL_WAIT);
+      expect(yield* Fiber.join(linking).pipe(Effect.flip)).toMatchObject({
+        reason: "pairing_rejected",
+        message:
+          "Nobody approved the link on that machine within 5 minutes. Approve it there in Settings → Sharing & access, then link again.",
+      });
+      expect(yield* linkedSessions(b)).toEqual([]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("a link whose row cannot be stored keeps none of its token", () =>
   Effect.scoped(
     Effect.gen(function* () {

@@ -1,0 +1,11 @@
+# #389: a peer holding a link for approval says so on the wire, and linking waits for the approval.
+packages/contracts/src/auth.ts:reason: Schema\.optionalKey\(Schema\.Literal\("approval_pending"\)\)
+apps/server/src/auth/mcpOAuthHttp.ts:error\.reason === "approval_pending"
+apps/server/src/peer/PeerLinks.ts:export const APPROVAL_WAIT = Duration\.minutes\(5\);
+apps/server/src/peer/PeerLinks.ts:const pace = yield\* Effect\.forkChild\(Effect\.sleep\(APPROVAL_POLL\), \{
+# #389: approval copy names the Sharing & access page.
+apps/server/src/auth/EnvironmentAuth.ts:Approve it in Settings → Sharing & access, then enter the code again\.
+apps/web/src/environments/primary/auth.ts:approve it in Settings → Sharing & access, then try again\.
+# #389: Create link says when Linked environments is off, with a shortcut to turn it on.
+apps/web/src/components/settings/AuthorizedClientsSettings.tsx:import \{ LinkedEnvironmentsOffNote \} from "\.\./\.\./fork/LinkedEnvironmentsOffNote";
+apps/web/src/components/settings/AuthorizedClientsSettings.tsx:<LinkedEnvironmentsOffNote environmentId=\{environmentId\} />

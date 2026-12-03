@@ -490,7 +490,7 @@ export class ServerAuthMcpApprovalCodeError extends Schema.TaggedError<ServerAut
 ) {
   override get message(): string {
     return this.reason === "approval_pending"
-      ? "That pairing code is waiting for approval on this machine. Approve it in Settings → Access, then enter the code again."
+      ? "That pairing code is waiting for approval on this machine. Approve it in Settings → Sharing & access, then enter the code again."
       : this.reason === "insufficient_scope"
         ? "That pairing code cannot grant this access. It has not been used, so choose an access level it grants, or create a code with the standard scopes."
         : this.reason === "not_a_pairing_code"

@@ -98,6 +98,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     const probes = yield* Ref.make(0);
     const asleep = yield* Ref.make(false);
     const unanswered = yield* Queue.unbounded<void>();
+    const decided = yield* Queue.unbounded<number>();
     const wake = yield* Deferred.make<void>();
     const layerEnvironment = Layer.succeed(ServerEnvironment.ServerEnvironment, {
       getEnvironmentId: Ref.get(descriptor).pipe(Effect.map((current) => current.environmentId)),
@@ -120,7 +121,11 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
           if (authorization !== undefined) {
             yield* Ref.update(bearers, (seen) => [...seen, authorization]);
           }
-          return yield* httpEffect;
+          const response = yield* httpEffect;
+          if (request.url.startsWith("/oauth/mcp/decision")) {
+            yield* Queue.offer(decided, response.status);
+          }
+          return response;
         }),
       { global: true },
     );
@@ -187,6 +192,8 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
       asleep,
       /** One entry per descriptor request it left unanswered while asleep. */
       unanswered,
+      /** The status of each sign-in decision it answered, once its answer is final. */
+      decided,
       /** The sessions linking created there, which its Connections lists. */
       linkedSessions: auth
         .listSessions()
