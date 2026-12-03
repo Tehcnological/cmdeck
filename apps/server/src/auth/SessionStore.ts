@@ -24,6 +24,7 @@ import * as Option from "effect/Option";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as PublishedCliSessions from "../fork/secrets/publishedCliSessions.ts"; // Fork: CLI sessions
 import * as AuthSessions from "../persistence/AuthSessions.ts";
 import type {
   ServerAuthInternalError,
@@ -552,6 +553,7 @@ function toAuthClientSession(input: Omit<AuthClientSession, "current">): AuthCli
   return {
     ...input,
     current: false,
+    ...PublishedCliSessions.flag(input.sessionId), // Fork: CLI sessions
   };
 }
 

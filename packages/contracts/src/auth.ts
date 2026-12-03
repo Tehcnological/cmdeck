@@ -411,6 +411,7 @@ export const AuthClientSession = Schema.Struct({
   lastConnectedAt: Schema.NullOr(Schema.DateTimeUtc),
   connected: Schema.Boolean,
   current: Schema.Boolean,
+  publishedForCli: Schema.optionalKey(Schema.Boolean), // Fork: the running server's own CLI session
 });
 export type AuthClientSession = typeof AuthClientSession.Type;
 

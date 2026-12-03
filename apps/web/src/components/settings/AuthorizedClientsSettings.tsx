@@ -79,6 +79,7 @@ import {
 import { isPickOnlyEndpointId } from "./RemoteAccessSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { LinkedEnvironmentsOffNote } from "../../fork/LinkedEnvironmentsOffNote";
+import { CliSessionNote } from "~/fork/cliSessions"; // Fork: CLI sessions
 
 export function AccessScopeSummary({
   scopes,
@@ -560,6 +561,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               </span>
             ) : null}
           </div>
+          <CliSessionNote session={clientSession} /> {/* Fork: CLI sessions */}
           <p className="text-xs text-muted-foreground">
             {deviceInfoBits.length > 0 ? (
               <>

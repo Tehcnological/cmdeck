@@ -14366,5 +14366,7 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "34fe9c0a9cc55ed7": "¿Revocar esta sesión? La CLI de cmdeck en este equipo dejará de funcionar hasta que reinicies CMDeck.",
+  "50dc6dfbfe875332": "Usada por la CLI de cmdeck en este equipo"
 }

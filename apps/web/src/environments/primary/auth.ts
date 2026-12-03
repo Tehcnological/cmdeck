@@ -174,6 +174,7 @@ export interface ServerClientSessionRecord {
   readonly lastConnectedAt: string | null;
   readonly connected: boolean;
   readonly current: boolean;
+  readonly publishedForCli?: boolean; // Fork: CLI sessions
 }
 
 type ServerAuthGateState =

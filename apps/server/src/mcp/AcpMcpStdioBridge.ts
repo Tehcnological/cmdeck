@@ -26,6 +26,7 @@ export class AcpMcpBridgeError extends Schema.TaggedError<AcpMcpBridgeError>()(
     cause: Schema.optional(Schema.Defect()),
     /** The JSON-RPC error the server answered with, when it answered. */
     rpcError: Schema.optional(JsonRpcError),
+    status: Schema.optional(Schema.Number), // Fork: CLI sessions
   },
 ) {}
 
@@ -132,6 +133,7 @@ export const mcpToolSession = (
       yield* discardResponseBody(response);
       return yield* new AcpMcpBridgeError({
         message: `CMDeck MCP endpoint responded with HTTP ${response.status}.`,
+        status: response.status, // Fork: CLI sessions
       });
     }
     const payloads: Array<unknown> = [];
