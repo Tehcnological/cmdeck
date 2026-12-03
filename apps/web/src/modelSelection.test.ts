@@ -1197,6 +1197,51 @@ describe("local-first defaults", () => {
       }).selectedProviderEntry?.instanceId,
     ).toBe("pi_local");
   });
+
+  it("skips a leading provider with no usable models for a ready one", () => {
+    const pi = ProviderDriverKind.make("pi");
+    const providers = [
+      {
+        ...provider({ provider: pi, instanceId: "pi", models: ["default"] }),
+        status: "warning" as const,
+        auth: { status: "unauthenticated" as const },
+      },
+      {
+        ...provider({ instanceId: "codex", models: ["gpt-6-astra"] }),
+        status: "error" as const,
+        installed: false,
+      },
+      provider({
+        provider: ProviderDriverKind.make("claudeAgent"),
+        instanceId: "claudeAgent",
+        models: ["claude-opus-5-5"],
+      }),
+    ];
+    const settings: UnifiedSettings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: { [ProviderInstanceId.make("pi")]: { driver: pi, enabled: true } },
+    };
+    const resolve = (candidates: ReadonlyArray<ProviderInstanceId>) =>
+      resolveComposerProviderSelection({
+        entries: providerInstanceEntriesFor(providers, settings, null),
+        candidateInstanceIds: candidates,
+        lockedProvider: null,
+        lockedInstanceId: undefined,
+      }).selectedProviderEntry?.instanceId;
+
+    expect(resolveProjectDefaultProviderModelSelection(providers, settings, null)).toEqual({
+      instanceId: "claudeAgent",
+      model: "claude-opus-5-5",
+    });
+    expect(resolve([])).toBe("claudeAgent");
+    // An explicit choice is kept even though Pi is not ready.
+    expect(resolve([ProviderInstanceId.make("pi")])).toBe("pi");
+    // With nothing ready, the first enabled provider that is not in error stays the fallback.
+    const noneReady = providers.slice(0, 2);
+    expect(resolveProjectDefaultProviderModelSelection(noneReady, settings, null)?.instanceId).toBe(
+      "pi",
+    );
+  });
 });
 
 describe("default model settings and new-thread composer parity", () => {

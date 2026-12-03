@@ -262,6 +262,13 @@ export function resolveSelectableProviderInstanceEntry(
   );
 }
 
+/** With nothing chosen, the first driver group that has a healthy instance leads; else the first group. */
+export function defaultProviderDriverKind(
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+): ProviderDriverKind | undefined {
+  return (entries.find(isProviderInstanceHealthy) ?? entries[0])?.driverKind;
+}
+
 export function resolveSelectableProviderInstance(
   providers: ReadonlyArray<ServerProvider>,
   instanceId: ProviderInstanceId | undefined,
@@ -287,10 +294,11 @@ export function resolveProjectDefaultProviderModelSelection(
   projectId: ProjectId | null,
 ): ModelSelection | null {
   const entries = providerInstanceEntriesFor(providers, settings, projectId);
-  // Matches resolveComposerProviderSelection: the first driver group wins before any other.
+  // Matches resolveComposerProviderSelection: the default driver group wins before any other.
+  const driverKind = defaultProviderDriverKind(entries);
   const entry =
     resolveSelectableProviderInstanceEntry(
-      entries.filter((candidate) => candidate.driverKind === entries[0]?.driverKind),
+      entries.filter((candidate) => candidate.driverKind === driverKind),
       undefined,
     ) ?? resolveSelectableProviderInstanceEntry(entries, undefined);
   const model = entry ? getDefaultProviderInstanceModel(providers, entry.instanceId) : undefined;
