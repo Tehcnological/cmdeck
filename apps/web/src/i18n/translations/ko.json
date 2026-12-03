@@ -3198,6 +3198,8 @@
   "f7881d53cbdad141": "지금 깨우기",
   "a369f4292800bf80": "일정 추가",
   "40a2b0980cccf0f5": "봇",
+  "34fe9c0a9cc55ed7": "이 세션을 취소할까요? CMDeck을 다시 시작할 때까지 이 컴퓨터의 cmdeck CLI가 작동하지 않습니다.",
+  "50dc6dfbfe875332": "이 컴퓨터의 cmdeck CLI에서 사용 중",
   "822958da80bd8f28": "Cloudflare Access",
   "38bc59abfe2ffd41": "cloudflare access 터널 jwt 로그인 제로 트러스트 pwa 휴대폰 전화",
   "dbb4df2e2f30acd2": "Cloudflare Access 로그인 확인",

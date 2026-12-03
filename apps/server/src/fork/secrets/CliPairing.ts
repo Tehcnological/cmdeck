@@ -1,7 +1,11 @@
 // `cmdeck pair` mints links in the server's database, which a desktop-held secrets key keeps it out
 // of. Then it asks the running server for the link instead, signed in with the session that
 // server published for CLI commands, at the address it published beside it.
-import { type AuthGrantScope, EnvironmentHttpApi } from "@t3tools/contracts";
+import {
+  type AuthGrantScope,
+  EnvironmentAuthInvalidError,
+  EnvironmentHttpApi,
+} from "@t3tools/contracts";
 import { CliError } from "effect/cli";
 import type * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
@@ -19,7 +23,7 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as ServerConfig from "../../config.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { readPublished } from "./CliSignIn.ts";
+import { CliSessionRevokedError, readPublished } from "./CliSignIn.ts";
 import {
   DESKTOP_KEY_FILE,
   KEY_FILE,
@@ -29,6 +33,7 @@ import {
 } from "./SecretsKey.ts";
 
 const SETTINGS_PATH = "Settings > Sharing & access > Create link";
+const isAuthInvalid = Schema.is(EnvironmentAuthInvalidError);
 
 export class PairThroughAppError extends Schema.TaggedError<PairThroughAppError>()(
   "PairThroughAppError",
@@ -86,12 +91,13 @@ const throughApp = Effect.fn("CliPairing.throughApp")(function* (
       payload: { scopes: input.scopes, label: Option.getOrElse(input.label, () => "t3 pair") },
     })
     .pipe(
-      Effect.mapError(
-        (cause) =>
-          new PairThroughAppError({
-            detail: `The CMDeck server at ${origin} did not create the link: ${cause.message}`,
-            cause,
-          }),
+      Effect.mapError((cause) =>
+        isAuthInvalid(cause) && cause.reason === "invalid_credential"
+          ? new CliSessionRevokedError({ cause })
+          : new PairThroughAppError({
+              detail: `The CMDeck server at ${origin} did not create the link: ${cause.message}`,
+              cause,
+            }),
       ),
     );
   const settings = yield* ServerSettings.readServerSettingsFromDisk.pipe(

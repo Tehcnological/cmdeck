@@ -272,7 +272,10 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
       endpoint: new URL("/mcp", origin).href,
       authorization: `Bearer ${signIn.token}`,
       clientName: "t3-thread-cli",
-    }).pipe(Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })));
+    }).pipe(
+      Effect.mapError((cause) => new ThreadServerUnreachableError({ origin, cause })),
+      CliSignIn.explainRevoked(signIn), // Fork: CLI sign-in
+    );
     return yield* run(makeThreadTools(session, origin));
   }).pipe(
     Effect.scoped,

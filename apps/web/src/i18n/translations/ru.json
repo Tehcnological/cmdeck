@@ -3199,6 +3199,8 @@
   "f7881d53cbdad141": "Разбудить сейчас",
   "a369f4292800bf80": "Добавить расписание",
   "40a2b0980cccf0f5": "Бот",
+  "34fe9c0a9cc55ed7": "Отозвать этот сеанс? CLI cmdeck на этом компьютере перестанет работать до перезапуска CMDeck.",
+  "50dc6dfbfe875332": "Используется CLI cmdeck на этом компьютере",
   "822958da80bd8f28": "Cloudflare Access",
   "38bc59abfe2ffd41": "cloudflare access туннель jwt вход zero trust pwa телефон смартфон",
   "dbb4df2e2f30acd2": "Проверять входы через Cloudflare Access",

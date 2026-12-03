@@ -35,6 +35,7 @@ import {
   persistServerRuntimeState,
 } from "../../serverRuntimeState.ts";
 import * as CliSignIn from "./CliSignIn.ts";
+import * as PublishedCliSessions from "./publishedCliSessions.ts";
 import * as SecretsKey from "./SecretsKey.ts";
 
 const platform = Layer.mergeAll(
@@ -200,8 +201,15 @@ it.effect("a desktop backend publishes one session for its lifetime and revokes 
           pairing: { sessionId: "pair-session", token: "pair-token" },
           identityKey: "server-key",
         });
+        // Sharing & access marks both as the CLI's.
+        for (const id of ["cli-session", "pair-session"]) {
+          assert.deepStrictEqual(PublishedCliSessions.flag(AuthSessionId.make(id)), {
+            publishedForCli: true,
+          });
+        }
       }),
     );
+    assert.deepStrictEqual(PublishedCliSessions.flag(AuthSessionId.make("cli-session")), {});
     assert.sameMembers(revoked, [
       "crashed-session",
       "crashed-pairing",

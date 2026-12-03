@@ -28,7 +28,20 @@ const desktopHome = Effect.gen(function* () {
   yield* fs.writeFileString(path.join(keysDir, SecretsKey.DESKTOP_KEY_FILE), "wrapped");
   const server = yield* Effect.acquireRelease(
     Effect.callback<NodeHttp.Server>((resume) => {
-      const created = NodeHttp.createServer((_request, response) => {
+      const created = NodeHttp.createServer((request, response) => {
+        // Every authenticated call: the published session was revoked.
+        if (request.method === "POST") {
+          response.writeHead(401, { "content-type": "application/json" });
+          response.end(
+            JSON.stringify({
+              _tag: "EnvironmentAuthInvalidError",
+              code: "auth_invalid",
+              reason: "invalid_credential",
+              traceId: "trace",
+            }),
+          );
+          return;
+        }
         response.writeHead(200, { "content-type": "application/json" });
         response.end(
           JSON.stringify({
@@ -111,5 +124,39 @@ it.live("a thread command the desktop key keeps out prints the key error without
     const { baseDir } = yield* desktopHome;
     const result = yield* runCli(["thread", "list", "--base-dir", baseDir]);
     assertMessageOnly(result, "Start CMDeck desktop for this data folder");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const REVOKED = "CMDeck's CLI session for this machine was revoked; restart CMDeck to restore it.";
+
+const publishSession = Effect.fn("publishSession")(function* (keysDir: string, origin: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.writeFileString(
+    path.join(keysDir, CliSignIn.SESSION_FILE),
+    JSON.stringify({
+      sessionId: "mcp",
+      token: "mcp-token",
+      origin,
+      pairing: { sessionId: "pair", token: "pair-token" },
+    }),
+  );
+});
+
+it.live("cmdeck pair with a revoked published session says to restart CMDeck", () =>
+  Effect.gen(function* () {
+    const { baseDir, origin, keysDir } = yield* desktopHome;
+    yield* publishSession(keysDir, origin);
+    const result = yield* runCli(["pair", "--base-dir", baseDir]);
+    assertMessageOnly(result, REVOKED);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("a thread command with a revoked published session says to restart CMDeck", () =>
+  Effect.gen(function* () {
+    const { baseDir, origin, keysDir } = yield* desktopHome;
+    yield* publishSession(keysDir, origin);
+    const result = yield* runCli(["thread", "list", "--base-dir", baseDir]);
+    assertMessageOnly(result, REVOKED);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
