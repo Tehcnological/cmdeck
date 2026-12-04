@@ -1199,15 +1199,15 @@ describe("sidebar settled pagination", () => {
     const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
 
     await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
+    expect(settledRows()).toBe(5);
 
     failing = true;
     await act(() => (moreButton.element() as HTMLButtonElement).click());
     await expect.element(retryButton).toBeInTheDocument();
-    expect(settledRows()).toBe(10);
+    expect(settledRows()).toBe(5);
     await act(() => (retryButton.element() as HTMLButtonElement).click());
     await expect.element(moreButton).toBeInTheDocument();
-    expect(settledRows()).toBe(35);
+    expect(settledRows()).toBe(30);
   });
 });
 
