@@ -14,6 +14,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as AuditLog from "../audit/AuditLog.ts";
@@ -580,4 +581,94 @@ it.effect("a hard link in the workflows folder to a file elsewhere is not shown 
     yield* trust.approve(shown!.path, shown!.sha256);
     assert.equal(yield* load, "4821");
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a workflows folder that holds the server's own files or a drive is not used", () =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const services = yield* Layer.build(
+      WorkflowTrust.layer.pipe(Layer.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer))),
+    );
+    const trust = Context.get(services, WorkflowTrust.WorkflowTrust);
+    const here = path.dirname(NodeURL.fileURLToPath(import.meta.url));
+    // `T3CODE_WORKFLOWS` naming one file makes its folder the workflows folder: the repo root in
+    // dev, or a home folder above an install, would gate the server's own later imports.
+    for (const file of [
+      path.join(here, "schema.ts"),
+      path.join(path.dirname(process.execPath), "flow.js"),
+      path.join(path.parse(here).root, "flow.js"),
+    ]) {
+      const loaded = yield* trust.gated(file, "", () => Effect.die("loaded"));
+      assert.include(loaded.problem?.message, "server's own files");
+    }
+    // Nothing of the server's is offered for approval.
+    assert.deepStrictEqual(yield* trust.pending, []);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a workflows folder whose real path cannot be found is not used", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const services = yield* Layer.build(
+      WorkflowTrust.layer.pipe(Layer.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer))),
+    );
+    const trust = Context.get(services, WorkflowTrust.WorkflowTrust);
+    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" });
+    const loaded = yield* trust.gated(path.join(directory, "gone", "flow.js"), "", () =>
+      Effect.die("loaded"),
+    );
+    assert.equal(loaded.problem?.message, "Its approval could not be checked.");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Only Windows paths ignore case.
+it.effect.skipIf(process.platform !== "win32")(
+  "a file in the workflows folder is checked when asked for in another case",
+  () =>
+    Effect.gen(function* () {
+      const { trust, at, load } = yield* approvedWorkflow(
+        `module.exports = (url) => import(url);
+`,
+        {
+          "lib/x.mjs": `export default "unchecked";
+`,
+        },
+      );
+      const run = (yield* load) as (url: string) => Promise<unknown>;
+      const target = `${NodeURL.pathToFileURL(at("lib")).href.toUpperCase()}/x.mjs`;
+      const imported = yield* Effect.promise(() =>
+        run(`data:text/javascript,export { default } from ${JSON.stringify(target)};`).then(
+          (module) => String((module as { readonly default: unknown }).default),
+          String,
+        ),
+      );
+      assert.include(imported, "needs approval");
+      const [shown] = yield* trust.pending;
+      assert.include(shown?.source, "unchecked");
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Windows has no FIFOs at a path.
+it.live.skipIf(process.platform === "win32")(
+  "a FIFO in the workflows folder is neither shown nor written, and does not wait for a writer",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" });
+      const fifo = path.join(directory, "held.ts");
+      const made = yield* spawner.spawn(ChildProcess.make("mkfifo", [fifo]));
+      assert.equal(yield* made.exitCode, 0);
+      const shown = yield* WorkflowTrust.readShown(fifo, directory).pipe(
+        Effect.timeout("5 seconds"),
+      );
+      assert.include(shown.source, "not shown");
+      const written = yield* WorkflowTrust.writeOwn(fifo, directory, "export default [];\n").pipe(
+        Effect.timeout("5 seconds"),
+        Effect.flip,
+      );
+      assert.equal(written.message, WorkflowTrust.LINKED);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

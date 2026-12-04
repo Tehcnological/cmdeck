@@ -56,6 +56,14 @@ const parents = new Map<string, string | undefined>();
 const helpers = new Map<string, string | undefined>();
 // Workflow folders by real address: a file in one is checked whoever imports it (a `data:` module).
 const folders = new Set<string>();
+// Node keeps the case a file was asked for, and Windows paths ignore case.
+const caseKey = (address: string) =>
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
+  process.platform === "win32" ? address.toLowerCase() : address;
+const inFolder = (address: string) => {
+  const key = caseKey(address);
+  return [...folders].some((folder) => key.startsWith(folder));
+};
 // Approved hashes by path as last read or written, for checks outside a gated load.
 const approvals = new Map<string, string>();
 // The gated load running now: what it refused, with each hash (none when unreadable).
@@ -87,8 +95,7 @@ const serveApproved = () => {
       const parent = context.parentURL === undefined ? undefined : bare(context.parentURL);
       if (
         url.startsWith("file:") &&
-        ((parent !== undefined && parents.has(parent)) ||
-          [...folders].some((folder) => url.startsWith(folder)))
+        ((parent !== undefined && parents.has(parent)) || inFolder(url))
       ) {
         // Node reads these from disk itself, past the load hook, so checked bytes are not what runs.
         if (/\.(?:node|wasm)$/i.test(url)) {
@@ -133,34 +140,43 @@ const unshownKey = NodeCrypto.randomBytes(32);
 const unshownHash = (text: string) =>
   NodeCrypto.createHmac("sha256", unshownKey).update(text).digest("hex");
 
-// Windows paths ignore case, and Node keeps the case a path was asked for.
-const caseKey = (address: string) =>
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
-  process.platform === "win32" ? address.toLowerCase() : address;
+// No wait for a writer when a FIFO is opened (POSIX only; Windows has no FIFOs at a path).
+const noWait = NodeFS.constants.O_NONBLOCK ?? 0;
+/** A test of real file addresses against the real path of `folder`, or the workflows folders. */
+const inside = (folder: string | undefined) =>
+  folder === undefined
+    ? Promise.resolve(inFolder)
+    : NodeFS.promises.realpath(folder).then((real) => {
+        const key = caseKey(NodeURL.pathToFileURL(real).href + "/");
+        return (address: string) => caseKey(address).startsWith(key);
+      });
 
 /**
- * Whether the open `fd` is the file at `at` itself, with no other hard link, inside one of `folders`
- * (real folder addresses). Checked on the open file, so a link swapped in before the open is caught.
+ * Whether `handle` is the file at `at` itself, regular, with no other hard link, and inside. Checked
+ * on the open file, so a link swapped in before the open is caught.
  */
-const ownFile = (fd: number, at: string, folders: ReadonlyArray<string>) => {
-  const opened = NodeFS.fstatSync(fd, { bigint: true });
-  const there = NodeFS.lstatSync(at, { bigint: true });
-  const address = caseKey(NodeURL.pathToFileURL(NodeFS.realpathSync.native(at)).href);
+const ownFile = async (
+  handle: NodeFS.promises.FileHandle,
+  at: string,
+  within: (address: string) => boolean,
+) => {
+  const opened = await handle.stat({ bigint: true });
+  const there = await NodeFS.promises.lstat(at, { bigint: true });
+  const real = await NodeFS.promises.realpath(at);
   return (
     opened.isFile() &&
     opened.nlink === 1n &&
     there.isFile() &&
     there.dev === opened.dev &&
     there.ino === opened.ino &&
-    folders.some((folder) => address.startsWith(caseKey(folder)))
+    within(NodeURL.pathToFileURL(real).href)
   );
 };
 
 /**
- * Reads `file` once. Its `source` is that text only when the file is its own and inside `folder` (or,
- * without one, a workflows folder a load checked): its real path is inside before and after the read,
- * that path is no link, and no other hard link reaches it. A link an agent planted would otherwise show
- * any file on the server. Else `source` says where to read it instead.
+ * Reads `file` once: `source` is its text only when it is its own regular file inside `folder` (or a
+ * workflows folder a load checked) before and after the read, so a planted link shows nothing.
+ * Else `source` says where to read it. A non-regular file (a FIFO waits for a writer) is not read.
  */
 export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
   file: string,
@@ -168,28 +184,26 @@ export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const real = yield* fileSystem.realPath(file);
-  const within =
-    folder === undefined
-      ? [...folders]
-      : [NodeURL.pathToFileURL(yield* fileSystem.realPath(folder)).href + "/"];
-  const { bytes, own } = yield* Effect.try({
-    try: () => {
-      const fd = NodeFS.openSync(real, "r");
+  const read = yield* Effect.tryPromise({
+    try: async () => {
+      if (!(await NodeFS.promises.lstat(real)).isFile()) return undefined;
+      const handle = await NodeFS.promises.open(real, NodeFS.constants.O_RDONLY | noWait);
       try {
-        const bytes = NodeFS.readFileSync(fd);
-        return { bytes, own: ownFile(fd, real, within) };
+        if (!(await handle.stat()).isFile()) return undefined;
+        const bytes = await handle.readFile();
+        return { bytes, own: await ownFile(handle, real, await inside(folder)) };
       } finally {
-        NodeFS.closeSync(fd);
+        await handle.close();
       }
     },
     catch: () => new WorkflowTrustError({ reason: "The file could not be read." }),
   });
-  const text = new TextDecoder().decode(bytes);
-  const inside = own && (yield* fileSystem.realPath(file)) === real;
+  const text = read === undefined ? "" : new TextDecoder().decode(read.bytes);
+  const shown = read?.own === true && (yield* fileSystem.realPath(file)) === real;
   return {
     text,
-    inside,
-    source: inside
+    inside: shown,
+    source: shown
       ? text
       : `This file is outside the workflows folder or linked from elsewhere, so it is not shown here. Read ${real} on the server itself.`,
   };
@@ -203,27 +217,26 @@ export const LINKED = "This file links outside the workflows folder; edit it on 
  * checked on the open file before it is emptied. Fails with `LINKED` when it is not.
  */
 export const writeOwn = (file: string, folder: string, text: string) =>
-  Effect.try({
-    try: () => {
-      let fd: number;
-      let created = true;
-      try {
-        fd = NodeFS.openSync(file, "wx");
-      } catch (cause) {
-        if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
-        fd = NodeFS.openSync(file, "r+");
-        created = false;
+  Effect.tryPromise({
+    try: async () => {
+      const there = await NodeFS.promises.lstat(file).catch((cause: NodeJS.ErrnoException) => {
+        if (cause.code === "ENOENT") return undefined;
+        throw cause;
+      });
+      if (there === undefined) {
+        await NodeFS.promises.writeFile(file, text, { flag: "wx" });
+        return true;
       }
+      if (!there.isFile()) return false;
+      // Not truncated on open: only once it is known to be the folder's own file.
+      const handle = await NodeFS.promises.open(file, NodeFS.constants.O_WRONLY | noWait);
       try {
-        if (!created) {
-          const within = [NodeURL.pathToFileURL(NodeFS.realpathSync.native(folder)).href + "/"];
-          if (!ownFile(fd, file, within)) return false;
-          NodeFS.ftruncateSync(fd);
-        }
-        NodeFS.writeFileSync(fd, text);
+        if (!(await ownFile(handle, file, await inside(folder)))) return false;
+        await handle.truncate(0);
+        await handle.writeFile(text);
         return true;
       } finally {
-        NodeFS.closeSync(fd);
+        await handle.close();
       }
     },
     catch: (cause) =>
@@ -345,11 +358,23 @@ const make = Effect.gen(function* () {
       const was = new Map(rows.map((row) => [row.path, row.sha256]));
       approvals.clear();
       for (const [at, sha] of was) approvals.set(at, sha);
-      const folder = path.dirname(path.resolve(workflow));
-      const realFolder = yield* fileSystem
-        .realPath(folder)
-        .pipe(Effect.orElseSucceed(() => folder));
-      folders.add(NodeURL.pathToFileURL(realFolder).href + "/");
+      // Unresolved, it would not match the real addresses imports load from: not checked, so not run.
+      const realFolder = yield* fileSystem.realPath(path.dirname(path.resolve(workflow)));
+      const folder = caseKey(NodeURL.pathToFileURL(realFolder).href + "/");
+      // Every file in it is gated, so the server's own later imports from it would be refused.
+      const own = yield* Effect.forEach(
+        [NodeURL.fileURLToPath(import.meta.url), process.execPath],
+        (at) => fileSystem.realPath(at).pipe(Effect.orElseSucceed(() => at)),
+      );
+      if (
+        path.dirname(realFolder) === realFolder ||
+        own.some((at) => caseKey(NodeURL.pathToFileURL(at).href).startsWith(folder))
+      ) {
+        return withheld(
+          "Its folder is the top of a drive or holds the server's own files, so nothing in it runs as a workflow. Keep workflow files in a folder of their own.",
+        );
+      }
+      folders.add(folder);
       const trusted = draftOf === undefined ? was.get(file) : sha256;
       if (trusted === sha256) {
         if (draftOf === undefined) held.delete(file);
