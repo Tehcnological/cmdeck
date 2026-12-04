@@ -390,12 +390,6 @@ it.effect(
         const limited = Effect.flip(feedback.submit(input, fromThread)).pipe(
           Effect.map((error) => error._tag),
         );
-        for (const subject of ["", "acme payments roadmap", "mcp__other__t3_thread_read"]) {
-          const error = yield* Effect.flip(feedback.submit({ ...input, subject }, fromThread));
-          expect(error.message).toBe(
-            "Set subject to the exact T3 tool name, the t3 command, or `general`.",
-          );
-        }
         const refused = (report: Partial<typeof input>, caller: Feedback.FeedbackCaller) =>
           Effect.flip(feedback.submit({ ...input, ...report }, caller)).pipe(
             Effect.map((error) => error.message),

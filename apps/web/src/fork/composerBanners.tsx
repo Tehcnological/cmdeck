@@ -49,9 +49,9 @@ export function useForkComposerBannerItems(input: {
       icon: <ServerIcon />,
       title:
         preferredLabel === null
-          ? gt("Your default environment is not connected")
-          : gt("{environment} is not connected", { environment: preferredLabel }),
-      description: gt("This thread starts on {environment}.", { environment: currentLabel }),
+          ? gt`Your default environment is not connected`
+          : gt`${{ environment: preferredLabel }} is not connected`,
+      description: gt`This thread starts on ${{ environment: currentLabel }}.`,
     },
   ];
 }

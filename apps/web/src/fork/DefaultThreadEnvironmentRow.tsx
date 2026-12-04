@@ -28,13 +28,11 @@ export function DefaultThreadEnvironmentRow() {
     <SettingsRow
       {...searchableSetting("default-thread-environment")}
       devicePreference
-      description={gt(
-        "Where new threads start when their project is on that machine. While it is offline, they start on the current one.",
-      )}
+      description={gt`Where new threads start when their project is on that machine. While it is offline, they start on the current one.`}
       resetAction={
         environmentId !== null ? (
           <SettingResetButton
-            ariaLabel={gt("Reset default environment to automatic")}
+            ariaLabel={gt`Reset default environment to automatic`}
             onClick={() => setEnvironmentId(null)}
           />
         ) : null
@@ -47,13 +45,13 @@ export function DefaultThreadEnvironmentRow() {
             setEnvironmentId(value === AUTOMATIC ? null : EnvironmentId.make(value));
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt("Default environment")}>
+          <SelectTrigger size="sm" aria-label={gt`Default environment`}>
             <SelectValue>
               {(value: string | null) =>
                 value === null || value === AUTOMATIC ? (
                   <T>Automatic</T>
                 ) : (
-                  (selected?.label ?? gt("Removed", { $context: "a saved environment is gone" }))
+                  (selected?.label ?? gt({ context: "a saved environment is gone" })`Removed`)
                 )
               }
             </SelectValue>

@@ -80,10 +80,10 @@ function WebPush({ environmentId }: { readonly environmentId: EnvironmentId }) {
     setSubscribed(outcome === "subscribed");
     setMessage(
       outcome === "subscribed"
-        ? gt("This device will get CMDeck notifications.")
+        ? gt`This device will get CMDeck notifications.`
         : outcome === "denied"
-          ? gt("Notifications are blocked for this site. Allow them in the browser's settings.")
-          : gt("Could not subscribe this device. Reload CMDeck and try again."),
+          ? gt`Notifications are blocked for this site. Allow them in the browser's settings.`
+          : gt`Could not subscribe this device. Reload CMDeck and try again.`,
     );
   };
 
@@ -97,41 +97,35 @@ function WebPush({ environmentId }: { readonly environmentId: EnvironmentId }) {
 
   const deviceNote =
     support === "desktop"
-      ? gt("The desktop app shows its own notifications; subscribe your phone instead.")
+      ? gt`The desktop app shows its own notifications; subscribe your phone instead.`
       : support === "other-environment"
-        ? gt("To subscribe this device, open this environment at its own address.")
+        ? gt`To subscribe this device, open this environment at its own address.`
         : support === "unsupported"
-          ? gt(
-              "This browser cannot get push notifications here. On iPhone or iPad, add CMDeck to the Home Screen and open it from there.",
-            )
+          ? gt`This browser cannot get push notifications here. On iPhone or iPad, add CMDeck to the Home Screen and open it from there.`
           : null;
 
   return (
-    <SettingsSection id="web-push" title={gt("Web Push")}>
+    <SettingsSection id="web-push" title={gt`Web Push`}>
       <SettingsRow
-        title={gt("Push notifications to phones and browsers")}
-        description={gt(
-          "Sends a short alert when a thread needs you or a run ends: its title, thread and kind, never message text. It travels encrypted through the device's push service (Apple, Google, Mozilla or Microsoft), which sees only when it is sent. Nothing is sent while you are using CMDeck in a focused window.",
-        )}
+        title={gt`Push notifications to phones and browsers`}
+        description={gt`Sends a short alert when a thread needs you or a run ends: its title, thread and kind, never message text. It travels encrypted through the device's push service (Apple, Google, Mozilla or Microsoft), which sees only when it is sent. Nothing is sent while you are using CMDeck in a focused window.`}
         control={
           <Switch
             checked={status.enabled}
             disabled={!canChange || busy}
-            aria-label={gt("Web Push")}
+            aria-label={gt`Web Push`}
             onCheckedChange={(enabled) => void toggle(enabled)}
           />
         }
       />
       {status.enabled ? (
         <SettingsRow
-          title={gt("This device")}
+          title={gt`This device`}
           description={
             deviceNote ??
             (subscribed === true
-              ? gt(
-                  "Subscribed. Signing this device out under Sharing & access stops its notifications.",
-                )
-              : gt("Not subscribed."))
+              ? gt`Subscribed. Signing this device out under Sharing & access stops its notifications.`
+              : gt`Not subscribed.`)
           }
           control={
             support === "supported" && subscribed !== null ? (
@@ -141,7 +135,7 @@ function WebPush({ environmentId }: { readonly environmentId: EnvironmentId }) {
                 disabled={busy}
                 onClick={() => void (subscribed ? unsubscribe() : subscribe())}
               >
-                {subscribed ? gt("Unsubscribe this device") : gt("Subscribe this device")}
+                {subscribed ? gt`Unsubscribe this device` : gt`Subscribe this device`}
               </Button>
             ) : null
           }

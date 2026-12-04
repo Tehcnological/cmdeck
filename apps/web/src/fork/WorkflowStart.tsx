@@ -129,11 +129,9 @@ function StartDialog({
     >
       <DialogPopup className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{gt("Start a workflow run")}</DialogTitle>
+          <DialogTitle>{gt`Start a workflow run`}</DialogTitle>
           <DialogDescription>
-            {gt(
-              "The input is the run's payload, as JSON. The server checks it against the workflow before the run starts.",
-            )}
+            {gt`The input is the run's payload, as JSON. The server checks it against the workflow before the run starts.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -175,7 +173,7 @@ function StartDialog({
               />
             </div>
             {parsed === null ? (
-              <p className="text-sm text-destructive">{gt("The input is not valid JSON.")}</p>
+              <p className="text-sm text-destructive">{gt`The input is not valid JSON.`}</p>
             ) : null}
             {error === null ? null : (
               <p role="alert" className="text-sm text-destructive">

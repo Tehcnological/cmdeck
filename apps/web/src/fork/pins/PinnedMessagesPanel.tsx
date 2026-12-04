@@ -67,8 +67,8 @@ export function PinnedMessagesPanel({ threadRef }: { readonly threadRef: ScopedT
             <span className="mb-1 flex items-center gap-1.5 text-muted-foreground text-xs">
               <span className="font-medium">
                 {pin.role === "user"
-                  ? gt("You", { $context: "author of a pinned message" })
-                  : gt("Agent", { $context: "author of a pinned message" })}
+                  ? gt({ context: "author of a pinned message" })`You`
+                  : gt({ context: "author of a pinned message" })`Agent`}
               </span>
               <span aria-hidden>·</span>
               <RelativeTime timestamp={new Date(pin.pinnedAt).toISOString()} />
@@ -83,7 +83,7 @@ export function PinnedMessagesPanel({ threadRef }: { readonly threadRef: ScopedT
               size="icon-xs"
               variant="ghost-muted"
               className="m-1 shrink-0"
-              aria-label={gt("Unpin message")}
+              aria-label={gt`Unpin message`}
               onClick={() =>
                 void unpin({ environmentId, input: { threadId, messageId: pin.messageId } }).then(
                   refresh,

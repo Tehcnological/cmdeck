@@ -76,11 +76,11 @@ export function useThreadReviewBannerItems(
   if (threadRef === null || reviews.length === 0) return [];
 
   const statusLabel: Record<ReviewState, string> = {
-    running: gt("Reviewing the changes…"),
-    approval: gt("The reviewer is waiting for your approval."),
-    ready: gt("Findings are ready."),
-    failed: gt("The review failed."),
-    stopped: gt("The review was stopped."),
+    running: gt`Reviewing the changes…`,
+    approval: gt`The reviewer is waiting for your approval.`,
+    ready: gt`Findings are ready.`,
+    failed: gt`The review failed.`,
+    stopped: gt`The review was stopped.`,
   };
 
   return reviews.map((review): ComposerBannerStackItem => {
@@ -95,10 +95,7 @@ export function useThreadReviewBannerItems(
       id: `thread-review:${review.id}`,
       variant: state === "failed" ? "error" : "info",
       icon: <ScanSearchIcon />,
-      title: gt("Review by {provider} · {model}", {
-        provider: provider?.displayName ?? provider?.driver ?? review.modelSelection.instanceId,
-        model: review.modelSelection.model,
-      }),
+      title: gt`Review by ${{ provider: provider?.displayName ?? provider?.driver ?? review.modelSelection.instanceId }} · ${{ model: review.modelSelection.model }}`,
       description:
         state === "failed" && review.source.lastError
           ? review.source.lastError
@@ -106,7 +103,7 @@ export function useThreadReviewBannerItems(
       actions: (
         <>
           <Button size="xs" variant="ghost" onClick={open}>
-            {state === "ready" ? gt("Read findings") : gt("Open")}
+            {state === "ready" ? gt`Read findings` : gt`Open`}
           </Button>
           {settled ? null : (
             <Button
@@ -119,7 +116,7 @@ export function useThreadReviewBannerItems(
                 })
               }
             >
-              {gt("Stop", { $context: "verb, stops a running review" })}
+              {gt({ context: "verb, stops a running review" })`Stop`}
             </Button>
           )}
           {state === "ready" && latestRunId !== null ? (
@@ -137,14 +134,14 @@ export function useThreadReviewBannerItems(
                 })
               }
             >
-              {gt("Send to agent")}
+              {gt`Send to agent`}
             </Button>
           ) : null}
         </>
       ),
       ...(settled
         ? {
-            dismissLabel: gt("Discard review"),
+            dismissLabel: gt`Discard review`,
             onDismiss: () =>
               void deleteThread({
                 environmentId: threadRef.environmentId,

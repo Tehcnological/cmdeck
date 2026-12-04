@@ -52,7 +52,7 @@ function AuditLog({ environmentId }: { readonly environmentId: EnvironmentId }) 
     });
     setPending(false);
     if (result._tag === "Failure") {
-      setError(gt("Could not read the audit log."));
+      setError(gt`Could not read the audit log.`);
       return;
     }
     setError(null);
@@ -69,7 +69,7 @@ function AuditLog({ environmentId }: { readonly environmentId: EnvironmentId }) 
     const result = await verify({ environmentId, input: {} });
     setPending(false);
     if (result._tag === "Failure") {
-      setError(gt("Could not read the audit log."));
+      setError(gt`Could not read the audit log.`);
       return;
     }
     setError(null);
@@ -79,29 +79,29 @@ function AuditLog({ environmentId }: { readonly environmentId: EnvironmentId }) 
   const kindLabel = (kind: string) => {
     switch (kind) {
       case "approval.resolved":
-        return gt("Approval answered");
+        return gt`Approval answered`;
       case "device.pairing_approved":
-        return gt("Device pairing approved");
+        return gt`Device pairing approved`;
       case "mcp_token.created":
-        return gt("Remote MCP token created");
+        return gt`Remote MCP token created`;
       case "mcp_token.used":
-        return gt("Remote MCP token used");
+        return gt`Remote MCP token used`;
       case "mcp_token.revoked":
-        return gt("Remote MCP token revoked");
+        return gt`Remote MCP token revoked`;
       case "secret.revealed":
-        return gt("Secret handed to an agent");
+        return gt`Secret handed to an agent`;
       case "workflow.approved":
-        return gt("Workflow file approved");
+        return gt`Workflow file approved`;
       case "workflow.approval_revoked":
-        return gt("Workflow file changed after approval");
+        return gt`Workflow file changed after approval`;
       case "import.run":
-        return gt("Data imported");
+        return gt`Data imported`;
       case "sandbox.opted_out":
-        return gt("Container turned off");
+        return gt`Container turned off`;
       case "sandbox.network_opened":
-        return gt("Container network opened");
+        return gt`Container network opened`;
       case "audit.pruned":
-        return gt("Old entries removed");
+        return gt`Old entries removed`;
       default:
         return kind;
     }
@@ -111,14 +111,12 @@ function AuditLog({ environmentId }: { readonly environmentId: EnvironmentId }) 
     verified === null
       ? null
       : verified.ok
-        ? gt("Intact: {count} entries checked.", { count: verified.checked })
-        : gt("Broken at entry {seq}: it or an entry before it was changed or removed.", {
-            seq: verified.brokenSeq ?? 0,
-          });
+        ? gt`Intact: ${{ count: verified.checked }} entries checked.`
+        : gt`Broken at entry ${{ seq: verified.brokenSeq ?? 0 }}: it or an entry before it was changed or removed.`;
 
   return (
     <SettingsSection
-      title={gt("Audit Log")}
+      title={gt`Audit Log`}
       headerAction={
         <div className="flex items-center gap-1.5">
           <Button size="xs" variant="outline" disabled={pending} onClick={() => void check()}>

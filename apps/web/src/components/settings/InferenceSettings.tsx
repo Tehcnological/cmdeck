@@ -109,15 +109,11 @@ export function InferenceSettingsPanel({
       {environment?.connection.phase === "connected" && lacksInference ? (
         <SettingsSection {...searchableSetting("inference-servers")}>
           <SettingsRow
-            title={gt("{environment} runs a CMDeck server without inference servers.", {
-              environment: environment.label,
-            })}
+            title={gt`${{ environment: environment.label }} runs a CMDeck server without inference servers.`}
             description={
               environment.entry.target._tag === "SshConnectionTarget"
-                ? gt(
-                    "Restart this app to install its own server there. It updates SSH machines each time it connects.",
-                  )
-                : gt("Install this app's server on that machine to use model servers there.")
+                ? gt`Restart this app to install its own server there. It updates SSH machines each time it connects.`
+                : gt`Install this app's server on that machine to use model servers there.`
             }
           />
         </SettingsSection>
@@ -133,8 +129,8 @@ export function InferenceSettingsPanel({
       ) : (
         <SettingsSection {...searchableSetting("inference-servers")}>
           <SettingsRow
-            title={gt("No environment connected.")}
-            description={gt("Connect an environment to register the model servers it can reach.")}
+            title={gt`No environment connected.`}
+            description={gt`Connect an environment to register the model servers it can reach.`}
           />
         </SettingsSection>
       )}
@@ -280,7 +276,7 @@ function EnvironmentInferenceServers({
         ) : null}
         {entries.length === 0 ? (
           <SettingsRow
-            title={gt("No model servers yet.")}
+            title={gt`No model servers yet.`}
             description={EMPTY_STATE}
             control={
               !readOnly && canDiscover ? (
@@ -408,10 +404,7 @@ function InferenceServerOffersFrom({
     <SettingsRow
       key={offer.id}
       title={`${offer.name} on ${origin.label}`}
-      description={gt("Use it from {target} at {url}.", {
-        target: targetLabel,
-        url: offer.baseUrl,
-      })}
+      description={gt`Use it from ${{ target: targetLabel }} at ${{ url: offer.baseUrl }}.`}
       control={
         <Button size="xs" variant="outline" onClick={() => onAdd(offer)}>
           <PlusIcon className="size-3" aria-hidden />
@@ -550,7 +543,7 @@ function InferenceServerRow({
             <Switch
               checked={config.enabled}
               onCheckedChange={(checked) => onEnabledChange(Boolean(checked))}
-              aria-label={gt("Use {name}", { name })}
+              aria-label={gt`Use ${{ name }}`}
             />
             <Button size="xs" variant="ghost" onClick={onEdit}>
               <T>Edit</T>

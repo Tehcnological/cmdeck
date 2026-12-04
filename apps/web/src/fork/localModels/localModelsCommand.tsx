@@ -26,10 +26,10 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       kind: "action",
       value: "action:cmdeck-local-models-toggle",
       searchTerms: ["local models", "gpu", "vram", "lm studio", "ollama", "unload", "free"],
-      title: off ? gt("Turn local models on") : gt("Turn local models off"),
+      title: off ? gt`Turn local models on` : gt`Turn local models off`,
       description: off
-        ? gt("CMDeck may use local models again")
-        : gt("Frees the GPU: CMDeck stops using local models and unloads the ones it loaded"),
+        ? gt`CMDeck may use local models again`
+        : gt`Frees the GPU: CMDeck stops using local models and unloads the ones it loaded`,
       icon: <CpuIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "localModels.toggle",
       run: toggle,

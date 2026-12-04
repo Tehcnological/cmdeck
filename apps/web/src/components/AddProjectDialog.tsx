@@ -289,9 +289,7 @@ function MachineStep({
               onClick={() => onPickSshHost(host)}
               icon={<TerminalIcon className="size-4 shrink-0" />}
               title={host.alias}
-              detail={gt("SSH · {target} · not connected yet", {
-                target: formatDesktopSshTarget(host),
-              })}
+              detail={gt`SSH · ${{ target: formatDesktopSshTarget(host) }} · not connected yet`}
             />
           ))}
           {hasDesktopBridge && sshHosts.isPending && sshHosts.data === null ? (
@@ -441,7 +439,7 @@ function FolderStep({
     <>
       <Input
         id={`${id}-path`}
-        aria-label={gt("Folder on {machine}", { machine: label })}
+        aria-label={gt`Folder on ${{ machine: label }}`}
         value={path}
         onChange={(event) => {
           setPathOverride(resolvePastedPath(path, event.target.value));
@@ -473,7 +471,7 @@ function FolderStep({
           error={
             access.isPending || access.canReadFiles
               ? browse.error
-              : (access.error ?? gt("This connection cannot browse folders."))
+              : (access.error ?? gt`This connection cannot browse folders.`)
           }
           empty={listing !== null && listing.entries.length === 0}
         />

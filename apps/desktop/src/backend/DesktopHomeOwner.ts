@@ -108,30 +108,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg(
-                "The CMDeck background service is using this CMDeck data folder (PID {pid}, port {port}, version {version}). Stop it with `t3 service uninstall`, passing `--base-dir` with this CMDeck data folder, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-              ),
-              variables,
+              msg`The CMDeck background service is using this CMDeck data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this CMDeck data folder, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.`,
             )
           : m(
-              msg(
-                "The CMDeck background service is using this CMDeck data folder (PID {pid}, port {port}). Stop it with `t3 service uninstall`, passing `--base-dir` with this CMDeck data folder, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-              ),
-              variables,
+              msg`The CMDeck background service is using this CMDeck data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this CMDeck data folder, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg(
-              "Another CMDeck server (for example `t3 serve`, or one started over SSH) is using this CMDeck data folder (PID {pid}, port {port}, version {version}). If a CMDeck app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-            ),
-            variables,
+            msg`Another CMDeck server (for example \`t3 serve\`, or one started over SSH) is using this CMDeck data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a CMDeck app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.`,
           )
         : m(
-            msg(
-              "Another CMDeck server (for example `t3 serve`, or one started over SSH) is using this CMDeck data folder (PID {pid}, port {port}). If a CMDeck app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-            ),
-            variables,
+            msg`Another CMDeck server (for example \`t3 serve\`, or one started over SSH) is using this CMDeck data folder (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a CMDeck app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.`,
           );
     },
   });

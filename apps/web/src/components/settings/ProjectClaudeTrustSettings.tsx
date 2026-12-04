@@ -54,7 +54,7 @@ function CheckoutClaudeTrust({
   const trusted = shown.status === "trusted";
 
   return (
-    <SettingsSection id="project-claude-trust" title={gt("Claude Code settings")}>
+    <SettingsSection id="project-claude-trust" title={gt`Claude Code settings`}>
       <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
         {policyDenial ?? (
           <T>
@@ -67,7 +67,7 @@ function CheckoutClaudeTrust({
         )}
         {showCheckout ? (
           <span className="mt-1 block truncate">
-            {member.environmentLabel ?? gt("Environment")} · {member.workspaceRoot}
+            {member.environmentLabel ?? gt`Environment`} · {member.workspaceRoot}
           </span>
         ) : null}
       </p>
@@ -92,7 +92,7 @@ function CheckoutClaudeTrust({
             )}
           </span>
         }
-        description={gt("A change takes effect when the next Claude session starts.")}
+        description={gt`A change takes effect when the next Claude session starts.`}
         control={
           policyDenial !== undefined ? null : (
             <Button

@@ -68,32 +68,27 @@ function CloudflareAccessPanel({ environmentId }: { readonly environmentId: Envi
   const ready = tunnelHost !== null && access.teamDomain !== "" && access.audience !== "";
 
   return (
-    <SettingsSection id="cloudflare-access" title={gt("Cloudflare Access")}>
+    <SettingsSection id="cloudflare-access" title={gt`Cloudflare Access`}>
       <SettingsRow
         {...searchableSetting("cloudflare-access")}
-        title={gt("Check Cloudflare Access sign-ins")}
+        title={gt`Check Cloudflare Access sign-ins`}
         description={
           tunnelHost === null
-            ? gt(
-                "Set a Cloudflare Tunnel address in Settings > Sharing & access first. Requests on LAN, Tailscale and this machine are never checked.",
-              )
-            : gt(
-                "Refuses requests to {host} that do not carry a valid sign-in from your Access application, as a second check behind Cloudflare. Requests on LAN, Tailscale and this machine are never checked. While on, CMDeck fetches your team's public signing keys from Cloudflare.",
-                { host: tunnelHost },
-              )
+            ? gt`Set a Cloudflare Tunnel address in Settings > Sharing & access first. Requests on LAN, Tailscale and this machine are never checked.`
+            : gt`Refuses requests to ${{ host: tunnelHost }} that do not carry a valid sign-in from your Access application, as a second check behind Cloudflare. Requests on LAN, Tailscale and this machine are never checked. While on, CMDeck fetches your team's public signing keys from Cloudflare.`
         }
         control={
           <Switch
             checked={access.enabled}
             disabled={!canWrite || (!access.enabled && !ready)}
-            aria-label={gt("Check Cloudflare Access sign-ins")}
+            aria-label={gt`Check Cloudflare Access sign-ins`}
             onCheckedChange={(enabled) => save({ enabled })}
           />
         }
       />
       <SettingsRow
-        title={gt("Team domain")}
-        description={gt("Your Zero Trust team, such as myteam.cloudflareaccess.com.")}
+        title={gt`Team domain`}
+        description={gt`Your Zero Trust team, such as myteam.cloudflareaccess.com.`}
         control={
           <Input
             size="sm"
@@ -102,7 +97,7 @@ function CloudflareAccessPanel({ environmentId }: { readonly environmentId: Envi
             placeholder="myteam.cloudflareaccess.com"
             disabled={!canWrite}
             aria-invalid={normalizedTeam === null}
-            aria-label={gt("Team domain")}
+            aria-label={gt`Team domain`}
             onChange={(event) => setTeam({ saved: team.saved, draft: event.currentTarget.value })}
             onBlur={saveTeam}
             onKeyDown={(event) => {
@@ -113,10 +108,8 @@ function CloudflareAccessPanel({ environmentId }: { readonly environmentId: Envi
         }
       />
       <SettingsRow
-        title={gt("Application Audience (AUD) tag")}
-        description={gt(
-          "In Cloudflare One, edit your Access application and copy it from Additional settings.",
-        )}
+        title={gt`Application Audience (AUD) tag`}
+        description={gt`In Cloudflare One, edit your Access application and copy it from Additional settings.`}
         control={
           <Input
             size="sm"
@@ -124,7 +117,7 @@ function CloudflareAccessPanel({ environmentId }: { readonly environmentId: Envi
             value={audience.draft}
             disabled={!canWrite}
             aria-invalid={!audienceValid}
-            aria-label={gt("Application Audience (AUD) tag")}
+            aria-label={gt`Application Audience (AUD) tag`}
             onChange={(event) =>
               setAudience({ saved: audience.saved, draft: event.currentTarget.value })
             }

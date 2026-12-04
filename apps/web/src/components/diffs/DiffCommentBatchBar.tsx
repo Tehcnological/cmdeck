@@ -1,5 +1,5 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, plural, part } from "gt-react";
 import { MessageCircle } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -42,9 +42,7 @@ export function DiffCommentBatchBar({
     >
       <MessageCircle className="size-3.5 shrink-0 text-primary/70" aria-hidden="true" />
       <span className="mr-auto text-xs text-muted-foreground tabular-nums">
-        {gt("{count, plural, one {{count} comment} other {{count} comments}}", {
-          count: lineComments.length,
-        })}
+        {gt`${plural({ count: lineComments.length }, { one: part`${{ count: lineComments.length }} comment`, other: part`${{ count: lineComments.length }} comments` })}`}
       </span>
       <Button
         variant="ghost-muted"

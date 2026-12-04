@@ -48,33 +48,27 @@ function AgentBrakesRows({ environmentId }: { readonly environmentId: Environmen
     ) : null;
 
   return (
-    <SettingsSection id="agent-brakes" title={gt("Agent brakes")}>
+    <SettingsSection id="agent-brakes" title={gt`Agent brakes`}>
       <SettingsRow
         {...searchableSetting("agent-brakes-hops")}
-        title={gt("Hand-off limit")}
-        description={gt(
-          "How many times work may pass from one agent to the next through thread sends and delegated tasks, counting across linked environments. Past it the agent is told to stop and report to you. A turn you start always counts from zero.",
-        )}
-        resetAction={reset("maxHops", gt("Reset hand-off limit to default"))}
-        control={limit("maxHops", gt("Hand-off limit"))}
+        title={gt`Hand-off limit`}
+        description={gt`How many times work may pass from one agent to the next through thread sends and delegated tasks, counting across linked environments. Past it the agent is told to stop and report to you. A turn you start always counts from zero.`}
+        resetAction={reset("maxHops", gt`Reset hand-off limit to default`)}
+        control={limit("maxHops", gt`Hand-off limit`)}
       />
       <SettingsRow
         {...searchableSetting("agent-brakes-cooldown")}
-        title={gt("Wake cooldown")}
-        description={gt(
-          "Seconds before the same agent may wake the same idle thread again. A short wait is held until it passes; a longer one is refused. Messages to a thread that is already working are not counted. 0 turns it off.",
-        )}
-        resetAction={reset("wakeCooldownSeconds", gt("Reset wake cooldown to default"))}
-        control={limit("wakeCooldownSeconds", gt("Wake cooldown in seconds"))}
+        title={gt`Wake cooldown`}
+        description={gt`Seconds before the same agent may wake the same idle thread again. A short wait is held until it passes; a longer one is refused. Messages to a thread that is already working are not counted. 0 turns it off.`}
+        resetAction={reset("wakeCooldownSeconds", gt`Reset wake cooldown to default`)}
+        control={limit("wakeCooldownSeconds", gt`Wake cooldown in seconds`)}
       />
       <SettingsRow
         {...searchableSetting("agent-brakes-spawns")}
-        title={gt("New threads per day")}
-        description={gt(
-          "Threads agents may start in this environment each day (UTC), through delegated tasks and thread launches. Agents cannot message incognito, temporary or side chat threads, and those threads cannot message others.",
-        )}
-        resetAction={reset("dailySpawnBudget", gt("Reset daily thread limit to default"))}
-        control={limit("dailySpawnBudget", gt("New threads per day"))}
+        title={gt`New threads per day`}
+        description={gt`Threads agents may start in this environment each day (UTC), through delegated tasks and thread launches. Agents cannot message incognito, temporary or side chat threads, and those threads cannot message others.`}
+        resetAction={reset("dailySpawnBudget", gt`Reset daily thread limit to default`)}
+        control={limit("dailySpawnBudget", gt`New threads per day`)}
       />
     </SettingsSection>
   );

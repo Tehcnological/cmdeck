@@ -134,7 +134,7 @@ function LocalEngines({ environmentId }: { readonly environmentId: EnvironmentId
   return (
     <SettingsSection
       id="local-engines"
-      title={gt("Local engines")}
+      title={gt`Local engines`}
       headerAction={
         <Button size="xs" variant="outline" onClick={refresh} disabled={busy !== null}>
           <T>Refresh</T>
@@ -158,9 +158,7 @@ function LocalEngines({ environmentId }: { readonly environmentId: EnvironmentId
       </div>
       {engines === null ? (
         <p className="px-4 pb-3 text-xs text-muted-foreground sm:px-5">
-          {AsyncResult.isFailure(result)
-            ? gt("Could not read the local engines.")
-            : gt("Checking…")}
+          {AsyncResult.isFailure(result) ? gt`Could not read the local engines.` : gt`Checking…`}
         </p>
       ) : (
         <div className="space-y-3 px-4 pb-4 sm:px-5">
@@ -213,21 +211,21 @@ function EngineCard(props: {
         <StateBadge state={state} />
         {live || state === "stopped" ? (
           <span className="text-muted-foreground text-xs">
-            {gt("Port {port}", { port })}
-            {engine.registeredServerId ? ` · ${gt("Inference server")}` : ""}
+            {gt`Port ${{ port }}`}
+            {engine.registeredServerId ? ` · ${gt`Inference server`}` : ""}
           </span>
         ) : null}
         <div className="ms-auto flex gap-1.5">
           {state === "stopped" ? (
             <Button size="xs" disabled={busy !== null} onClick={() => void act("start")}>
-              {busy === `${engine.kind}:start` ? gt("Starting…") : gt("Start")}
+              {busy === `${engine.kind}:start` ? gt`Starting…` : gt`Start`}
             </Button>
           ) : null}
           {live ? (
             <>
               {offerRegister(engine) ? (
                 <Button size="xs" disabled={busy !== null} onClick={() => void act("start")}>
-                  {busy === `${engine.kind}:start` ? gt("Adding…") : gt("Add as inference server")}
+                  {busy === `${engine.kind}:start` ? gt`Adding…` : gt`Add as inference server`}
                 </Button>
               ) : null}
               <Button
@@ -244,7 +242,7 @@ function EngineCard(props: {
                 disabled={busy !== null}
                 onClick={() => void act("stop")}
               >
-                {busy === `${engine.kind}:stop` ? gt("Stopping…") : gt("Stop")}
+                {busy === `${engine.kind}:stop` ? gt`Stopping…` : gt`Stop`}
               </Button>
             </>
           ) : null}
@@ -259,16 +257,12 @@ function EngineCard(props: {
       {state === "notInstalled" ? <InstallHint kind={engine.kind} /> : null}
       {engine.portIssue === "unauthorized" ? (
         <p className="mt-2 text-destructive text-xs">
-          {gt("{engine} rejected the API key. Set its key on the matching inference server.", {
-            engine: name,
-          })}
+          {gt`${{ engine: name }} rejected the API key. Set its key on the matching inference server.`}
         </p>
       ) : null}
       {engine.portIssue === "otherService" ? (
         <p className="mt-2 text-destructive text-xs">
-          {gt("Another service is using port {port}. Choose another port in the launch settings.", {
-            port,
-          })}
+          {gt`Another service is using port ${{ port }}. Choose another port in the launch settings.`}
         </p>
       ) : null}
       {engine.lastError ? (
@@ -295,7 +289,7 @@ function EngineCard(props: {
                   disabled={busy !== null}
                   onClick={() => void model(entry.loaded ? "unload" : "load", entry.id)}
                 >
-                  {entry.loaded ? gt("Unload") : gt("Load")}
+                  {entry.loaded ? gt`Unload` : gt`Load`}
                 </Button>
               ) : null}
               {engine.capabilities.remove ? (
@@ -304,9 +298,7 @@ function EngineCard(props: {
                   variant="ghost"
                   disabled={busy !== null}
                   onClick={() => {
-                    if (
-                      window.confirm(gt("Remove {model} from this computer?", { model: entry.id }))
-                    ) {
+                    if (window.confirm(gt`Remove ${{ model: entry.id }} from this computer?`)) {
                       void model("remove", entry.id);
                     }
                   }}
@@ -334,7 +326,7 @@ function EngineCard(props: {
             size="sm"
             value={pullName}
             placeholder={engine.kind === "ollama" ? "qwen3:8b" : "qwen/qwen3-8b"}
-            aria-label={gt("Model to pull")}
+            aria-label={gt`Model to pull`}
             onChange={(event) => setPullName(event.target.value)}
           />
           <Button size="xs" type="submit" disabled={busy !== null || pullName.trim() === ""}>
@@ -344,9 +336,7 @@ function EngineCard(props: {
       ) : null}
       {engine.pulling.length > 0 ? (
         <p className="mt-1 text-muted-foreground text-xs">
-          {gt("Downloading {models}. Progress shows in the logs.", {
-            models: engine.pulling.join(", "),
-          })}
+          {gt`Downloading ${{ models: engine.pulling.join(", ") }}. Progress shows in the logs.`}
         </p>
       ) : null}
 
@@ -375,31 +365,31 @@ function StateBadge({ state }: { readonly state: ReturnType<typeof engineState> 
     case "starting":
       return (
         <Badge size="sm" variant="outline">
-          {gt("Starting…")}
+          {gt`Starting…`}
         </Badge>
       );
     case "running":
       return (
         <Badge size="sm" variant="success">
-          {gt("Running")}
+          {gt`Running`}
         </Badge>
       );
     case "stopped":
       return (
         <Badge size="sm" variant="outline">
-          {gt("Stopped")}
+          {gt`Stopped`}
         </Badge>
       );
     case "notInstalled":
       return (
         <Badge size="sm" variant="outline">
-          {gt("Not installed")}
+          {gt`Not installed`}
         </Badge>
       );
     case "unavailable":
       return (
         <Badge size="sm" variant="outline">
-          {gt("Not available here")}
+          {gt`Not available here`}
         </Badge>
       );
   }
@@ -408,14 +398,10 @@ function StateBadge({ state }: { readonly state: ReturnType<typeof engineState> 
 function InstallHint({ kind }: { readonly kind: LocalEngineKind }) {
   const gt = useGT();
   const hint: Record<LocalEngineKind, string> = {
-    "lm-studio": gt(
-      "Install LM Studio, open it once, and set up its lms command (see the lms docs).",
-    ),
-    ollama: gt("Install Ollama from its download page."),
-    "llama-cpp": gt(
-      "Install llama.cpp from a release build or your package manager so llama-server is on PATH.",
-    ),
-    mlx: gt("Install mlx-lm with pip; it provides mlx_lm.server."),
+    "lm-studio": gt`Install LM Studio, open it once, and set up its lms command (see the lms docs).`,
+    ollama: gt`Install Ollama from its download page.`,
+    "llama-cpp": gt`Install llama.cpp from a release build or your package manager so llama-server is on PATH.`,
+    mlx: gt`Install mlx-lm with pip; it provides mlx_lm.server.`,
   };
   return (
     <p className="mt-2 text-muted-foreground text-xs">
@@ -426,7 +412,7 @@ function InstallHint({ kind }: { readonly kind: LocalEngineKind }) {
         rel="noreferrer"
         target="_blank"
       >
-        {gt("Install instructions for {engine}", { engine: ENGINE_NAMES[kind] })}
+        {gt`Install instructions for ${{ engine: ENGINE_NAMES[kind] }}`}
       </a>
     </p>
   );
@@ -447,16 +433,16 @@ function LaunchSettings(props: {
   const fields = LAUNCH_FIELDS[engine.kind];
   const edit = (patch: Partial<LaunchForm>) => setForm({ ...current, ...patch });
   const labels = {
-    port: gt("Port"),
-    contextLength: gt("Context length"),
-    gpuLayers: gt("GPU layers"),
-    parallelSlots: gt("Parallel requests"),
+    port: gt`Port`,
+    contextLength: gt`Context length`,
+    gpuLayers: gt`GPU layers`,
+    parallelSlots: gt`Parallel requests`,
   };
 
   const submit = () => {
     const parsed = configFromForm(current);
     if ("invalid" in parsed) {
-      setInvalid(gt("{field} must be a whole number in range.", { field: labels[parsed.invalid] }));
+      setInvalid(gt`${{ field: labels[parsed.invalid] }} must be a whole number in range.`);
       return;
     }
     setInvalid(null);
@@ -486,31 +472,31 @@ function LaunchSettings(props: {
               onChange={(event) => edit({ port: event.target.value })}
             />
           </Field>
-          <Field label={gt("Reachable from")}>
+          <Field label={gt`Reachable from`}>
             <Select
               value={current.host}
               onValueChange={(value) => {
                 if (value === "127.0.0.1" || value === "0.0.0.0") edit({ host: value });
               }}
             >
-              <SelectTrigger aria-label={gt("Reachable from")} size="sm">
+              <SelectTrigger aria-label={gt`Reachable from`} size="sm">
                 <SelectValue>
-                  {current.host === "0.0.0.0" ? gt("Local network") : gt("This computer only")}
+                  {current.host === "0.0.0.0" ? gt`Local network` : gt`This computer only`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
-                <SelectItem value="127.0.0.1">{gt("This computer only")}</SelectItem>
-                <SelectItem value="0.0.0.0">{gt("Local network")}</SelectItem>
+                <SelectItem value="127.0.0.1">{gt`This computer only`}</SelectItem>
+                <SelectItem value="0.0.0.0">{gt`Local network`}</SelectItem>
               </SelectPopup>
             </Select>
           </Field>
           {fields.has("model") ? (
             <Field
-              label={gt("Model")}
+              label={gt`Model`}
               hint={
                 engine.kind === "lm-studio"
-                  ? gt("Loaded after the server starts.")
-                  : gt("A model file path, or a Hugging Face repo such as owner/name.")
+                  ? gt`Loaded after the server starts.`
+                  : gt`A model file path, or a Hugging Face repo such as owner/name.`
               }
             >
               <Input
@@ -551,7 +537,7 @@ function LaunchSettings(props: {
             </Field>
           ) : null}
           {fields.has("kvCacheQuant") ? (
-            <Field label={gt("KV cache")}>
+            <Field label={gt`KV cache`}>
               <Select
                 value={current.kvCacheQuant}
                 onValueChange={(value) => {
@@ -560,13 +546,13 @@ function LaunchSettings(props: {
                   }
                 }}
               >
-                <SelectTrigger aria-label={gt("KV cache")} size="sm">
+                <SelectTrigger aria-label={gt`KV cache`} size="sm">
                   <SelectValue>
-                    {current.kvCacheQuant === "" ? gt("Engine default") : current.kvCacheQuant}
+                    {current.kvCacheQuant === "" ? gt`Engine default` : current.kvCacheQuant}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
-                  <SelectItem value="">{gt("Engine default")}</SelectItem>
+                  <SelectItem value="">{gt`Engine default`}</SelectItem>
                   <SelectItem value="f16">f16</SelectItem>
                   <SelectItem value="q8_0">q8_0</SelectItem>
                   <SelectItem value="q4_0">q4_0</SelectItem>
@@ -575,8 +561,8 @@ function LaunchSettings(props: {
             </Field>
           ) : null}
           <Field
-            label={gt("Extra arguments")}
-            hint={gt("Passed to the engine as separate arguments, never through a shell.")}
+            label={gt`Extra arguments`}
+            hint={gt`Passed to the engine as separate arguments, never through a shell.`}
           >
             <Input
               size="sm"

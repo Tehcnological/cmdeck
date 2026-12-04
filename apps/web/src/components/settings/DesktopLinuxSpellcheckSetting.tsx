@@ -31,22 +31,20 @@ export function DesktopLinuxSpellcheckSetting() {
     setEnabled(next);
     bridge.setLinuxSpellcheck(next).then(setEnabled, () => {
       setEnabled(!next);
-      toastManager.add({ type: "error", title: gt("Couldn't change this setting.") });
+      toastManager.add({ type: "error", title: gt`Couldn't change this setting.` });
     });
   };
 
   return (
     <SettingsRow
       {...searchableSetting("linux-spellcheck")}
-      description={gt(
-        "Underline misspelled words and suggest fixes. Turning this on downloads spelling dictionaries from Google.",
-      )}
+      description={gt`Underline misspelled words and suggest fixes. Turning this on downloads spelling dictionaries from Google.`}
       control={
         <Switch
           checked={enabled ?? false}
           disabled={enabled === null}
           onCheckedChange={(checked) => change(Boolean(checked))}
-          aria-label={gt("Spellcheck")}
+          aria-label={gt`Spellcheck`}
         />
       }
     />

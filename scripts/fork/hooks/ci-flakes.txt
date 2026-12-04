@@ -1,3 +1,1 @@
 # Upstream tests too slow for a loaded shared CI runner. Per-test timeouts are banned by lint, so the input shrinks instead.
-packages/client-runtime/src/state/threadRequests.test.ts:it\("splits a quarter megabyte of approval text the same way as a short one"
-packages/client-runtime/src/state/threadRequests.test.ts:const size = 1 << 18;

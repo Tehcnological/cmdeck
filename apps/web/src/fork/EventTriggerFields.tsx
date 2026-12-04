@@ -47,9 +47,9 @@ export function EventTriggerFields<D extends { readonly eventTrigger: EventTrigg
     ...trigger.events.filter((kind) => !EVENT_KIND_LABELS.some(([offered]) => offered === kind)),
   ];
   const scopeLabels: Record<EventProjectScope, string> = {
-    task: gt("This task's project"),
-    any: gt("Any project"),
-    custom: gt("Projects an agent chose"),
+    task: gt`This task's project`,
+    any: gt`Any project`,
+    custom: gt`Projects an agent chose`,
   };
   return (
     <div className="space-y-4">
@@ -62,7 +62,7 @@ export function EventTriggerFields<D extends { readonly eventTrigger: EventTrigg
           variant="outline"
           size="sm"
           className="flex-wrap"
-          aria-label={gt("Events that run this task")}
+          aria-label={gt`Events that run this task`}
           value={[...trigger.events]}
           onValueChange={(values) => update({ events: values as MilestoneEventType[] })}
         >
@@ -87,7 +87,7 @@ export function EventTriggerFields<D extends { readonly eventTrigger: EventTrigg
           variant="outline"
           size="sm"
           className="flex-wrap"
-          aria-label={gt("Outcomes that run this task")}
+          aria-label={gt`Outcomes that run this task`}
           value={[...trigger.outcomes]}
           onValueChange={(values) => update({ outcomes: values as string[] })}
         >

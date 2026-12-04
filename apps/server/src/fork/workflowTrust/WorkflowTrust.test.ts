@@ -61,6 +61,14 @@ export default tag("v1");
       const [shown] = yield* trust.pending;
       assert.equal(shown?.source, v1);
       yield* trust.approve(shown!.path, shown!.sha256);
+      // Its helper runs too, so it waits for its own approval.
+      assert.equal(
+        (yield* trust.gated(file, v1, load)).problem?.message,
+        WorkflowTrust.NEEDS_APPROVAL,
+      );
+      const [helper] = yield* trust.pending;
+      assert.equal(helper?.path, yield* fileSystem.realPath(path.join(directory, "lib", "tag.ts")));
+      yield* trust.approve(helper!.path, helper!.sha256);
 
       yield* trust.gated(file, v1, load);
       // The approved bytes ran, still able to import beside them, though the file changed first.
@@ -89,6 +97,7 @@ export default tag("v1");
 
       const kinds = (yield* audit.list({})).entries.map((entry) => entry.kind).toReversed();
       assert.deepStrictEqual(kinds, [
+        "workflow.approved",
         "workflow.approved",
         "workflow.approval_revoked",
         "workflow.approved",
@@ -242,6 +251,13 @@ const importsBesideTarget = (
     const directory = path.join(root, "workflows");
     const file = yield* link(real, directory);
     yield* trust.record(directory, "flow.ts", v1, "user");
+    const helper = yield* fileSystem.realPath(path.join(root, "real", "tag.ts"));
+    yield* trust.record(
+      path.dirname(helper),
+      "tag.ts",
+      yield* fileSystem.readFileString(helper),
+      "user",
+    );
 
     const loaded = yield* trust.gated(file, v1, (from) =>
       Effect.gen(function* () {
@@ -303,5 +319,77 @@ it.effect("a file saved with a byte order mark stays approved once approved", ()
 
     const loaded = yield* trust.gated(file, source, () => Effect.succeed("loaded"));
     assert.equal(loaded, "loaded");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval covers the helpers a workflow imports: an edited helper is held", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const services = yield* Layer.build(
+      Layer.merge(WorkflowTrust.layer, AuditLog.layerService).pipe(
+        Layer.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer)),
+      ),
+    );
+    const trust = Context.get(services, WorkflowTrust.WorkflowTrust);
+    const audit = Context.get(services, AuditLog.AuditLog);
+    const directory = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" }),
+    );
+    const file = path.join(directory, "flow.js");
+    const helper = path.join(directory, "lib", "tag.js");
+    const main = `module.exports = require("./lib/tag.js");\n`;
+    yield* fileSystem.makeDirectory(path.join(directory, "lib"));
+    yield* fileSystem.writeFileString(file, main);
+    yield* fileSystem.writeFileString(helper, `module.exports = "v1";\n`);
+    yield* trust.record(directory, "flow.js", main, "user");
+    const load = () =>
+      trust.gated(file, main, (from) =>
+        Effect.sync(() => {
+          const require = NodeModule.createRequire(from);
+          delete require.cache[helper];
+          return require(from) as unknown;
+        }),
+      );
+    const heldHelper = Effect.gen(function* () {
+      const loaded = yield* load();
+      assert.equal(
+        (loaded as WorkflowTrust.Withheld).problem?.message,
+        WorkflowTrust.NEEDS_APPROVAL,
+      );
+      const [shown, ...rest] = yield* trust.pending;
+      assert.deepStrictEqual(rest, []);
+      assert.equal(shown?.path, helper);
+      return shown!;
+    });
+
+    // Approving the workflow alone does not run a helper nobody approved.
+    const first = yield* heldHelper;
+    assert.equal(first.source, `module.exports = "v1";\n`);
+    yield* trust.approve(first.path, first.sha256);
+    assert.equal(yield* load(), "v1");
+
+    // An agent edits the helper: the workflow is held again until a person approves the edit.
+    yield* fileSystem.writeFileString(helper, `module.exports = "v2";\n`);
+    const edited = yield* heldHelper;
+    assert.equal(edited.source, `module.exports = "v2";\n`);
+    yield* trust.approve(edited.path, edited.sha256);
+    assert.equal(yield* load(), "v2");
+
+    // A helper that cannot be read is held too.
+    yield* fileSystem.remove(helper);
+    assert.equal(
+      ((yield* load()) as WorkflowTrust.Withheld).problem?.message,
+      WorkflowTrust.NEEDS_APPROVAL,
+    );
+
+    const kinds = (yield* audit.list({})).entries.map((entry) => entry.kind).toReversed();
+    assert.deepStrictEqual(kinds, [
+      "workflow.approved",
+      "workflow.approved",
+      "workflow.approval_revoked",
+      "workflow.approved",
+      "workflow.approval_revoked",
+    ]);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

@@ -28,7 +28,7 @@ export function useForkSlashCommandItems(environmentId: EnvironmentId) {
       type: "slash-command",
       command: "remember",
       label: "/remember",
-      description: gt("Save a standing rule for this project's threads"),
+      description: gt`Save a standing rule for this project's threads`,
     },
   ] as const satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
 }

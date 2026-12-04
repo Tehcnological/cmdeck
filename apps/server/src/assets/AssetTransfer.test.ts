@@ -43,6 +43,7 @@ const environment = (prefix: string) => {
     AssetSigner.layer.pipe(Layer.provideMerge(ServerSecretStore.layer.pipe(Layer.provide(config)))),
     WorkspacePreviewRevisions.layer,
     DocumentText.layer,
+    Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
   ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 };
 

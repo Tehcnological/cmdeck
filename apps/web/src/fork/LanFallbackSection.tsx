@@ -25,18 +25,16 @@ function LanFallbackToggle({ environmentId }: { readonly environmentId: Environm
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
 
   return (
-    <SettingsSection id="lan-fallback" title={gt("LAN fallback")}>
+    <SettingsSection id="lan-fallback" title={gt`LAN fallback`}>
       <SettingsRow
         {...searchableSetting("lan-fallback")}
-        title={gt("Allow LAN fallback")}
-        description={gt(
-          "Also serves this environment over encrypted HTTPS on its local network addresses, so a desktop app paired over Tailscale keeps working on the same network while Tailscale is off. The desktop app trusts only this environment's own certificate. While this is off, nothing listens on the local network.",
-        )}
+        title={gt`Allow LAN fallback`}
+        description={gt`Also serves this environment over encrypted HTTPS on its local network addresses, so a desktop app paired over Tailscale keeps working on the same network while Tailscale is off. The desktop app trusts only this environment's own certificate. While this is off, nothing listens on the local network.`}
         control={
           <Switch
             checked={enabled}
             disabled={!canWrite}
-            aria-label={gt("Allow LAN fallback")}
+            aria-label={gt`Allow LAN fallback`}
             onCheckedChange={(lanFallback) => updateSettings({ cmdeck: { lanFallback } })}
           />
         }

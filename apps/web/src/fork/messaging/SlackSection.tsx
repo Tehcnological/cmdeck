@@ -38,15 +38,11 @@ function Slack({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const [message, setMessage] = useState<string | null>(null);
 
   const problems: Partial<Record<MessagingErrorReason, string>> = {
-    empty_allowlist: gt(
-      "Add at least one Slack member id. Without one the bot would answer no one.",
-    ),
-    invalid_sender_id: gt("Slack member ids look like U0123ABCD."),
-    invalid_enterprise_id: gt("Enterprise Grid organization ids look like E0123ABCD."),
-    invalid_token: gt(
-      "Paste the bot token (xoxb-) and the app-level token (xapp-) from your Slack app.",
-    ),
-    unavailable: gt("Messaging is not available on this server."),
+    empty_allowlist: gt`Add at least one Slack member id. Without one the bot would answer no one.`,
+    invalid_sender_id: gt`Slack member ids look like U0123ABCD.`,
+    invalid_enterprise_id: gt`Enterprise Grid organization ids look like E0123ABCD.`,
+    invalid_token: gt`Paste the bot token (xoxb-) and the app-level token (xapp-) from your Slack app.`,
+    unavailable: gt`Messaging is not available on this server.`,
   };
 
   const submit = async () => {
@@ -65,25 +61,23 @@ function Slack({ environmentId }: { readonly environmentId: EnvironmentId }) {
     setBusy(false);
     if (result._tag === "Failure") {
       const reason = messagingErrorReason(Cause.squash(result.cause));
-      setMessage((reason === null ? null : problems[reason]) ?? gt("Could not connect the app."));
+      setMessage((reason === null ? null : problems[reason]) ?? gt`Could not connect the app.`);
       return;
     }
     setBotToken("");
     setAppToken("");
     setAllowed("");
     setEnterprises("");
-    setMessage(gt("Connected. Send the bot bind in a direct message to choose its thread."));
+    setMessage(gt`Connected. Send the bot bind in a direct message to choose its thread.`);
     refreshChannels();
     refreshChats();
   };
 
   return (
-    <SettingsSection id="slack" title={gt("Slack")}>
+    <SettingsSection id="slack" title={gt`Slack`}>
       <SettingsRow
-        title={gt("Connect an app")}
-        description={gt(
-          "Create a Slack app with Socket Mode on, install it to your workspace and paste its bot token and app-level token. Only the Slack member ids you list can use it, and only in a direct message. While it is on, CMDeck keeps a connection open to slack.com; messages pass through Slack.",
-        )}
+        title={gt`Connect an app`}
+        description={gt`Create a Slack app with Socket Mode on, install it to your workspace and paste its bot token and app-level token. Only the Slack member ids you list can use it, and only in a direct message. While it is on, CMDeck keeps a connection open to slack.com; messages pass through Slack.`}
       >
         <div className="grid gap-2 pt-2">
           <Input
@@ -91,8 +85,8 @@ function Slack({ environmentId }: { readonly environmentId: EnvironmentId }) {
             autoComplete="off"
             value={botToken}
             disabled={!canChange}
-            placeholder={gt("Bot token (xoxb-)")}
-            aria-label={gt("Bot token (xoxb-)")}
+            placeholder={gt`Bot token (xoxb-)`}
+            aria-label={gt`Bot token (xoxb-)`}
             onChange={(event) => setBotToken(event.target.value)}
           />
           <Input
@@ -100,22 +94,22 @@ function Slack({ environmentId }: { readonly environmentId: EnvironmentId }) {
             autoComplete="off"
             value={appToken}
             disabled={!canChange}
-            placeholder={gt("App-level token (xapp-)")}
-            aria-label={gt("App-level token (xapp-)")}
+            placeholder={gt`App-level token (xapp-)`}
+            aria-label={gt`App-level token (xapp-)`}
             onChange={(event) => setAppToken(event.target.value)}
           />
           <Input
             value={allowed}
             disabled={!canChange}
-            placeholder={gt("Your Slack member id, such as U0123ABCD")}
-            aria-label={gt("Allowed Slack member ids")}
+            placeholder={gt`Your Slack member id, such as U0123ABCD`}
+            aria-label={gt`Allowed Slack member ids`}
             onChange={(event) => setAllowed(event.target.value)}
           />
           <Input
             value={enterprises}
             disabled={!canChange}
-            placeholder={gt("Enterprise Grid organization ids (only for Grid workspaces)")}
-            aria-label={gt("Allowed Enterprise Grid organization ids")}
+            placeholder={gt`Enterprise Grid organization ids (only for Grid workspaces)`}
+            aria-label={gt`Allowed Enterprise Grid organization ids`}
             onChange={(event) => setEnterprises(event.target.value)}
           />
           {message === null ? null : <p className="text-xs text-muted-foreground">{message}</p>}
@@ -139,7 +133,7 @@ function Slack({ environmentId }: { readonly environmentId: EnvironmentId }) {
       <ChatRows
         environmentId={environmentId}
         kind="slack"
-        unbound={gt("Not bound. Send bind to the bot to choose a thread.")}
+        unbound={gt`Not bound. Send bind to the bot to choose a thread.`}
       />
     </SettingsSection>
   );

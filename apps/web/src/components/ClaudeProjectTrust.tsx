@@ -6,7 +6,7 @@ import {
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
@@ -25,21 +25,21 @@ const SOURCE_FILES: Record<ClaudeProjectCommand["source"], string> = {
   agents: ".claude/agents",
 };
 
-const KIND_LABELS: Record<ClaudeProjectCommand["kind"], string> = {
-  hook: msg("Hook", { $context: "a Claude Code hook: a command that runs on an event" }),
+const KIND_LABELS: Record<ClaudeProjectCommand["kind"], string | Msg> = {
+  hook: msg({ context: "a Claude Code hook: a command that runs on an event" })`Hook`,
   helper: msg("Helper command"),
   mcp: msg("MCP server"),
   env: msg("Environment variable"),
-  unreadable: msg("Unreadable file", {
-    $context: "a settings file that is not valid JSON, so what it would run is unknown",
-  }),
-  skill: msg("Skill", { $context: "a Claude Code skill: instructions and files the agent loads" }),
-  command: msg("Slash command", {
-    $context: "a Claude Code custom slash command: a prompt file the agent can run",
-  }),
-  agent: msg("Subagent", {
-    $context: "a Claude Code subagent definition: instructions and tools for a helper agent",
-  }),
+  unreadable: msg({
+    context: "a settings file that is not valid JSON, so what it would run is unknown",
+  })`Unreadable file`,
+  skill: msg({ context: "a Claude Code skill: instructions and files the agent loads" })`Skill`,
+  command: msg({
+    context: "a Claude Code custom slash command: a prompt file the agent can run",
+  })`Slash command`,
+  agent: msg({
+    context: "a Claude Code subagent definition: instructions and tools for a helper agent",
+  })`Subagent`,
 };
 
 /** Everything a folder's Claude Code configuration would run, as the files hold it, grouped by file. */
@@ -77,7 +77,7 @@ export function ClaudeProjectCommandList({
                 </pre>
                 {command.truncated === true ? (
                   <span className="text-muted-foreground text-xs">
-                    {gt("(truncated)", { $context: "only the start of a longer text is shown" })}
+                    {gt({ context: "only the start of a longer text is shown" })`(truncated)`}
                   </span>
                 ) : null}
               </div>
@@ -139,7 +139,7 @@ export function useClaudeProjectTrust(
     query.refresh();
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      const title = trusted ? gt("Could not trust the project") : gt("Could not revoke the trust");
+      const title = trusted ? gt`Could not trust the project` : gt`Could not revoke the trust`;
       const message = trustFailureMessage(error);
       setFailure(message ?? title);
       toastManager.add({

@@ -166,9 +166,7 @@ export function publicAddressCheckLabel(
                 msg("Not reachable. Check that cloudflared is running and routes to this machine."),
               )
             : resolve(
-                msg("Not reachable. The address answered with HTTP {status}.", {
-                  status: result.httpStatus,
-                }),
+                msg`Not reachable. The address answered with HTTP ${{ status: result.httpStatus }}.`,
               ),
         tone: "error",
       };

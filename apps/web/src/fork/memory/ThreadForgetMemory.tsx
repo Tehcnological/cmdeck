@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId, ThreadLearningBlock } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { RelativeTime } from "../../components/RelativeTime";
@@ -114,10 +114,7 @@ export function ForgetThreadMemoryDialog(props: {
             ) : (
               <>
                 <p className="text-sm">
-                  {gt(
-                    "{count, plural, one {{count} memory will be deleted:} other {{count} memories will be deleted:}}",
-                    { count: preview.items.length },
-                  )}
+                  {gt`${plural({ count: preview.items.length }, { one: part`${{ count: preview.items.length }} memory will be deleted:`, other: part`${{ count: preview.items.length }} memories will be deleted:` })}`}
                 </p>
                 <ul className="space-y-2">
                   {preview.items.map((item) => (
@@ -125,16 +122,16 @@ export function ForgetThreadMemoryDialog(props: {
                       <div className="mb-1 flex flex-wrap items-center gap-1.5">
                         <Badge size="sm" variant="secondary">
                           {item.kind === "rule"
-                            ? gt("Rule", { $context: "memory item kind" })
-                            : gt("Fact", { $context: "memory item kind" })}
+                            ? gt({ context: "memory item kind" })`Rule`
+                            : gt({ context: "memory item kind" })`Fact`}
                         </Badge>
                         {item.status === "pending" ? (
                           <Badge size="sm" variant="info">
-                            {gt("Proposed", { $context: "memory item status" })}
+                            {gt({ context: "memory item status" })`Proposed`}
                           </Badge>
                         ) : item.status === "retired" ? (
                           <Badge size="sm" variant="warning">
-                            {gt("Retired", { $context: "memory item status" })}
+                            {gt({ context: "memory item status" })`Retired`}
                           </Badge>
                         ) : null}
                       </div>
@@ -218,10 +215,7 @@ export function ThreadLearningBar(props: {
         <span className="text-muted-foreground text-xs">
           {preview === null
             ? null
-            : gt(
-                "{count, plural, one {{count} saved memory came from this thread} other {{count} saved memories came from this thread}}",
-                { count: preview.items.length },
-              )}
+            : gt`${plural({ count: preview.items.length }, { one: part`${{ count: preview.items.length }} saved memory came from this thread`, other: part`${{ count: preview.items.length }} saved memories came from this thread` })}`}
         </span>
         <Button
           size="xs"
@@ -259,12 +253,10 @@ export function LearningBlocksSection(props: {
 }) {
   const gt = useGT();
   return (
-    <SettingsSection id="memory-forgotten-threads" title={gt("Forgotten threads")}>
+    <SettingsSection id="memory-forgotten-threads" title={gt`Forgotten threads`}>
       <SettingsRow
-        title={gt("Threads that learn nothing")}
-        description={gt(
-          "Threads whose memories you forgot. They and their forks save nothing new until you allow them again. Forget a thread from its menu, or from a saved item's thread below.",
-        )}
+        title={gt`Threads that learn nothing`}
+        description={gt`Threads whose memories you forgot. They and their forks save nothing new until you allow them again. Forget a thread from its menu, or from a saved item's thread below.`}
       />
       {props.error !== null ? (
         <p className="border-t px-3 py-3 text-destructive text-sm sm:px-4">{props.error}</p>
@@ -301,12 +293,10 @@ function LearningBlockRow(props: {
   return (
     <li className="flex flex-wrap items-center gap-3 border-t px-3 py-3 sm:px-4">
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="truncate text-sm">{title ?? gt("A thread this app no longer shows")}</p>
+        <p className="truncate text-sm">{title ?? gt`A thread this app no longer shows`}</p>
         <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs">
           <span>
-            {gt("{count, plural, one {{count} memory deleted} other {{count} memories deleted}}", {
-              count: block.forgottenCount,
-            })}
+            {gt`${plural({ count: block.forgottenCount }, { one: part`${{ count: block.forgottenCount }} memory deleted`, other: part`${{ count: block.forgottenCount }} memories deleted` })}`}
           </span>
           <span aria-hidden="true">·</span>
           <RelativeTime timestamp={block.blockedAt} />
@@ -345,9 +335,9 @@ export function ForgetItemThreadButton(props: {
           />
         }
       >
-        {title === null ? gt("From a thread") : gt("From {title}", { title })}
+        {title === null ? gt`From a thread` : gt`From ${{ title }}`}
       </TooltipTrigger>
-      <TooltipPopup side="top">{gt("Forget memories from this thread")}</TooltipPopup>
+      <TooltipPopup side="top">{gt`Forget memories from this thread`}</TooltipPopup>
     </Tooltip>
   );
 }

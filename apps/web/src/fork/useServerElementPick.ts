@@ -72,7 +72,7 @@ export function useServerElementPick(input: {
     const annotation = annotationFromServerPick(message, randomUUID());
     if (!annotation) {
       toastManager.add(
-        stackedThreadToast({ type: "info", title: gt("No element to pick at that spot") }),
+        stackedThreadToast({ type: "info", title: gt`No element to pick at that spot` }),
       );
       return;
     }
@@ -103,8 +103,8 @@ export function useServerElementPick(input: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not capture the picked element"),
-          description: gt("The annotation was kept without the screenshot."),
+          title: gt`Could not capture the picked element`,
+          description: gt`The annotation was kept without the screenshot.`,
         }),
       );
     }
@@ -125,7 +125,7 @@ export function useServerElementPick(input: {
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt("The page did not answer the pick"),
+                  title: gt`The page did not answer the pick`,
                 }),
               );
             }, PICK_REPLY_TIMEOUT_MS);
@@ -138,7 +138,7 @@ export function useServerElementPick(input: {
     active: active || pending,
     disabled: isServerTab && !controlled,
     disabledReason:
-      isServerTab && !controlled ? gt("Take control of this tab to pick an element") : undefined,
+      isServerTab && !controlled ? gt`Take control of this tab to pick an element` : undefined,
     onPick: tabKey === null ? undefined : () => update(toggleServerPick(pickRef.current, tabKey)),
     surface,
   };

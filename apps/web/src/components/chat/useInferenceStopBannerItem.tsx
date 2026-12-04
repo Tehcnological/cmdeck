@@ -51,7 +51,8 @@ export function useInferenceStopBannerItem(
   ) {
     return null;
   }
-  const vars = { model: stop.model, server: stop.serverId };
+  const model = stop.model;
+  const server = stop.serverId;
   return {
     id: `inference-stop:${latestRun.runId}`,
     group: "attention",
@@ -60,19 +61,10 @@ export function useInferenceStopBannerItem(
     title: TITLES[stop.reason],
     description:
       stop.reason === "loop"
-        ? gt(
-            "{model} on {server} kept repeating the same text, so CMDeck stopped it and freed the server.",
-            vars,
-          )
+        ? gt`${{ model }} on ${{ server }} kept repeating the same text, so CMDeck stopped it and freed the server.`
         : stop.reason === "reasoning-limit"
-          ? gt(
-              "{model} on {server} reasoned at length without answering, so CMDeck stopped it and freed the server.",
-              vars,
-            )
-          : gt(
-              "{model} on {server} stopped sending anything, so CMDeck stopped it and freed the server.",
-              vars,
-            ),
+          ? gt`${{ model }} on ${{ server }} reasoned at length without answering, so CMDeck stopped it and freed the server.`
+          : gt`${{ model }} on ${{ server }} stopped sending anything, so CMDeck stopped it and freed the server.`,
     actions: (
       <>
         <Button size="xs" variant="ghost" onClick={onContinue}>

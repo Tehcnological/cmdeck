@@ -81,6 +81,12 @@ export const makeWorld = Effect.gen(function* () {
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(4242),
         exitCode: Deferred.await(exit).pipe(Effect.map(ChildProcessSpawner.ExitCode)),
+        exitStatus: Deferred.await(exit).pipe(
+          Effect.map((code) => ({
+            _tag: "Exited" as const,
+            code: ChildProcessSpawner.ExitCode(code),
+          })),
+        ),
         isRunning: Effect.map(Deferred.isDone(exit), (done) => !done),
         kill: () => kill,
         unref: Effect.succeed(Effect.void),

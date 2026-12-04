@@ -4,8 +4,8 @@ import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import {
   CHATGPT_USAGE_URL,
@@ -24,10 +24,10 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const CURSOR_USAGE_WINDOW_COPY: Readonly<
-  Record<string, { readonly label: string; readonly description: string }>
+  Record<string, { readonly label: string | Msg; readonly description: string }>
 > = {
   totalPercentUsed: {
-    label: msg("Overall", { $context: "usage limit covering the whole plan" }),
+    label: msg({ context: "usage limit covering the whole plan" })`Overall`,
     description: msg("All usage on your plan this billing cycle."),
   },
   autoPercentUsed: {
@@ -41,11 +41,7 @@ const CURSOR_USAGE_WINDOW_COPY: Readonly<
 };
 
 /** @public */
-export function cursorUsageWindowDetails(
-  id: string,
-  pool: LimitPool,
-  resolve: MFunctionType = mFallback,
-) {
+export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M = mFallback) {
   const details = cursorUsageWindowDetailsBase(id, pool);
   const copy = CURSOR_USAGE_WINDOW_COPY[id];
   if (!details || !copy) return details;
@@ -59,12 +55,11 @@ export function cursorUsageWindowDetails(
 /** @public */
 export function collectExternalUsageLinks(
   presentations: LimitPresentations,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   return collectExternalUsageLinksWith(
     presentations,
-    (provider, environment) =>
-      resolve(msg("{provider} on {environment}", { provider, environment })),
+    (provider, environment) => resolve(msg`${{ provider }} on ${{ environment }}`),
     // Older servers send the ChatGPT reason uncoded, in English; the card then shows its own line.
     (unavailable, url) =>
       url === CHATGPT_USAGE_URL && !unavailable.code
@@ -74,22 +69,21 @@ export function collectExternalUsageLinks(
 }
 
 // Keyed by the server's `unavailable.code`; each English text matches the server's `message`.
-const UNAVAILABLE_COPY: Readonly<Record<string, (detail: string | undefined) => string | null>> = {
+const UNAVAILABLE_COPY: Readonly<
+  Record<string, (detail: string | undefined) => string | Msg | null>
+> = {
   "claude.statusFailed": () =>
     msg("Claude Code did not finish its status check, so its limits were not read."),
   "claude.usageTimeout": (seconds) =>
-    seconds ? msg("Claude Code did not report usage within {seconds}s.", { seconds }) : null,
+    seconds ? msg`Claude Code did not report usage within ${{ seconds }}s.` : null,
   "claude.usageError": (error) =>
     error
-      ? msg("Claude Code could not report usage: {error}", { error })
+      ? msg`Claude Code could not report usage: ${{ error }}`
       : msg("Claude Code could not report usage."),
   "claude.updateRequired": () => msg("Update Claude Code to see its limits."),
   "claude.fetchFailed": (error) =>
     error
-      ? msg(
-          "Claude Code could not fetch usage from Anthropic: {error}. It retries on the next refresh.",
-          { error },
-        )
+      ? msg`Claude Code could not fetch usage from Anthropic: ${{ error }}. It retries on the next refresh.`
       : msg("Claude Code could not fetch usage from Anthropic. It retries on the next refresh."),
   "codex.statusFailed": () =>
     msg("Codex did not finish its status check, so its limits were not read."),
@@ -109,23 +103,20 @@ const UNAVAILABLE_COPY: Readonly<Record<string, (detail: string | undefined) => 
   "codex.otherProvider": () =>
     msg("Codex does not use an OpenAI model provider, so it has no ChatGPT limits."),
   "codex.usageRpcError": (code) =>
-    code ? msg("Codex could not read usage (JSON-RPC {code}).", { code }) : null,
+    code ? msg`Codex could not read usage (JSON-RPC ${{ code }}).` : null,
   "codex.usageSpawnFailed": () => msg("Codex could not be started to read usage."),
   "codex.usageExited": () => msg("Codex exited before it could report usage."),
   "codex.usageNoAnswer": () => msg("Codex did not answer the usage request."),
   "codex.signIn": () => msg("Codex CLI is not authenticated. Run `codex login` and try again."),
   "codex.signInHome": (path) =>
     path
-      ? msg(
-          "Codex CLI is not authenticated. Run `codex login` with CODEX_HOME set to {path} and try again.",
-          { path },
-        )
+      ? msg`Codex CLI is not authenticated. Run \`codex login\` with CODEX_HOME set to ${{ path }} and try again.`
       : null,
 };
 
 function unavailableMessage(
   unavailable: NonNullable<ServerProviderUsageLimits["unavailable"]>,
-  resolve: MFunctionType,
+  resolve: M,
 ): string | undefined {
   const copy = unavailable.code ? UNAVAILABLE_COPY[unavailable.code]?.(unavailable.detail) : null;
   return copy ? resolve(copy) : unavailable.message;
@@ -134,7 +125,7 @@ function unavailableMessage(
 /** @public */
 export function limitsNotice(
   limits: ServerProviderUsageLimits,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (limits.needsUsageAccess) {
     return resolve(msg("Allow usage access to show this agent's limits."));
@@ -156,7 +147,7 @@ export function limitsNotice(
 /** @public */
 export function collectLimitNotices(
   presentations: LimitPresentations,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): readonly string[] {
   const label = (environmentLabel: string, subject: string) =>
     presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
@@ -184,10 +175,7 @@ export function collectLimitNotices(
       } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
         notices.add(
           resolve(
-            msg("{source}: No Codex, Claude, or Grok accounts. Skipped {providers}.", {
-              source: label(environmentLabel, source.label),
-              providers: source.unreadProviders.join(", "),
-            }),
+            msg`${{ source: label(environmentLabel, source.label) }}: No Codex, Claude, or Grok accounts. Skipped ${{ providers: source.unreadProviders.join(", ") }}.`,
           ),
         );
       } else if (
@@ -195,11 +183,7 @@ export function collectLimitNotices(
         0
       ) {
         notices.add(
-          resolve(
-            msg("{source}: No accounts reported.", {
-              source: label(environmentLabel, source.label),
-            }),
-          ),
+          resolve(msg`${{ source: label(environmentLabel, source.label) }}: No accounts reported.`),
         );
       }
       for (const account of source.accounts) {
@@ -214,14 +198,14 @@ export function collectLimitNotices(
 }
 
 /** @public */
-export function formatDuration(ms: number, resolve: MFunctionType = mFallback): string {
+export function formatDuration(ms: number, resolve: M = mFallback): string {
   const remaining = Math.max(0, ms);
   const days = Math.floor(remaining / DAY);
   const hours = Math.floor((remaining % DAY) / HOUR);
   const minutes = Math.floor((remaining % HOUR) / MINUTE);
-  if (days > 0) return resolve(msg("{days}d {hours}h", { days, hours }));
-  if (hours > 0) return resolve(msg("{hours}h {minutes}m", { hours, minutes }));
-  return resolve(msg("{minutes}m", { minutes }));
+  if (days > 0) return resolve(msg`${{ days }}d ${{ hours }}h`);
+  if (hours > 0) return resolve(msg`${{ hours }}h ${{ minutes }}m`);
+  return resolve(msg`${{ minutes }}m`);
 }
 
 /** @public */
@@ -230,7 +214,7 @@ export function resetCreditChoices(
   input: ProviderConsumeResetCreditInput,
   now: number,
   compact = false,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<ResetCreditChoice> {
   const expiresIn = (at: string | undefined) =>
     at ? formatDuration(Date.parse(at) - now, resolve) : null;
@@ -241,14 +225,13 @@ export function resetCreditChoices(
       return {
         key: option.creditId,
         summary: expires
-          ? resolve(msg("{label} · {count} left · expires in {expires}", { ...values, expires }))
-          : resolve(msg("{label} · {count} left", values)),
-        actionLabel: resolve(msg("Use", { $context: "button that redeems a reset credit" })),
+          ? resolve(
+              msg`${{ label: values.label }} · ${{ count: values.count }} left · expires in ${{ expires }}`,
+            )
+          : resolve(msg`${{ label: values.label }} · ${{ count: values.count }} left`),
+        actionLabel: resolve(msg({ context: "button that redeems a reset credit" })`Use`),
         confirmDescription: resolve(
-          msg("{label}: {description} This cannot be undone.", {
-            label: option.label,
-            description: option.description,
-          }),
+          msg`${{ label: option.label }}: ${{ description: option.description }} This cannot be undone.`,
         ),
         availableCount: option.availableCount,
         input: { ...input, creditId: option.creditId },
@@ -265,20 +248,26 @@ export function resetCreditChoices(
           ? resolve(msg("No reset credits banked"))
           : compact
             ? expires
-              ? resolve(msg("{count} banked · expires in {expires}", { count, expires }))
-              : resolve(msg("{count} banked", { count }))
+              ? resolve(msg`${{ count }} banked · expires in ${{ expires }}`)
+              : resolve(msg`${{ count }} banked`)
             : expires
               ? resolve(
-                  msg(
-                    "{count, plural, one {{count} reset credit banked · next expires in {expires}} other {{count} reset credits banked · next expires in {expires}}}",
-                    { count, expires },
-                  ),
+                  msg`${plural(
+                    { count },
+                    {
+                      one: part`${{ count }} reset credit banked · next expires in ${{ expires }}`,
+                      other: part`${{ count }} reset credits banked · next expires in ${{ expires }}`,
+                    },
+                  )}`,
                 )
               : resolve(
-                  msg(
-                    "{count, plural, one {{count} reset credit banked} other {{count} reset credits banked}}",
+                  msg`${plural(
                     { count },
-                  ),
+                    {
+                      one: part`${{ count }} reset credit banked`,
+                      other: part`${{ count }} reset credits banked`,
+                    },
+                  )}`,
                 ),
       actionLabel: resolve(msg("Use reset")),
       confirmDescription: resolve(
@@ -299,7 +288,7 @@ export function resetCreditChoices(
 export function formatResetsIn(
   window: ServerProviderUsageWindow,
   now: number,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
   style: "full" | "in" | "refill" = "full",
 ): string | null {
   const countdown = resetCountdown(window, now);
@@ -308,10 +297,8 @@ export function formatResetsIn(
   if (countdown.kind === "momentarily") return resolve(msg("Resets momentarily"));
   const duration = formatDuration(countdown.ms, resolve);
   if (style === "in") {
-    return resolve(
-      msg("in {duration}", { duration, $context: "time until a usage window resets" }),
-    );
+    return resolve(msg({ context: "time until a usage window resets" })`in ${{ duration }}`);
   }
-  if (style === "refill") return resolve(msg("↻ {duration}", { duration }));
-  return resolve(msg("resets in {duration}", { duration }));
+  if (style === "refill") return resolve(msg`↻ ${{ duration }}`);
+  return resolve(msg`resets in ${{ duration }}`);
 }

@@ -18,7 +18,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       kind: "action",
       value: "action:fork:show-session-state",
       searchTerms: ["state card", "session state", "goal", "next step", "resume"],
-      title: gt("Show session state card"),
+      title: gt`Show session state card`,
       icon: <NotebookPenIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openForkPanel(threadRef, "sessionState");

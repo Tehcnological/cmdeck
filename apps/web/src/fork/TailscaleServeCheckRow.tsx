@@ -71,16 +71,13 @@ export function TailscaleServeCheckRow({
     error === null ? null : <p className="pt-2 text-xs text-destructive">{error}</p>;
   const noPermission = canFix
     ? undefined
-    : gt("Your session does not have permission to manage access.");
+    : gt`Your session does not have permission to manage access.`;
 
   if (addedServePort !== undefined) {
     return (
       <SettingsRow
-        title={gt("Tailscale Serve route added by CMDeck")}
-        description={gt(
-          "Fix it published this CMDeck on Tailscale Serve port {servePort}, so other machines on your tailnet can reach it. Remove takes the route away. Turning off Linked environments removes it too.",
-          { servePort: addedServePort },
-        )}
+        title={gt`Tailscale Serve route added by CMDeck`}
+        description={gt`Fix it published this CMDeck on Tailscale Serve port ${{ servePort: addedServePort }}, so other machines on your tailnet can reach it. Remove takes the route away. Turning off Linked environments removes it too.`}
         control={
           <Button
             size="xs"
@@ -89,7 +86,7 @@ export function TailscaleServeCheckRow({
             title={noPermission}
             onClick={() => void run(remove)}
           >
-            {gt("Remove", { $context: "button, removes the Tailscale Serve route CMDeck added" })}
+            {gt({ context: "button, removes the Tailscale Serve route CMDeck added" })`Remove`}
           </Button>
         }
       >
@@ -100,11 +97,8 @@ export function TailscaleServeCheckRow({
 
   return (
     <SettingsRow
-      title={gt("Tailscale Serve route missing")}
-      description={gt(
-        "Other machines on your tailnet, including linked environments, cannot reach this CMDeck. It listens only on this machine, on port {port}, and Tailscale Serve has no route to it. Fix it adds a route that stays after a restart.",
-        { port: status.port },
-      )}
+      title={gt`Tailscale Serve route missing`}
+      description={gt`Other machines on your tailnet, including linked environments, cannot reach this CMDeck. It listens only on this machine, on port ${{ port: status.port }}, and Tailscale Serve has no route to it. Fix it adds a route that stays after a restart.`}
       control={
         <Button
           size="xs"
@@ -113,7 +107,7 @@ export function TailscaleServeCheckRow({
           title={noPermission}
           onClick={() => void run(fix)}
         >
-          {gt("Fix it", { $context: "button, adds a Tailscale Serve route" })}
+          {gt({ context: "button, adds a Tailscale Serve route" })`Fix it`}
         </Button>
       }
     >

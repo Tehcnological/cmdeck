@@ -124,9 +124,7 @@ export function getDesktopUpdateButtonTooltip(
     getDesktopUpdateDownloadedVersion(state) === state.notAppliedVersion
   ) {
     return resolve(
-      msg("Update {version} did not apply. Click to retry.", {
-        version: formatAppVersion(state.notAppliedVersion),
-      }),
+      msg`Update ${{ version: formatAppVersion(state.notAppliedVersion) }} did not apply. Click to retry.`,
     );
   }
   if (
@@ -135,57 +133,43 @@ export function getDesktopUpdateButtonTooltip(
     state.availableVersion
   ) {
     return resolve(
-      msg("Download failed for {version}. Click to retry.", {
-        version: formatAppVersion(state.availableVersion),
-      }),
+      msg`Download failed for ${{ version: formatAppVersion(state.availableVersion) }}. Click to retry.`,
     );
   }
   if (state.status === "available") {
     return state.availableVersion === null
       ? resolve(msg("Update available ready to download"))
       : resolve(
-          msg("Update {version} ready to download", {
-            version: formatAppVersion(state.availableVersion),
-          }),
+          msg`Update ${{ version: formatAppVersion(state.availableVersion) }} ready to download`,
         );
   }
   if (state.status === "downloading") {
     return typeof state.downloadPercent === "number"
-      ? resolve(
-          msg("Downloading update ({percent}%)", { percent: Math.floor(state.downloadPercent) }),
-        )
+      ? resolve(msg`Downloading update (${{ percent: Math.floor(state.downloadPercent) }}%)`)
       : resolve(msg("Downloading update"));
   }
   if (state.status === "downloaded") {
     if (state.errorContext === "install" && state.downloadedVersion) {
       return resolve(
-        msg("Install failed for {version}. Click to retry.", {
-          version: formatAppVersion(state.downloadedVersion),
-        }),
+        msg`Install failed for ${{ version: formatAppVersion(state.downloadedVersion) }}. Click to retry.`,
       );
     }
     const version = state.downloadedVersion ?? state.availableVersion;
     return version === null
       ? resolve(msg("Update ready downloaded. Click to restart and install."))
       : resolve(
-          msg("Update {version} downloaded. Click to restart and install.", {
-            version: formatAppVersion(version),
-          }),
+          msg`Update ${{ version: formatAppVersion(version) }} downloaded. Click to restart and install.`,
         );
   }
   if (state.status === "error") {
     if (state.errorContext === "install" && state.downloadedVersion) {
       return resolve(
-        msg("Install failed for {version}. Click to retry.", {
-          version: formatAppVersion(state.downloadedVersion),
-        }),
+        msg`Install failed for ${{ version: formatAppVersion(state.downloadedVersion) }}. Click to retry.`,
       );
     }
     if (state.downloadedVersion) {
       return resolve(
-        msg("Update {version} downloaded. Click to restart and install.", {
-          version: formatAppVersion(state.downloadedVersion),
-        }),
+        msg`Update ${{ version: formatAppVersion(state.downloadedVersion) }} downloaded. Click to restart and install.`,
       );
     }
     if (state.trackMismatch !== undefined) {
@@ -198,7 +182,23 @@ export function getDesktopUpdateButtonTooltip(
     }
     return state.message ?? resolve(msg("Update failed"));
   }
+
   return resolve(msg("Up to date"));
+}
+
+/** The hover card prints the version on its own line, so the plain titles leave it out. */
+export function getDesktopUpdateCardTitle(
+  state: DesktopUpdateState,
+  resolve: MessageResolver = m,
+): string {
+  if (
+    state.errorContext === null &&
+    state.notAppliedVersion !== getDesktopUpdateDownloadedVersion(state)
+  ) {
+    if (state.status === "available") return resolve(msg("Update ready to download"));
+    if (state.status === "downloaded") return resolve(msg("Update ready to install"));
+  }
+  return getDesktopUpdateButtonTooltip(state, resolve);
 }
 
 export function getDesktopUpdateInstallConfirmationMessage(
@@ -208,10 +208,9 @@ export function getDesktopUpdateInstallConfirmationMessage(
   const version = state.downloadedVersion ?? state.availableVersion;
   return version
     ? resolve(
-        msg(
-          "Install update {version} and restart CMDeck?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.",
-          { version: formatAppVersion(version) },
-        ),
+        msg`Install update ${{ version: formatAppVersion(version) }} and restart CMDeck?
+
+Any running tasks will be interrupted. Make sure you're ready before continuing.`,
       )
     : resolve(
         msg(
@@ -280,12 +279,17 @@ export function getDesktopUpdateDisabledReason(
 }
 
 export function getDesktopUpdateIdleTooltip(
-  state: Pick<DesktopUpdateState, "enabled" | "status" | "message"> | null,
+  state: DesktopUpdateState | null,
   managedDenial?: string,
   resolve: MessageResolver = m,
 ) {
   const disabledReason = getDesktopUpdateDisabledReason(state, managedDenial, resolve);
-  return disabledReason
-    ? { title: resolve(msg("Updates unavailable")), detail: disabledReason }
-    : { title: resolve(msg("Check for updates")), detail: null };
+  if (disabledReason) {
+    return { title: resolve(msg("Updates unavailable")), detail: disabledReason };
+  }
+  return {
+    title: resolve(msg("Check for updates")),
+    // A failed check leaves no offer to show, so the idle button says why.
+    detail: state?.status === "error" ? getDesktopUpdateButtonTooltip(state, resolve) : null,
+  };
 }

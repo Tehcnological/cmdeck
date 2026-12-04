@@ -54,10 +54,8 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       kind: "action",
       value: "action:cmdeck-start-conductor",
       searchTerms: ["conductor", "conduct", "orchestrate", "work ledger", "workers", "delegate"],
-      title: gt("Start conductor"),
-      description: gt(
-        "This thread plans a goal, starts a worker per item, and checks their reports",
-      ),
+      title: gt`Start conductor`,
+      description: gt`This thread plans a goal, starts a worker per item, and checks their reports`,
       icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         const result = await startConductor({
@@ -69,8 +67,8 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
         openLedger();
         toastManager.add({
           type: "success",
-          title: gt("This thread is now a conductor"),
-          description: gt("Tell it the goal. Its work items show in the Work ledger tab."),
+          title: gt`This thread is now a conductor`,
+          description: gt`Tell it the goal. Its work items show in the Work ledger tab.`,
         });
       },
     },
@@ -78,7 +76,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       kind: "action",
       value: "action:cmdeck-open-work-ledger",
       searchTerms: ["work ledger", "work items", "conductor", "workers"],
-      title: gt("Open work ledger"),
+      title: gt`Open work ledger`,
       icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
       run: async () => openLedger(),
     },

@@ -161,7 +161,7 @@ export function AgentInstallTerminal({
       <div className="flex items-center justify-between border-b border-border/60 bg-background/60 px-3 py-1.5">
         <span className="text-2xs font-medium text-muted-foreground">
           {!canOperateTerminal ? (
-            gt("This connection cannot control terminals.")
+            gt`This connection cannot control terminals.`
           ) : setupState === "writeFailed" ? (
             <T>
               Run{" "}
@@ -171,11 +171,11 @@ export function AgentInstallTerminal({
               in this terminal.
             </T>
           ) : setupState === "ready" ? (
-            gt("Review the command, then press Enter to run it.")
+            gt`Review the command, then press Enter to run it.`
           ) : setupState === "openFailed" ? (
-            gt("Could not open the setup terminal.")
+            gt`Could not open the setup terminal.`
           ) : (
-            gt("Preparing command...")
+            gt`Preparing command...`
           )}
         </span>
         <div className="flex items-center gap-1">
@@ -204,9 +204,7 @@ export function AgentInstallTerminal({
             threadRef={threadRef}
             threadId={AGENT_ONBOARDING_THREAD_ID}
             terminalId={terminalId}
-            terminalLabel={gt("Install {agent}", {
-              agent: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make(driver)] ?? driver,
-            })}
+            terminalLabel={gt`Install ${{ agent: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make(driver)] ?? driver }}`}
             cwd={cwd}
             providerInstanceId={providerInstanceId}
             advancedTypography={advancedTypography}

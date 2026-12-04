@@ -48,7 +48,7 @@ function StartLmStudioOffer({
       return;
     }
     const cause = squashAtomCommandFailure(result);
-    setError(cause instanceof Error ? cause.message : gt("LM Studio did not start."));
+    setError(cause instanceof Error ? cause.message : gt`LM Studio did not start.`);
   };
 
   return (

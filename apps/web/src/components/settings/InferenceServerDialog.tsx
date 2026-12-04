@@ -152,7 +152,7 @@ export function InferenceServerDialog({
               </Label>
               <Input
                 id="inference-server-name"
-                placeholder={gt("Defaults to the host name")}
+                placeholder={gt`Defaults to the host name`}
                 value={draft.name}
                 onChange={(event) => update({ name: event.target.value })}
                 maxLength={64}
@@ -169,7 +169,7 @@ export function InferenceServerDialog({
               </Label>
               <SecretSourceInput
                 id="inference-server-key"
-                aria-label={gt("API key")}
+                aria-label={gt`API key`}
                 value={draft.apiKey}
                 sources={secretSources}
                 onChange={(event) => update({ apiKey: event.target.value })}
@@ -184,7 +184,7 @@ export function InferenceServerDialog({
               <Input
                 id="inference-server-concurrency"
                 inputMode="numeric"
-                placeholder={gt("Server default")}
+                placeholder={gt`Server default`}
                 value={draft.maxConcurrency}
                 onChange={(event) => update({ maxConcurrency: event.target.value })}
                 aria-invalid={shown.maxConcurrency !== undefined}

@@ -82,15 +82,15 @@ export function SkillProposalsSection({
     refresh();
   }, [refresh]);
   const labels = {
-    off: gt("Off", { $context: "skill proposals for a project" }),
-    local: gt("Local model only"),
-    remote: gt("Any model"),
+    off: gt({ context: "skill proposals for a project" })`Off`,
+    local: gt`Local model only`,
+    remote: gt`Any model`,
   } satisfies Record<LessonChoice, string>;
 
   return (
     <SettingsSection
       id="memory-skill-proposals"
-      title={gt("Skill proposals", { $context: "settings section" })}
+      title={gt({ context: "settings section" })`Skill proposals`}
       headerAction={
         <Button size="xs" variant="ghost" onClick={refresh}>
           <T>Refresh</T>
@@ -98,10 +98,8 @@ export function SkillProposalsSection({
       }
     >
       <SettingsRow
-        title={gt("Propose skills from busy sessions")}
-        description={gt(
-          "When a session in a project you turn on here used tools a lot and touched no credential files, the decision model may draft a reusable skill. Drafts are redacted, and ones with risky commands are dropped. Nothing is written until you approve it. Skills CMDeck wrote that go unused for 30 days move to an archive you can restore from.",
-        )}
+        title={gt`Propose skills from busy sessions`}
+        description={gt`When a session in a project you turn on here used tools a lot and touched no credential files, the decision model may draft a reusable skill. Drafts are redacted, and ones with risky commands are dropped. Nothing is written until you approve it. Skills CMDeck wrote that go unused for 30 days move to an archive you can restore from.`}
       />
       {projects.map((project) => {
         const choice = lessonChoice(status.data, project.id, "skillProposals");
@@ -123,7 +121,7 @@ export function SkillProposalsSection({
                 }}
               >
                 <SelectTrigger
-                  aria-label={gt("Skill proposals for {project}", { project: project.title })}
+                  aria-label={gt`Skill proposals for ${{ project: project.title }}`}
                   className="min-w-40"
                   size="xs"
                 >
@@ -218,7 +216,7 @@ function PendingSkill(props: {
                 }
               }}
             >
-              <SelectTrigger aria-label={gt("Skill folder")} className="min-w-28" size="xs">
+              <SelectTrigger aria-label={gt`Skill folder`} className="min-w-28" size="xs">
                 <SelectValue>{SKILL_TARGET_NAMES[target]}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
@@ -230,10 +228,10 @@ function PendingSkill(props: {
               </SelectPopup>
             </Select>
             <Button size="xs" disabled={busy} onClick={() => void run("approve")}>
-              {gt("Approve", { $context: "write a proposed skill" })}
+              {gt({ context: "write a proposed skill" })`Approve`}
             </Button>
             <Button size="xs" variant="ghost" disabled={busy} onClick={() => void run("reject")}>
-              {gt("Reject", { $context: "decline a proposed skill" })}
+              {gt({ context: "decline a proposed skill" })`Reject`}
             </Button>
           </div>
         ) : null
@@ -241,10 +239,7 @@ function PendingSkill(props: {
     >
       <div className="flex flex-col gap-2 pt-2">
         <p className="text-muted-foreground text-xs">
-          {gt("Approving writes {file} into {folder}.", {
-            file: `${proposal.name}/SKILL.md`,
-            folder,
-          })}
+          {gt`Approving writes ${{ file: `${proposal.name}/SKILL.md` }} into ${{ folder }}.`}
         </p>
         <details>
           <summary className="cursor-pointer text-muted-foreground text-xs">
@@ -264,7 +259,7 @@ function PendingSkill(props: {
                 disabled={busy}
                 onClick={() => void run("replace")}
               >
-                {gt("Replace it (the old skill moves to the archive)")}
+                {gt`Replace it (the old skill moves to the archive)`}
               </Button>
             ) : null}
           </div>
@@ -312,12 +307,12 @@ function ReviewedSkill(props: {
       title={proposal.name}
       description={
         rejected ? (
-          gt("Rejected. Reopen puts it back with the proposals to review.")
+          gt`Rejected. Reopen puts it back with the proposals to review.`
         ) : archived ? (
-          gt("Archived. Restore puts it back in {folder}.", { folder: proposal.path ?? "" })
+          gt`Archived. Restore puts it back in ${{ folder: proposal.path ?? "" }}.`
         ) : (
           <>
-            {gt("Installed in {folder}.", { folder: proposal.path ?? "" })}{" "}
+            {gt`Installed in ${{ folder: proposal.path ?? "" }}.`}{" "}
             {proposal.lastUsedAt === null ? null : (
               <T>
                 Last used{" "}
@@ -334,10 +329,10 @@ function ReviewedSkill(props: {
         props.canWrite ? (
           <Button size="xs" variant="outline" disabled={busy} onClick={() => void run()}>
             {rejected
-              ? gt("Reopen", { $context: "bring back a rejected skill proposal" })
+              ? gt({ context: "bring back a rejected skill proposal" })`Reopen`
               : archived
-                ? gt("Restore", { $context: "restore an archived skill" })
-                : gt("Archive", { $context: "move a skill to the archive" })}
+                ? gt({ context: "restore an archived skill" })`Restore`
+                : gt({ context: "move a skill to the archive" })`Archive`}
           </Button>
         ) : null
       }

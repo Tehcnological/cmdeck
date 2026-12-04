@@ -71,7 +71,7 @@ export function ClaudeProjectTrustCard({
     query.refresh();
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
-      setError(errorDisplayMessage(cause, m) ?? gt("Could not trust the project."));
+      setError(errorDisplayMessage(cause, m) ?? gt`Could not trust the project.`);
     }
   }
 
@@ -82,12 +82,8 @@ export function ClaudeProjectTrustCard({
       </Text>
       <Text className="text-sm text-foreground-muted">
         {reviewing
-          ? gt(
-              "A trusted project runs everything its Claude Code settings name, in every Claude thread of the project: hooks, helper commands, MCP servers and environment variables. They run on this environment's machine with your permissions, outside any agent sandbox. You are asked once per project, not again when the settings change. This is what they hold now. Trust applies from the next session on.",
-            )
-          : gt(
-              "Until you do, Claude sessions here run without the project's hooks, helper commands, MCP servers and environment variables.",
-            )}
+          ? gt`A trusted project runs everything its Claude Code settings name, in every Claude thread of the project: hooks, helper commands, MCP servers and environment variables. They run on this environment's machine with your permissions, outside any agent sandbox. You are asked once per project, not again when the settings change. This is what they hold now. Trust applies from the next session on.`
+          : gt`Until you do, Claude sessions here run without the project's hooks, helper commands, MCP servers and environment variables.`}
       </Text>
       {reviewing ? (
         <ScrollView className="mt-1 max-h-56" nestedScrollEnabled>
@@ -118,13 +114,13 @@ export function ClaudeProjectTrustCard({
       {/* The margins cancel the 44pt touch height so the links sit 8pt under the text. */}
       <View className="-mb-3 -mt-2 flex-row flex-wrap gap-x-4">
         <CardAction
-          label={reviewing ? gt("Hide what runs") : gt("Show what runs")}
+          label={reviewing ? gt`Hide what runs` : gt`Show what runs`}
           disabled={false}
           onPress={() => setReviewing((current) => !current)}
         />
         {reviewing ? (
           <CardAction
-            label={gt("Trust project")}
+            label={gt`Trust project`}
             disabled={!canTrust || saving || query.isPending}
             onPress={() => void trust()}
           />

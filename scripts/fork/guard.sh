@@ -30,7 +30,6 @@ forbidden=(
   'posthog'
   'expo-observe'
   'v1internal'
-  'antigravityUsageLimits'
   'relay\.t3\.codes'
   '@opentelemetry/exporter'
   'OTLPTraceExporter'

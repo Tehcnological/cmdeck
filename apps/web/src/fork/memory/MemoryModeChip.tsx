@@ -72,14 +72,14 @@ function MemoryModeMenu(props: {
   const mode = query.data?.mode ?? "persistent";
   const chip = memoryModeChip(mode);
   const labels = {
-    persistent: gt("Persistent", { $context: "memory mode" }),
-    incognito: gt("Incognito", { $context: "memory mode" }),
-    temporary: gt("Temporary", { $context: "memory mode" }),
+    persistent: gt({ context: "memory mode" })`Persistent`,
+    incognito: gt({ context: "memory mode" })`Incognito`,
+    temporary: gt({ context: "memory mode" })`Temporary`,
   } satisfies Record<ThreadMemoryMode, string>;
   const descriptions = {
-    persistent: gt("Uses saved memory and can save what you ask it to remember."),
-    incognito: gt("Uses saved memory but saves nothing new from this thread."),
-    temporary: gt("Uses no saved memory and saves nothing from this thread."),
+    persistent: gt`Uses saved memory and can save what you ask it to remember.`,
+    incognito: gt`Uses saved memory but saves nothing new from this thread.`,
+    temporary: gt`Uses no saved memory and saves nothing from this thread.`,
   } satisfies Record<ThreadMemoryMode, string>;
 
   // The shown mode can be stale (another device), so a choice is always sent.
@@ -101,10 +101,7 @@ function MemoryModeMenu(props: {
           render={
             <MenuTrigger
               render={
-                <ComposerControl
-                  size="xs"
-                  aria-label={gt("Memory: {mode}", { mode: labels[mode] })}
-                />
+                <ComposerControl size="xs" aria-label={gt`Memory: ${{ mode: labels[mode] }}`} />
               }
             />
           }
@@ -113,10 +110,7 @@ function MemoryModeMenu(props: {
           {chip.showLabel ? <span data-composer-control-label>{labels[mode]}</span> : null}
         </TooltipTrigger>
         <TooltipPopup side="top">
-          {gt("Memory: {mode}. {description}", {
-            mode: labels[mode],
-            description: descriptions[mode],
-          })}
+          {gt`Memory: ${{ mode: labels[mode] }}. ${{ description: descriptions[mode] }}`}
         </TooltipPopup>
       </Tooltip>
       <MenuPopup

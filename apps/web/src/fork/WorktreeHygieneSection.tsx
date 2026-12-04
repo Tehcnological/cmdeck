@@ -28,19 +28,17 @@ function AutoArchiveToggle({ environmentId }: { readonly environmentId: Environm
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
 
   return (
-    <SettingsSection id="worktree-auto-archive" title={gt("After merge")}>
+    <SettingsSection id="worktree-auto-archive" title={gt`After merge`}>
       <SettingsRow
         serverScoped
         {...searchableSetting("worktree-auto-archive")}
-        title={gt("Archive merged worktree threads")}
-        description={gt(
-          "When a thread's pull request merges, archive the thread if its worktree has no uncommitted or untracked changes and every commit is pushed. Otherwise the thread says why it was kept. Unarchive it to pick up where you left off.",
-        )}
+        title={gt`Archive merged worktree threads`}
+        description={gt`When a thread's pull request merges, archive the thread if its worktree has no uncommitted or untracked changes and every commit is pushed. Otherwise the thread says why it was kept. Unarchive it to pick up where you left off.`}
         control={
           <Switch
             checked={enabled}
             disabled={!canWrite}
-            aria-label={gt("Archive merged worktree threads")}
+            aria-label={gt`Archive merged worktree threads`}
             onCheckedChange={(autoArchiveMergedWorktrees) =>
               updateSettings({ cmdeck: { autoArchiveMergedWorktrees } })
             }

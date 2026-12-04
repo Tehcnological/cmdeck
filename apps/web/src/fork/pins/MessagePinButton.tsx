@@ -38,7 +38,7 @@ function PinToggleButton(props: PinToggleProps) {
   const pin = useAtomCommand(pinMessage);
   const unpin = useAtomCommand(unpinMessage);
   const pinned = isMessagePinned(query.data, props.messageId);
-  const label = pinned ? gt("Unpin message") : gt("Pin message");
+  const label = pinned ? gt`Unpin message` : gt`Pin message`;
   const toggle = () => {
     const done = pinned
       ? unpin({ environmentId, input: { threadId, messageId: props.messageId } })

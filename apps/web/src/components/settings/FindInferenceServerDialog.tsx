@@ -112,7 +112,7 @@ export function FindInferenceServerDialog({
       const error = squashAtomCommandFailure(saved);
       toastManager.add({
         type: "error",
-        title: m(msg("{name} was not moved", { name })),
+        title: m(msg`${{ name }} was not moved`),
         description: error instanceof Error ? error.message : m(msg("The settings update failed.")),
       });
       return;
@@ -126,8 +126,8 @@ export function FindInferenceServerDialog({
       type: snapshot?.status === "ready" ? "success" : "warning",
       title:
         snapshot?.status === "ready"
-          ? m(msg("{name} now uses {url}", { name, url: baseUrl }))
-          : m(msg("{name} moved to {url}, but is not ready", { name, url: baseUrl })),
+          ? m(msg`${{ name }} now uses ${{ url: baseUrl }}`)
+          : m(msg`${{ name }} moved to ${{ url: baseUrl }}, but is not ready`),
       description:
         snapshot?.status === "ready"
           ? m(

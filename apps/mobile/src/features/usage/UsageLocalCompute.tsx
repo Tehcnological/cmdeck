@@ -37,7 +37,7 @@ export function UsageLocalCompute(props: {
   const windowOptions = LOCAL_COMPUTE_WINDOWS.map((value) => ({
     value,
     label: value,
-    accessibilityLabel: gt("Past {window}", { window: LOCAL_COMPUTE_WINDOW_LABELS[value] }),
+    accessibilityLabel: gt`Past ${{ window: LOCAL_COMPUTE_WINDOW_LABELS[value] }}`,
   }));
   const withServers = useAtomValue(
     inferenceAtoms.environmentsWithInferenceServersAtom(
@@ -116,9 +116,7 @@ function LocalComputeGroups(props: {
     return (
       <Text className="p-4 text-center text-sm text-foreground-muted">
         {summary !== null ? (
-          gt("No requests through T3 in the last {window}.", {
-            window: LOCAL_COMPUTE_WINDOW_LABELS[props.window],
-          })
+          gt`No requests through T3 in the last ${{ window: LOCAL_COMPUTE_WINDOW_LABELS[props.window] }}.`
         ) : result._tag === "Failure" ? (
           <T>This environment could not report local compute usage.</T>
         ) : (
@@ -161,20 +159,16 @@ function Counts(props: { readonly rows: ReadonlyArray<InferenceUsageRow> }) {
   const totals = sumLocalCompute(props.rows);
   return (
     <Text className="text-sm tabular-nums text-foreground-muted">
-      {gt("{count} requests ", { count: formatCount(totals.requests) })}
+      {gt`${{ count: formatCount(totals.requests) }} requests `}
       <Text
         className={cn(
           "text-sm",
           totals.failed > 0 ? "text-warning-foreground" : "text-foreground-muted",
         )}
       >
-        {gt("({count} failed)", { count: formatCount(totals.failed) })}
+        {gt`(${{ count: formatCount(totals.failed) }} failed)`}
       </Text>
-      {gt(" · prompt {prompt} · cached {cached} · output {output}", {
-        prompt: formatTokens(totals.promptTokens),
-        cached: formatCachedShare(localComputeCachedShare(totals)),
-        output: formatTokens(totals.completionTokens),
-      })}
+      {gt` · prompt ${{ prompt: formatTokens(totals.promptTokens) }} · cached ${{ cached: formatCachedShare(localComputeCachedShare(totals)) }} · output ${{ output: formatTokens(totals.completionTokens) }}`}
     </Text>
   );
 }

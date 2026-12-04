@@ -93,7 +93,7 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
   };
 
   const authorLabel = (from: string) =>
-    from === "user" ? gt("You") : from === "system" ? gt("Room") : `@${from}`;
+    from === "user" ? gt`You` : from === "system" ? gt`Room` : `@${from}`;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -119,7 +119,7 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
             {room.room ? <T>Close room</T> : <T>Start room</T>}
           </Button>
         ) : null}
-        <Button size="icon-sm" variant="ghost" aria-label={gt("Refresh")} onClick={() => refresh()}>
+        <Button size="icon-sm" variant="ghost" aria-label={gt`Refresh`} onClick={() => refresh()}>
           <RefreshCwIcon />
         </Button>
       </div>
@@ -148,10 +148,7 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
                   <button
                     type="button"
                     className="min-w-0 truncate hover:underline"
-                    aria-label={gt("Open @{name}: {title}", {
-                      name: specialist.name,
-                      title: titleOf(specialist.threadId),
-                    })}
+                    aria-label={gt`Open @${{ name: specialist.name }}: ${{ title: titleOf(specialist.threadId) }}`}
                     onClick={() =>
                       useRightPanelStore.getState().openThread(threadRef, specialist.threadId)
                     }
@@ -161,7 +158,7 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
                   {canChange ? (
                     <button
                       type="button"
-                      aria-label={gt("Remove @{name} from the room", { name: specialist.name })}
+                      aria-label={gt`Remove @${{ name: specialist.name }} from the room`}
                       disabled={busy}
                       onClick={() =>
                         void run(() =>
@@ -187,11 +184,11 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
                       if (name === "") setName(suggestSpecialistName(title));
                     }}
                   >
-                    <SelectTrigger size="sm" aria-label={gt("Thread to add")}>
+                    <SelectTrigger size="sm" aria-label={gt`Thread to add`}>
                       <SelectValue>
                         {(value: string | null) =>
                           candidates.find((shell) => shell.id === value)?.title ??
-                          gt("Add a specialist thread")
+                          gt`Add a specialist thread`
                         }
                       </SelectValue>
                     </SelectTrigger>
@@ -208,8 +205,8 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
                   size="sm"
                   className="w-32"
                   value={name}
-                  aria-label={gt("Name in the room")}
-                  placeholder={gt("name")}
+                  aria-label={gt`Name in the room`}
+                  placeholder={gt`name`}
                   onChange={(event) => setName(event.target.value.toLowerCase())}
                 />
                 <Button
@@ -234,10 +231,9 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
                   <span className="font-medium">{authorLabel(message.from)}</span>
                   {message.to.length === 0 ? null : (
                     <span className="text-muted-foreground">
-                      {gt("to {names}", {
-                        names: message.to.map((to) => `@${to}`).join(", "),
-                        $context: "who a room message was forwarded to",
-                      })}
+                      {gt({
+                        context: "who a room message was forwarded to",
+                      })`to ${{ names: message.to.map((to) => `@${to}`).join(", ") }}`}
                     </span>
                   )}
                 </div>
@@ -259,8 +255,8 @@ export function AgentRoomPanel({ threadRef }: { readonly threadRef: ScopedThread
                 value={text}
                 rows={2}
                 maxLength={AGENT_ROOM_POST_MAX_CHARS}
-                aria-label={gt("Message to the room")}
-                placeholder={gt("Message the orchestrator, or start with @name for a specialist")}
+                aria-label={gt`Message to the room`}
+                placeholder={gt`Message the orchestrator, or start with @name for a specialist`}
                 onChange={(event) => setText(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void send();

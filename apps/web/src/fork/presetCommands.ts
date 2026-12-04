@@ -66,7 +66,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
           kind: "action",
           value: `action:cmdeck:${preset.id}:update`,
           searchTerms: [...preset.searchTerms, "workflow", "preset", "update"],
-          title: gt("Review the update to {name}", { name: `${preset.id}.ts` }),
+          title: gt`Review the update to ${{ name: `${preset.id}.ts` }}`,
           icon: createElement(preset.icon, { className: ITEM_ICON_CLASS }),
           run: async () => {
             registry.set(reopenedPresetAtom, preset.id);
@@ -104,7 +104,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       kind: "action",
       value: "action:cmdeck:workflow-start",
       searchTerms: ["start workflow", "run workflow", "workflow", "start", "run"],
-      title: gt("Start a workflow run"),
+      title: gt`Start a workflow run`,
       icon: createElement(PlayIcon, { className: ITEM_ICON_CLASS }),
       run: async () => {
         registry.set(workflowStartOpenAtom, true);
@@ -113,29 +113,29 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
     },
     presetRow(environmentId, {
       id: "task-runner",
-      title: gt("Add the Task Runner workflow"),
-      failure: gt("Could not add the Task Runner"),
+      title: gt`Add the Task Runner workflow`,
+      failure: gt`Could not add the Task Runner`,
       icon: ListChecksIcon,
       searchTerms: ["task runner", "spec builder", "spec", "plan", "tasks"],
     }),
     presetRow(environmentId, {
       id: "research-lab",
-      title: gt("Add the Research Lab workflow"),
-      failure: gt("Could not add the Research Lab"),
+      title: gt`Add the Research Lab workflow`,
+      failure: gt`Could not add the Research Lab`,
       icon: FlaskConicalIcon,
       searchTerms: ["research lab", "research", "investigate", "report", "questions"],
     }),
     presetRow(environmentId, {
       id: "code-review",
-      title: gt("Add the Code Review workflow"),
-      failure: gt("Could not add the Code Review workflow"),
+      title: gt`Add the Code Review workflow`,
+      failure: gt`Could not add the Code Review workflow`,
       icon: PullRequestGlyph.pullRequest,
       searchTerms: ["code review", "review", "pull request", "sage", "risk"],
     }),
     presetRow(environmentId, {
       id: "auto-improvement",
-      title: gt("Add the Auto-Improvement workflow"),
-      failure: gt("Could not add the Auto-Improvement workflow"),
+      title: gt`Add the Auto-Improvement workflow`,
+      failure: gt`Could not add the Auto-Improvement workflow`,
       icon: TrendingUpIcon,
       searchTerms: [
         "auto improvement",
@@ -148,8 +148,8 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
     }),
     presetRow(environmentId, {
       id: "ops-mission-control",
-      title: gt("Add the Ops Mission Control workflow"),
-      failure: gt("Could not add the Ops Mission Control workflow"),
+      title: gt`Add the Ops Mission Control workflow`,
+      failure: gt`Could not add the Ops Mission Control workflow`,
       icon: SirenIcon,
       searchTerms: ["ops mission control", "incident", "alert", "on call", "webhook", "monitoring"],
     }),

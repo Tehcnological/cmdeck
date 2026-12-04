@@ -11,7 +11,7 @@ import {
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { m } from "../i18n/messages";
@@ -76,10 +76,7 @@ export async function offerToStopConductorWorkers(threadRef: ScopedThreadRef): P
   if (count === 0) return;
   const stop = await localApi.dialogs.confirm(
     m(
-      msg(
-        "{count, plural, one {This conductor has {count} worker on an open item. Stop it before archiving?} other {This conductor has {count} workers on open items. Stop them before archiving?}}",
-        { count },
-      ),
+      msg`${plural({ count }, { one: part`This conductor has ${{ count }} worker on an open item. Stop it before archiving?`, other: part`This conductor has ${{ count }} workers on open items. Stop them before archiving?` })}`,
     ),
     { variant: "destructive" },
   );
