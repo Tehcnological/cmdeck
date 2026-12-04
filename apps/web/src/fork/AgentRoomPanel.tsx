@@ -288,5 +288,7 @@ export const panelTab = {
   id: "agent-room",
   order: 25,
   title: msg("Agent room"),
+  icon: MessagesSquareIcon,
+  shortcut: "A",
   Content: AgentRoomPanel,
 } as const;
