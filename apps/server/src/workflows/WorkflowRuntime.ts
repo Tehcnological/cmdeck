@@ -792,7 +792,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     // Beside the real file, so what it imports resolves the same way. The dot keeps it out.
     const draft = path.join(directory, `.${name}.check-${loads + 1}${path.extname(name)}`);
     const checked = yield* fileSystem.writeFileString(draft, source).pipe(
-      Effect.andThen(load(draft, name)),
+      Effect.andThen(trust.gated(draft, source, (from) => load(from, name), file)),
       Effect.ensuring(Effect.ignore(fileSystem.remove(draft))),
       Effect.catchTags({
         PlatformError: (error) =>
@@ -801,7 +801,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           } as const),
       }),
     );
-    if (!("definitions" in checked)) return refusal([checked.problem]);
+    if (!("definitions" in checked) || !checked.definitions) return refusal([checked.problem]);
     const definitions = checked.definitions;
     const problems = yield* wouldBreak((files) => files.set(name, definitions));
     if (problems.length > 0) return refusal(problems);

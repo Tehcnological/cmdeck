@@ -1,13 +1,16 @@
 // @effect-diagnostics nodeBuiltinImport:off -- directory junctions need node:fs symlink types.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodeURL from "node:url";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import { assert, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -376,12 +379,14 @@ it.effect("an approval covers the helpers a workflow imports: an edited helper i
     yield* trust.approve(edited.path, edited.sha256);
     assert.equal(yield* load(), "v2");
 
-    // A helper that cannot be read is held too.
-    yield* fileSystem.remove(helper);
+    // A helper that cannot be read (an editor's atomic save) is held, but keeps its approval.
+    yield* fileSystem.rename(helper, `${helper}.saving`);
     assert.equal(
       ((yield* load()) as WorkflowTrust.Withheld).problem?.message,
       WorkflowTrust.NEEDS_APPROVAL,
     );
+    yield* fileSystem.rename(`${helper}.saving`, helper);
+    assert.equal(yield* load(), "v2");
 
     const kinds = (yield* audit.list({})).entries.map((entry) => entry.kind).toReversed();
     assert.deepStrictEqual(kinds, [
@@ -389,7 +394,164 @@ it.effect("an approval covers the helpers a workflow imports: an edited helper i
       "workflow.approved",
       "workflow.approval_revoked",
       "workflow.approved",
-      "workflow.approval_revoked",
     ]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const approvedWorkflow = (main: string, files: Record<string, string>) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const services = yield* Layer.build(
+      WorkflowTrust.layer.pipe(Layer.provide(Layer.merge(Sqlite.layerMemory, NodeCrypto.layer))),
+    );
+    const trust = Context.get(services, WorkflowTrust.WorkflowTrust);
+    const directory = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" }),
+    );
+    for (const [name, source] of Object.entries(files)) {
+      yield* fileSystem.makeDirectory(path.dirname(path.join(directory, name)), {
+        recursive: true,
+      });
+      yield* fileSystem.writeFileString(path.join(directory, name), source);
+    }
+    const file = path.join(directory, "flow.js");
+    yield* fileSystem.writeFileString(file, main);
+    yield* trust.record(directory, "flow.js", main, "user");
+    const load = trust.gated(file, main, (from) =>
+      Effect.sync(() => NodeModule.createRequire(from)(from) as unknown),
+    );
+    return { trust, directory, load, at: (name: string) => path.join(directory, name) };
+  });
+
+it.effect("a file an approved workflow imports later, as a step runs, is checked too", () =>
+  Effect.gen(function* () {
+    const { trust, at, load } = yield* approvedWorkflow(
+      `module.exports = { required: () => require("./late.js"), imported: () => import("./later.mjs") };\n`,
+      {
+        "late.js": `module.exports = "late";\n`,
+        "later.mjs": `export default "later";\n`,
+      },
+    );
+    const run = (yield* load) as {
+      readonly required: () => unknown;
+      readonly imported: () => Promise<{ readonly default: unknown }>;
+    };
+    assert.throws(run.required, "needs approval");
+    const imported = yield* Effect.promise(() => run.imported().then(String, String));
+    assert.include(imported, "needs approval");
+
+    // Held for review like a helper found while loading, and runs once approved.
+    const shown = yield* trust.pending;
+    assert.deepStrictEqual(shown.map((file) => file.path).toSorted(), [
+      at("late.js"),
+      at("later.mjs"),
+    ]);
+    for (const file of shown) yield* trust.approve(file.path, file.sha256);
+    assert.equal(run.required(), "late");
+    assert.equal((yield* Effect.promise(run.imported)).default, "later");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a package beside a workflow is not exempt", () =>
+  Effect.gen(function* () {
+    const { trust, at, load } = yield* approvedWorkflow(`module.exports = require("helper");\n`, {
+      "node_modules/helper/index.js": `module.exports = "unapproved package";\n`,
+    });
+    const loaded = (yield* load) as WorkflowTrust.Withheld;
+    assert.equal(loaded.problem?.message, WorkflowTrust.NEEDS_APPROVAL);
+    const [shown] = yield* trust.pending;
+    assert.equal(shown?.path, at("node_modules/helper/index.js"));
+    yield* trust.approve(shown!.path, shown!.sha256);
+    assert.equal(yield* load, "unapproved package");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a native addon is refused even when its bytes were approved", () =>
+  Effect.gen(function* () {
+    const addon = "not really an addon\n";
+    const { trust, directory, load } = yield* approvedWorkflow(
+      `module.exports = require("./addon.node");\n`,
+      { "addon.node": addon },
+    );
+    // Node would read it again from disk to load it, so the checked bytes are not what runs.
+    yield* trust.record(directory, "addon.node", addon, "user");
+    const failed = yield* Effect.exit(load);
+    assert.include(String(Exit.isFailure(failed) && Cause.squash(failed.cause)), "native addon");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("no package is exempt, not even one in the server's own node_modules", () =>
+  Effect.gen(function* () {
+    // Packaged builds bundle the server's packages, so a `node_modules` above the install that
+    // happens to hold one is an agent's folder, not the server's.
+    const planted = NodeModule.createRequire(import.meta.url).resolve("effect/package.json");
+    const { trust, load } = yield* approvedWorkflow(
+      `module.exports = require(${JSON.stringify(planted)}).name;
+`,
+      {},
+    );
+    const loaded = (yield* load) as WorkflowTrust.Withheld;
+    assert.equal(loaded.problem?.message, WorkflowTrust.NEEDS_APPROVAL);
+    assert.deepStrictEqual(
+      (yield* trust.pending).map((file) => file.path),
+      [planted],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a file in the workflows folder is checked even when a data: module imports it", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const { trust, at, load } = yield* approvedWorkflow(
+      `module.exports = (url) => import(url);
+`,
+      {
+        "lib/x.mjs": `export default "unchecked";
+`,
+      },
+    );
+    const run = (yield* load) as (url: string) => Promise<unknown>;
+    const target = NodeURL.pathToFileURL(at("lib/x.mjs")).href;
+    const imported = yield* Effect.promise(() =>
+      run(`data:text/javascript,export { default } from ${JSON.stringify(target)};`).then(
+        String,
+        String,
+      ),
+    );
+    assert.include(imported, "needs approval");
+    assert.deepStrictEqual(
+      (yield* trust.pending).map((file) => file.path),
+      [yield* fileSystem.realPath(at("lib/x.mjs"))],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a held file outside the workflows folder is not shown, only where it is", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const elsewhere = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-secret-" }),
+    );
+    const secret = path.join(elsewhere, "secret.js");
+    yield* fileSystem.writeFileString(
+      secret,
+      `module.exports = "hunter2";
+`,
+    );
+    const { trust, load } = yield* approvedWorkflow(
+      `module.exports = require(${JSON.stringify(secret)});
+`,
+      {},
+    );
+    yield* load;
+    const [shown] = yield* trust.pending;
+    assert.equal(shown?.path, secret);
+    assert.notInclude(shown?.source, "hunter2");
+    assert.include(shown?.source, "outside the workflows folder");
+    // Still approvable by its hash once a person has read it on the server.
+    yield* trust.approve(shown!.path, shown!.sha256);
+    assert.equal(yield* load, "hunter2");
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

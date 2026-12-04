@@ -138,6 +138,8 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     "antigravity-cli",
     "antigravity-oauth-token",
   );
+  // agy keeps its own state beside the copied sign-in, so the whole home goes with it.
+  const removeCopy = fs.remove(usageHome, { recursive: true, force: true });
 
   const read = Effect.gen(function* () {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
@@ -146,7 +148,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       return makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
     }
     if (!(yield* fs.exists(tokenPath))) {
-      yield* fs.remove(usageTokenPath, { force: true });
+      yield* removeCopy;
       return makeUnavailableUsageLimits({
         checkedAt,
         reason: "unsupported",
@@ -225,7 +227,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       ),
     ),
     // Sign-out removes the copied credential with the instance's own.
-    clear: fs.remove(usageTokenPath, { force: true }).pipe(Effect.ignore),
+    clear: removeCopy.pipe(Effect.ignore),
   };
 });
 
