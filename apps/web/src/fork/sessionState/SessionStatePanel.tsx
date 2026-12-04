@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isSessionStateFinished, type ScopedThreadRef } from "@t3tools/contracts";
 import { msg, T, useGT } from "gt-react";
-import { RefreshCwIcon } from "lucide-react";
+import { NotebookPenIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 import { RelativeTime } from "../../components/RelativeTime";
@@ -127,5 +127,7 @@ export const panelTab = {
   id: "sessionState",
   order: 40,
   title: msg("State card"),
+  icon: NotebookPenIcon,
+  shortcut: "C",
   Content: SessionStatePanel,
 } as const;

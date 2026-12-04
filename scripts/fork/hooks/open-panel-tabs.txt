@@ -1,0 +1,3 @@
+# #442: Open a surface (empty panel and the new-tab menu) lists a row per fork panel tab.
+apps/web/src/components/RightPanelTabs.tsx:import \{ ForkPanelIcon, forkPanelTitle, useForkSurfaceActions \} from "~/fork/panels";
+apps/web/src/components/RightPanelTabs.tsx:\.\.\.useForkSurfaceActions\(\),
