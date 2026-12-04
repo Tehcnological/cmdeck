@@ -1053,10 +1053,12 @@ export const layer = Layer.effect(
               (at) => DateTime.toEpochMillis(at) > DateTime.toEpochMillis(now),
             )
           : Option.none();
-      // One transaction, so a list read never sees the failure without its hold or count. Only the
-      // display update needs this run to be the latest; a newer dispatch may already have started.
+      // One transaction, so a list read never sees the failure without its hold or count, and a
+      // restart never resumes a watch whose failure already counted. Only the display update needs
+      // this run to be the latest; a newer dispatch may already have started.
       const recorded = yield* sql.withTransaction(
         Effect.gen(function* () {
+          yield* finished;
           const updated = yield* sql`
             UPDATE scheduled_tasks
             SET last_run_status = 'failed', last_run_error = ${error}
@@ -1085,7 +1087,6 @@ export const layer = Layer.effect(
         }),
       );
       if (recorded) yield* notifyChanged;
-      yield* finished;
     });
 
     const watchRunOutcome = (

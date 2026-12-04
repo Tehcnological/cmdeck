@@ -4,10 +4,12 @@ import { type ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -337,6 +339,60 @@ it.effect("a scheduled run's failure counts once when its watch resumes after a 
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped, Effect.provide(SqlitePersistence.layerMemory)),
 );
+
+it.effect("a failure is not counted when the stop lands before its pending outcome clears", () => {
+  const stopped = Deferred.makeUnsafe<void>();
+  const logger = Logger.make(({ message }) => {
+    if (String(message).includes("Could not record scheduled run outcome")) {
+      Deferred.doneUnsafe(stopped, Effect.void);
+    }
+  });
+  return Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-11-02T08:00:00.000Z"));
+    const sql = yield* SqlClient.SqlClient;
+    const { outcome, runDueWork, layer } = yield* boundThreadLayer;
+    yield* Ref.set(outcome, {
+      status: "failed",
+      failure: { message: "The model is overloaded." },
+    });
+    const row = () =>
+      sql<{ failure_streak: number; pending_outcome_message_id: string | null }>`
+        SELECT failure_streak, pending_outcome_message_id FROM scheduled_tasks
+      `.pipe(Effect.map((rows) => rows[0]));
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      yield* service.upsert(
+        yield* taskInput({ type: "interval", everyMs: 60_000 }, "thread:review"),
+      );
+      // Stands in for the server stopping before the pending outcome is cleared.
+      yield* sql`
+        CREATE TRIGGER stop_before_clear BEFORE UPDATE ON scheduled_tasks
+        WHEN OLD.pending_outcome_message_id IS NOT NULL AND NEW.pending_outcome_message_id IS NULL
+        BEGIN SELECT RAISE(ABORT, 'server stopped'); END
+      `;
+      yield* TestClock.adjust("1 minute");
+      yield* Effect.flatten(Ref.get(runDueWork));
+      yield* Deferred.await(stopped);
+    }).pipe(Effect.provide(layer));
+    expect(yield* row()).toMatchObject({ failure_streak: 0 });
+    expect((yield* row())?.pending_outcome_message_id).not.toBeNull();
+
+    yield* sql`DROP TRIGGER stop_before_clear`;
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      yield* awaitTask(service, (current) => current.lastRunStatus === "failed");
+      expect(yield* row()).toEqual({ failure_streak: 1, pending_outcome_message_id: null });
+    }).pipe(Effect.provide(layer));
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.merge(
+        SqlitePersistence.layerMemory,
+        Logger.layer([logger], { mergeWithExisting: true }),
+      ),
+    ),
+  );
+});
 
 it.effect("a deleted task's run does not count against a task recreated with its id", () =>
   Effect.gen(function* () {
