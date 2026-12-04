@@ -1232,3 +1232,23 @@ it.effect("a save does not write through a hard link to a file elsewhere", () =>
     assert.equal(yield* fileSystem.readFileString(secret), `export const pin = "4821";\n`);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Windows has no FIFOs at a path.
+it.live.skipIf(process.platform === "win32")(
+  "a FIFO in the workflows folder does not hold up loading",
+  () =>
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const { at, runtime } = yield* setup(undefined, undefined, undefined, true);
+      const made = yield* spawner.spawn(ChildProcess.make("mkfifo", [at("fifo.ts")]));
+      assert.equal(yield* made.exitCode, 0);
+      const read = yield* Effect.gen(function* () {
+        const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+        return yield* definitions.read;
+      }).pipe(Effect.provide(runtime), Effect.timeout("5 seconds"));
+      assert.include(
+        read.files.map((entry) => entry.name),
+        "hold.ts",
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

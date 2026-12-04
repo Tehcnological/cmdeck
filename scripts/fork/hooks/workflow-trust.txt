@@ -26,3 +26,7 @@ apps/server/src/workflows/WorkflowRuntime.ts:const checked = yield\* WorkflowTru
 apps/server/src/workflows/WorkflowRuntime.ts:const written = yield\* WorkflowTrust\.writeOwn\(file, directory, source\)\.pipe\(Effect\.result\);
 apps/server/src/workflows/WorkflowRuntime.ts:why === WorkflowTrust\.LINKED
 apps/server/src/workflows/WorkflowRuntime.test.ts:a save does not write through a hard link to a file elsewhere
+# #423: the runtime reads workflow files only when they are regular, so a FIFO cannot hold a thread.
+apps/server/src/workflows/WorkflowRuntime.ts:WorkflowTrust\.readRegular\(file\)\.pipe\(Effect\.option, Effect\.map\(Option\.getOrNull\)\),
+apps/server/src/workflows/WorkflowRuntime.ts:const source = yield\* WorkflowTrust\.readRegular\(file\)\.pipe\(Effect\.option\);
+apps/server/src/workflows/WorkflowRuntime.test.ts:a FIFO in the workflows folder does not hold up loading

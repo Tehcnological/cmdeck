@@ -60,8 +60,19 @@ const folders = new Set<string>();
 const caseKey = (address: string) =>
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
   process.platform === "win32" ? address.toLowerCase() : address;
+// Node resolves imports with the JS realpath, which keeps an 8.3 short name (`CHRISD~1`).
+const longName = (address: string) => {
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
+  if (process.platform !== "win32" || !/~|%7e/i.test(address)) return address;
+  try {
+    return NodeURL.pathToFileURL(NodeFS.realpathSync.native(NodeURL.fileURLToPath(address))).href;
+  } catch {
+    return address;
+  }
+};
 const inFolder = (address: string) => {
-  const key = caseKey(address);
+  if (folders.size === 0) return false;
+  const key = caseKey(longName(address));
   return [...folders].some((folder) => key.startsWith(folder));
 };
 // Approved hashes by path as last read or written, for checks outside a gated load.
@@ -73,6 +84,8 @@ let checking:
 // Holds a helper refused outside a gated load until a person approves it.
 let holdLate: ((helper: string, workflow: string | undefined) => void) | undefined;
 const bare = (url: string) => url.replace(/[?#].*$/s, "");
+// No wait for a writer when a FIFO is opened (POSIX only; Windows has no FIFOs at a path).
+const noWait = NodeFS.constants.O_NONBLOCK ?? 0;
 const textHash = (bytes: Uint8Array) =>
   NodeCrypto.createHash("sha256")
     .update(new TextEncoder().encode(new TextDecoder().decode(bytes)))
@@ -105,6 +118,10 @@ const serveApproved = () => {
           url,
           (parent === undefined ? undefined : parents.get(parent)) ?? helpers.get(url),
         );
+      } else if (parent?.startsWith("file:")) {
+        // The server's own import of a file outside every workflows folder, which loads unchecked
+        // had no workflow reached it first: a workflow reaching it does not hold it from the server.
+        helpers.delete(url);
       }
       return resolved;
     },
@@ -117,11 +134,20 @@ const serveApproved = () => {
       const file = NodeURL.fileURLToPath(bare(url));
       let source: Uint8Array | undefined;
       let sha256: string | undefined;
+      let fd: number | undefined;
       try {
-        source = NodeFS.readFileSync(file);
-        sha256 = textHash(source);
+        // Synchronous, so a FIFO read would stop the server until a writer came: refused unread.
+        if (NodeFS.statSync(file).isFile()) {
+          fd = NodeFS.openSync(file, NodeFS.constants.O_RDONLY | noWait);
+          if (NodeFS.fstatSync(fd).isFile()) {
+            source = NodeFS.readFileSync(fd);
+            sha256 = textHash(source);
+          }
+        }
       } catch {
         // Unreadable is not approved.
+      } finally {
+        if (fd !== undefined) NodeFS.closeSync(fd);
       }
       if (source === undefined || sha256 !== approvals.get(file)) {
         if (checking !== undefined && (workflow ?? checking.workflow) === checking.workflow) {
@@ -140,8 +166,6 @@ const unshownKey = NodeCrypto.randomBytes(32);
 const unshownHash = (text: string) =>
   NodeCrypto.createHmac("sha256", unshownKey).update(text).digest("hex");
 
-// No wait for a writer when a FIFO is opened (POSIX only; Windows has no FIFOs at a path).
-const noWait = NodeFS.constants.O_NONBLOCK ?? 0;
 /** A test of real file addresses against the real path of `folder`, or the workflows folders. */
 const inside = (folder: string | undefined) =>
   folder === undefined
@@ -173,6 +197,30 @@ const ownFile = async (
   );
 };
 
+/** `at` opened to read, without waiting, when it is a regular file before and after the open. */
+const openRegular = async (at: string) => {
+  if (!(await NodeFS.promises.stat(at)).isFile()) return undefined;
+  const handle = await NodeFS.promises.open(at, NodeFS.constants.O_RDONLY | noWait);
+  if ((await handle.stat()).isFile()) return handle;
+  await handle.close();
+  return undefined;
+};
+
+/** `file`'s text, links followed, read only when it is a regular file: a FIFO waits for a writer. */
+export const readRegular = (file: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const handle = await openRegular(file);
+      if (handle === undefined) throw new Error(`${file} is not a regular file.`);
+      try {
+        return new TextDecoder().decode(await handle.readFile());
+      } finally {
+        await handle.close();
+      }
+    },
+    catch: () => new WorkflowTrustError({ reason: "The file could not be read." }),
+  });
+
 /**
  * Reads `file` once: `source` is its text only when it is its own regular file inside `folder` (or a
  * workflows folder a load checked) before and after the read, so a planted link shows nothing.
@@ -186,10 +234,9 @@ export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
   const real = yield* fileSystem.realPath(file);
   const read = yield* Effect.tryPromise({
     try: async () => {
-      if (!(await NodeFS.promises.lstat(real)).isFile()) return undefined;
-      const handle = await NodeFS.promises.open(real, NodeFS.constants.O_RDONLY | noWait);
+      const handle = await openRegular(real);
+      if (handle === undefined) return undefined;
       try {
-        if (!(await handle.stat()).isFile()) return undefined;
         const bytes = await handle.readFile();
         return { bytes, own: await ownFile(handle, real, await inside(folder)) };
       } finally {
@@ -304,8 +351,6 @@ const make = Effect.gen(function* () {
   const hash = (bytes: Uint8Array) =>
     digester.digest(Digest.sha256, bytes).pipe(Effect.orDie, Effect.map(Hex.encode));
   // Approval covers the text as the runtime decodes it, so a BOM hashes the same everywhere.
-  const read = (file: string) =>
-    fileSystem.readFile(file).pipe(Effect.map((bytes) => new TextDecoder().decode(bytes)));
   const hashSource = (source: string) => hash(new TextEncoder().encode(source));
   const approvalOf = (file: string) =>
     sql<{ readonly sha256: string }>`SELECT sha256 FROM workflow_trust WHERE path = ${file}`.pipe(
@@ -464,7 +509,7 @@ const make = Effect.gen(function* () {
       if (!held.has(file)) {
         return yield* new WorkflowTrustError({ reason: "That file is not waiting for approval." });
       }
-      const text = yield* read(file);
+      const text = yield* readRegular(file);
       const now = yield* hashSource(text);
       if (now !== sha256 && unshownHash(text) !== sha256) {
         return yield* new WorkflowTrustError({
@@ -473,11 +518,7 @@ const make = Effect.gen(function* () {
       }
       yield* store(file, now, "user");
     },
-    Effect.catchTags({
-      PlatformError: () =>
-        Effect.fail(new WorkflowTrustError({ reason: "The file could not be read." })),
-      SqlError: Effect.die,
-    }),
+    Effect.catchTags({ SqlError: Effect.die }),
   );
 
   const record = Effect.fn("WorkflowTrust.record")(function* (

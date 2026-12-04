@@ -355,7 +355,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   const snapshot = (source: string, files: ReadonlyArray<string>) =>
     Effect.map(
       Effect.forEach(files, (file) =>
-        fileSystem.readFileString(file).pipe(Effect.option, Effect.map(Option.getOrNull)),
+        WorkflowTrust.readRegular(file).pipe(Effect.option, Effect.map(Option.getOrNull)),
       ),
       (contents) => JSON.stringify([source, ...files.map((file, at) => [file, contents[at]])]),
     );
@@ -515,7 +515,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }
     for (const name of present) {
       const file = path.join(directory, name);
-      const source = yield* fileSystem.readFileString(file).pipe(Effect.option);
+      const source = yield* WorkflowTrust.readRegular(file).pipe(Effect.option);
       if (Option.isNone(source)) continue;
       if (seen.get(name) === (yield* snapshot(source.value, helpers.get(name) ?? []))) continue;
       changed = true;
