@@ -829,6 +829,7 @@ export const layer = Layer.effect(
       readonly pendingOutcome: {
         readonly threadId: ThreadId;
         readonly messageId: MessageId;
+        readonly scheduled: boolean;
       } | null;
     }) =>
       sql`
@@ -843,6 +844,7 @@ export const layer = Layer.effect(
             last_run_error = ${input.error},
             pending_outcome_thread_id = ${input.pendingOutcome?.threadId ?? null},
             pending_outcome_message_id = ${input.pendingOutcome?.messageId ?? null},
+            pending_outcome_scheduled = ${input.pendingOutcome === null ? null : input.pendingOutcome.scheduled ? 1 : 0},
             run_count = run_count + 1
         WHERE task_id = ${input.id}
           AND last_run_status = 'running'
@@ -1335,7 +1337,10 @@ export const layer = Layer.effect(
             status: lastRunStatus,
             error: lastRunError,
             startedAtIso,
-            pendingOutcome: threadId === null ? null : { threadId, messageId },
+            pendingOutcome:
+              threadId === null
+                ? null
+                : { threadId, messageId, scheduled: trigger === "scheduled" },
           });
           let written = false;
           if (webhook === undefined) written = yield* completion;
@@ -1578,8 +1583,10 @@ export const layer = Layer.effect(
       last_run_at: string;
       pending_outcome_thread_id: ThreadId;
       pending_outcome_message_id: MessageId;
+      pending_outcome_scheduled: number | null;
     }>`
-      SELECT task_id, created_at, last_run_at, pending_outcome_thread_id, pending_outcome_message_id
+      SELECT task_id, created_at, last_run_at, pending_outcome_thread_id, pending_outcome_message_id,
+        pending_outcome_scheduled
       FROM scheduled_tasks
       WHERE pending_outcome_message_id IS NOT NULL AND last_run_at IS NOT NULL
     `.pipe(
@@ -1587,14 +1594,13 @@ export const layer = Layer.effect(
         Effect.forEach(
           rows,
           (row) =>
-            // The trigger is not stored, so a resumed run does not count toward the failure streak.
             watchRunOutcome(
               row.task_id,
               row.created_at,
               row.last_run_at,
               row.pending_outcome_thread_id,
               row.pending_outcome_message_id,
-              false,
+              row.pending_outcome_scheduled === 1,
             ),
           { discard: true },
         ),
