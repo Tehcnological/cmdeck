@@ -1,0 +1,2 @@
+# Issue 437: a top bar button that opens the command palette, with its shortcut as a hint.
+apps/web/src/components/sidebar/SidebarChrome.tsx:<CommandPaletteTopbarButton />
