@@ -164,6 +164,32 @@ describe("Antigravity usage limits", () => {
       }).pipe(Effect.scoped),
     );
 
+    it.effect("taking usage access back removes agy's whole usage home", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-usage-" });
+        const profileDirectory = path.join(root, "profile");
+        const usageHome = path.join(profileDirectory, "usage-home");
+        yield* fs.makeDirectory(path.join(usageHome, ".gemini", "antigravity-cli"), {
+          recursive: true,
+        });
+        yield* fs.writeFileString(
+          path.join(usageHome, ".gemini", "antigravity-cli", "antigravity-oauth-token"),
+          "instance-token",
+        );
+        yield* fs.writeFileString(path.join(usageHome, ".gemini", "state.json"), "{}");
+        const usage = yield* makeAntigravityUsageProbe({
+          profileDirectory,
+          authMethod: "oauth-personal",
+          environment: {},
+          executable: Effect.die("not run"),
+        });
+        yield* usage.clear;
+        expect(yield* fs.exists(usageHome)).toBe(false);
+      }).pipe(Effect.scoped),
+    );
+
     it.effect("asks for sign-in without running agy when the instance has no token", () =>
       Effect.gen(function* () {
         if (yield* HostProcess.isWindows) return;

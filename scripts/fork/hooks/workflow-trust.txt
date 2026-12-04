@@ -15,3 +15,6 @@ apps/web/src/components/workflows/WorkflowsPage.tsx:<WorkflowApprovals key=\{env
 # #157: workflow agent steps run project setup/layout commands only in Full access, like an agent's request.
 apps/server/src/orchestration-v2/ThreadLaunchService.ts:\(message\?\.createdBy \?\? thread\.createdBy\) === "agent" \|\| thread\.workflowRun !== undefined
 apps/server/src/orchestration-v2/ThreadLaunchService.ts:input\.createdBy === "agent" \|\| input\.workflowRun !== undefined
+# #405: a save test-loads its draft through the gate, so an unapproved helper never runs.
+apps/server/src/workflows/WorkflowRuntime.ts:Effect\.andThen\(trust\.gated\(draft, source, \(from\) => load\(from, name\), file\)\),
+apps/server/src/workflows/WorkflowRuntime.ts:if \(!\("definitions" in checked\) \|\| !checked\.definitions\) return refusal\(\[checked\.problem\]\);

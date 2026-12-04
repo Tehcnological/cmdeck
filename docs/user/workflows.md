@@ -12,7 +12,9 @@ Workflows are on by default. Turn them off or on again in **Settings â†’ Labs â†
 
 A workflow file runs inside the server with its full access, so CMDeck runs a new or changed file only after you approve it. Until then the Workflows page shows **Needs approval**: choose **Review**, read the file, and choose **Approve**. Your approval covers those exact contents. Any later edit, by you or an agent, needs approval again, and the last approved version keeps running until then. Saving a file in **Definitions** counts as approving it. Approvals are recorded in the [audit log](./audit-log.md).
 
-Files a workflow imports from disk (shared helpers, anything outside `node_modules`) run with the same access, so each needs approval too. A workflow whose helper is new or edited waits under **Needs approval** with that helper listed for review, and runs again once you approve it. Approving needs terminal access to the server.
+Files a workflow imports from disk run with the same access, so each needs approval too: shared helpers, packages in a `node_modules` folder beside your workflows or in your home folder, and files a step imports later with `import()` or `require`. Only the packages CMDeck itself ships with are exempt. A workflow whose helper is new or edited waits under **Needs approval** with that helper listed for review, and runs again once you approve it. Saving a workflow in **Definitions** that imports an unapproved helper is refused, with the helper named, until you approve it. A file a step imports later fails that step and waits for review the same way. Approving needs terminal access to the server.
+
+Workflows cannot load native addons (`.node`) or WebAssembly (`.wasm`) files. Approval covers the code you read, not what that code does once it runs: if an approved workflow starts a worker thread or a child process, evaluates text with `eval` or `vm`, or loads a file through `createRequire` pointed at another folder, the files that loads are not checked. Do not approve a workflow that runs code from files an agent can change.
 
 ## Ready-made workflows
 
