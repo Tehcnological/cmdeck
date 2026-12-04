@@ -1097,3 +1097,77 @@ it.effect(
       }).pipe(Effect.provide(runtime), Effect.scoped);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.live("a save does not run a helper nobody approved, and says which one it needs", () =>
+  Effect.gen(function* () {
+    const { at, directory, fileSystem } = yield* setup();
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    yield* fileSystem.remove(at("hold.ts"));
+    // An agent edits a helper; a person then saves a workflow that imports it.
+    yield* fileSystem.makeDirectory(at("lib"));
+    yield* fileSystem.writeFileString(
+      at("lib/util.ts"),
+      "globalThis.t3HelperRan = true;\nexport const ok = true;\n",
+    );
+    const saving = `
+      import * as NodePath from "node:path";
+      import * as NodeServices from "@effect/platform-node/NodeServices";
+      import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+      import * as Context from "effect/Context";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as WorkflowRuntime from ${JSON.stringify(new URL("./WorkflowRuntime.ts", import.meta.url).href)};
+      import * as Workflows from ${JSON.stringify(new URL("./Workflows.ts", import.meta.url).href)};
+      import * as WorkflowTrust from ${JSON.stringify(new URL("../fork/workflowTrust/WorkflowTrust.ts", import.meta.url).href)};
+      import * as WorkflowTrustTestkit from ${JSON.stringify(new URL("../fork/workflowTrust/WorkflowTrust.testkit.ts", import.meta.url).href)};
+      const directory = process.argv.at(-1);
+      const source = 'import { ok } from "./lib/util.ts";\\nexport default ok ? [] : [];\\n';
+      const program = Effect.gen(function* () {
+        const trust = yield* WorkflowTrustTestkit.make(
+          true,
+          NodeSqliteClient.layer({ filename: NodePath.join(directory, "..", "trust.sqlite") }),
+        );
+        const context = yield* WorkflowRuntime.make(
+          Effect.succeed(() => Layer.sync(Workflows.Workflows, () => Workflows.disabled)),
+          directory,
+          Effect.succeed(true),
+        ).pipe(Effect.provideService(WorkflowTrust.WorkflowTrust, trust));
+        const definitions = Context.get(context, WorkflowRuntime.WorkflowDefinitions);
+        const refused = yield* definitions.save("uses.ts", source);
+        const ranBefore = globalThis.t3HelperRan === true;
+        const pending = yield* trust.pending;
+        for (const file of pending) yield* trust.approve(file.path, file.sha256);
+        const saved = yield* definitions.save("uses.ts", source);
+        return {
+          refused,
+          ranBefore,
+          pending: pending.map((file) => file.name),
+          saved: saved.changed,
+          ranAfter: globalThis.t3HelperRan === true,
+        };
+      });
+      console.log(JSON.stringify(await Effect.runPromise(Effect.scoped(Effect.provide(program, NodeServices.layer)))));
+      process.exit(0);
+    `;
+    const child = yield* spawner.spawn(
+      ChildProcess.make(process.execPath, ["--input-type=module", "--eval", saving, directory], {
+        cwd: import.meta.dirname,
+      }),
+    );
+    const [stdout, stderr] = yield* Effect.all(
+      [
+        child.stdout.pipe(Stream.decodeText(), Stream.mkString),
+        child.stderr.pipe(Stream.decodeText(), Stream.mkString),
+      ],
+      { concurrency: "unbounded" },
+    );
+    // Logs share stdout, so the result is its last line.
+    const result = JSON.parse(stdout.trim().split("\n").at(-1) || "{}");
+    assert.isFalse(result.refused?.changed, stderr);
+    assert.include(result.refused.problems[0]?.message, "util.ts");
+    assert.isFalse(result.ranBefore);
+    assert.deepStrictEqual(result.pending, ["util.ts"]);
+    assert.isTrue(result.saved);
+    assert.isTrue(result.ranAfter);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
