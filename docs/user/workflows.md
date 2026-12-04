@@ -37,7 +37,7 @@ CMDeck says whether your file is unchanged since it was added or was edited sinc
 
 ## Create a workflow
 
-Place `.ts` files in `~/.cmdeck/workflows/` (or the path in `T3CODE_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.
+Place `.ts` files in `~/.cmdeck/workflows/` (or the path in `T3CODE_WORKFLOWS`). The server watches the folder and hot-reloads valid edits. When `T3CODE_WORKFLOWS` names one file, its folder counts as the workflows folder, so it must not be the top of a drive or a folder that holds CMDeck itself: workflows there do not run.
 
 - **With an agent (recommended)**: Copy the [`t3-workflows` skill](https://github.com/pingdotgg/t3code/blob/main/skills/t3-workflows/SKILL.md) into your agent's skills folder (e.g. `~/.claude/skills/` or `~/.agents/skills/`) and describe what you want.
 - **Directly**: Edit files in `~/.cmdeck/workflows/` or use **Definitions** on the Workflows page (**Open workflows** in the command palette; saving/deleting in the app requires terminal access).
