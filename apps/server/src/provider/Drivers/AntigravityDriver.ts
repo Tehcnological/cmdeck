@@ -99,6 +99,7 @@ import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
+import { clearAntigravityUsageHome } from "../../fork/usageAccess/revokedUsage.ts";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
@@ -194,6 +195,7 @@ export const AntigravityDriver: ProviderDriver<
   configSchema: AntigravitySettings,
   defaultConfig: () => decodeSettings({}),
   usage: AntigravityUsage.antigravityUsageReader,
+  clearUsage: clearAntigravityUsageHome,
   create: Effect.fn("AntigravityDriver.create")(function* ({
     instanceId,
     displayName,
@@ -949,6 +951,7 @@ export const AntigravityDriver: ProviderDriver<
       textGeneration,
       auth: authFlow.controller,
       invalidateCaches: installation.invalidateUpdateCheck,
+      clearUsage: provider.clearUsage,
       refreshModels,
     } satisfies ProviderInstance;
   }),

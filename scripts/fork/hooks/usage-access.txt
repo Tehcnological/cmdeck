@@ -1,0 +1,11 @@
+# #409: taking usage access back clears what reads copied or published, running instance or not.
+packages/provider-core/src/server/driver.ts:readonly clearUsage\?: Effect\.Effect<void>;
+packages/provider-core/src/server/driver.ts:readonly clearUsage\?: \(instanceId: ProviderInstanceId\) => Effect\.Effect<void, never, R>;
+apps/server/src/provider/ProviderInstanceRegistry.ts:import \{ clearRevokedUsage \} from "\.\./fork/usageAccess/revokedUsage\.ts";
+apps/server/src/provider/ProviderInstanceRegistry.ts:if \(entry\.usageAccess !== "allowed"\) +yield\* existing\.instance\.clearUsage \?\? Effect\.void;
+apps/server/src/provider/ProviderInstanceRegistry.ts:Ref\.getAndSet\(configMapRef, configMap\)\.pipe\( +Effect\.tap\(\(\) => reconcileWithR\(configMap\)\), +Effect\.flatMap\(\(previous\) => clearRevokedUsage\(driversById, previous, configMap\)\),
+apps/server/src/provider/AntigravityProvider.ts:const withoutUsageLimits = \(\{ +draft: \{ usageLimits: _revoked, \.\.\.draft \},
+apps/server/src/provider/AntigravityProvider.ts:clearUsage: resetUsage\.pipe\( +Effect\.andThen\(SubscriptionRef\.update\(metadata, withoutUsageLimits\)\),
+apps/server/src/provider/Drivers/AntigravityDriver.ts:import \{ clearAntigravityUsageHome \} from "\.\./\.\./fork/usageAccess/revokedUsage\.ts";
+apps/server/src/provider/Drivers/AntigravityDriver.ts:clearUsage: clearAntigravityUsageHome,
+apps/server/src/provider/Drivers/AntigravityDriver.ts:clearUsage: provider\.clearUsage,

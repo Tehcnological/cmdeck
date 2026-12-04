@@ -67,6 +67,8 @@ export interface ProviderInstance {
   readonly workspaceRescans?: Stream.Stream<string>;
   readonly refreshModels?: () => Effect.Effect<void, ProviderDriverError>;
   readonly invalidateCaches?: Effect.Effect<void>;
+  /** Usage access was taken back: drop a usage read in flight and what it copied or published. */
+  readonly clearUsage?: Effect.Effect<void>;
   /** Moves a long-lived service onto a newly updated binary before its version is read back. */
   readonly afterUpdate?: Effect.Effect<void, ProviderDriverError>;
   readonly consumeResetCredit?: (
@@ -143,6 +145,8 @@ export interface ProviderDriver<Config, R = never, UsageR = never> {
     input: ProviderDriverCreateInput<Config>,
   ) => Effect.Effect<ProviderInstance, ProviderDriverError, R | Scope.Scope>;
   readonly usage?: ProviderUsageReader<Config, UsageR>;
+  /** Removes what usage reads copied for an instance, whether or not it is running. */
+  readonly clearUsage?: (instanceId: ProviderInstanceId) => Effect.Effect<void, never, R>;
 }
 
 export type AnyProviderDriver<R = never, UsageR = unknown> = ProviderDriver<any, R, UsageR>;
