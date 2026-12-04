@@ -36,9 +36,11 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
-import { Alert, AlertTitle } from "../ui/alert";
+import { Alert, AlertAction, AlertTitle } from "../ui/alert";
+import { needsUsageAccessPrompts, UsageAccessSetupButton } from "../../fork/LimitsUsageAccess";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import type { UsageAccessPrompt } from "./UsageAccessDialog";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -784,12 +786,18 @@ export function UsageLimitsPooled({
           </Button>
         </section>
       ))}
-      <LimitNotices notices={notices} />
+      <LimitNotices notices={notices} accessPrompts={needsUsageAccessPrompts(presentations)} />
     </div>
   );
 }
 
-function LimitNotices({ notices }: { readonly notices: readonly string[] }) {
+function LimitNotices({
+  notices,
+  accessPrompts,
+}: {
+  readonly notices: readonly string[];
+  readonly accessPrompts: readonly UsageAccessPrompt[];
+}) {
   if (notices.length === 0) return null;
   return (
     <Alert variant="warning" controlAlignment="first-line">
@@ -799,6 +807,11 @@ function LimitNotices({ notices }: { readonly notices: readonly string[] }) {
           {notice}
         </AlertTitle>
       ))}
+      {accessPrompts.length > 0 ? (
+        <AlertAction>
+          <UsageAccessSetupButton prompts={accessPrompts} />
+        </AlertAction>
+      ) : null}
     </Alert>
   );
 }

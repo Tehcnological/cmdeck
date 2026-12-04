@@ -12,6 +12,7 @@ import {
   type RuntimeMode,
   type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -1231,6 +1232,57 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       });
       expect(copied).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(Layer.mock(SecretResolver.SecretResolver)({}))),
+  );
+
+  it.effect("taking usage access back leaves a needs-access state that refreshes can update", () =>
+    Effect.gen(function* () {
+      // Reads are stamped with the test clock, as `needsUsageAccessLimits` is.
+      const checkedNow = Effect.map(DateTime.now, DateTime.formatIso);
+      const limitsAt = (checkedAt: string) =>
+        ({
+          checkedAt,
+          windows: [
+            { id: "gemini-5h", kind: "session", label: "Gemini · 5-hour", usedPercent: 10 },
+          ],
+        }) satisfies ServerProviderUsageLimits;
+      const usage = yield* Ref.make<Effect.Effect<ServerProviderUsageLimits>>(
+        Effect.map(checkedNow, limitsAt),
+      );
+      const harness = yield* makeHarness({ probeUsage: Ref.get(usage).pipe(Effect.flatten) });
+      const read = yield* harness.nextPublish((snapshot) => !!snapshot.usageLimits);
+      yield* harness.initialize;
+      expect((yield* read)?.usageLimits?.windows).toHaveLength(1);
+
+      yield* TestClock.adjust("5 minutes");
+      yield* Ref.set(
+        usage,
+        Effect.map(checkedNow, (checkedAt) => ({ checkedAt, windows: [], needsUsageAccess: true })),
+      );
+      // As the registry does when access is taken back. The health check may not read again.
+      yield* harness.provider.clearUsage;
+      yield* Ref.set(
+        harness.probe,
+        Effect.fail(new EffectAcpErrors.AcpSpawnError({ cause: { code: "EACCES" } })),
+      );
+      yield* harness.provider.snapshot.refreshUsage!;
+      expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toMatchObject({
+        needsUsageAccess: true,
+        windows: [],
+      });
+
+      // Access granted again: a refresh reads the limits.
+      yield* TestClock.adjust("5 minutes");
+      const granted = limitsAt(yield* checkedNow);
+      const readResult = yield* Deferred.make<ServerProviderUsageLimits>();
+      yield* Ref.set(usage, Deferred.await(readResult));
+      yield* Ref.set(harness.probe, Effect.succeed(initializeResult));
+      const restored = yield* harness.nextPublish(
+        (snapshot) => (snapshot.usageLimits?.windows.length ?? 0) > 0,
+      );
+      yield* harness.provider.snapshot.refreshUsage!;
+      yield* Deferred.succeed(readResult, granted);
+      expect((yield* restored)?.usageLimits).toEqual(granted);
+    }),
   );
 
   it.effect("reports ready and starts sessions while one shared quota read is pending", () =>
