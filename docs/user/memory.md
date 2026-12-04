@@ -29,10 +29,11 @@ Every change is kept, so every action can be undone, except forgetting a thread 
 
 ## Lessons
 
-CMDeck can learn from your chats: when you correct an agent ("no, use pnpm here"), it proposes that correction as a fact for the project. Lessons are off for every project.
+CMDeck can learn from your chats: when you correct an agent ("no, use pnpm here"), it proposes that correction as a fact for the project.
 
-1. Set a [decision model](./decisions.md#using-a-model). Lessons are read by that model, never by a hosted service.
-2. In **Settings → Memory → Lessons**, choose a project's setting. **Local model only** reads the project's chats only while the decision model is on this machine, your local network or your tailnet. **Any model** allows whichever decision model you set.
+1. Pick a [decision model](./decisions.md#using-a-model) under **Settings → Memory → Lessons → Decision model**. Lessons are read by that model, never by a hosted service.
+2. While the decision model is on this machine, your local network or your tailnet, every project is set to **Local model only**. With a model anywhere else, every project is off.
+3. To change one project, choose its setting in **Settings → Memory → Lessons**. **Off** stops reading it. **Local model only** reads the project's chats only while the decision model is local. **Any model** allows whichever decision model you set, and is never the default. A project's own setting always wins.
 
 A thread is read after it has been quiet for three hours, or sooner once 30 new messages have built up. Only what you typed and what the agent answered is read. Tool output, command and monitor output, messages from other threads, scheduled and webhook prompts are never read, so text an agent came across cannot become a lesson. Incognito and temporary threads are never read.
 
@@ -40,9 +41,9 @@ Each lesson arrives as a proposed fact for the project. Accept it to start using
 
 ## Skill proposals
 
-When an agent works out a procedure you will want again, such as a way to track down flaky tests, CMDeck can draft it as a skill your agents load on their own. Skill proposals are off for every project and use the same [decision model](./decisions.md#using-a-model) as lessons.
+When an agent works out a procedure you will want again, such as a way to track down flaky tests, CMDeck can draft it as a skill your agents load on their own. Skill proposals use the same [decision model](./decisions.md#using-a-model) and the same default as lessons: **Local model only** for every project while the decision model is local, otherwise off.
 
-1. In **Settings → Memory → Skill proposals**, choose a project's setting, the same way as for lessons.
+1. In **Settings → Memory → Skill proposals**, change a project's setting the same way as for lessons.
 2. After a thread in that project has been quiet for three hours, the decision model reads what you and the agent wrote and the list of commands and edits the agent made (never their output), and drafts a skill only if the procedure would work again on something else.
 3. Review the draft under **Skill proposals**: open **Show SKILL.md**, pick Claude, Codex or Cursor, and choose **Approve** to write it into that tool's skill folder in your home folder, or **Reject**. A rejected draft stays in the list, and **Reopen** puts it back for review. For 30 days after a draft is proposed and rejected, CMDeck does not propose another skill with the same name.
 

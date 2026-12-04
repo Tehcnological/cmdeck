@@ -31,9 +31,10 @@ import * as Stream from "effect/Stream";
 import * as ServerConfig from "../../config.ts";
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
 import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
-import { Decisions } from "../decisions/Decisions.ts";
+import { Decisions, watchedProjects } from "../decisions/Decisions.ts";
 import { IDLE } from "../lessons/Lessons.ts";
 import * as MemoryAccess from "../memory/MemoryAccess.ts";
 import { MemoryStore } from "../memory/MemoryStore.ts";
@@ -120,6 +121,7 @@ export const make = Effect.gen(function* () {
   const textGenerators = yield* TextGenerators.TextGenerators;
   const backgroundModels = yield* Effect.serviceOption(BackgroundModels.BackgroundModels);
   const hub = yield* MilestoneHub.MilestoneHub;
+  const settingsService = yield* ServerSettings.ServerSettingsService;
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const home = yield* HostProcess.HomeDirectory;
   const environment = yield* HostProcess.Environment;
@@ -508,16 +510,12 @@ export const make = Effect.gen(function* () {
   });
 
   const optedIn = decisions.status.pipe(
-    Effect.map((status) =>
-      status.consents.flatMap((consent) =>
-        consent.point === "skillProposals" && consent.projectId !== null ? [consent.projectId] : [],
-      ),
-    ),
+    Effect.map((status) => watchedProjects(status, "skillProposals")),
   );
 
   /** Proposes after a settled thread rests, marks skill use, and sweeps unused skills daily. */
   const worker = Effect.fn("SkillProposals.worker")(function* (
-    projectIds: ReadonlyArray<ProjectId>,
+    projectIds: ReadonlyArray<ProjectId> | undefined,
   ) {
     const idle = yield* FiberMap.make<ThreadId>();
     yield* Effect.forkScoped(sweep.pipe(Effect.repeat(Schedule.spaced(SWEEP_EVERY))));
@@ -530,7 +528,8 @@ export const make = Effect.gen(function* () {
           // A failed or interrupted run still used the skill.
           yield* markUsed(threadId, event.runId);
           if (event.outcome !== "completed") return;
-          if (event.projectId === null || !projectIds.includes(event.projectId)) return;
+          if (event.projectId === null) return;
+          if (projectIds !== undefined && !projectIds.includes(event.projectId)) return;
           yield* FiberMap.run(
             idle,
             threadId,
@@ -553,9 +552,11 @@ export const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const projectIds = yield* optedIn;
         const wanted =
-          projectIds.length === 0 && (yield* installedCount) === 0
-            ? null
-            : projectIds.toSorted().join(",");
+          projectIds === undefined
+            ? "*"
+            : projectIds.length === 0 && (yield* installedCount) === 0
+              ? null
+              : projectIds.toSorted().join(",");
         // A restart would drop the threads waiting out their idle time.
         if (wanted === running) return;
         running = wanted;
@@ -570,15 +571,21 @@ export const make = Effect.gen(function* () {
   const setProject: SkillProposals["Service"]["setProject"] = Effect.fn(
     "SkillProposals.setProject",
   )(function* (input) {
+    // Off is stored, so it outlasts the default a local decision model turns on.
     yield* decisions.setConsent({
       point: "skillProposals",
       projectId: input.projectId,
-      source: input.source,
+      source: input.source ?? "off",
     });
     yield* sync;
   });
 
   yield* sync;
+  // Picking or clearing a local decision model turns the default on or off for every project.
+  yield* settingsService.streamChanges.pipe(
+    Stream.runForEach(() => sync),
+    Effect.forkScoped,
+  );
   return SkillProposals.of({
     setProject,
     propose,
