@@ -60,6 +60,7 @@ import {
   toggleAllSelected,
   toggleSelected,
 } from "./memorySettings.logic";
+import { DecisionConsentsSection } from "./DecisionConsentsSection";
 import { LessonsSection } from "./LessonsSection";
 import { SkillProposalsSection } from "./SkillProposalsSection";
 import {
@@ -150,6 +151,7 @@ function MemoryEnvironment({ environmentId }: { readonly environmentId: Environm
           <SkillProposalsSection environmentId={environmentId} />
         </>
       ) : null}
+      <DecisionConsentsSection environmentId={environmentId} />
     </>
   );
 }

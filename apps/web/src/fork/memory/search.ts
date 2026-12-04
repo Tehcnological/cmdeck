@@ -17,4 +17,11 @@ export const items = [
     to: "/settings/memory",
     searchTerms: [msg("forget thread delete memory block learning secret")],
   },
+  {
+    id: "memory-decision-consents",
+    title: msg({ context: "settings section" })`Decision consents`,
+    to: "/settings/memory",
+    targetId: "memory-decision-consents",
+    searchTerms: [msg("decision model consent local remote routing scheduled task wake risk")],
+  },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;

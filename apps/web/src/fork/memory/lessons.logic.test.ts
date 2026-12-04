@@ -1,7 +1,7 @@
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { lessonChoice, lessonProjects, lessonsModelNote } from "./lessons.logic";
+import { hasOwnChoice, lessonChoice, lessonProjects, lessonsModelNote } from "./lessons.logic";
 
 const app = ProjectId.make("project-app");
 const other = ProjectId.make("project-other");
@@ -62,5 +62,29 @@ describe("lessons settings", () => {
       "alpha",
       "zeta",
     ]);
+  });
+
+  it("resolves a consent question for a project like the server: own choice, then all projects", () => {
+    const grantedAt = "2026-12-01T00:00:00.000Z";
+    const third = ProjectId.make("project-third");
+    const consents = {
+      ...status,
+      consents: [
+        { point: "modelRouting", projectId: null, source: "local", grantedAt },
+        { point: "modelRouting", projectId: other, source: "remote", grantedAt },
+      ],
+      optOuts: [{ point: "modelRouting", projectId: app }],
+    } as const;
+    // All projects is Local; a project's Any model and Off both win over it.
+    expect(lessonChoice(consents, null, "modelRouting")).toBe("local");
+    expect(lessonChoice(consents, third, "modelRouting")).toBe("local");
+    expect(lessonChoice(consents, other, "modelRouting")).toBe("remote");
+    expect(lessonChoice(consents, app, "modelRouting")).toBe("off");
+    // These questions have no local default, and only explicit choices can be withdrawn.
+    expect(lessonChoice(consents, third, "memoryNarrowing")).toBe("off");
+    expect(hasOwnChoice(consents, "modelRouting", app)).toBe(true);
+    expect(hasOwnChoice(consents, "modelRouting", other)).toBe(true);
+    expect(hasOwnChoice(consents, "modelRouting", third)).toBe(false);
+    expect(hasOwnChoice(null, "modelRouting", app)).toBe(false);
   });
 });

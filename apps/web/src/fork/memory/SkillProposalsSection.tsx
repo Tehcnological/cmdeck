@@ -27,7 +27,8 @@ import { connectionAtomRuntime } from "../../connection/runtime";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { LESSON_CHOICES, type LessonChoice, lessonChoice, lessonProjects } from "./lessons.logic";
+import { DecisionChoiceSelect } from "./DecisionChoiceSelect";
+import { type LessonChoice, lessonChoice, lessonProjects } from "./lessons.logic";
 import { decisionsStatus } from "./LessonsSection";
 import { groupSkillProposals, SKILL_TARGET_NAMES, skillFailure } from "./skillProposals.logic";
 
@@ -108,33 +109,18 @@ export function SkillProposalsSection({
             key={project.id}
             title={project.title}
             control={
-              <Select
+              <DecisionChoiceSelect
                 value={choice}
+                labels={labels}
+                ariaLabel={gt`Skill proposals for ${{ project: project.title }}`}
                 disabled={!canWrite || status.data === null}
-                onValueChange={(value) => {
-                  const next = LESSON_CHOICES.find((option) => option === value);
-                  if (next === undefined || next === choice) return;
+                onChange={(next) =>
                   void setProject({
                     environmentId,
                     input: { projectId: project.id, source: next === "off" ? null : next },
-                  }).then(status.refresh);
-                }}
-              >
-                <SelectTrigger
-                  aria-label={gt`Skill proposals for ${{ project: project.title }}`}
-                  className="min-w-40"
-                  size="xs"
-                >
-                  <SelectValue>{labels[choice]}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {LESSON_CHOICES.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {labels[option]}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
+                  }).then(status.refresh)
+                }
+              />
             }
           />
         );
