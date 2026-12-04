@@ -6,6 +6,8 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 > Note: `mod` means `Cmd` on macOS and `Ctrl` on Windows and Linux.
 
+The magnifying glass at the top of the sidebar opens the command palette, the same as `mod+k`. Its hint shows your current palette shortcut and disappears if you unassign it.
+
 ## Common composer shortcuts
 
 | Action                      | Default           | Notes                                                              |

@@ -42,6 +42,10 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  CommandPaletteTopbarButton,
+  CommandPaletteTopbarButtonSpace,
+} from "~/fork/CommandPaletteTopbarButton";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -92,6 +96,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
             </Badge>
           </div>
         ) : null}
+        <CommandPaletteTopbarButton />
       </div>
     </div>
   );
@@ -120,6 +125,7 @@ export function SidebarBrandWidthProbe({
         <SidebarBrandMark onBackdrop={false} />
         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
       </div>
+      <CommandPaletteTopbarButtonSpace />
     </div>
   );
 }
