@@ -8936,7 +8936,7 @@
     ],
     " hintereinander beim Schreiben von Titeln, Branch-Namen oder Commit-Nachrichten das Zeitlimit überschritten. Schalte das Reasoning auf dem Modellserver aus oder wähle unter Einstellungen, Modelle ein schnelleres Modell für Hintergrundtexte."
   ],
-  "c8a099a3332b70bd": "Verwerfen",
+  "c8a099a3332b70bd": "Ausblenden",
   "3bcb3fc1a1c35db7": "Deine Sitzung hat keine Berechtigung, den Zugriff zu verwalten.",
   "77978170b4ea4e95": "Von CMDeck hinzugefügte Tailscale-Serve-Route",
   "2c4d53718596e4e4": [
@@ -23238,7 +23238,7 @@
   "bd90fd96c98e9c6f": "Neu starten",
   "4ff52bb11dc8663d": "MLX läuft nur auf Macs mit Apple-Chip.",
   "d1dc077697c6c2bb": "Geladen",
-  "2e424bf0d0b332e1": "Pullen",
+  "2e424bf0d0b332e1": "Herunterladen",
   "7f41545dc72a20ff": "Protokolle",
   "87bba27522908a69": "Starteinstellungen",
   "75e0e311ba222585": "Flash Attention",
