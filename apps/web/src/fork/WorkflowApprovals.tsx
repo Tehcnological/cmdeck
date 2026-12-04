@@ -3,9 +3,13 @@ import {
   CMDECK_WS_METHODS,
   type EnvironmentId,
   type PendingWorkflowFile,
-  WORKFLOW_NEEDS_APPROVAL,
 } from "@t3tools/contracts";
-import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+} from "@t3tools/client-runtime/state/runtime";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { T, useGT, plural, part } from "gt-react";
 import { ShieldAlertIcon } from "lucide-react";
 import { useState } from "react";
@@ -16,11 +20,19 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
+import { awaitingApproval } from "./WorkflowApprovals.logic";
 import { WorkflowPresetUpdates } from "./WorkflowPresetUpdates";
 
-const pendingFiles = createEnvironmentRpcCommand(connectionAtomRuntime, {
+const pendingFiles = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:workflow-trust-pending",
   tag: CMDECK_WS_METHODS.workflowTrustPending,
+  // Read again whenever the server loads workflow files or holds a refused save's helpers back.
+  refreshTrigger: ({ environmentId }) => {
+    const live = serverEnvironment.workflowsLive({ environmentId, input: {} });
+    return Atom.make(
+      (get) => Option.getOrUndefined(AsyncResult.value(get(live)))?.definition?.revision,
+    );
+  },
 });
 
 const approveFile = createEnvironmentRpcCommand(connectionAtomRuntime, {
@@ -44,28 +56,24 @@ function TrustApprovals({ environmentId }: { readonly environmentId: Environment
   const definitions = useEnvironmentQuery(
     serverEnvironment.workflowDefinition({ environmentId, input: {} }),
   );
+  // Not readable without file read access: the banner then counts the held workflow files alone.
+  const pending = useEnvironmentQuery(pendingFiles({ environmentId, input: {} }));
   const canRun = useAtomValue(approveFile.permissionAtom(environmentId));
-  const canRead = useAtomValue(pendingFiles.permissionAtom(environmentId));
-  const canApprove = canRun && canRead;
-  const list = useAtomCommand(pendingFiles, { reportFailure: false });
+  const canApprove = canRun && pending.error === null;
   const approve = useAtomCommand(approveFile, { reportFailure: false });
-  const [files, setFiles] = useState<ReadonlyArray<PendingWorkflowFile> | null>(null);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const waiting =
-    definitions.data?.files.filter((file) =>
-      file.problems.some((problem) => problem.message === WORKFLOW_NEEDS_APPROVAL),
-    ) ?? [];
-  if (waiting.length === 0) return null;
+  const count = awaitingApproval(definitions.data?.files ?? [], pending.data?.files ?? null);
+  if (count === 0) return null;
+  const files = open ? (pending.data?.files ?? null) : null;
 
-  const review = async () => {
-    setBusy(true);
-    const result = await list({ environmentId, input: {} });
-    setBusy(false);
-    if (result._tag === "Failure") return setError(gt`Could not read the files to approve.`);
+  const review = () => {
+    // Read the files again each time they are opened: they may have changed since.
+    pending.refresh();
     setError(null);
-    setFiles(result.value.files);
+    setOpen(true);
   };
 
   const approveOne = async (file: PendingWorkflowFile) => {
@@ -75,13 +83,13 @@ function TrustApprovals({ environmentId }: { readonly environmentId: Environment
       input: { path: file.path, sha256: file.sha256 },
     });
     setBusy(false);
-    if (result._tag === "Failure") {
-      // Most often the file changed after it was shown: show it again as it is now.
-      await review();
-      return setError(gt`Not approved. The file may have changed: review it again.`);
-    }
-    setError(null);
-    setFiles((current) => current?.filter((entry) => entry.path !== file.path) ?? null);
+    // On a failure, most often the file changed after it was shown: show it again as it is now.
+    pending.refresh();
+    setError(
+      result._tag === "Failure"
+        ? gt`Not approved. The file may have changed: review it again.`
+        : null,
+    );
   };
 
   return (
@@ -89,7 +97,7 @@ function TrustApprovals({ environmentId }: { readonly environmentId: Environment
       <Alert variant="warning">
         <ShieldAlertIcon />
         <AlertTitle>
-          {gt`${plural({ count: waiting.length }, { one: part`${{ count: waiting.length }} workflow file needs approval`, other: part`${{ count: waiting.length }} workflow files need approval` })}`}
+          {gt`${plural({ count }, { one: part`${{ count }} workflow file needs approval`, other: part`${{ count }} workflow files need approval` })}`}
         </AlertTitle>
         <AlertDescription>
           <T>
@@ -101,11 +109,14 @@ function TrustApprovals({ environmentId }: { readonly environmentId: Environment
               <T>Approving needs terminal and file read access to this server.</T>
             </p>
           )}
+          {canRun && pending.error !== null ? (
+            <p className="text-destructive">{gt`Could not read the files to approve.`}</p>
+          ) : null}
           {error === null ? null : <p className="text-destructive">{error}</p>}
         </AlertDescription>
         {canApprove ? (
           <AlertAction>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void review()}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={review}>
               <T context="read a workflow file before approving it">Review</T>
             </Button>
           </AlertAction>

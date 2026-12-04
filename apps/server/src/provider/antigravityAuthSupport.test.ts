@@ -100,6 +100,7 @@ describe("Antigravity process environment", () => {
         PATH: "/usr/bin",
         TMPDIR: "/var/folders/xy/T/",
         CUSTOM_SETTING: "keep-this",
+        SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0",
         GEMINI_HOME: profile.geminiHome,
         AGY_ACP_FORCE_FILE_STORAGE: "1",
         AGY_CLI_DISABLE_AUTO_UPDATE: "true",
@@ -149,16 +150,12 @@ describe("Antigravity process environment", () => {
     expect(business.GEMINI_API_KEY).toBeUndefined();
     expect(business.GOOGLE_API_KEY).toBeUndefined();
 
-    // T3 never fakes an SSH session to steer where the CLI keeps its sign-in.
-    const personal = spawnFor({
-      authMethod: "oauth-personal",
-      apiKey: "",
-      gcpProject: "",
-      gcpLocation: "",
-    });
-    for (const env of [geminiKey, vertexKey, business, personal]) {
-      expect(env.SSH_CONNECTION).toBeUndefined();
-    }
+    // Only the Google account method has the `--login` sign-in that works without the keyring.
+    for (const env of [geminiKey, vertexKey, business]) expect(env.SSH_CONNECTION).toBeUndefined();
+    expect(
+      spawnFor({ authMethod: "oauth-personal", apiKey: "", gcpProject: "", gcpLocation: "" })
+        .SSH_CONNECTION,
+    ).toBe("127.0.0.1 0 127.0.0.1 0");
   });
 
   it.effect("keeps accounts separate even when instance IDs differ only by case", () =>
