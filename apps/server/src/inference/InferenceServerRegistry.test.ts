@@ -120,6 +120,45 @@ const tensorFoldModels = {
   ],
 };
 
+// Shapes from Unsloth Studio's GET /v1/models (studio/backend/routes/inference.py): the resident
+// model with its context fields, a downloaded one not loaded, and a speech model with a `task`.
+const STUDIO_MODELS = {
+  object: "list",
+  data: [
+    {
+      id: "unsloth/gemma-3-27b-it-GGUF",
+      object: "model",
+      created: 1,
+      owned_by: "unsloth-studio",
+      quant: "Q4_K_M",
+      context_length: 32768,
+      max_context_length: 131072,
+      native_context_length: 131072,
+      loaded: true,
+      status: { value: "loaded" },
+    },
+    {
+      id: "unsloth/Qwen3-8B-GGUF",
+      object: "model",
+      created: 1,
+      owned_by: "unsloth-studio",
+      loaded: false,
+      quant: "UD-Q4_K_XL",
+      display_name: "Qwen3 8B",
+      status: { value: "unloaded" },
+    },
+    {
+      id: "unsloth/orpheus-3b-0.1-ft-GGUF",
+      object: "model",
+      created: 1,
+      owned_by: "unsloth-studio",
+      task: "text-to-speech",
+      loaded: false,
+      status: { value: "unloaded" },
+    },
+  ],
+};
+
 // Trimmed from real TensorFold /metrics captures: rtx with a full 9.1 GB cache, spark1 with none.
 const rtxMetrics = (hits: number, queries: number) =>
   [
@@ -354,6 +393,19 @@ describe("InferenceServerRegistry probes", () => {
       }),
   );
 
+  it.effect("an owner named after an Object member names no engine", () =>
+    Effect.gen(function* () {
+      const snapshot = yield* probe({
+        [`${HOST}/v1/models`]: {
+          object: "list",
+          data: [{ id: "m", object: "model", owned_by: "constructor" }],
+        },
+      });
+      expect(snapshot).toMatchObject({ status: "ready", models: [{ id: "m" }] });
+      expect(snapshot?.engine).toBeUndefined();
+    }),
+  );
+
   it.effect("leaves oMLX's load out when its status does not carry both counts", () =>
     Effect.gen(function* () {
       const snapshot = yield* probe({
@@ -383,6 +435,51 @@ describe("InferenceServerRegistry probes", () => {
       });
       expect(snapshot).toMatchObject({ status: "ready", engine, models: [{ id: model.id }] });
       expect(snapshot?.load).toBeUndefined();
+    }),
+  );
+
+  it.effect(
+    "names Unsloth Studio, lists its chat models only, and reads vision for the resident one",
+    () =>
+      Effect.gen(function* () {
+        const snapshot = yield* probe({
+          [`${HOST}/v1/models`]: STUDIO_MODELS,
+          [`${HOST}/props`]: {
+            model_path: "unsloth/gemma-3-27b-it-GGUF",
+            modalities: { vision: true, audio: false },
+            total_slots: 2,
+            build_info: "unsloth-studio/2026.12.1",
+          },
+          [`${HOST}/slots`]: [{ id: 0 }, { id: 1 }],
+          [`${HOST}/metrics`]: "llamacpp:requests_processing 1\nllamacpp:requests_deferred 0\n",
+        });
+        expect(snapshot).toMatchObject({
+          status: "ready",
+          engine: "Unsloth Studio",
+          models: [
+            {
+              id: "unsloth/gemma-3-27b-it-GGUF",
+              servedContextWindow: 32768,
+              trainedContextWindow: 131072,
+              capabilities: { image: { supported: true, source: "reported" } },
+            },
+            { id: "unsloth/Qwen3-8B-GGUF" },
+          ],
+          load: { running: 1, waiting: 0 },
+          maxConcurrentRequests: 2,
+        });
+        expect(snapshot?.models).toHaveLength(2);
+        expect(snapshot?.models[1]?.capabilities).toBeUndefined();
+      }),
+  );
+
+  it.effect("asks for a key when Studio says it is not authenticated", () =>
+    Effect.gen(function* () {
+      const snapshot = yield* probe({ [`${HOST}/v1/models`]: { statusCode: 401 } });
+      expect(snapshot).toMatchObject({
+        status: "error",
+        message: "The server rejected the API key.",
+      });
     }),
   );
 
@@ -733,5 +830,37 @@ describe("readPromptCache", () => {
 
   it("knows nothing without a budget", () => {
     expect(InferenceServerRegistry.readPromptCache(totals(counted(1, 2)), undefined)).toEqual({});
+  });
+});
+
+describe("Unsloth Studio", () => {
+  it("lists chat models, leaving out speech and image models", () => {
+    expect(InferenceServerRegistry.readModelList(JSON.stringify(STUDIO_MODELS))).toEqual({
+      engine: "Unsloth Studio",
+      models: [
+        {
+          id: "unsloth/gemma-3-27b-it-GGUF",
+          servedContextWindow: 32768,
+          trainedContextWindow: 131072,
+        },
+        { id: "unsloth/Qwen3-8B-GGUF" },
+      ],
+    });
+  });
+
+  it("knows Studio by its health check, and nothing else by it", () => {
+    expect(
+      InferenceServerRegistry.isUnslothStudioHealth(
+        JSON.stringify({ status: "healthy", service: "Unsloth UI Backend", chat_only: false }),
+      ),
+    ).toBe(true);
+    for (const body of [
+      JSON.stringify({ version: "2.14.2" }),
+      JSON.stringify({ status: "healthy", service: "Jupyter" }),
+      "<html><title>Unsloth</title></html>",
+      "",
+    ]) {
+      expect(InferenceServerRegistry.isUnslothStudioHealth(body)).toBe(false);
+    }
   });
 });

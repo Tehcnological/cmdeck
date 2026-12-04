@@ -120,7 +120,9 @@ function readModel(raw: unknown): InferenceServerModel | undefined {
   if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.trim() === "") return undefined;
   const served = positiveInt(raw.context_length) ?? positiveInt(raw.max_model_len);
   // llama.cpp reports what the weights were trained for, not the --ctx-size it serves.
-  const trained = isRecord(raw.meta) ? positiveInt(raw.meta.n_ctx_train) : undefined;
+  const trained =
+    (isRecord(raw.meta) ? positiveInt(raw.meta.n_ctx_train) : undefined) ??
+    positiveInt(raw.native_context_length);
   const efforts = isRecord(raw.reasoning) ? nonEmptyStrings(raw.reasoning.supported_efforts) : [];
   return {
     id: raw.id.trim(),
@@ -129,6 +131,8 @@ function readModel(raw: unknown): InferenceServerModel | undefined {
     ...(efforts.length === 0 ? {} : { reasoningEfforts: efforts }),
   };
 }
+
+export const UNSLOTH_STUDIO = "Unsloth Studio";
 
 const ENGINE_BY_OWNER: Readonly<Record<string, string>> = {
   tensorfold: "TensorFold",
@@ -139,7 +143,26 @@ const ENGINE_BY_OWNER: Readonly<Record<string, string>> = {
   omlx: "oMLX",
   osaurus: "Osaurus",
   locals: "Locals",
+  "unsloth-studio": UNSLOTH_STUDIO,
 };
+
+/** Unsloth Studio's unauthenticated `/api/health` names its backend this way. */
+export function isUnslothStudioHealth(body: string): boolean {
+  const health = decodeJson(body);
+  return (
+    health._tag === "Some" &&
+    isRecord(health.value) &&
+    health.value.service === "Unsloth UI Backend"
+  );
+}
+
+/** Studio's /props describes its one resident model, named by `model_path`; its catalog lists unloaded ones too. */
+function readStudioVision(props: unknown): ReadonlyMap<string, boolean> {
+  const vision = readLlamaCppVision(props);
+  return isRecord(props) && typeof props.model_path === "string" && vision !== undefined
+    ? new Map([[props.model_path, vision]])
+    : new Map();
+}
 
 /** llama.cpp's /props: one loaded model, with or without a vision projector. */
 function readLlamaCppVision(props: unknown): boolean | undefined {
@@ -179,9 +202,18 @@ export function readModelList(body: string) {
   const list = decodeModelList(body);
   if (list._tag === "None") return undefined;
   const owner = list.value.data.find(isRecord)?.owned_by;
+  const engine =
+    typeof owner === "string" && Object.hasOwn(ENGINE_BY_OWNER, owner)
+      ? ENGINE_BY_OWNER[owner]
+      : undefined;
+  // Studio lists its speech, transcription and image models too, each with a `task`; chat ones have none.
+  const rows =
+    engine === UNSLOTH_STUDIO
+      ? list.value.data.filter((raw) => !isRecord(raw) || raw.task === undefined)
+      : list.value.data;
   return {
-    models: list.value.data.flatMap((raw) => readModel(raw) ?? []),
-    engine: typeof owner === "string" ? ENGINE_BY_OWNER[owner] : undefined,
+    models: rows.flatMap((raw) => readModel(raw) ?? []),
+    engine,
   };
 }
 
@@ -444,6 +476,9 @@ export const make = Effect.gen(function* () {
         vision === undefined ? [] : models.map((model) => [model.id, vision] as const),
       );
     }
+    if (engine === UNSLOTH_STUDIO) {
+      return readStudioVision(yield* enrichmentJson(`${origin}/props`, apiKey));
+    }
     if (engine === "LM Studio") {
       return readLmStudioVision(yield* enrichmentJson(`${origin}/api/v0/models`, apiKey));
     }
@@ -539,7 +574,8 @@ export const make = Effect.gen(function* () {
           ? enrichmentJson(`${endpoint.origin}/health`, key)
           : Effect.undefined,
         fetchText(`${endpoint.origin}/metrics`, key, ENRICHMENT_TIMEOUT),
-        ownerEngine === "llama.cpp"
+        // Studio forwards /slots and /metrics to the llama-server it runs.
+        ownerEngine === "llama.cpp" || ownerEngine === UNSLOTH_STUDIO
           ? enrichmentJson(`${endpoint.origin}/slots`, key)
           : Effect.undefined,
         // oMLX serves no /metrics; its status endpoint carries the same two counts.
@@ -588,7 +624,9 @@ export const make = Effect.gen(function* () {
     const maxConcurrentRequests =
       engine === "TensorFold" && isRecord(health)
         ? positiveInt(health.max_batch_size)
-        : engine === "llama.cpp" && Array.isArray(slots) && slots.length > 0
+        : (engine === "llama.cpp" || engine === UNSLOTH_STUDIO) &&
+            Array.isArray(slots) &&
+            slots.length > 0
           ? slots.length
           : undefined;
     return {

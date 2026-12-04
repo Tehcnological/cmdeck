@@ -875,7 +875,47 @@ const make = Effect.gen(function* () {
         Effect.orElseSucceed(() => []),
       ),
     );
-    return unloaded.flat();
+    const fromStudio = yield* Effect.forEach(used, unloadFromStudio, { concurrency: 4 });
+    return [...unloaded.flat(), ...fromStudio.flat()];
+  });
+
+  /**
+   * Unsloth Studio is an app CMDeck does not start, so it is no engine here; a model CMDeck used on
+   * a registered Studio server is unloaded through Studio's llama-server-style `/models/unload`.
+   */
+  const unloadFromStudio = Effect.fn("LocalEngineManager.unloadFromStudio")(function* (entry: {
+    readonly baseUrl: string;
+    readonly model: string;
+  }) {
+    const [id, server] =
+      (yield* registeredServers).find(
+        ([, config]) => config.enabled && config.baseUrl === entry.baseUrl,
+      ) ?? [];
+    if (id === undefined || server === undefined) return [];
+    const snapshot = (yield* registry.current).find((candidate) => candidate.id === id);
+    if (snapshot?.engine !== InferenceServerRegistry.UNSLOTH_STUDIO) return [];
+    const endpoint = InferenceServerRegistry.parseBaseUrl(server.baseUrl);
+    if ("error" in endpoint) return [];
+    const apiKey = yield* requireSettingsSecret(secretResolver, server.apiKey).pipe(
+      Effect.map((value) => value.trim()),
+      Effect.orElseSucceed(() => ""),
+    );
+    const resident = yield* getText(`${endpoint.origin}/api/inference/loaded-models`, apiKey);
+    const loaded =
+      resident === undefined ? undefined : InferenceServerRegistry.readModelList(resident);
+    if (!loaded?.models.some((candidate) => candidate.id === entry.model)) return [];
+    const request = HttpClientRequest.post(`${endpoint.origin}/models/unload`).pipe(
+      HttpClientRequest.bodyJsonUnsafe({ model: entry.model }),
+      apiKey === "" ? (request) => request : HttpClientRequest.bearerToken(apiKey),
+    );
+    // Studio refuses (409) while a chat still generates on the model; that model stays loaded.
+    const ok = yield* http.execute(request).pipe(
+      Effect.map((response) => response.status >= 200 && response.status < 300),
+      Effect.timeoutOption(Duration.minutes(5)),
+      Effect.map(Option.getOrElse(() => false)),
+      Effect.orElseSucceed(() => false),
+    );
+    return ok ? [entry.model] : [];
   });
 
   return LocalEngineManager.of({ list, control, model, saveConfig, unloadOwn });

@@ -47,7 +47,9 @@ Nothing is sent until a question also has your consent. Consent is per question:
   this machine, your local network or your tailnet.
 - **Remote**: any configured text generator, allowed one project at a time.
 
-Each consent is recorded with its time, and granting or withdrawing one is written to the
-[audit log](./audit-log.md). There is no screen for these questions' consent yet, so until there
-is, each uses its rule. [Lessons](./memory.md#lessons) use the same model and consent, set per
+Set them in **Settings → Memory → Decision consents**: pick a question, then allow it for
+**All projects** (Local model only) or choose **Off**, **Local model only** or **Any model** for one
+project. A project's own choice wins over All projects, and its reset button puts it back on All
+projects. Without a consent a question uses its rule. Each consent is recorded with its time, and
+granting or withdrawing one is written to the [audit log](./audit-log.md). [Lessons](./memory.md#lessons) use the same model and consent, set per
 project in **Settings → Memory → Lessons**, and so do [skill proposals](./memory.md#skill-proposals) under **Skill proposals**. Both are on with **Local model only** for every project while the decision model is local, unless you turn a project off. CMDeck never calls a hosted decision service and never downloads a model.

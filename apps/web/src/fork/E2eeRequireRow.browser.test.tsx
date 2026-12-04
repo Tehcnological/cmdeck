@@ -1,4 +1,4 @@
-import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
+import { PrimaryConnectionTarget, SshConnectionTarget } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -8,7 +8,9 @@ import "../index.css";
 import type { EnvironmentPresentation } from "../state/environments";
 
 const environmentId = EnvironmentId.make("e2ee-require");
-const host = vi.hoisted(() => ({ url: "http://localhost:3773" }));
+const host = vi.hoisted(() => ({ url: "http://localhost:3773", ssh: false }));
+const sshTarget = () =>
+  new SshConnectionTarget({ environmentId, label: "Desk", connectionId: "desk-ssh" });
 const environment = (): EnvironmentPresentation =>
   ({
     environmentId,
@@ -16,12 +18,14 @@ const environment = (): EnvironmentPresentation =>
     displayUrl: host.url,
     relayManaged: false,
     entry: {
-      target: new PrimaryConnectionTarget({
-        environmentId,
-        label: "Desk",
-        httpBaseUrl: host.url,
-        wsBaseUrl: host.url.replace("http", "ws") + "/ws",
-      }),
+      target: host.ssh
+        ? sshTarget()
+        : new PrimaryConnectionTarget({
+            environmentId,
+            label: "Desk",
+            httpBaseUrl: host.url,
+            wsBaseUrl: host.url.replace("http", "ws") + "/ws",
+          }),
       profile: Option.none(),
       enabled: true,
     },
@@ -41,7 +45,8 @@ vi.mock(import("../state/environments"), async (original) => ({
 }));
 vi.mock(import("../state/session"), async (original) => ({
   ...(await original()),
-  usePreparedConnection: () => Option.none() as never,
+  usePreparedConnection: () =>
+    (host.ssh ? Option.some({ target: sshTarget() }) : Option.none()) as never,
 }));
 
 import { E2eeRequireRow } from "./E2eeRequireRow";
@@ -66,6 +71,28 @@ describe("Require end-to-end encryption", () => {
       { router: "/settings/connections" },
     );
     await expect.element(screen.getByRole("switch", { name })).toBeEnabled();
+  });
+
+  it("can be turned on over SSH, whose tunnel reaches the host on loopback", async () => {
+    host.ssh = true;
+    try {
+      await using screen = await render(
+        <E2eeRequireRow environmentId={environmentId} e2eeMode="prefer" canManage />,
+        { router: "/settings/connections" },
+      );
+      await expect.element(screen.getByRole("switch", { name })).toBeEnabled();
+    } finally {
+      host.ssh = false;
+    }
+  });
+
+  it("stays off-limits over Tailscale, which reaches the host from a remote address", async () => {
+    host.url = "http://100.72.10.4:3773";
+    await using screen = await render(
+      <E2eeRequireRow environmentId={environmentId} e2eeMode="prefer" canManage />,
+      { router: "/settings/connections" },
+    );
+    await expect.element(screen.getByRole("switch", { name })).toBeDisabled();
   });
 
   it("can be turned on from this machine", async () => {

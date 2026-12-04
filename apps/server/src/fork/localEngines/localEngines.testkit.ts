@@ -9,7 +9,7 @@ import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type { InferenceServerId } from "@t3tools/contracts";
+import type { InferenceServerId, InferenceServerSnapshot } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { CommandResolutionCache } from "@t3tools/shared/shell";
 
@@ -49,6 +49,8 @@ export const makeWorld = Effect.gen(function* () {
   const killed: Array<string> = [];
   const requests: Array<string> = [];
   const refreshed: Array<InferenceServerId | undefined> = [];
+  /** What the registry last saw of each inference server. */
+  const snapshots: Array<InferenceServerSnapshot> = [];
   /** URL to body for every endpoint that answers. */
   const serving = new Map<string, string>();
   /** URL to the bearer token it requires; a request without it gets 401. */
@@ -121,6 +123,8 @@ export const makeWorld = Effect.gen(function* () {
     Layer.succeed(HttpClient.HttpClient, http),
     Layer.mock(InferenceServerRegistry.InferenceServerRegistry)({
       refresh: (id) => Effect.sync(() => (refreshed.push(id), [])),
+      // The same array the test fills, so a snapshot pushed later is seen.
+      current: Effect.succeed(snapshots),
     }),
     Layer.succeed(HostProcess.Environment, { PATH: dir, PATHEXT: ".EXE" }),
     Layer.succeed(HostProcess.HomeDirectory, dir),
@@ -133,6 +137,7 @@ export const makeWorld = Effect.gen(function* () {
     killed,
     requests,
     refreshed,
+    snapshots,
     serving,
     requiredKeys,
     setReply: (next: typeof reply) => void (reply = next),
