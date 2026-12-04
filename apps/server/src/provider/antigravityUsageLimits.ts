@@ -20,6 +20,7 @@ import {
   clampPercent,
   makeUnavailableUsageLimits,
   makeUsageLimits,
+  withUsageAccess,
 } from "@t3tools/provider-core/server/usageLimits";
 
 import {
@@ -227,3 +228,19 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     clear: fs.remove(usageTokenPath, { force: true }).pipe(Effect.ignore),
   };
 });
+
+/**
+ * `agy usage` copies the instance's Google sign-in and asks Google, so it waits for usage access.
+ * Without access (taken back even while a read ran) the copy is removed and the result dropped.
+ */
+export const withAntigravityUsageAccess = (
+  usageAccess: Effect.Effect<boolean>,
+  usage: {
+    readonly probe: Effect.Effect<ServerProviderUsageLimits>;
+    readonly clear: Effect.Effect<void>;
+  },
+) =>
+  withUsageAccess(usageAccess, usage.probe).pipe(
+    Effect.flatMap((limits) => withUsageAccess(usageAccess, Effect.succeed(limits))),
+    Effect.tap((limits) => (limits.needsUsageAccess ? usage.clear : Effect.void)),
+  );

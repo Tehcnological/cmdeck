@@ -84,7 +84,10 @@ import {
   AntigravityProbeIncompatibility,
   makeAntigravityProvider,
 } from "../AntigravityProvider.ts";
-import { makeAntigravityUsageProbe } from "../antigravityUsageLimits.ts";
+import {
+  makeAntigravityUsageProbe,
+  withAntigravityUsageAccess,
+} from "../antigravityUsageLimits.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
 import {
@@ -94,7 +97,6 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
-import { withUsageAccess } from "@t3tools/provider-core/server/usageLimits";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
 
@@ -791,8 +793,7 @@ export const AntigravityDriver: ProviderDriver<
         ),
       ),
       probe,
-      // `agy usage` copies the instance's Google sign-in and asks Google, so it waits for usage access.
-      probeUsage: withUsageAccess(usageAccess, usage.probe),
+      probeUsage: withAntigravityUsageAccess(usageAccess, usage),
       clearUsage: usage.clear,
       auth: { type: auth.authMethod, label: antigravityAuthLabel(auth.authMethod) },
       ...(rememberedRuntimeModes ? { rememberedRuntimeModes } : {}),

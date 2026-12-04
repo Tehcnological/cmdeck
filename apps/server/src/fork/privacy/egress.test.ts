@@ -47,7 +47,10 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
-import { makeAntigravityUsageProbe } from "../../provider/antigravityUsageLimits.ts";
+import {
+  makeAntigravityUsageProbe,
+  withAntigravityUsageAccess,
+} from "../../provider/antigravityUsageLimits.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "../../provider/Drivers/ClaudeDriver.ts";
 import * as ModelManifest from "../../provider/ModelManifest.ts";
 import * as ProviderHostLive from "../../provider/ProviderHostLive.ts";
@@ -452,6 +455,22 @@ it.effect(
       // Proves the gate is what held it: once allowed, the same read runs `agy usage`.
       yield* withUsageAccess(Effect.succeed(true), usage.probe);
       expect(commandLines).toEqual(["agy usage --json"]);
+      expect(yield* fs.exists(copied)).toBe(true);
+
+      // Taking access back removes the copied sign-in.
+      expect(
+        (yield* withAntigravityUsageAccess(Effect.succeed(false), usage)).needsUsageAccess,
+      ).toBe(true);
+      expect(yield* fs.exists(copied)).toBe(false);
+
+      // Taken back while a read runs: its result is dropped and the copy it made goes too.
+      let checks = 0;
+      const revokedMidRead = Effect.sync(() => ++checks === 1);
+      expect((yield* withAntigravityUsageAccess(revokedMidRead, usage)).needsUsageAccess).toBe(
+        true,
+      );
+      expect(commandLines).toEqual(["agy usage --json", "agy usage --json"]);
+      expect(yield* fs.exists(copied)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
