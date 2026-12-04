@@ -194,6 +194,20 @@ describe("Lessons", () => {
     }),
   );
 
+  it.effect("a project turned off during the model call saves nothing", () => {
+    const world = makeWorld({ memoryEnabled: true, model: true });
+    return Effect.gen(function* () {
+      yield* world.say(correctionChat());
+      const lessons = yield* Lessons.Lessons;
+      world.model.during.effect = lessons
+        .setProject({ projectId: project, source: null })
+        .pipe(Effect.orDie);
+      expect(yield* lessons.consolidate(thread.id)).toBe(0);
+      expect(world.model.prompts).toHaveLength(1);
+      expect(yield* pending).toEqual([]);
+    }).pipe(Effect.provide(world.layer));
+  });
+
   it.effect("passes after the thread rests, or at once past the message threshold", () => {
     const world = makeWorld({ memoryEnabled: true, model: true });
     return Effect.gen(function* () {

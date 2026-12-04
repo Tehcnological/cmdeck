@@ -122,8 +122,10 @@ export const make = Effect.gen(function* () {
       outputSchema: LessonsReply,
       modelSelection: { instanceId: choice.model.instanceId, model: choice.model.model },
     }).pipe(Effect.timeout(MODEL_TIMEOUT));
-    // Memory may have been turned off, or the thread made private, during the model call.
+    // Memory, or the project's lessons, may have been turned off, or the thread made private,
+    // during the model call.
     if (!(yield* memory.enabled)) return 0;
+    if ((yield* decisions.modelFor("lessons", thread.projectId)).source === "rules") return 0;
     const writeContext = yield* memory.threadContext({
       id: thread.id,
       projectId: thread.projectId,
