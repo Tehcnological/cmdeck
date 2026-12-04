@@ -7,25 +7,13 @@ import { CMDECK_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
 import { SettingsRow, SettingsSection } from "../../components/settings/settingsLayout";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { DecisionChoiceSelect } from "./DecisionChoiceSelect";
 import { DecisionModelRow } from "./DecisionModelRow";
-import {
-  LESSON_CHOICES,
-  type LessonChoice,
-  lessonChoice,
-  lessonProjects,
-  lessonsModelNote,
-} from "./lessons.logic";
+import { type LessonChoice, lessonChoice, lessonProjects, lessonsModelNote } from "./lessons.logic";
 
 export const decisionsStatus = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:cmdeck:decisions-status",
@@ -72,33 +60,18 @@ export function LessonsSection({ environmentId }: { readonly environmentId: Envi
             key={project.id}
             title={project.title}
             control={
-              <Select
+              <DecisionChoiceSelect
                 value={choice}
+                labels={labels}
+                ariaLabel={gt`Lessons for ${{ project: project.title }}`}
                 disabled={!canWrite || query.data === null}
-                onValueChange={(value) => {
-                  const next = LESSON_CHOICES.find((option) => option === value);
-                  if (next === undefined || next === choice) return;
+                onChange={(next) =>
                   void setProject({
                     environmentId,
                     input: { projectId: project.id, source: next === "off" ? null : next },
-                  }).then(query.refresh);
-                }}
-              >
-                <SelectTrigger
-                  aria-label={gt`Lessons for ${{ project: project.title }}`}
-                  className="min-w-40"
-                  size="xs"
-                >
-                  <SelectValue>{labels[choice]}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {LESSON_CHOICES.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {labels[option]}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
+                  }).then(query.refresh)
+                }
+              />
             }
           />
         );
