@@ -17,8 +17,8 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       kind: "action",
       value: "action:cmdeck:new-bot",
       searchTerms: ["bot", "agent", "persistent", "crew", "schedule"],
-      title: gt("New bot"),
-      description: gt("A persistent agent with its own pinned thread and private memory"),
+      title: gt`New bot`,
+      description: gt`A persistent agent with its own pinned thread and private memory`,
       icon: createElement(BotIcon, { className: ITEM_ICON_CLASS }),
       run: async () => {
         await navigate({ to: "/settings/threads", hash: NEW_BOT_TARGET });

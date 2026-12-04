@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import { msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import { translatableDetail } from "../errors/translatable.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
@@ -57,17 +57,17 @@ const accessLoginRequiredError = (host: string) =>
   new ConnectionBlockedError({
     reason: "authentication",
     ...translatableDetail(
-      msg("Sign in to Cloudflare Access for {host} again, then CMDeck reconnects.", { host }),
+      msg`Sign in to Cloudflare Access for ${{ host }} again, then CMDeck reconnects.`,
     ),
     // The sign-in happens in this device's browser; CMDeck on the host never saw the request.
     hop: "device",
     failureCause: "access_login",
   });
 
-export const accessLoginHeadline = (host: string, resolve: MFunctionType) =>
-  resolve(msg("Your Cloudflare Access sign-in for {host} has expired", { host }));
+export const accessLoginHeadline = (host: string, resolve: M) =>
+  resolve(msg`Your Cloudflare Access sign-in for ${{ host }} has expired`);
 
-export const accessLoginSteps = (resolve: MFunctionType) => [
+export const accessLoginSteps = (resolve: M) => [
   resolve(
     msg(
       "Choose Sign in. Your browser opens the Cloudflare Access login page, then CMDeck reloads and reconnects.",

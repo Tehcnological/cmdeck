@@ -17,6 +17,7 @@ import { getLatestThreadForProject } from "@t3tools/client-runtime/state/thread-
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  type Project,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -47,7 +48,7 @@ export interface AddProjectAtPathInput {
 export interface AddProjectOpeners {
   /** Opens a project that already has the folder; false falls back to the default. */
   readonly existing: (project: EnvironmentProject) => Promise<boolean>;
-  readonly created: (projectRef: ScopedProjectRef) => Promise<void>;
+  readonly created: (projectRef: ScopedProjectRef, created: Project) => Promise<void>;
 }
 
 export type AddProjectPathResolution =
@@ -68,7 +69,7 @@ export function resolveAddProjectPath(
   if (isExplicitRelativeProjectPath(trimmed) && !input.currentProjectCwd) {
     return { kind: "invalid", message: m(msg("Relative paths require an active project.")) };
   }
-  const cwd = resolveProjectPathForDispatch(input.rawCwd, input.currentProjectCwd);
+  const cwd = resolveProjectPathForDispatch(input.rawCwd, input.currentProjectCwd, input.platform);
   return cwd.length === 0 ? { kind: "empty" } : { kind: "path", cwd };
 }
 
@@ -183,7 +184,9 @@ export function useAddProjectAtPath() {
 
     const projectRef = scopeProjectRef(input.environmentId, projectId);
     const navigationResult = await settlePromise(async () => {
-      await (openers ? openers.created(projectRef) : handleNewThread(projectRef));
+      await (openers
+        ? openers.created(projectRef, createResult.value)
+        : handleNewThread(projectRef));
     });
     if (navigationResult._tag === "Failure") {
       toastError(

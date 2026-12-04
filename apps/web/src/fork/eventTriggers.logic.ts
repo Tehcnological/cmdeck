@@ -4,7 +4,7 @@ import {
   type ScheduledTaskEventSchedule,
   type ScheduledTaskSchedule,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
@@ -26,7 +26,7 @@ export const EVENT_TRIGGER_DRAFT_DEFAULT: EventTriggerDraft = {
 };
 
 /** The kinds the form offers. Others an agent saves still show, by their type name. */
-export const EVENT_KIND_LABELS: ReadonlyArray<readonly [MilestoneEventType, string]> = [
+export const EVENT_KIND_LABELS: ReadonlyArray<readonly [MilestoneEventType, string | Msg]> = [
   ["thread.run_settled", msg("A turn ends")],
   ["thread.needs_input", msg("An agent needs input")],
   ["pr.watch_wake", msg("A watched pull request wakes")],
@@ -35,11 +35,11 @@ export const EVENT_KIND_LABELS: ReadonlyArray<readonly [MilestoneEventType, stri
   ["workflow.run_ended", msg("A workflow run ends")],
 ];
 
-const EVENT_OUTCOME_LABELS: ReadonlyArray<readonly [string, string]> = [
+const EVENT_OUTCOME_LABELS: ReadonlyArray<readonly [string, string | Msg]> = [
   ["completed", msg("Completed")],
   ["failed", msg("Failed")],
   ["interrupted", msg("Interrupted")],
-  ["cancelled", msg("Cancelled", { $context: "how a turn ended" })],
+  ["cancelled", msg({ context: "how a turn ended" })`Cancelled`],
 ];
 
 export function eventTriggerDraft(
@@ -113,5 +113,5 @@ export function eventScheduleLabel(
   resolve: MessageResolver = m,
 ): string {
   const events = schedule.events.map((kind) => eventKindLabel(kind, resolve)).join(", ");
-  return resolve(msg("When: {events}", { events }));
+  return resolve(msg`When: ${{ events }}`);
 }

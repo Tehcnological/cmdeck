@@ -4,7 +4,7 @@
 
 No. A harness turns an LLM into an agent (tools, execution loop, and results)—like Claude Code's Agent SDK or Codex App Server. CMDeck drives those harnesses through one fast interface; it does not work without at least one installed agent.
 
-Bring your own: Claude Code, Codex, Cursor, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers). (Longer read: [What is a harness?](https://t3.gg/blog/post/what-is-a-harness))
+Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers). (Longer read: [What is a harness?](https://t3.gg/blog/post/what-is-a-harness))
 
 ## Why use CMDeck instead of Claude Code or the Codex app?
 
@@ -43,7 +43,7 @@ This build removes T3 Connect and never contacts T3's relay. Reach your machine 
 
 ## Will I get banned for using my subscription?
 
-No. CMDeck stays within the TOS of Claude Code, Codex, Google Antigravity, Grok Build, Cursor, and official ACP bindings.
+No. CMDeck stays within the TOS of Claude Code, Codex, Google Antigravity, Grok Build, and official ACP bindings.
 
 ## Can I add a bunch of accounts for one provider?
 

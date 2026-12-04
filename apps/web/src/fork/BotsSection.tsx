@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part, n } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -67,7 +67,7 @@ function Bots({ environmentId }: { readonly environmentId: EnvironmentId }) {
   return (
     <SettingsSection
       id="bots"
-      title={gt("Bots", { $context: "settings section listing persistent agents" })}
+      title={gt({ context: "settings section listing persistent agents" })`Bots`}
       headerAction={
         canChange && !creating ? (
           <Button size="xs" variant="outline" onClick={() => setCreating(true)}>
@@ -87,10 +87,8 @@ function Bots({ environmentId }: { readonly environmentId: EnvironmentId }) {
       ) : null}
       {bots.length === 0 && !creating ? (
         <SettingsRow
-          title={gt("No bots yet")}
-          description={gt(
-            "A bot is a persistent agent: one pinned thread, standing instructions, private memory, and optional schedules that continue its thread.",
-          )}
+          title={gt`No bots yet`}
+          description={gt`A bot is a persistent agent: one pinned thread, standing instructions, private memory, and optional schedules that continue its thread.`}
         />
       ) : null}
       {bots.map((bot) => (
@@ -136,8 +134,8 @@ function NewBotForm(props: {
     <SettingsSearchTarget id={NEW_BOT_TARGET} className={FORM_CLASS}>
       <Input
         value={name}
-        placeholder={gt("Name, such as Release Watcher")}
-        aria-label={gt("Bot name")}
+        placeholder={gt`Name, such as Release Watcher`}
+        aria-label={gt`Bot name`}
         onChange={(event) => setName(event.target.value)}
       />
       {nameProblem === null ? null : (
@@ -147,10 +145,10 @@ function NewBotForm(props: {
         value={projectId}
         onValueChange={(value) => setProjectId(typeof value === "string" ? value : null)}
       >
-        <SelectTrigger size="sm" aria-label={gt("Project")}>
+        <SelectTrigger size="sm" aria-label={gt`Project`}>
           <SelectValue>
             {(value: string | null) =>
-              projects.find((project) => project.id === value)?.title ?? gt("Choose a project")
+              projects.find((project) => project.id === value)?.title ?? gt`Choose a project`
             }
           </SelectValue>
         </SelectTrigger>
@@ -195,8 +193,8 @@ function InstructionsField(props: {
       value={props.value}
       rows={4}
       maxLength={BOT_INSTRUCTIONS_MAX_CHARS}
-      placeholder={gt("Instructions: what the bot is for and how it works")}
-      aria-label={gt("Bot instructions")}
+      placeholder={gt`Instructions: what the bot is for and how it works`}
+      aria-label={gt`Bot instructions`}
       onChange={(event) => props.onChange(event.target.value)}
     />
   );
@@ -229,15 +227,15 @@ function BotRow(props: {
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     // The server's reason says what to do next; anything else is a dropped connection or a bug.
-    setError(isBotsError(failure) ? failure.message : gt("Could not change the bot. Try again."));
+    setError(isBotsError(failure) ? failure.message : gt`Could not change the bot. Try again.`);
   };
 
   const schedules = bot.scheduledTaskIds.length;
   const status = deleted
-    ? gt("Deleted. Restoring brings back its thread, schedules and memory.")
+    ? gt`Deleted. Restoring brings back its thread, schedules and memory.`
     : schedules === 0
-      ? gt("No schedule")
-      : gt("{count, plural, one {# schedule} other {# schedules}}", { count: schedules });
+      ? gt`No schedule`
+      : gt`${plural({ count: schedules }, { one: part`${n} schedule`, other: part`${n} schedules` })}`;
 
   return (
     <SettingsRow
@@ -263,7 +261,7 @@ function BotRow(props: {
                 disabled={busy}
                 onClick={() => void run(() => restore({ environmentId, input: { id: bot.id } }))}
               >
-                {gt("Restore", { $context: "verb, brings back a deleted bot" })}
+                {gt({ context: "verb, brings back a deleted bot" })`Restore`}
               </Button>
             ) : (
               <>
@@ -287,7 +285,7 @@ function BotRow(props: {
                   variant="outline"
                   onClick={() => setPanel(panel === "edit" ? null : "edit")}
                 >
-                  {gt("Edit", { $context: "verb, edits a bot's name and instructions" })}
+                  {gt({ context: "verb, edits a bot's name and instructions" })`Edit`}
                 </Button>
                 <Button
                   size="xs"
@@ -295,7 +293,7 @@ function BotRow(props: {
                   disabled={busy}
                   onClick={() => void run(() => remove({ environmentId, input: { id: bot.id } }))}
                 >
-                  {gt("Delete", { $context: "verb, deletes a bot" })}
+                  {gt({ context: "verb, deletes a bot" })`Delete`}
                 </Button>
               </>
             )}
@@ -353,7 +351,7 @@ function EditBotForm(props: {
     <div className="grid gap-2 py-2">
       <Input
         value={name}
-        aria-label={gt("Bot name")}
+        aria-label={gt`Bot name`}
         onChange={(event) => setName(event.target.value)}
       />
       {nameProblem === null ? null : (
@@ -388,10 +386,10 @@ function ScheduleBotForm(props: {
     "problem" in chosen ? (choice === "cron" && cron === "" ? "" : chosen.problem) : null;
 
   const labels: Record<BotScheduleChoice, string> = {
-    hourly: gt("Every hour"),
-    daily: gt("Every day at 09:00 (server time)"),
-    weekdays: gt("Weekdays at 09:00 (server time)"),
-    cron: gt("Custom cron expression"),
+    hourly: gt`Every hour`,
+    daily: gt`Every day at 09:00 (server time)`,
+    weekdays: gt`Weekdays at 09:00 (server time)`,
+    cron: gt`Custom cron expression`,
   };
 
   const add = async () => {
@@ -410,8 +408,8 @@ function ScheduleBotForm(props: {
       <Textarea
         value={prompt}
         rows={2}
-        placeholder={gt("What the bot does on each run")}
-        aria-label={gt("Prompt for each run")}
+        placeholder={gt`What the bot does on each run`}
+        aria-label={gt`Prompt for each run`}
         onChange={(event) => setPrompt(event.target.value)}
       />
       <Select
@@ -422,7 +420,7 @@ function ScheduleBotForm(props: {
           }
         }}
       >
-        <SelectTrigger size="sm" aria-label={gt("When it runs")}>
+        <SelectTrigger size="sm" aria-label={gt`When it runs`}>
           <SelectValue>{(value: BotScheduleChoice) => labels[value]}</SelectValue>
         </SelectTrigger>
         <SelectPopup>
@@ -438,7 +436,7 @@ function ScheduleBotForm(props: {
           value={cron}
           font="mono"
           placeholder="0 9 * * 1-5"
-          aria-label={gt("Cron expression")}
+          aria-label={gt`Cron expression`}
           onChange={(event) => setCron(event.target.value)}
         />
       ) : null}

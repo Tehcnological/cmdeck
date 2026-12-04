@@ -20,9 +20,7 @@ export function useConfirmCliSessionRevoke() {
   const gt = useGT();
   return async (session: CliSession | undefined, revoke: () => Promise<void>) => {
     if (session?.publishedForCli === true) {
-      const question = gt(
-        "Revoke this session? The cmdeck CLI on this machine stops working until CMDeck restarts.",
-      );
+      const question = gt`Revoke this session? The cmdeck CLI on this machine stops working until CMDeck restarts.`;
       const confirmed =
         (await requestConfirmDialog(question, { variant: "destructive" })) ??
         window.confirm(question);

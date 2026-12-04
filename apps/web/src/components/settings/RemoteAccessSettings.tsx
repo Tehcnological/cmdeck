@@ -16,7 +16,7 @@ import {
   type ServerConfig,
 } from "@t3tools/contracts";
 import { CopyIcon, PlusIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { useId, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -127,9 +127,9 @@ export function CloudflareTunnelSettings({
       setChecked({ url: address, result: result.value });
     } else if (!isAtomCommandInterrupted(result)) {
       failureToast(
-        gt("Could not check the address"),
+        gt`Could not check the address`,
         squashAtomCommandFailure(result),
-        gt("Try again."),
+        gt`Try again.`,
       );
     }
   };
@@ -176,7 +176,7 @@ export function CloudflareTunnelSettings({
               {address === "" && publicBaseUrl !== "" ? (
                 <T>Clear</T>
               ) : (
-                gt("Save", { $context: "verb, saves the tunnel address" })
+                gt({ context: "verb, saves the tunnel address" })`Save`
               )}
             </Button>
             <Button
@@ -186,7 +186,7 @@ export function CloudflareTunnelSettings({
               disabled={!canWrite || checking || address === "" || problem !== null}
               onClick={() => void check()}
             >
-              {checking ? <T>Checking…</T> : gt("Check", { $context: "verb, tests an address" })}
+              {checking ? <T>Checking…</T> : gt({ context: "verb, tests an address" })`Check`}
             </Button>
           </div>
         </form>
@@ -249,7 +249,7 @@ export function RemoteMcpTokenCreator({
             <div className="flex items-center gap-2">
               <Input
                 readOnly
-                aria-label={gt("Remote MCP token")}
+                aria-label={gt`Remote MCP token`}
                 value={created.secret}
                 spellCheck={false}
                 onFocus={(event) => event.currentTarget.select()}
@@ -261,7 +261,7 @@ export function RemoteMcpTokenCreator({
                 onClick={() => copyToClipboard(created.secret, undefined)}
               >
                 <CopyIcon />
-                {isCopied ? gt("Copied") : gt("Copy")}
+                {isCopied ? gt`Copied` : gt`Copy`}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -350,9 +350,7 @@ function RemoteMcpTokenRow({
   });
   const [busy, setBusy] = useState(false);
   const revokeToken = async () => {
-    const question = gt("Revoke {label}? Clients using it lose access within a few seconds.", {
-      label: token.label,
-    });
+    const question = gt`Revoke ${{ label: token.label }}? Clients using it lose access within a few seconds.`;
     const confirmed =
       (await requestConfirmDialog(question, { variant: "destructive" })) ??
       window.confirm(question);
@@ -362,9 +360,9 @@ function RemoteMcpTokenRow({
     setBusy(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       failureToast(
-        gt("Could not revoke the token"),
+        gt`Could not revoke the token`,
         squashAtomCommandFailure(result),
-        gt("Try again."),
+        gt`Try again.`,
       );
     }
   };
@@ -374,10 +372,7 @@ function RemoteMcpTokenRow({
         <div className="min-w-0 space-y-0.5">
           <p className="truncate text-sm font-medium">{token.label}</p>
           <p className="text-xs text-muted-foreground">
-            {gt("{access} · Created {created}", {
-              access: m(accessConfig[token.access].label),
-              created: formatDateTimeTimestamp(token.createdAt, timestampFormat),
-            })}
+            {gt`${{ access: m(accessConfig[token.access].label) }} · Created ${{ created: formatDateTimeTimestamp(token.createdAt, timestampFormat) }}`}
           </p>
         </div>
         <Button
@@ -387,7 +382,7 @@ function RemoteMcpTokenRow({
           disabled={!canWrite || busy}
           onClick={() => void revokeToken()}
         >
-          {gt("Revoke", { $context: "verb, revokes a token" })}
+          {gt({ context: "verb, revokes a token" })`Revoke`}
         </Button>
       </div>
     </div>
@@ -417,11 +412,11 @@ function McpAddressLine({ address }: { readonly address: RemoteMcpAddress }) {
         type="button"
         size="xs"
         variant="outline"
-        aria-label={gt("Copy {label}", { label: address.label ?? address.url })}
+        aria-label={gt`Copy ${{ label: address.label ?? address.url }}`}
         onClick={() => copyToClipboard(address.url, undefined)}
       >
         <CopyIcon />
-        {isCopied ? gt("Copied") : gt("Copy")}
+        {isCopied ? gt`Copied` : gt`Copy`}
       </Button>
     </span>
   );
@@ -470,9 +465,9 @@ export function RemoteMcpSettings({
     if (result._tag === "Success") return result.value;
     if (!isAtomCommandInterrupted(result)) {
       failureToast(
-        gt("Could not create the token"),
+        gt`Could not create the token`,
         squashAtomCommandFailure(result),
-        gt("Try again."),
+        gt`Try again.`,
       );
     }
     return null;
@@ -481,7 +476,7 @@ export function RemoteMcpSettings({
   return (
     <SettingsSection id={setting.id} title={setting.title}>
       <SettingsRow
-        title={gt("Accept remote MCP tokens")}
+        title={gt`Accept remote MCP tokens`}
         description={
           switchState.lockedByEnv ? (
             <T>
@@ -502,13 +497,13 @@ export function RemoteMcpSettings({
           <Switch
             checked={switchState.enabled}
             disabled={!canWrite || switchState.lockedByEnv || denial !== undefined}
-            aria-label={gt("Accept remote MCP tokens")}
+            aria-label={gt`Accept remote MCP tokens`}
             onCheckedChange={(enabled) => updateSettings({ remoteMcpEnabled: enabled })}
           />
         }
       />
       <SettingsRow
-        title={gt("MCP address")}
+        title={gt`MCP address`}
         description={
           addresses.length === 0 ? (
             <T>Set your tunnel address above, or connect over Tailscale, to see it.</T>
@@ -522,7 +517,7 @@ export function RemoteMcpSettings({
         }
       />
       <SettingsRow
-        title={gt("Tokens")}
+        title={gt`Tokens`}
         description={
           canRead ? (
             status.error !== null ? (
@@ -530,9 +525,7 @@ export function RemoteMcpSettings({
             ) : tokens.length === 0 ? (
               <T>No tokens yet.</T>
             ) : (
-              gt("{count, plural, one {{count} token} other {{count} tokens}}", {
-                count: tokens.length,
-              })
+              gt`${plural({ count: tokens.length }, { one: part`${{ count: tokens.length }} token`, other: part`${{ count: tokens.length }} tokens` })}`
             )
           ) : (
             <T>This connection cannot view remote MCP tokens.</T>

@@ -46,20 +46,18 @@ export function UsageAlertsSection({
   };
 
   return (
-    <SettingsSection title={gt("Usage alerts")}>
+    <SettingsSection title={gt`Usage alerts`}>
       <SettingsRow
         {...searchableSetting("usage-alerts")}
         description={
           parsed === null
-            ? gt("Enter whole percentages from 1 to 100, separated by commas.")
-            : gt(
-                "Tell your notification channels once per limit window when an account's usage passes these percentages. Leave empty to turn alerts off. Nothing is sent without an enabled channel.",
-              )
+            ? gt`Enter whole percentages from 1 to 100, separated by commas.`
+            : gt`Tell your notification channels once per limit window when an account's usage passes these percentages. Leave empty to turn alerts off. Nothing is sent without an enabled channel.`
         }
         resetAction={
           !readOnly && !sameUsageAlertPercents(percents, DEFAULT_USAGE_ALERT_PERCENTS) ? (
             <SettingResetButton
-              ariaLabel={gt("Reset usage alert thresholds to default")}
+              ariaLabel={gt`Reset usage alert thresholds to default`}
               onClick={() => save(DEFAULT_USAGE_ALERT_PERCENTS)}
             />
           ) : null
@@ -69,10 +67,10 @@ export function UsageAlertsSection({
             size="sm"
             className="w-32"
             value={field.draft}
-            placeholder={gt("Off")}
+            placeholder={gt`Off`}
             disabled={readOnly}
             aria-invalid={parsed === null}
-            aria-label={gt("Usage alert thresholds in percent")}
+            aria-label={gt`Usage alert thresholds in percent`}
             onChange={(event) => setField({ saved, draft: event.currentTarget.value })}
             onBlur={() => {
               if (parsed !== null) save(parsed);

@@ -69,6 +69,7 @@ const serveApproved = () => {
 export interface Withheld {
   readonly problem: WorkflowDefinitionProblem;
   readonly definitions?: undefined;
+  readonly helpers: ReadonlyArray<string>;
 }
 
 export class WorkflowTrust extends Context.Service<
@@ -135,6 +136,7 @@ const make = Effect.gen(function* () {
   const gated = <A>(file: string, source: string, load: (from: string) => Effect.Effect<A>) => {
     const withheld = (message: string): Withheld => ({
       problem: { message, file: path.basename(file) },
+      helpers: [],
     });
     return Effect.gen(function* () {
       const bytes = new TextEncoder().encode(source);

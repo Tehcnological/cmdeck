@@ -61,15 +61,10 @@ function MemoryEmbeddings({ environmentId }: { readonly environmentId: Environme
   const selected = options.find((option) => option.value === embedderValue(current));
 
   return (
-    <SettingsSection
-      id="memory-search"
-      title={gt("Memory search", { $context: "settings section" })}
-    >
+    <SettingsSection id="memory-search" title={gt({ context: "settings section" })`Memory search`}>
       <SettingsRow
-        title={gt("Search by meaning")}
-        description={gt(
-          "Embeds memory with a model on one of your local inference servers, so a turn finds facts worded differently. Nothing is downloaded, and keyword-only search makes no network request.",
-        )}
+        title={gt`Search by meaning`}
+        description={gt`Embeds memory with a model on one of your local inference servers, so a turn finds facts worded differently. Nothing is downloaded, and keyword-only search makes no network request.`}
         control={
           <Select
             value={embedderValue(current)}
@@ -84,15 +79,15 @@ function MemoryEmbeddings({ environmentId }: { readonly environmentId: Environme
               }).then(refresh);
             }}
           >
-            <SelectTrigger aria-label={gt("Embedding model")} className="min-w-48" size="xs">
+            <SelectTrigger aria-label={gt`Embedding model`} className="min-w-48" size="xs">
               <SelectValue>
                 {selected === undefined
-                  ? gt("Keywords only")
+                  ? gt`Keywords only`
                   : `${selected.serverName} · ${selected.setting.model}`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value={KEYWORDS_ONLY}>{gt("Keywords only")}</SelectItem>
+              <SelectItem value={KEYWORDS_ONLY}>{gt`Keywords only`}</SelectItem>
               {options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {`${option.serverName} · ${option.setting.model}`}
@@ -106,16 +101,13 @@ function MemoryEmbeddings({ environmentId }: { readonly environmentId: Environme
         <SettingsRow
           title={
             status.mode === "hybrid"
-              ? gt("{embedded} of {total} items embedded", {
-                  embedded: status.embedded,
-                  total: status.total,
-                })
-              : gt("Unavailable, so search uses keywords")
+              ? gt`${{ embedded: status.embedded }} of ${{ total: status.total }} items embedded`
+              : gt`Unavailable, so search uses keywords`
           }
           description={status.mode === "unavailable" ? status.message : undefined}
           control={
             <Button size="xs" variant="outline" onClick={refresh}>
-              {gt("Refresh")}
+              {gt`Refresh`}
             </Button>
           }
         />

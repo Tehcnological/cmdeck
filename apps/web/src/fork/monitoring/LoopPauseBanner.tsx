@@ -30,11 +30,11 @@ export function useLoopPauseBannerItems(
       variant: "warning",
       group: "attention",
       icon: <RepeatIcon />,
-      title: gt("Paused: looping"),
+      title: gt`Paused: looping`,
       description:
         pause.scheduledTaskId === null
           ? reason
-          : `${reason} ${gt("Its scheduled task is paused too.")}`,
+          : `${reason} ${gt`Its scheduled task is paused too.`}`,
       actions: (
         <LoopPauseActions
           environmentId={threadRef.environmentId}
@@ -66,11 +66,11 @@ function LoopPauseActions(props: {
     <>
       {props.pause.scheduledTaskId === null ? null : (
         <Button size="xs" variant="ghost" onClick={() => void run(true)}>
-          {gt("Resume", { $context: "turn a paused scheduled task back on" })}
+          {gt({ context: "turn a paused scheduled task back on" })`Resume`}
         </Button>
       )}
       <Button size="xs" variant="ghost" onClick={() => void run(false)}>
-        {gt("Dismiss", { $context: "hide a notice" })}
+        {gt({ context: "hide a notice" })`Dismiss`}
       </Button>
     </>
   );

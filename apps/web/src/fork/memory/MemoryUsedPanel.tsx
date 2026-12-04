@@ -101,12 +101,12 @@ function InjectedMemory(props: {
                   <div className="mb-1 flex flex-wrap items-center gap-1.5">
                     <Badge size="sm" variant="secondary">
                       {item.kind === "rule"
-                        ? gt("Rule", { $context: "memory item kind" })
-                        : gt("Fact", { $context: "memory item kind" })}
+                        ? gt({ context: "memory item kind" })`Rule`
+                        : gt({ context: "memory item kind" })`Fact`}
                     </Badge>
                     {item.status === "retired" ? (
                       <Badge size="sm" variant="warning">
-                        {gt("Retired since", { $context: "memory item retired after this turn" })}
+                        {gt({ context: "memory item retired after this turn" })`Retired since`}
                       </Badge>
                     ) : null}
                   </div>

@@ -92,9 +92,7 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
     if (applied._tag === "Failure") {
       const error = Cause.squash(applied.cause);
       setMessage(
-        gt("Could not save: {error}", {
-          error: error instanceof Error ? error.message : String(error),
-        }),
+        gt`Could not save: ${{ error: error instanceof Error ? error.message : String(error) }}`,
       );
       return;
     }
@@ -106,7 +104,7 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
   return (
     <SettingsSection
       id="containers"
-      title={gt("Containers")}
+      title={gt`Containers`}
       headerAction={
         <Button size="xs" variant="outline" onClick={() => (probe ? refresh() : setProbe(true))}>
           <T>Check again</T>
@@ -127,7 +125,7 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
       </div>
 
       <SettingsRow
-        title={gt("Runtime")}
+        title={gt`Runtime`}
         description={
           selected?.available === false && selected.reason !== null ? selected.reason : undefined
         }
@@ -139,7 +137,7 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
               if (value === "docker" || value === "apple") edit({ runtime: value });
             }}
           >
-            <SelectTrigger aria-label={gt("Runtime")} className="min-w-40" size="xs">
+            <SelectTrigger aria-label={gt`Runtime`} className="min-w-40" size="xs">
               <SelectValue>{RUNTIME_NAMES[current.runtime]}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -154,20 +152,20 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
       />
       {current.runtime === "docker" && ociRuntimes.length > 0 ? (
         <SettingsRow
-          title={gt("OCI runtime")}
+          title={gt`OCI runtime`}
           control={
             <Select
               value={current.ociRuntime}
               disabled={!canChange}
               onValueChange={(value) => edit({ ociRuntime: value ?? "" })}
             >
-              <SelectTrigger aria-label={gt("OCI runtime")} className="min-w-40" size="xs">
+              <SelectTrigger aria-label={gt`OCI runtime`} className="min-w-40" size="xs">
                 <SelectValue>
-                  {current.ociRuntime === "" ? gt("Docker's default") : current.ociRuntime}
+                  {current.ociRuntime === "" ? gt`Docker's default` : current.ociRuntime}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
-                <SelectItem value="">{gt("Docker's default")}</SelectItem>
+                <SelectItem value="">{gt`Docker's default`}</SelectItem>
                 {ociRuntimes.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
@@ -180,7 +178,7 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
       ) : null}
 
       <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 sm:px-5">
-        <Field label={gt("Image")}>
+        <Field label={gt`Image`}>
           <Input
             value={current.image}
             disabled={!canChange}
@@ -188,10 +186,8 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
           />
         </Field>
         <Field
-          label={gt("Network")}
-          hint={gt(
-            "none turns networking off, so the agent cannot reach its model API either. Name a network to allow it.",
-          )}
+          label={gt`Network`}
+          hint={gt`none turns networking off, so the agent cannot reach its model API either. Name a network to allow it.`}
         >
           <Input
             value={current.network}
@@ -199,14 +195,14 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
             onChange={(event) => edit({ network: event.target.value })}
           />
         </Field>
-        <Field label={gt("CPUs")}>
+        <Field label={gt`CPUs`}>
           <Input
             value={current.cpus}
             disabled={!canChange}
             onChange={(event) => edit({ cpus: event.target.value })}
           />
         </Field>
-        <Field label={gt("Memory")}>
+        <Field label={gt`Memory`}>
           <Input
             value={current.memory}
             disabled={!canChange}
@@ -214,10 +210,8 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
           />
         </Field>
         <Field
-          label={gt("Extra mounts")}
-          hint={gt(
-            "One host path per line, mounted at the same path. End a line with :ro for read-only. ~/.ssh and ~/.aws are never mounted unless listed here.",
-          )}
+          label={gt`Extra mounts`}
+          hint={gt`One host path per line, mounted at the same path. End a line with :ro for read-only. ~/.ssh and ~/.aws are never mounted unless listed here.`}
         >
           <Textarea
             value={current.mounts}
@@ -226,8 +220,8 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
           />
         </Field>
         <Field
-          label={gt("Environment variables")}
-          hint={gt("Names passed into the container, besides provider credentials.")}
+          label={gt`Environment variables`}
+          hint={gt`Names passed into the container, besides provider credentials.`}
         >
           <Input
             value={current.env}
@@ -259,7 +253,7 @@ function ContainerSandbox({ environmentId }: { readonly environmentId: Environme
               <Switch
                 checked={on}
                 disabled={!canChange}
-                aria-label={gt("Run {project} in a container", { project: project.title })}
+                aria-label={gt`Run ${{ project: project.title }} in a container`}
                 onCheckedChange={(checked) =>
                   void apply({
                     project: { projectId: project.id, mode: checked ? "on" : "off" },

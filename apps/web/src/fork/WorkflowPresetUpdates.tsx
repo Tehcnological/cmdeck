@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, WorkflowPresetStatus } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { PackageCheckIcon } from "lucide-react";
 import { useContext, useState } from "react";
 
@@ -65,13 +65,8 @@ export function WorkflowPresetUpdates({
       tone: "done",
       text:
         result.value.backup === undefined
-          ? gt("Kept your {name}. CMDeck offers its next version when one ships.", {
-              name: preset.name,
-            })
-          : gt("Updated {name}. Your previous file is saved at {backup}.", {
-              name: preset.name,
-              backup: result.value.backup,
-            }),
+          ? gt`Kept your ${{ name: preset.name }}. CMDeck offers its next version when one ships.`
+          : gt`Updated ${{ name: preset.name }}. Your previous file is saved at ${{ backup: result.value.backup }}.`,
     });
   };
 
@@ -81,11 +76,8 @@ export function WorkflowPresetUpdates({
         <PackageCheckIcon />
         <AlertTitle>
           {offered.length === 0
-            ? gt("Workflow presets are up to date")
-            : gt(
-                "{count, plural, one {{count} workflow preset has a newer version} other {{count} workflow presets have newer versions}}",
-                { count: offered.length },
-              )}
+            ? gt`Workflow presets are up to date`
+            : gt`${plural({ count: offered.length }, { one: part`${{ count: offered.length }} workflow preset has a newer version`, other: part`${{ count: offered.length }} workflow presets have newer versions` })}`}
         </AlertTitle>
         <AlertDescription>
           {offered.length === 0 ? null : (
@@ -117,12 +109,10 @@ export function WorkflowPresetUpdates({
                   <p className="truncate font-mono text-sm">{preset.name}</p>
                   <p className="text-muted-foreground text-xs">
                     {preset.state === "outdated"
-                      ? gt("Unchanged since CMDeck added it.")
+                      ? gt`Unchanged since CMDeck added it.`
                       : preset.state === "modified"
-                        ? gt("Changed since CMDeck added it. Updating replaces your changes.")
-                        : gt(
-                            "Differs from the version CMDeck ships and may hold your own changes.",
-                          )}
+                        ? gt`Changed since CMDeck added it. Updating replaces your changes.`
+                        : gt`Differs from the version CMDeck ships and may hold your own changes.`}
                   </p>
                 </div>
                 {open === preset.id ? null : (

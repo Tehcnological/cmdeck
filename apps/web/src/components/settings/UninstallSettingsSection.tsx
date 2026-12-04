@@ -76,17 +76,17 @@ export function UninstallSettingsSection() {
   const describe = (action: DesktopUninstallPlan["actions"][number]) => {
     switch (action.kind) {
       case "stop-service":
-        return gt("Background service: {path}", { path: action.target });
+        return gt`Background service: ${{ path: action.target }}`;
       case "remove-launcher":
-        return gt("Command: {path}", { path: action.target });
+        return gt`Command: ${{ path: action.target }}`;
       case "remove-path-entry":
-        return gt("PATH entry: {path}", { path: action.target });
+        return gt`PATH entry: ${{ path: action.target }}`;
       case "run-app-uninstaller":
-        return gt("Desktop app, through its uninstaller: {path}", { path: action.target });
+        return gt`Desktop app, through its uninstaller: ${{ path: action.target }}`;
       case "remove-app":
-        return gt("Desktop app: {path}", { path: action.target });
+        return gt`Desktop app: ${{ path: action.target }}`;
       case "remove-app-manually":
-        return gt("Desktop app: delete the AppImage or remove the cmdeck package yourself");
+        return gt`Desktop app: delete the AppImage or remove the cmdeck package yourself`;
       case "remove-data":
         return action.target;
     }
@@ -100,12 +100,10 @@ export function UninstallSettingsSection() {
 
   return (
     <>
-      <SettingsSection id="uninstall" title={gt("Uninstall")}>
+      <SettingsSection id="uninstall" title={gt`Uninstall`}>
         <SettingsRow
           {...setting("uninstall-app")}
-          description={gt(
-            "Remove CMDeck from this computer. You choose whether your threads and settings go too.",
-          )}
+          description={gt`Remove CMDeck from this computer. You choose whether your threads and settings go too.`}
           control={
             <Button size="sm" variant="destructive-outline" onClick={openDialog}>
               <Trash2Icon />
@@ -155,7 +153,7 @@ export function UninstallSettingsSection() {
                   <T>This removes:</T>
                 </p>
                 <ul className="max-h-44 overflow-y-auto rounded-lg border bg-muted/40 p-2.5 font-mono text-2xs leading-relaxed">
-                  {plan.actions.length === 0 ? <li>{gt("Nothing")}</li> : null}
+                  {plan.actions.length === 0 ? <li>{gt`Nothing`}</li> : null}
                   {plan.actions.map((action) => (
                     <li key={`${action.kind}:${action.target}`} className="break-all">
                       {describe(action)}
@@ -181,9 +179,7 @@ export function UninstallSettingsSection() {
             {removeData ? (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="uninstall-confirmation" className="font-medium text-xs">
-                  {gt("Type {phrase} to delete your data for good:", {
-                    phrase: CONFIRMATION_PHRASE,
-                  })}
+                  {gt`Type ${{ phrase: CONFIRMATION_PHRASE }} to delete your data for good:`}
                 </label>
                 <Input
                   id="uninstall-confirmation"

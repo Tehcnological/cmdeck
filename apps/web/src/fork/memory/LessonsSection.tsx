@@ -46,27 +46,21 @@ export function LessonsSection({ environmentId }: { readonly environmentId: Envi
   const projects = lessonProjects(useProjects(), environmentId);
   const note = lessonsModelNote(query.data);
   const labels = {
-    off: gt("Off", { $context: "lessons for a project" }),
-    local: gt("Local model only"),
-    remote: gt("Any model"),
+    off: gt({ context: "lessons for a project" })`Off`,
+    local: gt`Local model only`,
+    remote: gt`Any model`,
   } satisfies Record<LessonChoice, string>;
 
   return (
-    <SettingsSection id="memory-lessons" title={gt("Lessons", { $context: "settings section" })}>
+    <SettingsSection id="memory-lessons" title={gt({ context: "settings section" })`Lessons`}>
       <SettingsRow
-        title={gt("Learn from chats")}
+        title={gt`Learn from chats`}
         description={
           note === "none"
-            ? gt(
-                "No decision model is set, so no chat is read. Name one as cmdeck.decisionModel in settings.json.",
-              )
+            ? gt`No decision model is set, so no chat is read. Name one as cmdeck.decisionModel in settings.json.`
             : note === "remote"
-              ? gt(
-                  "The decision model is not on this machine or network, so projects set to local only are not read.",
-                )
-              : gt(
-                  "Now and then the decision model reads what you and the agent wrote in a project you turn on here, never tool output, and proposes what you taught as facts below. Nothing is used until you accept it.",
-                )
+              ? gt`The decision model is not on this machine or network, so projects set to local only are not read.`
+              : gt`Now and then the decision model reads what you and the agent wrote in a project you turn on here, never tool output, and proposes what you taught as facts below. Nothing is used until you accept it.`
         }
       />
       {projects.map((project) => {
@@ -89,7 +83,7 @@ export function LessonsSection({ environmentId }: { readonly environmentId: Envi
                 }}
               >
                 <SelectTrigger
-                  aria-label={gt("Lessons for {project}", { project: project.title })}
+                  aria-label={gt`Lessons for ${{ project: project.title }}`}
                   className="min-w-40"
                   size="xs"
                 >

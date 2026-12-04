@@ -22,7 +22,7 @@ export function BedrockPresetSection(props: {
       <SettingsRow
         // oxlint-disable-next-line t3code/no-untranslated-copy -- product name stays English
         title="Amazon Bedrock"
-        description={gt("Run Claude through a named AWS profile. AWS keys are never stored.")}
+        description={gt`Run Claude through a named AWS profile. AWS keys are never stored.`}
         control={
           <Button
             type="button"

@@ -5,7 +5,7 @@ import {
   type KnowledgeSourceKind,
   ProjectId,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { SettingsRow, SettingsSection } from "../../components/settings/settingsLayout";
@@ -52,22 +52,20 @@ function KnowledgeLibrary({ environmentId }: { readonly environmentId: Environme
   return (
     <SettingsSection
       id="knowledge-library"
-      title={gt("Knowledge library", { $context: "settings section" })}
+      title={gt({ context: "settings section" })`Knowledge library`}
     >
       <SettingsRow
-        title={gt("Project")}
-        description={gt(
-          "Folders and files this project's agents can search with knowledge_search. Credential files, .env files, keys and anything the folder's .gitignore lists are never indexed.",
-        )}
+        title={gt`Project`}
+        description={gt`Folders and files this project's agents can search with knowledge_search. Credential files, .env files, keys and anything the folder's .gitignore lists are never indexed.`}
         control={
           <Select
             value={projectId}
             onValueChange={(value) => setChosen(typeof value === "string" ? value : null)}
           >
-            <SelectTrigger size="xs" className="min-w-48" aria-label={gt("Project")}>
+            <SelectTrigger size="xs" className="min-w-48" aria-label={gt`Project`}>
               <SelectValue>
                 {(value: string | null) =>
-                  projects.find((project) => project.id === value)?.title ?? gt("Choose a project")
+                  projects.find((project) => project.id === value)?.title ?? gt`Choose a project`
                 }
               </SelectValue>
             </SelectTrigger>
@@ -131,7 +129,7 @@ function ProjectSources(props: {
         <SourceRow
           environmentId={environmentId}
           source={notes}
-          title={gt("Notes folder")}
+          title={gt`Notes folder`}
           canChange={canChange}
           canOperate={canOperate}
           onChanged={refresh}
@@ -210,14 +208,14 @@ function AddSourceForm(props: {
             value={kind}
             onValueChange={(value) => setKind(value === "file" ? "file" : "folder")}
           >
-            <SelectTrigger size="xs" aria-label={gt("Source type")}>
+            <SelectTrigger size="xs" aria-label={gt`Source type`}>
               <SelectValue>
-                {(value: string) => (value === "file" ? gt("File") : gt("Folder"))}
+                {(value: string) => (value === "file" ? gt`File` : gt`Folder`)}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value="folder">{gt("Folder")}</SelectItem>
-              <SelectItem value="file">{gt("File")}</SelectItem>
+              <SelectItem value="folder">{gt`Folder`}</SelectItem>
+              <SelectItem value="file">{gt`File`}</SelectItem>
             </SelectPopup>
           </Select>
         )}
@@ -225,8 +223,8 @@ function AddSourceForm(props: {
           size="sm"
           className="w-full sm:w-64"
           value={path}
-          placeholder={notes ? "notes" : gt("Path, such as /home/me/docs")}
-          aria-label={notes ? gt("Notes folder") : gt("Source path")}
+          placeholder={notes ? "notes" : gt`Path, such as /home/me/docs`}
+          aria-label={notes ? gt`Notes folder` : gt`Source path`}
           onChange={(event) => setPath(event.target.value)}
         />
         <Button
@@ -264,21 +262,18 @@ function SourceRow(props: {
     props.onChanged();
   };
 
-  const counts = gt(
-    "{files, plural, one {{files} file} other {{files} files}}, {chunks, plural, one {{chunks} chunk} other {{chunks} chunks}}",
-    { files: source.files, chunks: source.chunks },
-  );
+  const counts = gt`${plural({ files: source.files }, { one: part`${{ files: source.files }} file`, other: part`${{ files: source.files }} files` })}, ${plural({ chunks: source.chunks }, { one: part`${{ chunks: source.chunks }} chunk`, other: part`${{ chunks: source.chunks }} chunks` })}`;
   const skipped =
     source.skipped === 0
       ? ""
-      : ` · ${gt("{count, plural, one {{count} file skipped} other {{count} files skipped}} (too large or not text)", { count: source.skipped })}`;
+      : ` · ${gt`${plural({ count: source.skipped }, { one: part`${{ count: source.skipped }} file skipped`, other: part`${{ count: source.skipped }} files skipped` })} (too large or not text)`}`;
   const status =
     source.state === "indexing"
-      ? `${gt("Indexing…")} ${counts}`
+      ? `${gt`Indexing…`} ${counts}`
       : source.state === "pending"
-        ? gt("Waiting to index")
+        ? gt`Waiting to index`
         : source.state === "error"
-          ? (source.message ?? gt("Indexing failed"))
+          ? (source.message ?? gt`Indexing failed`)
           : `${counts}${skipped}`;
 
   return (
@@ -322,7 +317,7 @@ function SourceRow(props: {
               disabled={busy}
               onClick={() => void run(() => remove(input))}
             >
-              {gt("Remove", { $context: "verb, stops indexing a knowledge source" })}
+              {gt({ context: "verb, stops indexing a knowledge source" })`Remove`}
             </Button>
           ) : null}
         </div>

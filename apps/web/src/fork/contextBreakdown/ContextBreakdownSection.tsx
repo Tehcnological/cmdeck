@@ -51,15 +51,15 @@ function Breakdown({ environmentId, threadId }: ContextBreakdownProps) {
   if (!breakdown) return null;
   const { rows, chars } = summarizeContextBreakdown(breakdown.parts);
   const characters = (size: number) =>
-    gt("{size} chars", { size: size.toLocaleString(locale), $context: "characters of text" });
+    gt({ context: "characters of text" })`${{ size: size.toLocaleString(locale) }} chars`;
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-breakdown-heading"
-      title={gt("Added by CMDeck")}
+      title={gt`Added by CMDeck`}
       showHeading={false}
     >
       <div className="text-xs">
-        <Row label={gt("Added by CMDeck")} value={characters(chars)} />
+        <Row label={gt`Added by CMDeck`} value={characters(chars)} />
         {rows.map((row) => (
           <Row
             key={row.category}

@@ -8,8 +8,7 @@ import {
   type UsageLimitSourceAccount,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
-import { mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -139,6 +138,9 @@ describe("new thread model fallback", () => {
     ["cursor", ["autoPercentUsed"], "composer-2.5", false, undefined, undefined],
     ["cursor", ["autoPercentUsed", "apiPercentUsed"], "composer-2.5", true, undefined, undefined],
     ["codex", ["individual"], "gpt-5.5", true, undefined, undefined],
+    ["antigravity", ["3p-5h"], "gemini-4-carbon", false, undefined, undefined],
+    ["antigravity", ["3p-5h"], "claude-opus-5-5", true, undefined, undefined],
+    ["antigravity", ["gemini-weekly"], "gpt-6-luna", false, undefined, undefined],
     ["opencode", ["go_weekly"], "opencode/big-pickle", false, undefined, undefined],
     ["opencode", ["go_weekly"], "opencode-go/big-pickle", true, undefined, undefined],
     ["opencode", ["budget_model"], "opencode/other", false, ["opencode/limited"], undefined],
@@ -2090,8 +2092,7 @@ describe("ChatGPT sharing presentation", () => {
 });
 
 describe("limitsNotice", () => {
-  const translated = ((message: string, variables?: Record<string, unknown>) =>
-    `[fr] ${mFallback(message, variables)}`) as MFunctionType;
+  const translated = ((message, variables) => `[fr] ${mFallback(message, variables)}`) as M;
   const notice = (unavailable: NonNullable<ServerProviderUsageLimits["unavailable"]>) =>
     limitsNotice({ checkedAt: "2026-11-30T00:00:00.000Z", windows: [], unavailable }, translated);
 

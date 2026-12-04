@@ -23,18 +23,16 @@ function LocalModelsSwitchRow({ environmentId }: { readonly environmentId: Envir
   const searchableSetting = useSearchableSetting();
   const { off, canChange, setEnabled } = useLocalModelsSwitch(environmentId);
   return (
-    <SettingsSection id="local-models" title={gt("Local models")}>
+    <SettingsSection id="local-models" title={gt`Local models`}>
       <SettingsRow
         {...searchableSetting("local-models")}
-        title={gt("Use local models")}
-        description={gt(
-          "Turn this off to free the GPU for something else. CMDeck then sends titles, commit and pull request text, decisions and other background writing to a cloud model if you allow one, or skips it, and unloads the local models it loaded. Engines keep running, and models load again on first use once this is back on.",
-        )}
+        title={gt`Use local models`}
+        description={gt`Turn this off to free the GPU for something else. CMDeck then sends titles, commit and pull request text, decisions and other background writing to a cloud model if you allow one, or skips it, and unloads the local models it loaded. Engines keep running, and models load again on first use once this is back on.`}
         control={
           <Switch
             checked={!off}
             disabled={!canChange}
-            aria-label={gt("Use local models")}
+            aria-label={gt`Use local models`}
             onCheckedChange={(checked) => void setEnabled(checked)}
           />
         }

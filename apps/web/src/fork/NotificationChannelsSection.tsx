@@ -53,7 +53,7 @@ function NotificationChannels({ environmentId }: { readonly environmentId: Envir
   if (channels.length === 0) return null;
 
   return (
-    <SettingsSection id="notification-channels" title={gt("Notification channels")}>
+    <SettingsSection id="notification-channels" title={gt`Notification channels`}>
       {channels.map((channel) => (
         <SettingsRow
           key={channel.id}
@@ -61,14 +61,14 @@ function NotificationChannels({ environmentId }: { readonly environmentId: Envir
           description={
             channel.lastError === null
               ? channel.kind
-              : gt("Delivery failing: {error}", { error: channel.lastError })
+              : gt`Delivery failing: ${{ error: channel.lastError }}`
           }
           control={
             <div className="flex items-center gap-2">
               <Switch
                 checked={channel.enabled}
                 disabled={!canChange}
-                aria-label={gt("Send to {name}", { name: channel.name })}
+                aria-label={gt`Send to ${{ name: channel.name }}`}
                 onCheckedChange={(enabled) =>
                   void setEnabled({
                     environmentId,
@@ -84,7 +84,7 @@ function NotificationChannels({ environmentId }: { readonly environmentId: Envir
                   void remove({ environmentId, input: { channelId: channel.id } }).then(refresh)
                 }
               >
-                {gt("Delete")}
+                {gt`Delete`}
               </Button>
             </div>
           }

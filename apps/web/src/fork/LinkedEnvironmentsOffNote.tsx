@@ -30,11 +30,11 @@ export function LinkedEnvironmentsOffNote({
         variant="outline"
         disabled={!canTurnOn}
         title={
-          canTurnOn ? undefined : gt("This connection lacks permission to change these settings.")
+          canTurnOn ? undefined : gt`This connection lacks permission to change these settings.`
         }
         onClick={() => updateSettings({ linkedEnvironmentsEnabled: true })}
       >
-        {gt("Turn on", { $context: "button, turns on the Linked environments beta" })}
+        {gt({ context: "button, turns on the Linked environments beta" })`Turn on`}
       </Button>
     </span>
   );

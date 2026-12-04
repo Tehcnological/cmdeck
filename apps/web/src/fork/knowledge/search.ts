@@ -7,7 +7,7 @@ export const searchOrder = 25;
 export const items = [
   {
     id: "knowledge-library",
-    title: msg("Knowledge library", { $context: "settings section" }),
+    title: msg({ context: "settings section" })`Knowledge library`,
     to: "/settings/general",
     searchTerms: [msg("knowledge notes library sources index documents folders search")],
   },

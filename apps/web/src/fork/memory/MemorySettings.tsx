@@ -11,7 +11,7 @@ import {
   type MemoryStatus,
   type ThreadId,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { RelativeTime } from "../../components/RelativeTime";
@@ -117,18 +117,16 @@ function MemoryEnvironment({ environmentId }: { readonly environmentId: Environm
     <>
       <SettingsSection
         id="memory"
-        title={gt("Memory", { $context: "what CMDeck remembers for agents" })}
+        title={gt({ context: "what CMDeck remembers for agents" })`Memory`}
       >
         <SettingsRow
-          title={gt("Remember across threads")}
-          description={gt(
-            "Rules and facts you save are given to agents at the start of each turn, on this server only. Agents can only propose items; nothing they propose is used until you accept it here.",
-          )}
+          title={gt`Remember across threads`}
+          description={gt`Rules and facts you save are given to agents at the start of each turn, on this server only. Agents can only propose items; nothing they propose is used until you accept it here.`}
           control={
             <Switch
               checked={enabled}
               disabled={!canWrite}
-              aria-label={gt("Remember across threads")}
+              aria-label={gt`Remember across threads`}
               onCheckedChange={(checked) =>
                 void updateSettings({
                   environmentId,
@@ -204,30 +202,30 @@ function MemoryItems({
   };
 
   const statusLabels = {
-    all: gt("All statuses"),
-    active: gt("Active", { $context: "memory item status" }),
-    pending: gt("Proposed", { $context: "memory item status" }),
-    retired: gt("Retired", { $context: "memory item status" }),
+    all: gt`All statuses`,
+    active: gt({ context: "memory item status" })`Active`,
+    pending: gt({ context: "memory item status" })`Proposed`,
+    retired: gt({ context: "memory item status" })`Retired`,
   } satisfies Record<StatusFilter, string>;
   const scopeLabels = {
-    all: gt("All scopes"),
-    global: gt("Everywhere", { $context: "memory scope" }),
-    project: gt("Project", { $context: "memory scope" }),
-    repo: gt("Repository", { $context: "memory scope" }),
-    bot: gt("Bot", { $context: "memory scope" }),
-    thread: gt("Thread", { $context: "memory scope" }),
+    all: gt`All scopes`,
+    global: gt({ context: "memory scope" })`Everywhere`,
+    project: gt({ context: "memory scope" })`Project`,
+    repo: gt({ context: "memory scope" })`Repository`,
+    bot: gt({ context: "memory scope" })`Bot`,
+    thread: gt({ context: "memory scope" })`Thread`,
   } satisfies Record<ScopeFilter, string>;
   const bulkLabels = {
-    accept: gt("Accept", { $context: "accept proposed memory" }),
-    retire: gt("Retire", { $context: "retire memory items" }),
-    restore: gt("Restore", { $context: "restore retired memory items" }),
-    replace_text: gt("Replace text"),
+    accept: gt({ context: "accept proposed memory" })`Accept`,
+    retire: gt({ context: "retire memory items" })`Retire`,
+    restore: gt({ context: "restore retired memory items" })`Restore`,
+    replace_text: gt`Replace text`,
   } satisfies Record<MemoryBulkOperationType, string>;
 
   return (
     <SettingsSection
       id="memory-items"
-      title={gt("Saved memory")}
+      title={gt`Saved memory`}
       headerAction={
         <Button size="xs" variant="ghost" onClick={refresh}>
           <T>Refresh</T>
@@ -236,11 +234,8 @@ function MemoryItems({
     >
       {pendingCount > 0 && status !== "pending" ? (
         <SettingsRow
-          title={gt(
-            "{count, plural, one {{count} proposal waits for you} other {{count} proposals wait for you}}",
-            { count: pendingCount },
-          )}
-          description={gt("Agents proposed these. Review and accept the ones you want used.")}
+          title={gt`${plural({ count: pendingCount }, { one: part`${{ count: pendingCount }} proposal waits for you`, other: part`${{ count: pendingCount }} proposals wait for you` })}`}
+          description={gt`Agents proposed these. Review and accept the ones you want used.`}
           control={
             <Button
               size="sm"
@@ -264,7 +259,7 @@ function MemoryItems({
             setOffset(0);
           }}
         >
-          <SelectTrigger size="sm" className="w-40" aria-label={gt("Status")}>
+          <SelectTrigger size="sm" className="w-40" aria-label={gt`Status`}>
             <SelectValue>{(value: StatusFilter) => statusLabels[value]}</SelectValue>
           </SelectTrigger>
           <SelectPopup alignItemWithTrigger={false}>
@@ -283,7 +278,7 @@ function MemoryItems({
             setOffset(0);
           }}
         >
-          <SelectTrigger size="sm" className="w-40" aria-label={gt("Scope")}>
+          <SelectTrigger size="sm" className="w-40" aria-label={gt`Scope`}>
             <SelectValue>{(value: ScopeFilter) => scopeLabels[value]}</SelectValue>
           </SelectTrigger>
           <SelectPopup alignItemWithTrigger={false}>
@@ -311,9 +306,7 @@ function MemoryItems({
       {selected.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2.5 sm:px-4">
           <span className="text-muted-foreground text-sm">
-            {gt("{count, plural, one {{count} selected} other {{count} selected}}", {
-              count: selected.length,
-            })}
+            {gt`${plural({ count: selected.length }, { one: part`${{ count: selected.length }} selected`, other: part`${{ count: selected.length }} selected` })}`}
           </span>
           {availableBulkOperations(selected).map((type) => (
             <Button key={type} size="sm" variant="outline" onClick={() => setBulk(type)}>
@@ -350,7 +343,7 @@ function MemoryItems({
         <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2.5 sm:px-4">
           {items.length === 0 ? null : (
             <span className="text-muted-foreground text-sm">
-              {gt("Items {from} to {to}", { from: offset + 1, to: offset + items.length })}
+              {gt`Items ${{ from: offset + 1 }} to ${{ to: offset + items.length }}`}
             </span>
           )}
           <div className="ms-auto flex gap-1">
@@ -360,7 +353,7 @@ function MemoryItems({
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - MEMORY_LIST_PAGE_SIZE))}
             >
-              {gt("Newer", { $context: "previous page of memory items" })}
+              {gt({ context: "previous page of memory items" })`Newer`}
             </Button>
             <Button
               size="sm"
@@ -368,7 +361,7 @@ function MemoryItems({
               disabled={items.length < MEMORY_LIST_PAGE_SIZE}
               onClick={() => setOffset(offset + MEMORY_LIST_PAGE_SIZE)}
             >
-              {gt("Older", { $context: "next page of memory items" })}
+              {gt({ context: "next page of memory items" })`Older`}
             </Button>
           </div>
         </div>
@@ -434,17 +427,17 @@ function useScopeLabel() {
     const { kind, target } = splitScope(scope);
     switch (kind) {
       case "global":
-        return gt("Everywhere", { $context: "memory scope" });
+        return gt({ context: "memory scope" })`Everywhere`;
       case "project": {
         const title = projects.find((project) => project.id === target)?.title ?? target ?? "";
-        return gt("Project: {name}", { name: title });
+        return gt`Project: ${{ name: title }}`;
       }
       case "repo":
-        return gt("Repository: {name}", { name: target ?? "" });
+        return gt`Repository: ${{ name: target ?? "" }}`;
       case "bot":
-        return gt("Bot: {name}", { name: target ?? "" });
+        return gt`Bot: ${{ name: target ?? "" }}`;
       case "thread":
-        return gt("One thread");
+        return gt`One thread`;
     }
   };
 }
@@ -454,11 +447,11 @@ function useStatusLabel() {
   return (status: MemoryStatus) => {
     switch (status) {
       case "active":
-        return gt("Active", { $context: "memory item status" });
+        return gt({ context: "memory item status" })`Active`;
       case "pending":
-        return gt("Proposed", { $context: "memory item status" });
+        return gt({ context: "memory item status" })`Proposed`;
       case "retired":
-        return gt("Retired", { $context: "memory item status" });
+        return gt({ context: "memory item status" })`Retired`;
     }
   };
 }
@@ -468,13 +461,13 @@ function useProvenanceLabel() {
   return (provenance: MemoryProvenance) => {
     switch (provenance) {
       case "user_explicit":
-        return gt("Saved by you");
+        return gt`Saved by you`;
       case "user_confirmed":
-        return gt("Accepted by you");
+        return gt`Accepted by you`;
       case "agent_inferred":
-        return gt("Proposed by an agent");
+        return gt`Proposed by an agent`;
       case "imported":
-        return gt("Imported");
+        return gt`Imported`;
     }
   };
 }
@@ -501,7 +494,7 @@ function MemoryItemRow(props: {
           className="mt-0.5"
           checked={props.selected}
           onCheckedChange={props.onToggle}
-          aria-label={gt("Select this item")}
+          aria-label={gt`Select this item`}
         />
       ) : null}
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -509,16 +502,16 @@ function MemoryItemRow(props: {
         <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs">
           <Badge size="sm" variant="secondary">
             {item.kind === "rule"
-              ? gt("Rule", { $context: "memory item kind" })
-              : gt("Fact", { $context: "memory item kind" })}
+              ? gt({ context: "memory item kind" })`Rule`
+              : gt({ context: "memory item kind" })`Fact`}
           </Badge>
           {item.status === "pending" ? (
             <Badge size="sm" variant="info">
-              {gt("Proposed", { $context: "memory item status" })}
+              {gt({ context: "memory item status" })`Proposed`}
             </Badge>
           ) : item.status === "retired" ? (
             <Badge size="sm" variant="warning">
-              {gt("Retired", { $context: "memory item status" })}
+              {gt({ context: "memory item status" })`Retired`}
             </Badge>
           ) : null}
           <span>{scopeLabel(item.scope)}</span>
@@ -543,12 +536,12 @@ function MemoryItemRow(props: {
       <div className="flex shrink-0 flex-wrap justify-end gap-1">
         {props.canEdit && item.status === "pending" ? (
           <Button size="xs" variant="outline" onClick={() => props.onAction("accept")}>
-            {gt("Accept", { $context: "accept proposed memory" })}
+            {gt({ context: "accept proposed memory" })`Accept`}
           </Button>
         ) : null}
         {props.canEdit ? (
           <Button size="xs" variant="ghost" onClick={props.onEdit}>
-            {gt("Edit", { $context: "edit a memory item" })}
+            {gt({ context: "edit a memory item" })`Edit`}
           </Button>
         ) : null}
         <Button size="xs" variant="ghost" onClick={props.onHistory}>
@@ -557,11 +550,11 @@ function MemoryItemRow(props: {
         {props.canEdit ? (
           item.status === "retired" ? (
             <Button size="xs" variant="ghost" onClick={() => props.onAction("restore")}>
-              {gt("Restore", { $context: "restore retired memory items" })}
+              {gt({ context: "restore retired memory items" })`Restore`}
             </Button>
           ) : (
             <Button size="xs" variant="ghost-destructive" onClick={() => props.onAction("retire")}>
-              {gt("Retire", { $context: "retire memory items" })}
+              {gt({ context: "retire memory items" })`Retire`}
             </Button>
           )
         ) : null}
@@ -636,14 +629,14 @@ function BulkEditDialog(props: {
               <div className="grid gap-2 sm:grid-cols-2">
                 <Input
                   value={find}
-                  placeholder={gt("Find")}
-                  aria-label={gt("Find")}
+                  placeholder={gt`Find`}
+                  aria-label={gt`Find`}
                   onChange={(event) => changeReplace(() => setFind(event.target.value))}
                 />
                 <Input
                   value={replacement}
-                  placeholder={gt("Replace with")}
-                  aria-label={gt("Replace with")}
+                  placeholder={gt`Replace with`}
+                  aria-label={gt`Replace with`}
                   onChange={(event) => changeReplace(() => setReplacement(event.target.value))}
                 />
                 <label className="flex items-center gap-2 text-sm">
@@ -671,10 +664,7 @@ function BulkEditDialog(props: {
             {summary === null || result === null ? null : (
               <>
                 <p className="text-sm">
-                  {gt(
-                    "{changed, plural, one {{changed} item changes} other {{changed} items change}}; {unchanged, plural, one {{unchanged} stays as it is} other {{unchanged} stay as they are}}.",
-                    { changed: summary.changed, unchanged: summary.unchanged },
-                  )}
+                  {gt`${plural({ changed: summary.changed }, { one: part`${{ changed: summary.changed }} item changes`, other: part`${{ changed: summary.changed }} items change` })}; ${plural({ unchanged: summary.unchanged }, { one: part`${{ unchanged: summary.unchanged }} stays as it is`, other: part`${{ unchanged: summary.unchanged }} stay as they are` })}.`}
                 </p>
                 <ul className="space-y-2">
                   {result.changes.slice(0, PREVIEW_ROWS).map(({ before, after }) => (
@@ -691,10 +681,7 @@ function BulkEditDialog(props: {
                       )}
                       {before.status === after.status ? null : (
                         <p className="mt-1 text-muted-foreground text-xs">
-                          {gt("Status: {before} → {after}", {
-                            before: statusLabel(before.status),
-                            after: statusLabel(after.status),
-                          })}
+                          {gt`Status: ${{ before: statusLabel(before.status) }} → ${{ after: statusLabel(after.status) }}`}
                         </p>
                       )}
                     </li>
@@ -702,7 +689,7 @@ function BulkEditDialog(props: {
                 </ul>
                 {result.changes.length > PREVIEW_ROWS ? (
                   <p className="text-muted-foreground text-xs">
-                    {gt("And {count} more.", { count: result.changes.length - PREVIEW_ROWS })}
+                    {gt`And ${{ count: result.changes.length - PREVIEW_ROWS }} more.`}
                   </p>
                 ) : null}
               </>
@@ -766,7 +753,7 @@ function EditDialog(props: {
           <div className="space-y-3">
             <Textarea
               value={content}
-              aria-label={gt("Content")}
+              aria-label={gt`Content`}
               onChange={(event) => setContent(event.target.value)}
             />
             <ToggleGroup
@@ -776,8 +763,8 @@ function EditDialog(props: {
                 if (next === "rule" || next === "fact") setKind(next);
               }}
             >
-              <Toggle value="rule">{gt("Rule: used every turn")}</Toggle>
-              <Toggle value="fact">{gt("Fact: used when relevant")}</Toggle>
+              <Toggle value="rule">{gt`Rule: used every turn`}</Toggle>
+              <Toggle value="fact">{gt`Fact: used when relevant`}</Toggle>
             </ToggleGroup>
             {error === null ? null : <p className="text-destructive text-sm">{error}</p>}
           </div>
@@ -810,11 +797,11 @@ function HistoryDialog(props: {
   const revisions = (query.data ?? []).toReversed();
   const current = revisions[0]?.after ?? props.item;
   const changeLabels = {
-    created: gt("Created"),
-    accepted: gt("Accepted", { $context: "memory revision" }),
-    retired: gt("Retired", { $context: "memory revision" }),
-    restored: gt("Restored", { $context: "memory revision" }),
-    edited: gt("Edited", { $context: "memory revision" }),
+    created: gt`Created`,
+    accepted: gt({ context: "memory revision" })`Accepted`,
+    retired: gt({ context: "memory revision" })`Retired`,
+    restored: gt({ context: "memory revision" })`Restored`,
+    edited: gt({ context: "memory revision" })`Edited`,
   } as const;
 
   const restore = async (revision: number) => {
@@ -843,9 +830,9 @@ function HistoryDialog(props: {
             {revisions.map((revision) => (
               <li key={revision.revision} className="rounded-md border px-3 py-2 text-sm">
                 <div className="mb-1 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
-                  <span>{gt("Revision {number}", { number: revision.revision })}</span>
+                  <span>{gt`Revision ${{ number: revision.revision }}`}</span>
                   <span>{changeLabels[describeRevision(revision)]}</span>
-                  <span>{revision.actor === "user" ? gt("by you") : gt("by an agent")}</span>
+                  <span>{revision.actor === "user" ? gt`by you` : gt`by an agent`}</span>
                   <RelativeTime timestamp={revision.createdAt} />
                   {props.canEdit && canRestoreRevision(revision, current) ? (
                     <Button

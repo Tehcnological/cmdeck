@@ -58,9 +58,7 @@ export function startAccessGatePrompt(): () => void {
         timeout: 0,
         title: m(msg("Sign in to Cloudflare Access again")),
         description: m(
-          msg("Your sign-in for {host} expired, so CMDeck stopped reconnecting.", {
-            host: entry.target.label,
-          }),
+          msg`Your sign-in for ${{ host: entry.target.label }} expired, so CMDeck stopped reconnecting.`,
         ),
         actionProps: {
           children: m(msg("Sign in")),

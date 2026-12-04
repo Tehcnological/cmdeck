@@ -44,10 +44,8 @@ export function useClaudeProjectTrustBanner(input: {
     id: `claude-project-trust:${input.projectRef.projectId}`,
     variant: "warning",
     icon: <ShieldAlertIcon />,
-    title: gt("Trust this project's Claude Code settings?"),
-    description: gt(
-      "Until you do, Claude sessions here run without the project's skills, slash commands, subagents, hooks, helper commands, MCP servers and environment variables.",
-    ),
+    title: gt`Trust this project's Claude Code settings?`,
+    description: gt`Until you do, Claude sessions here run without the project's skills, slash commands, subagents, hooks, helper commands, MCP servers and environment variables.`,
     actions: <ReviewClaudeProjectTrust trust={trust} />,
   };
 }

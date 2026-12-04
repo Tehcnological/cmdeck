@@ -52,32 +52,28 @@ export function DesktopTraySettings() {
         {...setting("close-to-tray")}
         description={
           state.trayAvailable
-            ? gt(
-                "Closing the window keeps CMDeck, its server, and running agents going in the tray.",
-              )
-            : gt("This desktop has no system tray, so closing the window quits CMDeck.")
+            ? gt`Closing the window keeps CMDeck, its server, and running agents going in the tray.`
+            : gt`This desktop has no system tray, so closing the window quits CMDeck.`
         }
         control={
           <Switch
             checked={state.trayAvailable && state.closeToTray}
             disabled={pending || !state.trayAvailable}
             onCheckedChange={(checked) => apply({ closeToTray: Boolean(checked) })}
-            aria-label={gt("Close to tray")}
+            aria-label={gt`Close to tray`}
           />
         }
       />
       {state.launchAtLoginSupported ? (
         <SettingsRow
           {...setting("launch-at-login")}
-          description={gt(
-            "Start CMDeck when you log in. With close to tray on, it starts in the tray without opening a window.",
-          )}
+          description={gt`Start CMDeck when you log in. With close to tray on, it starts in the tray without opening a window.`}
           control={
             <Switch
               checked={state.launchAtLogin}
               disabled={pending}
               onCheckedChange={(checked) => apply({ launchAtLogin: Boolean(checked) })}
-              aria-label={gt("Launch at login")}
+              aria-label={gt`Launch at login`}
             />
           }
         />

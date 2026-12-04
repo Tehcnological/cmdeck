@@ -19,6 +19,7 @@ import {
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
+import { withUsageAccess } from "@t3tools/provider-core/server/usageLimits";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
@@ -46,6 +47,7 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
+import { makeAntigravityUsageProbe } from "../../provider/antigravityUsageLimits.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "../../provider/Drivers/ClaudeDriver.ts";
 import * as ModelManifest from "../../provider/ModelManifest.ts";
 import * as ProviderHostLive from "../../provider/ProviderHostLive.ts";
@@ -155,6 +157,7 @@ const fakeClaudeCli = (commandLines: Array<string>) =>
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+        exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -310,8 +313,10 @@ const runClaudeInstance = (input: {
     );
 
     const afterCheck = yield* nextEnrichedSnapshot;
-    expect(yield* claude.snapshot.refresh).toMatchObject({ status: "ready" });
-    yield* afterCheck;
+    const checked = yield* claude.snapshot.refresh;
+    expect(checked).toMatchObject({ status: "ready" });
+    // A refresh can return the enriched snapshot itself, published before it returned.
+    if (checked.versionAdvisory === undefined) yield* afterCheck;
 
     const afterPeriodicCheck = yield* nextEnrichedSnapshot;
     // One provider health interval, which also passes the failed manifest fetch's retry window.
@@ -406,6 +411,49 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "darwin")("server egress
   // usagePriceDownload: false is covered by "never downloads prices when usagePriceDownload is off"
   // in apps/server/src/usage/UsageService.test.ts.
 });
+
+it.effect(
+  "Antigravity limits run no `agy usage` and copy no sign-in until usage access is allowed",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const profileDirectory = path.join(
+        yield* fs.makeTempDirectoryScoped({ prefix: "egress-agy-" }),
+        "profile",
+      );
+      yield* fs.makeDirectory(path.join(profileDirectory, "antigravity-acp"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(profileDirectory, "antigravity-acp", "antigravity-oauth-token"),
+        "instance-token",
+      );
+      const copied = path.join(
+        profileDirectory,
+        "usage-home",
+        ".gemini",
+        "antigravity-cli",
+        "antigravity-oauth-token",
+      );
+      const commandLines: Array<string> = [];
+      const usage = yield* makeAntigravityUsageProbe({
+        profileDirectory,
+        authMethod: "oauth-personal",
+        environment: {},
+        executable: Effect.succeed({ executablePath: "agy", version: "1.5.22" }),
+      }).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeClaudeCli(commandLines)),
+      );
+
+      const held = yield* withUsageAccess(Effect.succeed(false), usage.probe);
+      expect(held.needsUsageAccess).toBe(true);
+      expect(commandLines).toEqual([]);
+      expect(yield* fs.exists(copied)).toBe(false);
+
+      // Proves the gate is what held it: once allowed, the same read runs `agy usage`.
+      yield* withUsageAccess(Effect.succeed(true), usage.probe);
+      expect(commandLines).toEqual(["agy usage --json"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
 
 it.effect("notifications start no milestone subscription or timer without an enabled channel", () =>
   Effect.gen(function* () {

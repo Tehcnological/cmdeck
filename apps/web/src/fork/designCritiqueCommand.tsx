@@ -36,8 +36,8 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
         "responsive",
         "preview",
       ],
-      title: gt("Critique this preview"),
-      description: gt("Ask the agent for a design review at three widths"),
+      title: gt`Critique this preview`,
+      description: gt`Ask the agent for a design review at three widths`,
       icon: <ScanEyeIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         const store = useComposerDraftStore.getState();

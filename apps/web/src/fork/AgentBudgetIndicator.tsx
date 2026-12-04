@@ -74,15 +74,7 @@ export function AgentBudgetIndicator({ threadRef }: { readonly threadRef: Scoped
 
   const capLabel = cap === null ? "∞" : String(cap);
   const overCap = cap !== null && running > cap;
-  const summary = gt(
-    "Subagents running: {running} of {cap}. Review bot rounds: {rounds} of {reviewCap}.",
-    {
-      running,
-      cap: cap === null ? gt("no cap") : cap,
-      rounds,
-      reviewCap: reviewCap === 0 ? gt("no cap") : reviewCap,
-    },
-  );
+  const summary = gt`Subagents running: ${{ running }} of ${{ cap: cap === null ? gt`no cap` : cap }}. Review bot rounds: ${{ rounds }} of ${{ reviewCap: reviewCap === 0 ? gt`no cap` : reviewCap }}.`;
 
   return (
     <Menu>
@@ -126,7 +118,7 @@ export function AgentBudgetIndicator({ threadRef }: { readonly threadRef: Scoped
           </MenuGroupLabel>
           <MenuRadioGroup value={override ?? "default"} onValueChange={(value) => chooseCap(value)}>
             <MenuRadioItem value="default" closeOnClick>
-              {gt("Default ({cap})", { cap: discipline.subagentCap })}
+              {gt`Default (${{ cap: discipline.subagentCap }})`}
             </MenuRadioItem>
             {CAP_CHOICES.map((choice) => (
               <MenuRadioItem key={choice} value={choice} closeOnClick>

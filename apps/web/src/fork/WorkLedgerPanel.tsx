@@ -21,17 +21,17 @@ import {
 import { setConductor, workLedgerQuery } from "./workLedger";
 
 const STATE_LABELS = {
-  open: msg("open", { $context: "work item state" }),
-  accepted: msg("accepted", { $context: "work item state" }),
-  rejected: msg("rejected", { $context: "work item state" }),
-  abandoned: msg("abandoned", { $context: "work item state" }),
+  open: msg({ context: "work item state" })`open`,
+  accepted: msg({ context: "work item state" })`accepted`,
+  rejected: msg({ context: "work item state" })`rejected`,
+  abandoned: msg({ context: "work item state" })`abandoned`,
 } as const;
 
 const STATUS_LABELS = {
-  progress: msg("in progress", { $context: "worker status" }),
-  done: msg("done", { $context: "worker status" }),
-  blocked: msg("blocked", { $context: "worker status" }),
-  question: msg("question", { $context: "worker status" }),
+  progress: msg({ context: "worker status" })`in progress`,
+  done: msg({ context: "worker status" })`done`,
+  blocked: msg({ context: "worker status" })`blocked`,
+  question: msg({ context: "worker status" })`question`,
 } as const;
 
 /**
@@ -85,7 +85,7 @@ export function WorkLedgerPanel({ threadRef }: { readonly threadRef: ScopedThrea
             {ledger.conductor ? <T>Stop conducting</T> : <T>Start conductor</T>}
           </Button>
         ) : null}
-        <Button size="icon-sm" variant="ghost" aria-label={gt("Refresh")} onClick={() => refresh()}>
+        <Button size="icon-sm" variant="ghost" aria-label={gt`Refresh`} onClick={() => refresh()}>
           <RefreshCwIcon />
         </Button>
       </div>

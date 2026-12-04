@@ -100,7 +100,7 @@ function CompileButton(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not compile the PDF"),
+          title: gt`Could not compile the PDF`,
           description: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -116,7 +116,7 @@ function CompileButton(props: {
   return (
     <span ref={anchor} className="inline-flex shrink-0">
       <FileSurfaceAction
-        label={running ? gt("Compiling PDF") : gt("Compile PDF")}
+        label={running ? gt`Compiling PDF` : gt`Compile PDF`}
         disabled={compileBlocked({ running, savePending: props.savePending })}
         onPress={() => void run()}
       >
@@ -128,7 +128,7 @@ function CompileButton(props: {
           align="end"
           width="lg"
           padding="compact"
-          aria-label={gt("Compile errors")}
+          aria-label={gt`Compile errors`}
           className="max-w-[calc(100vw-2rem)]"
         >
           {failed === null ? null : (

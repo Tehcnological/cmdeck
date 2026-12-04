@@ -4,7 +4,7 @@ import {
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import { CMDECK_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { TimerIcon } from "lucide-react";
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../components/ui/alert";
@@ -38,13 +38,10 @@ export function SlowModelNotices({ environmentId }: { readonly environmentId: En
         <Alert key={`${notice.instanceId}:${notice.model}`} variant="warning">
           <TimerIcon />
           <AlertTitle>
-            {gt("{model} is too slow for background writing", { model: notice.model })}
+            {gt`${{ model: notice.model }} is too slow for background writing`}
           </AlertTitle>
           <AlertDescription>
-            {gt(
-              "On {instance}, it timed out {count, plural, one {{count} time} other {{count} times}} in a row writing titles, branch names or commit messages. Turn its reasoning off on the model server, or pick a faster model for background writing in Settings, Models.",
-              { instance: notice.label, count: notice.timeouts },
-            )}
+            {gt`On ${{ instance: notice.label }}, it timed out ${plural({ count: notice.timeouts }, { one: part`${{ count: notice.timeouts }} time`, other: part`${{ count: notice.timeouts }} times` })} in a row writing titles, branch names or commit messages. Turn its reasoning off on the model server, or pick a faster model for background writing in Settings, Models.`}
           </AlertDescription>
           {canDismiss ? (
             <AlertAction>

@@ -23,7 +23,7 @@ export function BotThreadBadge(props: {
   return (
     <BotIcon
       role="img"
-      aria-label={gt("Bot", { $context: "label for an icon marking a bot's thread" })}
+      aria-label={gt({ context: "label for an icon marking a bot's thread" })`Bot`}
       className="me-1 inline size-3.5 shrink-0 align-[-2px] text-muted-foreground"
     />
   );

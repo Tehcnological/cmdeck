@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { useGT, plural, part, n } from "gt-react";
 import { CpuIcon } from "lucide-react";
 import { useEffect } from "react";
 
@@ -29,18 +29,16 @@ export function useLocalModelsSwitch(environmentId: EnvironmentId) {
       enabled
         ? {
             type: "success",
-            title: gt("Local models on"),
-            description: gt("Models load again on first use."),
+            title: gt`Local models on`,
+            description: gt`Models load again on first use.`,
           }
         : {
             type: "success",
-            title: gt("Local models off"),
+            title: gt`Local models off`,
             description:
               count === 0
-                ? gt("CMDeck sends nothing to local models until you turn them back on.")
-                : gt("Unloaded {count, plural, one {# model} other {# models}} to free the GPU.", {
-                    count,
-                  }),
+                ? gt`CMDeck sends nothing to local models until you turn them back on.`
+                : gt`Unloaded ${plural({ count }, { one: part`${n} model`, other: part`${n} models` })} to free the GPU.`,
           },
     );
   };
@@ -73,8 +71,8 @@ export function LocalModelsToggle(props: {
   }, [canChange, toggle]);
 
   const label = off
-    ? gt("Local models are off. Turn them on.")
-    : gt("Local models are on. Turn them off to free the GPU.");
+    ? gt`Local models are off. Turn them on.`
+    : gt`Local models are on. Turn them off to free the GPU.`;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -99,7 +97,7 @@ export function LocalModelsToggle(props: {
             />
           ) : null}
         </span>
-        {blocked ? <span data-composer-control-label>{gt("Local models off")}</span> : null}
+        {blocked ? <span data-composer-control-label>{gt`Local models off`}</span> : null}
       </TooltipTrigger>
       <TooltipPopup side="top">{shortcut === null ? label : `${label} (${shortcut})`}</TooltipPopup>
     </Tooltip>

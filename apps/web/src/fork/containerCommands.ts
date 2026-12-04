@@ -44,9 +44,9 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
   const configure = useAtomCommand(configureSandbox, { reportFailure: false });
   if (activeThread === null || activeThread === undefined || !canChange) return NO_ITEMS;
   const titles: Record<ThreadContainerAction, string> = {
-    "run-in-container": gt("Run this thread in a container"),
-    "run-on-host": gt("Run this thread on the host"),
-    "follow-project": gt("Use this project's container setting for this thread"),
+    "run-in-container": gt`Run this thread in a container`,
+    "run-on-host": gt`Run this thread on the host`,
+    "follow-project": gt`Use this project's container setting for this thread`,
   };
   return threadContainerActions(status).map((action) => ({
     kind: "action",
@@ -65,7 +65,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not change the container setting"),
+            title: gt`Could not change the container setting`,
             description: error instanceof Error ? error.message : String(error),
           }),
         );

@@ -10,7 +10,7 @@ import { ensureWorkflowTrustSchema } from "./schema.ts";
 import { WorkflowTrust, layer } from "./WorkflowTrust.ts";
 
 /** Trusts every file, for runtime tests about something other than the gate. */
-const trustingAll = WorkflowTrust.of({
+export const trustingAll = WorkflowTrust.of({
   gated: (file, _source, load) => load(file),
   pending: Effect.succeed([]),
   approve: () => Effect.void,

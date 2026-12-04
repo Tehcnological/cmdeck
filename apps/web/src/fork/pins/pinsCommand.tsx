@@ -18,7 +18,7 @@ export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
       kind: "action",
       value: "action:fork:show-pins",
       searchTerms: ["pin", "pinned", "pins", "bookmark", "saved messages"],
-      title: gt("Show pinned messages"),
+      title: gt`Show pinned messages`,
       icon: <PinIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openForkPanel(threadRef, "pins");

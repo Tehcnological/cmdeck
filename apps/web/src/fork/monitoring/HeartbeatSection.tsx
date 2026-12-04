@@ -82,26 +82,22 @@ function HeartbeatSettingsPanel({ environmentId }: { readonly environmentId: Env
   const probeError = parsed.ok
     ? null
     : parsed.reason === "count"
-      ? gt("List at most 20 probes.")
+      ? gt`List at most 20 probes.`
       : parsed.reason === "name"
-        ? gt("Line {line}: give the probe a name before the equals sign.", { line: parsed.line })
-        : gt("Line {line}: use an http:// or https:// URL, or host:port for a TCP check.", {
-            line: parsed.line,
-          });
+        ? gt`Line ${{ line: parsed.line }}: give the probe a name before the equals sign.`
+        : gt`Line ${{ line: parsed.line }}: use an http:// or https:// URL, or host:port for a TCP check.`;
 
   return (
-    <SettingsSection id="heartbeat" title={gt("Health monitoring")}>
+    <SettingsSection id="heartbeat" title={gt`Health monitoring`}>
       <SettingsRow
         {...searchableSetting("heartbeat")}
-        title={gt("Watch for things that stop responding")}
-        description={gt(
-          "Every minute, checks that running turns still hear from their provider and that your probes answer. Alerts once when something stops responding and once when it recovers, through your notification channels and the open app. No model is used.",
-        )}
+        title={gt`Watch for things that stop responding`}
+        description={gt`Every minute, checks that running turns still hear from their provider and that your probes answer. Alerts once when something stops responding and once when it recovers, through your notification channels and the open app. No model is used.`}
         control={
           <Switch
             checked={heartbeat.enabled}
             disabled={!canWrite}
-            aria-label={gt("Health monitoring")}
+            aria-label={gt`Health monitoring`}
             onCheckedChange={(enabled) => save({ enabled })}
           />
         }
@@ -109,8 +105,8 @@ function HeartbeatSettingsPanel({ environmentId }: { readonly environmentId: Env
       {heartbeat.enabled ? (
         <>
           <SettingsRow
-            title={gt("Stalled turn after")}
-            description={gt("Minutes a running turn may go without a provider event.")}
+            title={gt`Stalled turn after`}
+            description={gt`Minutes a running turn may go without a provider event.`}
             control={
               <Input
                 size="sm"
@@ -119,7 +115,7 @@ function HeartbeatSettingsPanel({ environmentId }: { readonly environmentId: Env
                 value={stall.draft}
                 disabled={!canWrite}
                 aria-invalid={!stallValid}
-                aria-label={gt("Minutes before a running turn counts as stalled")}
+                aria-label={gt`Minutes before a running turn counts as stalled`}
                 onChange={(event) =>
                   setStall({ saved: savedStall, draft: event.currentTarget.value })
                 }
@@ -132,26 +128,22 @@ function HeartbeatSettingsPanel({ environmentId }: { readonly environmentId: Env
             }
           />
           <SettingsRow
-            title={gt("Check linked environments")}
-            description={gt(
-              "Also asks each linked environment whether it answers, as Settings > Linked environments does.",
-            )}
+            title={gt`Check linked environments`}
+            description={gt`Also asks each linked environment whether it answers, as Settings > Linked environments does.`}
             control={
               <Switch
                 checked={heartbeat.environments}
                 disabled={!canWrite}
-                aria-label={gt("Check linked environments")}
+                aria-label={gt`Check linked environments`}
                 onCheckedChange={(environments) => save({ environments })}
               />
             }
           />
           <SettingsRow
-            title={gt("Probes")}
+            title={gt`Probes`}
             description={
               probeError ??
-              gt(
-                "One per line as name = target: an http(s) URL that should answer with a success status, or host:port for a TCP port. These are the only requests the heartbeat makes.",
-              )
+              gt`One per line as name = target: an http(s) URL that should answer with a success status, or host:port for a TCP port. These are the only requests the heartbeat makes.`
             }
           >
             <Textarea
@@ -160,7 +152,7 @@ function HeartbeatSettingsPanel({ environmentId }: { readonly environmentId: Env
               value={probes.draft}
               disabled={!canWrite}
               aria-invalid={!parsed.ok}
-              aria-label={gt("Heartbeat probes")}
+              aria-label={gt`Heartbeat probes`}
               onChange={(event) =>
                 setProbes({ saved: savedProbes, draft: event.currentTarget.value })
               }
@@ -168,15 +160,15 @@ function HeartbeatSettingsPanel({ environmentId }: { readonly environmentId: Env
             />
           </SettingsRow>
           <SettingsRow
-            title={gt("Current state")}
+            title={gt`Current state`}
             description={
               status === null || status.checks.length === 0
-                ? gt("Nothing to watch right now.")
+                ? gt`Nothing to watch right now.`
                 : undefined
             }
             control={
               <Button size="xs" variant="outline" onClick={refresh}>
-                {gt("Refresh")}
+                {gt`Refresh`}
               </Button>
             }
           >
@@ -199,7 +191,7 @@ function CheckRow({ check }: { readonly check: HeartbeatCheck }) {
   return (
     <li className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <span className={check.up ? "text-success" : "text-destructive"}>
-        {check.up ? gt("Responding") : gt("Not responding")}
+        {check.up ? gt`Responding` : gt`Not responding`}
       </span>
       <span className="min-w-0 truncate text-foreground">{check.label}</span>
       {check.detail === null ? null : (

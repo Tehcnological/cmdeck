@@ -7,7 +7,7 @@ export const searchOrder = 20;
 export const items = [
   {
     id: "memory",
-    title: msg("Memory", { $context: "what CMDeck remembers for agents" }),
+    title: msg({ context: "what CMDeck remembers for agents" })`Memory`,
     to: "/settings/memory",
     searchTerms: [msg("remember incognito temporary proposals rules facts revisions")],
   },

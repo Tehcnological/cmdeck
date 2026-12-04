@@ -87,7 +87,7 @@ export function SessionStatePanel({ threadRef }: { readonly threadRef: ScopedThr
             <T>Clear</T>
           </Button>
         ) : null}
-        <Button size="icon-sm" variant="ghost" aria-label={gt("Refresh")} onClick={() => refresh()}>
+        <Button size="icon-sm" variant="ghost" aria-label={gt`Refresh`} onClick={() => refresh()}>
           <RefreshCwIcon />
         </Button>
       </div>

@@ -105,10 +105,10 @@ export function ScheduledTaskCheckControl({
 
   const label =
     status === "pending"
-      ? gt("Check script needs approval")
+      ? gt`Check script needs approval`
       : status === "approved"
-        ? gt("Check script")
-        : gt("Add a check script");
+        ? gt`Check script`
+        : gt`Add a check script`;
   return (
     <>
       <Button
@@ -166,8 +166,8 @@ function CheckScriptDialog({
       ? parsed.problem === "empty"
         ? null
         : parsed.problem === "tooLong"
-          ? gt("The script is too long.")
-          : gt("Use a timeout from 5 to 1800 seconds.")
+          ? gt`The script is too long.`
+          : gt`Use a timeout from 5 to 1800 seconds.`
       : null;
   const update = (patch: Partial<CheckDraft>) => setDraft((current) => ({ ...current, ...patch }));
 
@@ -185,7 +185,7 @@ function CheckScriptDialog({
           });
     setBusy(false);
     if (result._tag === "Failure") {
-      return setError(gt("Not saved. The script may have changed: close and open it again."));
+      return setError(gt`Not saved. The script may have changed: close and open it again.`);
     }
     onClose();
   };
@@ -199,12 +199,9 @@ function CheckScriptDialog({
     >
       <DialogPopup className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{gt("Check script for {title}", { title: task.title })}</DialogTitle>
+          <DialogTitle>{gt`Check script for ${{ title: task.title }}`}</DialogTitle>
           <DialogDescription>
-            {gt(
-              "Runs before each run, in the project folder. Exit 0 wakes the agent with the script's output; exit {skip} skips the run with no turn; any other exit fails it.",
-              { skip: CHECK_SKIP_EXIT_CODE },
-            )}
+            {gt`Runs before each run, in the project folder. Exit 0 wakes the agent with the script's output; exit ${{ skip: CHECK_SKIP_EXIT_CODE }} skips the run with no turn; any other exit fails it.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -263,7 +260,7 @@ function CheckScriptDialog({
               </label>
             </div>
             <Textarea
-              aria-label={gt("Script")}
+              aria-label={gt`Script`}
               size="sm"
               rows={10}
               spellCheck={false}

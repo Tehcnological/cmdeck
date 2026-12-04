@@ -6,7 +6,7 @@ import {
   WORKFLOW_NEEDS_APPROVAL,
 } from "@t3tools/contracts";
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { ShieldAlertIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -63,7 +63,7 @@ function TrustApprovals({ environmentId }: { readonly environmentId: Environment
     setBusy(true);
     const result = await list({ environmentId, input: {} });
     setBusy(false);
-    if (result._tag === "Failure") return setError(gt("Could not read the files to approve."));
+    if (result._tag === "Failure") return setError(gt`Could not read the files to approve.`);
     setError(null);
     setFiles(result.value.files);
   };
@@ -78,7 +78,7 @@ function TrustApprovals({ environmentId }: { readonly environmentId: Environment
     if (result._tag === "Failure") {
       // Most often the file changed after it was shown: show it again as it is now.
       await review();
-      return setError(gt("Not approved. The file may have changed: review it again."));
+      return setError(gt`Not approved. The file may have changed: review it again.`);
     }
     setError(null);
     setFiles((current) => current?.filter((entry) => entry.path !== file.path) ?? null);
@@ -89,10 +89,7 @@ function TrustApprovals({ environmentId }: { readonly environmentId: Environment
       <Alert variant="warning">
         <ShieldAlertIcon />
         <AlertTitle>
-          {gt(
-            "{count, plural, one {{count} workflow file needs approval} other {{count} workflow files need approval}}",
-            { count: waiting.length },
-          )}
+          {gt`${plural({ count: waiting.length }, { one: part`${{ count: waiting.length }} workflow file needs approval`, other: part`${{ count: waiting.length }} workflow files need approval` })}`}
         </AlertTitle>
         <AlertDescription>
           <T>
