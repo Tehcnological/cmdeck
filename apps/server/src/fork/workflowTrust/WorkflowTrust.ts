@@ -135,6 +135,118 @@ const serveApproved = () => {
   });
 };
 
+// Keys the hash sent for a file whose text is not shown, so a short secret cannot be guessed from it.
+const unshownKey = NodeCrypto.randomBytes(32);
+const unshownHash = (text: string) =>
+  NodeCrypto.createHmac("sha256", unshownKey).update(text).digest("hex");
+
+// No wait for a writer when a FIFO is opened (POSIX only; Windows has no FIFOs at a path).
+const noWait = NodeFS.constants.O_NONBLOCK ?? 0;
+/** A test of real file addresses against the real path of `folder`, or the workflows folders. */
+const inside = (folder: string | undefined) =>
+  folder === undefined
+    ? Promise.resolve(inFolder)
+    : NodeFS.promises.realpath(folder).then((real) => {
+        const key = caseKey(NodeURL.pathToFileURL(real).href + "/");
+        return (address: string) => caseKey(address).startsWith(key);
+      });
+
+/**
+ * Whether `handle` is the file at `at` itself, regular, with no other hard link, and inside. Checked
+ * on the open file, so a link swapped in before the open is caught.
+ */
+const ownFile = async (
+  handle: NodeFS.promises.FileHandle,
+  at: string,
+  within: (address: string) => boolean,
+) => {
+  const opened = await handle.stat({ bigint: true });
+  const there = await NodeFS.promises.lstat(at, { bigint: true });
+  const real = await NodeFS.promises.realpath(at);
+  return (
+    opened.isFile() &&
+    opened.nlink === 1n &&
+    there.isFile() &&
+    there.dev === opened.dev &&
+    there.ino === opened.ino &&
+    within(NodeURL.pathToFileURL(real).href)
+  );
+};
+
+/**
+ * Reads `file` once: `source` is its text only when it is its own regular file inside `folder` (or a
+ * workflows folder a load checked) before and after the read, so a planted link shows nothing.
+ * Else `source` says where to read it. A non-regular file (a FIFO waits for a writer) is not read.
+ */
+export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
+  file: string,
+  folder?: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const real = yield* fileSystem.realPath(file);
+  const read = yield* Effect.tryPromise({
+    try: async () => {
+      if (!(await NodeFS.promises.lstat(real)).isFile()) return undefined;
+      const handle = await NodeFS.promises.open(real, NodeFS.constants.O_RDONLY | noWait);
+      try {
+        if (!(await handle.stat()).isFile()) return undefined;
+        const bytes = await handle.readFile();
+        return { bytes, own: await ownFile(handle, real, await inside(folder)) };
+      } finally {
+        await handle.close();
+      }
+    },
+    catch: () => new WorkflowTrustError({ reason: "The file could not be read." }),
+  });
+  const text = read === undefined ? "" : new TextDecoder().decode(read.bytes);
+  const shown = read?.own === true && (yield* fileSystem.realPath(file)) === real;
+  return {
+    text,
+    inside: shown,
+    source: shown
+      ? text
+      : `This file is outside the workflows folder or linked from elsewhere, so it is not shown here. Read ${real} on the server itself.`,
+  };
+});
+
+export const LINKED = "This file links outside the workflows folder; edit it on the server.";
+
+/**
+ * Writes `text` to `file` in `folder` without following a link: a new file is created exclusively, and
+ * one already there is changed only when it is the folder's own (as `readShown` would show it),
+ * checked on the open file before it is emptied. Fails with `LINKED` when it is not.
+ */
+export const writeOwn = (file: string, folder: string, text: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const there = await NodeFS.promises.lstat(file).catch((cause: NodeJS.ErrnoException) => {
+        if (cause.code === "ENOENT") return undefined;
+        throw cause;
+      });
+      if (there === undefined) {
+        await NodeFS.promises.writeFile(file, text, { flag: "wx" });
+        return true;
+      }
+      if (!there.isFile()) return false;
+      // Not truncated on open: only once it is known to be the folder's own file.
+      const handle = await NodeFS.promises.open(file, NodeFS.constants.O_WRONLY | noWait);
+      try {
+        if (!(await ownFile(handle, file, await inside(folder)))) return false;
+        await handle.truncate(0);
+        await handle.writeFile(text);
+        return true;
+      } finally {
+        await handle.close();
+      }
+    },
+    catch: (cause) =>
+      new WorkflowTrustError({ reason: cause instanceof Error ? cause.message : String(cause) }),
+  }).pipe(
+    Effect.flatMap((written) =>
+      written ? Effect.void : Effect.fail(new WorkflowTrustError({ reason: LINKED })),
+    ),
+  );
+
 /** What a file that is not approved loads as. Shaped like a failed load, so the runtime reports it. */
 export interface Withheld {
   readonly problem: WorkflowDefinitionProblem;
@@ -329,21 +441,18 @@ const make = Effect.gen(function* () {
   const pending = Effect.suspend(() =>
     Effect.forEach([...held.keys()], (file) =>
       Effect.gen(function* () {
-        const real = yield* fileSystem.realPath(file);
-        const source = yield* read(real);
         // A helper can resolve anywhere, through a link an agent planted too: a secret is not shown.
-        const inside = inFolder(NodeURL.pathToFileURL(real).href);
+        const { text, inside, source } = yield* readShown(file);
         return [
           {
             name: path.basename(file),
             path: file,
-            sha256: yield* hashSource(source),
-            source: inside
-              ? source
-              : `This file is outside the workflows folder, so it is not shown here. Read ${real} on the server before you approve it.`,
+            sha256: inside ? yield* hashSource(text) : unshownHash(text),
+            source,
           },
         ];
       }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
         // Kept while unreadable: an editor's atomic save briefly leaves no file to read.
         Effect.orElseSucceed(() => []),
       ),
@@ -355,13 +464,14 @@ const make = Effect.gen(function* () {
       if (!held.has(file)) {
         return yield* new WorkflowTrustError({ reason: "That file is not waiting for approval." });
       }
-      const now = yield* read(file).pipe(Effect.flatMap(hashSource));
-      if (now !== sha256) {
+      const text = yield* read(file);
+      const now = yield* hashSource(text);
+      if (now !== sha256 && unshownHash(text) !== sha256) {
         return yield* new WorkflowTrustError({
           reason: "The file changed after it was shown. Review it again before approving.",
         });
       }
-      yield* store(file, sha256, "user");
+      yield* store(file, now, "user");
     },
     Effect.catchTags({
       PlatformError: () =>

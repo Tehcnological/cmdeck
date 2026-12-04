@@ -14,6 +14,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as AuditLog from "../audit/AuditLog.ts";
@@ -556,6 +557,32 @@ it.effect("a held file outside the workflows folder is not shown, only where it 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a hard link in the workflows folder to a file elsewhere is not shown either", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-secret-" });
+    const secret = path.join(elsewhere, "secret.js");
+    yield* fileSystem.writeFileString(secret, `module.exports = "4821";\n`);
+    const { trust, at, load } = yield* approvedWorkflow(
+      `module.exports = require("./pin.js");\n`,
+      {},
+    );
+    yield* fileSystem.link(secret, at("pin.js"));
+    yield* load;
+    const [shown] = yield* trust.pending;
+    assert.equal(shown?.path, yield* fileSystem.realPath(at("pin.js")));
+    assert.notInclude(shown?.source, "4821");
+    // Its hash is keyed, so a short secret cannot be guessed from it, yet it still approves.
+    const plain = yield* Effect.promise(() =>
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(`module.exports = "4821";\n`)),
+    );
+    assert.notEqual(shown?.sha256, Buffer.from(plain).toString("hex"));
+    yield* trust.approve(shown!.path, shown!.sha256);
+    assert.equal(yield* load, "4821");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a workflows folder that holds the server's own files or a drive is not used", () =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -619,5 +646,29 @@ it.effect.skipIf(process.platform !== "win32")(
       assert.include(imported, "needs approval");
       const [shown] = yield* trust.pending;
       assert.include(shown?.source, "unchecked");
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Windows has no FIFOs at a path.
+it.live.skipIf(process.platform === "win32")(
+  "a FIFO in the workflows folder is neither shown nor written, and does not wait for a writer",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" });
+      const fifo = path.join(directory, "held.ts");
+      const made = yield* spawner.spawn(ChildProcess.make("mkfifo", [fifo]));
+      assert.equal(yield* made.exitCode, 0);
+      const shown = yield* WorkflowTrust.readShown(fifo, directory).pipe(
+        Effect.timeout("5 seconds"),
+      );
+      assert.include(shown.source, "not shown");
+      const written = yield* WorkflowTrust.writeOwn(fifo, directory, "export default [];\n").pipe(
+        Effect.timeout("5 seconds"),
+        Effect.flip,
+      );
+      assert.equal(written.message, WorkflowTrust.LINKED);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
