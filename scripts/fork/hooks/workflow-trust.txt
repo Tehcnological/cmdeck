@@ -32,3 +32,5 @@ apps/server/src/workflows/WorkflowRuntime.test.ts:a save does not write through 
 apps/server/src/workflows/WorkflowRuntime.ts:WorkflowTrust\.readRegular\(file\)\.pipe\(Effect\.option, Effect\.map\(Option\.getOrNull\)\),
 apps/server/src/workflows/WorkflowRuntime.ts:const source = yield\* WorkflowTrust\.readRegular\(file\)\.pipe\(Effect\.option\);
 apps/server/src/workflows/WorkflowRuntime.test.ts:a FIFO in the workflows folder does not hold up loading
+# #414: the runtime's lazy imports are the server's own, even of a file a workflow reached.
+apps/server/src/workflows/WorkflowRuntime.ts:WorkflowTrust\.serverModule\(import\.meta\.url\);

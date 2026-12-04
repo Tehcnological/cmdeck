@@ -102,6 +102,8 @@ const isDefinition = (value: unknown): value is WorkflowDefinition =>
 // a time. A load that was given up on still runs, so `T3.workflow` registers with the load whose
 // code calls it, and with none once that load is over.
 const loading = Semaphore.makeUnsafe(1);
+// Loaded before the workflow gate's hooks, so it says itself that its lazy imports are the server's.
+WorkflowTrust.serverModule(import.meta.url);
 // A file whose top-level code never settles would otherwise hold every later load. Real time,
 // since importing a module is.
 const LOAD_DEADLINE_MS = 20_000;

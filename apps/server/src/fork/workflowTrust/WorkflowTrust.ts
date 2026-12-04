@@ -56,8 +56,13 @@ const commonJs = NodeModule.createRequire(import.meta.url).cache;
 const parents = new Map<string, string | undefined>();
 // The files those modules reached, by address: each load of one is checked against `approvals`.
 const helpers = new Map<string, string | undefined>();
-// Files that loaded unchecked as no workflow had reached them: the server's own modules.
+// The server's own modules: files that loaded unchecked as no workflow had reached them, and
+// modules loaded before the hooks that said so (Node lists no loaded ES modules).
 const serverLoaded = new Set<string>();
+/** Marks the module at `url` as the server's own, so its imports are never held for approval. */
+export const serverModule = (url: string) => {
+  serverLoaded.add(url);
+};
 // Workflow folders by native real address: a file in one is checked whoever imports it (a `data:` module).
 const folders = new Set<string>();
 // Node keeps the case a file was asked for, and Windows paths ignore case.
@@ -69,13 +74,14 @@ const underFolder = (address: string) => {
   return [...folders].some((folder) => key.startsWith(folder));
 };
 /**
- * Whether an import's address is in a workflows folder. Node resolves with the JS realpath, which
- * keeps an 8.3 short name (`CHRISD~1`), so it is resolved natively first. A UNC address
- * (`file://127.0.0.1/C$/`) or one that cannot be resolved counts as inside, so it is checked.
+ * Whether an import's address is in a workflows folder, as asked for or resolved natively (Node's JS
+ * realpath keeps an 8.3 short name, `CHRISD~1`). Both count: a link swapped in after Node resolved
+ * it can point outside. A UNC address (`file://127.0.0.1/C$/`) or one that cannot be resolved
+ * counts as inside, so it is checked.
  */
 export const inFolder = (address: string) => {
   if (folders.size === 0) return false;
-  if (new URL(address).host !== "") return true;
+  if (new URL(address).host !== "" || underFolder(address)) return true;
   try {
     return underFolder(
       NodeURL.pathToFileURL(NodeFS.realpathSync.native(NodeURL.fileURLToPath(address))).href,
@@ -92,6 +98,13 @@ let checking:
   | undefined;
 // Holds a helper refused outside a gated load until a person approves it.
 let holdLate: ((helper: string, workflow: string | undefined) => void) | undefined;
+/** Holds `file` for `workflow` (the gated load running, or any) and refuses it. */
+const refuse = (file: string, workflow: string | undefined, sha256?: string): never => {
+  if (checking !== undefined && (workflow ?? checking.workflow) === checking.workflow) {
+    checking.refused.set(file, sha256);
+  } else holdLate?.(file, workflow);
+  throw new Error(`${file} needs approval.`);
+};
 const bare = (url: string) => url.replace(/[?#].*$/s, "");
 // No wait for a writer when a FIFO is opened (POSIX only; Windows has no FIFOs at a path).
 const noWait = NodeFS.constants.O_NONBLOCK ?? 0;
@@ -107,6 +120,47 @@ const readRegularSync = (file: string) => {
   } finally {
     if (fd !== undefined) NodeFS.closeSync(fd);
   }
+};
+/** Whether `file` exists but is not a regular file (a FIFO), following links. */
+const oddFile = (file: string) => {
+  try {
+    return NodeFS.statSync(file, { throwIfNoEntry: false })?.isFile() === false;
+  } catch {
+    return false;
+  }
+};
+/**
+ * The package.json files Node may read to resolve `specifier` from `parent`, with the file it names
+ * when it is a path. Node reads them with a blocking open, so a FIFO among them would stop the server.
+ */
+const packageFiles = (specifier: string, parent: string | undefined) => {
+  const from = parent?.startsWith("file:") ? NodeURL.fileURLToPath(parent) : undefined;
+  const candidate = specifier.startsWith("file:")
+    ? NodeURL.fileURLToPath(bare(specifier))
+    : NodePath.isAbsolute(specifier)
+      ? specifier
+      : from !== undefined && /^\.\.?(?:[\\/]|$)/.test(specifier)
+        ? NodePath.resolve(NodePath.dirname(from), specifier)
+        : undefined;
+  const name =
+    candidate === undefined && !/^(?:#|[A-Za-z][\w+.-]*:)/.test(specifier)
+      ? specifier
+          .split("/")
+          .slice(0, specifier.startsWith("@") ? 2 : 1)
+          .join("/")
+      : undefined;
+  const files = (): ReadonlyArray<string> =>
+    [candidate, from].flatMap((start) => {
+      if (start === undefined) return [];
+      const found: Array<string> = [];
+      for (let directory = NodePath.dirname(start); ; directory = NodePath.dirname(directory)) {
+        found.push(NodePath.join(directory, "package.json"));
+        if (name !== undefined)
+          found.push(NodePath.join(directory, "node_modules", name, "package.json"));
+        if (NodePath.dirname(directory) === directory) return found;
+      }
+    });
+  return { candidate, files };
 };
 /** The `type` of the nearest package.json, as Node reads it for a `.js` or `.ts` file. */
 const packageType = (file: string) => {
@@ -137,7 +191,8 @@ const formatOf = (file: string, source: Uint8Array) => {
   const type = packageType(file);
   if (type !== undefined) return `${type}${suffix}`;
   try {
-    const text = new TextDecoder().decode(source);
+    // A hashbang is valid at the top of a file, not inside the function body it is tried in.
+    const text = new TextDecoder().decode(source).replace(/^#!.*/, "");
     const code = typescript ? NodeModule.stripTypeScriptTypes(text) : text;
     // Compiled, never run: only a module's syntax fails as a CommonJS function body.
     // oxlint-disable-next-line no-new -- compiled only to see whether it throws.
@@ -155,6 +210,14 @@ let hooked = false;
 const serveApproved = () => {
   if (hooked) return;
   hooked = true;
+  // Loaded before these hooks: this module (its chunk, in a build) and the main entry.
+  serverModule(import.meta.url);
+  const main = process.argv[1];
+  try {
+    if (main !== undefined) serverModule(NodeURL.pathToFileURL(NodeFS.realpathSync(main)).href);
+  } catch {
+    // No main file to resolve: nothing to mark.
+  }
   NodeModule.registerHooks({
     // Sent to the real path found at the check, not resolved again: resolving would follow a
     // symlink swapped in since. Loading from the real path keeps relative imports beside the target.
@@ -164,13 +227,20 @@ const serveApproved = () => {
         const query = specifier.startsWith("file:") ? specifier.slice(address.length) : "";
         return { url: redirects.get(address)! + query, shortCircuit: true };
       }
+      const parent = context.parentURL === undefined ? undefined : bare(context.parentURL);
+      const tracked = parent !== undefined && parents.has(parent);
+      const { candidate, files } = packageFiles(specifier, parent);
+      if (
+        tracked ||
+        (parent?.startsWith("file:") === true && inFolder(parent)) ||
+        (candidate !== undefined && inFolder(NodeURL.pathToFileURL(candidate).href))
+      ) {
+        const odd = files().find(oddFile);
+        if (odd !== undefined) return refuse(odd, tracked ? parents.get(parent) : undefined);
+      }
       const resolved = next(specifier, context);
       const url = bare(resolved.url);
-      const parent = context.parentURL === undefined ? undefined : bare(context.parentURL);
-      if (
-        url.startsWith("file:") &&
-        ((parent !== undefined && parents.has(parent)) || inFolder(url))
-      ) {
+      if (url.startsWith("file:") && (tracked || inFolder(url))) {
         // Node reads these from disk itself, past the load hook, so checked bytes are not what runs.
         if (/\.(?:node|wasm)$/i.test(url)) {
           throw new Error(`${url}: a workflow cannot load a native addon or WebAssembly module.`);
@@ -179,7 +249,12 @@ const serveApproved = () => {
           url,
           (parent === undefined ? undefined : parents.get(parent)) ?? helpers.get(url),
         );
-      } else if (parent !== undefined && serverLoaded.has(parent)) {
+      } else if (
+        parent !== undefined &&
+        // A CommonJS module Node loaded is in its cache; one named by `createRequire` alone is not.
+        (serverLoaded.has(parent) ||
+          (parent.startsWith("file:") && commonJs[NodeURL.fileURLToPath(parent)] !== undefined))
+      ) {
         // The server's own import of a file outside every workflows folder, which loads unchecked
         // had no workflow reached it first: a workflow reaching it does not hold it from the server.
         helpers.delete(url);
@@ -193,7 +268,8 @@ const serveApproved = () => {
         const format = formatOf(NodeURL.fileURLToPath(address!), served);
         return { format, source: served, shortCircuit: true };
       }
-      if (!helpers.has(bare(url))) {
+      // A folder file reaches here without the resolve hook when a later hook resolved it.
+      if (!helpers.has(bare(url)) && !(url.startsWith("file:") && inFolder(bare(url)))) {
         if (url.startsWith("file:")) serverLoaded.add(bare(url));
         return next(url, context);
       }
@@ -202,12 +278,8 @@ const serveApproved = () => {
       // Unreadable, or not a regular file (refused unread), is not approved.
       const source = readRegularSync(file);
       const sha256 = source === undefined ? undefined : textHash(source);
-      if (source === undefined || sha256 !== approvals.get(file)) {
-        if (checking !== undefined && (workflow ?? checking.workflow) === checking.workflow) {
-          checking.refused.set(file, sha256);
-        } else holdLate?.(file, workflow);
-        throw new Error(`${file} needs approval.`);
-      }
+      if (source === undefined || sha256 !== approvals.get(file))
+        return refuse(file, workflow, sha256);
       parents.set(bare(url), workflow);
       return { format: formatOf(file, source), source, shortCircuit: true };
     },

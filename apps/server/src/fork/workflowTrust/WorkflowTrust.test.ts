@@ -2,6 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodeOS from "node:os";
 import * as NodeURL from "node:url";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -800,7 +801,9 @@ it.effect("an address in no folder that cannot be resolved counts as in a workfl
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    yield* approvedWorkflow(`module.exports = "registered";\n`, {});
+    const { load } = yield* approvedWorkflow(`module.exports = "registered";\n`, {});
+    // Loading it registers its folder.
+    assert.equal(yield* load, "registered");
     const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-" });
     // A short name that no longer resolves, as when the file went away after Node resolved it.
     const gone = NodeURL.pathToFileURL(path.join(elsewhere, "GONE~1", "x.mjs")).href;
@@ -808,8 +811,13 @@ it.effect("an address in no folder that cannot be resolved counts as in a workfl
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-// oxlint-disable-next-line t3code/no-global-process-runtime -- UNC paths are Windows only.
-it.effect.skipIf(process.platform !== "win32")(
+// The loopback admin share to the temp folder's drive (`\\127.0.0.1\C$`): Windows, and not always on.
+const adminShare =
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- UNC paths are Windows only.
+  process.platform === "win32" && NodeFS.existsSync(`\\\\127.0.0.1\\${NodeOS.tmpdir()[0]}$\\`);
+
+// Skipped where the admin share is not reachable, as the import would fail either way.
+it.effect.skipIf(!adminShare)(
   "a file in the workflows folder reached through a loopback UNC address is checked",
   () =>
     Effect.gen(function* () {
@@ -831,8 +839,7 @@ it.effect.skipIf(process.platform !== "win32")(
           String,
         ),
       );
-      // Without the admin share the import fails anyway; it must never run unchecked.
-      assert.notInclude(imported, "unchecked");
+      assert.include(imported, "needs approval");
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -854,6 +861,8 @@ it.effect.skipIf(process.platform !== "win32")(
       const short = NodeChildProcess.execSync(`for %I in ("${at("lib/x.mjs")}") do @echo %~sI`, {
         encoding: "utf8",
       }).trim();
+      // Without short names on the volume the test would check nothing.
+      assert.notEqual(short.toLowerCase(), at("lib/x.mjs").toLowerCase());
       const target = NodeURL.pathToFileURL(short).href;
       const imported = yield* Effect.promise(() =>
         run(`data:text/javascript,export { default } from ${JSON.stringify(target)};`).then(
@@ -863,5 +872,117 @@ it.effect.skipIf(process.platform !== "win32")(
       );
       assert.include(imported, "needs approval");
       assert.equal((yield* trust.pending).length, 1);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** `approvedWorkflow`, with every one of `helpers` approved too. */
+const approvedWithHelpers = (main: string, helpers: Record<string, string>) =>
+  Effect.gen(function* () {
+    const approved = yield* approvedWorkflow(main, helpers);
+    for (const [name, source] of Object.entries(helpers)) {
+      yield* approved.trust.record(approved.directory, name, source, "user");
+    }
+    return approved;
+  });
+
+it.effect("an approved CommonJS helper that starts with a hashbang loads as CommonJS", () =>
+  Effect.gen(function* () {
+    const { load } = yield* approvedWithHelpers(`module.exports = require("./lib/x.js");\n`, {
+      "lib/x.js": `#!/usr/bin/env node\nmodule.exports = "hashbang";\n`,
+    });
+    assert.equal(yield* load, "hashbang");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a package.json type decides a helper's format, as it does for Node", () =>
+  Effect.gen(function* () {
+    // Valid either way: `require` is a function only in CommonJS.
+    const probe = `globalThis.t3FormatProbe = typeof require;\n`;
+    const { load } = yield* approvedWithHelpers(
+      `require("./lib/x.js");\nmodule.exports = globalThis.t3FormatProbe;\n`,
+      { "lib/package.json": `{ "type": "module" }\n`, "lib/x.js": probe },
+    );
+    assert.equal(yield* load, "undefined");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a TypeScript helper with no package type loads as what its syntax says", () =>
+  Effect.gen(function* () {
+    const { load } = yield* approvedWithHelpers(
+      `module.exports = [require("./lib/x.ts").default, require("./lib/y.ts")];\n`,
+      {
+        "lib/x.ts": `const kind: string = "esm";\nexport default kind;\n`,
+        "lib/y.ts": `const kind: string = "cjs";\nmodule.exports = kind;\n`,
+      },
+    );
+    assert.deepStrictEqual(yield* load, ["esm", "cjs"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a folder file's address counts as inside even when its real path is elsewhere", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { at, load } = yield* approvedWorkflow(`module.exports = "registered";\n`, {});
+    // Loading it registers its folder.
+    assert.equal(yield* load, "registered");
+    const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-outside-" });
+    yield* fileSystem.writeFileString(path.join(elsewhere, "x.mjs"), `export default "outside";\n`);
+    // A link swapped in after Node resolved the address: its real path is outside every folder.
+    yield* Effect.promise(() => NodeFS.promises.symlink(elsewhere, at("linked"), "junction"));
+    assert.isTrue(WorkflowTrust.inFolder(NodeURL.pathToFileURL(at("linked/x.mjs")).href));
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a folder file a later hook resolved, past the gate's resolve, is still checked", () =>
+  Effect.gen(function* () {
+    const { at, load } = yield* approvedWorkflow(`module.exports = (url) => import(url);\n`, {
+      "lib/x.mjs": `export default "unchecked";\n`,
+    });
+    const run = (yield* load) as (url: string) => Promise<unknown>;
+    const hooks = NodeModule.registerHooks({
+      resolve: (specifier, context, next) =>
+        specifier === "t3-test-folder-file"
+          ? { url: NodeURL.pathToFileURL(at("lib/x.mjs")).href, shortCircuit: true }
+          : next(specifier, context),
+    });
+    yield* Effect.addFinalizer(() => Effect.sync(() => hooks.deregister()));
+    const imported = yield* Effect.promise(() =>
+      run("t3-test-folder-file").then(
+        (module) => String((module as { readonly default: unknown }).default),
+        String,
+      ),
+    );
+    assert.include(imported, "needs approval");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a server module loaded before the gate that says so imports a reached file", () =>
+  Effect.gen(function* () {
+    const at = yield* reachedOutside;
+    // This test file loaded before the gate's hooks, as WorkflowRuntime.ts does in the server.
+    WorkflowTrust.serverModule(import.meta.url);
+    assert.equal(NodeModule.createRequire(import.meta.url)(at("chunk.js")), "server chunk");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Windows has no FIFOs at a path.
+it.live.skipIf(process.platform === "win32")(
+  "a FIFO package.json beside a helper is refused before Node's resolver opens it",
+  () =>
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const { trust, at, load } = yield* approvedWithHelpers(
+        `module.exports = require("./lib/x.js");\n`,
+        { "lib/x.js": `module.exports = "helper";\n` },
+      );
+      const made = yield* spawner.spawn(ChildProcess.make("mkfifo", [at("lib/package.json")]));
+      assert.equal(yield* made.exitCode, 0);
+      const loaded = (yield* load.pipe(Effect.timeout("5 seconds"))) as WorkflowTrust.Withheld;
+      assert.equal(loaded.problem?.message, WorkflowTrust.NEEDS_APPROVAL);
+      assert.deepStrictEqual(
+        (yield* trust.pending).map((file) => file.path),
+        [at("lib/package.json")],
+      );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
