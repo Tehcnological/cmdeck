@@ -13143,7 +13143,10 @@ it.layer(
         assert.nestedPropertyVal(
           outcome,
           "result.detail",
-          restart === "retry settled" ? "failed" : "it was not done after 1m",
+          // CMDeck adds the provider's error to a failed step's detail.
+          restart === "retry settled"
+            ? "failed: Provider start timed out."
+            : "it was not done after 1m",
         );
       }),
   );

@@ -1152,7 +1152,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       );
       assert.equal(settings.defaultModelSelection?.instanceId, "cursor_work");
       assert.equal(settings.defaultModelSelection?.model, "auto");
-      assert.equal(settings.textGenerationModelSelection.instanceId, "codex");
+      // CMDeck's fallback tries OpenCode before Codex (background writing prefers local models).
+      assert.equal(settings.textGenerationModelSelection.instanceId, "opencode");
       const legacy = settings.providerInstances[ProviderInstanceId.make("grok_work")];
       assert.deepEqual(legacy, {
         driver: ProviderDriverKind.make("grok"),
