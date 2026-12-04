@@ -377,6 +377,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       { onlyIfMissing: true, startImmediately: false },
     );
   });
+  const withoutUsageLimits = ({
+    draft: { usageLimits: _revoked, ...draft },
+    ...state
+  }: AntigravityProviderState) => ({ ...state, draft });
   const resetUsage = Effect.gen(function* () {
     lastUsageReadAt = undefined;
     yield* FiberHandle.clear(usageRead);
@@ -714,6 +718,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       Effect.asVoid,
     ),
     onSignedOut: clearAccountMetadata(),
+    // Usage access taken back: limits read with it go too. The registry refreshes right after.
+    clearUsage: resetUsage.pipe(
+      Effect.andThen(SubscriptionRef.update(metadata, withoutUsageLimits)),
+    ),
     onAuthRequired: clearAccountMetadata(),
     snapshotForCwd,
   };

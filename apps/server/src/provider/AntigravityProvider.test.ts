@@ -7,6 +7,7 @@ import {
   isProviderWorkspaceSnapshotPending,
   ProviderDriverKind,
   ProviderInstanceId,
+  type ProviderInstanceConfig,
   ProviderSetupError,
   type RuntimeMode,
   type ServerProviderUsageLimits,
@@ -34,6 +35,9 @@ import {
   makeAntigravityProvider,
 } from "./AntigravityProvider.ts";
 import { mergeProviderSnapshot } from "./ProviderRegistry.ts";
+import { makeProviderInstanceRegistry } from "./ProviderInstanceRegistry.ts";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
 const instanceId = ProviderInstanceId.make("antigravity-test");
@@ -1129,6 +1133,104 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
       yield* Fiber.join(refresh);
       expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toBeUndefined();
     }),
+  );
+
+  it.effect("taking usage access back drops a quota read in flight and its copied sign-in", () =>
+    Effect.gen(function* () {
+      const initialProbe = yield* Deferred.make<EffectAcpSchema.InitializeResponse>();
+      const readStarted = yield* Deferred.make<void>();
+      const readResult = yield* Deferred.make<ServerProviderUsageLimits>();
+      const usage = yield* Ref.make<Effect.Effect<ServerProviderUsageLimits>>(
+        Effect.succeed({ checkedAt: "2026-10-09T12:00:00.000Z", windows: [] }),
+      );
+      let copied = false;
+      const key = ProviderInstanceId.make("antigravity_usage_revoke");
+      const entry = {
+        driver,
+        enabled: true,
+        usageAccess: "allowed",
+      } satisfies ProviderInstanceConfig;
+      const services =
+        yield* Effect.context<Effect.Services<ReturnType<typeof makeAntigravityProvider>>>();
+      const antigravity: AnyProviderDriver = {
+        driverKind: driver,
+        metadata: { displayName: "Antigravity" },
+        configSchema: Schema.Unknown,
+        defaultConfig: () => ({}),
+        create: (input) =>
+          makeAntigravityProvider(decodeSettings({ enabled: input.enabled }), {
+            stampIdentity: (snapshot) =>
+              Effect.succeed({ ...snapshot, instanceId: input.instanceId, driver }),
+            probe: Deferred.await(initialProbe),
+            supportsTextGeneration: Effect.succeed(true),
+            // A read past its access checks: it has copied the sign-in and only has to publish.
+            probeUsage: Effect.flatMap(input.usageAccess ?? Effect.succeed(false), (allowed) =>
+              allowed
+                ? Effect.sync(() => {
+                    copied = true;
+                  }).pipe(Effect.andThen(Ref.get(usage)), Effect.flatten)
+                : Effect.succeed({
+                    checkedAt: "2026-10-09T12:02:00.000Z",
+                    windows: [],
+                    needsUsageAccess: true,
+                  }),
+            ),
+            clearUsage: Effect.sync(() => {
+              copied = false;
+            }),
+          }).pipe(
+            Effect.provideContext(services),
+            Effect.orDie,
+            Effect.map(
+              (provider) =>
+                ({
+                  instanceId: input.instanceId,
+                  enabled: input.enabled,
+                  snapshot: provider.snapshot,
+                  clearUsage: provider.clearUsage,
+                }) as ProviderInstance,
+            ),
+          ),
+      };
+      const { registry, mutator } = yield* makeProviderInstanceRegistry({
+        drivers: [antigravity],
+        configMap: { [key]: entry },
+      });
+      const instance = (yield* registry.getInstance(key))!;
+      const nextPublish = (predicate: (snapshot: ServerProvider) => boolean) =>
+        Stream.toPull(instance.snapshot.streamChanges.pipe(Stream.filter(predicate))).pipe(
+          Effect.map((pull) => pull.pipe(Effect.map((snapshots) => snapshots[0]))),
+        );
+      const firstRead = yield* nextPublish((snapshot) => snapshot.usageLimits !== undefined);
+      yield* Deferred.succeed(initialProbe, initializeResult);
+      yield* firstRead;
+      yield* TestClock.adjust("5 minutes");
+      yield* Ref.set(
+        usage,
+        Deferred.succeed(readStarted, undefined).pipe(Effect.andThen(Deferred.await(readResult))),
+      );
+      const refresh = yield* instance.snapshot.refresh.pipe(Effect.forkChild);
+      yield* Deferred.await(readStarted);
+      expect(copied).toBe(true);
+
+      const afterRevoke = yield* nextPublish(
+        (snapshot) =>
+          snapshot.usageLimits?.needsUsageAccess === true ||
+          (snapshot.usageLimits?.windows.length ?? 0) > 0,
+      );
+      const { usageAccess: _allowed, ...revoked } = entry;
+      yield* mutator.reconcile({ [key]: revoked });
+      yield* Deferred.succeed(readResult, {
+        checkedAt: "2026-10-09T12:01:00.000Z",
+        windows: [{ id: "gemini-5h", kind: "session", label: "Gemini · 5-hour", usedPercent: 10 }],
+      });
+      yield* Fiber.join(refresh);
+      expect((yield* afterRevoke)?.usageLimits).toMatchObject({
+        needsUsageAccess: true,
+        windows: [],
+      });
+      expect(copied).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(Layer.mock(SecretResolver.SecretResolver)({}))),
   );
 
   it.effect("reports ready and starts sessions while one shared quota read is pending", () =>
