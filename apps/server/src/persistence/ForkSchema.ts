@@ -50,4 +50,9 @@ export const ensureForkSchema = Effect.fn("ensureForkSchema")(function* () {
   if (!taskColumns.some((column) => column.name === "failure_streak")) {
     yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN failure_streak INTEGER NOT NULL DEFAULT 0`;
   }
+  // Whether a watched run was scheduled, so its failure still counts after a restart. NULL on
+  // rows written before this column is read as not scheduled.
+  if (!taskColumns.some((column) => column.name === "pending_outcome_scheduled")) {
+    yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN pending_outcome_scheduled INTEGER`;
+  }
 });

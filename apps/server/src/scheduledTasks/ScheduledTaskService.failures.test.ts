@@ -283,6 +283,61 @@ it.effect("counts a run's failure even after a newer occurrence has started", ()
   }).pipe(Effect.scoped, Effect.provide(SqlitePersistence.layerMemory)),
 );
 
+it.effect("a scheduled run's failure counts once when its watch resumes after a restart", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-11-02T08:00:00.000Z"));
+    const { outcome, gate, runDueWork, layer } = yield* boundThreadLayer;
+    yield* Ref.set(outcome, {
+      status: "failed",
+      failure: { message: "The model is overloaded." },
+    });
+    const nextMinute = Effect.andThen(
+      TestClock.adjust("1 minute"),
+      Effect.flatten(Ref.get(runDueWork)),
+    );
+    const inFlight = yield* Deferred.make<void>();
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      yield* service.upsert(
+        yield* taskInput({ type: "interval", everyMs: 60_000 }, "thread:review"),
+      );
+      yield* nextMinute;
+      yield* awaitTask(
+        service,
+        (current) => current.runCount === 1 && current.lastRunStatus === "failed",
+      );
+      // The second run is still going when the server stops.
+      yield* Ref.set(gate, inFlight);
+      yield* nextMinute;
+      expect((yield* service.list()).tasks[0]?.runCount).toBe(2);
+    }).pipe(Effect.provide(layer));
+
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const changes = yield* Queue.unbounded<ReadonlyArray<ScheduledTask>>();
+      yield* service.subscribeList().pipe(
+        Stream.runForEach(({ tasks }) => Queue.offer(changes, tasks)),
+        Effect.forkScoped,
+      );
+      yield* Queue.take(changes);
+      yield* Deferred.succeed(inFlight, undefined);
+      // Counted once, the streak stands at two: still on.
+      expect((yield* Queue.take(changes))[0]).toMatchObject({
+        enabled: true,
+        lastRunStatus: "failed",
+      });
+      const open = yield* Deferred.make<void>();
+      yield* Deferred.succeed(open, undefined);
+      yield* Ref.set(gate, open);
+      yield* nextMinute;
+      expect(yield* awaitTask(service, (current) => !current.enabled)).toMatchObject({
+        runCount: 3,
+        lastRunError: "Paused after 3 failed runs in a row. Last error: The model is overloaded.",
+      });
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.scoped, Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect("a deleted task's run does not count against a task recreated with its id", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(Date.parse("2026-11-02T08:00:00.000Z"));
