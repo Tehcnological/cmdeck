@@ -45,11 +45,12 @@ const pending = Effect.gen(function* () {
 });
 
 describe("Lessons", () => {
-  it.effect("a project that is not opted in makes no model call", () => {
+  it.effect("a project turned off makes no model call", () => {
     const world = makeWorld({ memoryEnabled: true, model: true });
     return Effect.gen(function* () {
       yield* world.say(correctionChat());
       const lessons = yield* Lessons.Lessons;
+      yield* lessons.setProject({ projectId: project, source: null });
       yield* settle;
       yield* TestClock.adjust(Lessons.IDLE);
       expect(yield* lessons.consolidate(thread.id)).toBe(0);
@@ -60,6 +61,17 @@ describe("Lessons", () => {
       yield* lessons.setProject({ projectId: project, source: null });
       expect(yield* lessons.consolidate(thread.id)).toBe(0);
       expect(world.model.prompts).toEqual([]);
+    }).pipe(Effect.provide(world.layer));
+  });
+
+  it.effect("with a local decision model, a project with no choice is read after it rests", () => {
+    const world = makeWorld({ memoryEnabled: true, model: true });
+    return Effect.gen(function* () {
+      yield* world.say(correctionChat());
+      yield* settle;
+      yield* TestClock.adjust(Lessons.IDLE);
+      expect(world.model.prompts).toHaveLength(1);
+      expect(yield* pending).toEqual(["Always use pnpm, never npm"]);
     }).pipe(Effect.provide(world.layer));
   });
 

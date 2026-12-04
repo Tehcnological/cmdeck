@@ -22,9 +22,10 @@ import * as Stream from "effect/Stream";
 
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as BackgroundModels from "../backgroundModels/BackgroundModels.ts";
 import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
-import { Decisions } from "../decisions/Decisions.ts";
+import { Decisions, watchedProjects } from "../decisions/Decisions.ts";
 import * as MemoryAccess from "../memory/MemoryAccess.ts";
 import { MemoryStore } from "../memory/MemoryStore.ts";
 import { consolidationInput } from "./input.ts";
@@ -68,6 +69,7 @@ export const make = Effect.gen(function* () {
   const textGenerators = yield* TextGenerators.TextGenerators;
   const backgroundModels = yield* Effect.serviceOption(BackgroundModels.BackgroundModels);
   const hub = yield* MilestoneHub.MilestoneHub;
+  const settingsService = yield* ServerSettings.ServerSettingsService;
   // One pass at a time, as Kiro's consolidation gate: a pass is a model call and several writes.
   const gate = yield* Semaphore.make(1);
   const transitions = yield* Semaphore.make(1);
@@ -160,16 +162,12 @@ export const make = Effect.gen(function* () {
         ),
       );
 
-  const optedIn = decisions.status.pipe(
-    Effect.map((status) =>
-      status.consents.flatMap((consent) =>
-        consent.point === "lessons" && consent.projectId !== null ? [consent.projectId] : [],
-      ),
-    ),
-  );
+  const optedIn = decisions.status.pipe(Effect.map((status) => watchedProjects(status, "lessons")));
 
   /** Watches settled turns in opted-in projects: a pass at the threshold, else after the idle wait. */
-  const worker = Effect.fn("Lessons.worker")(function* (projectIds: ReadonlyArray<ProjectId>) {
+  const worker = Effect.fn("Lessons.worker")(function* (
+    projectIds: ReadonlyArray<ProjectId> | undefined,
+  ) {
     const settled = yield* hub.subscribe({ types: ["thread.run_settled"], projectIds });
     yield* settled.pipe(
       Stream.runForEach((event) =>
@@ -195,11 +193,17 @@ export const make = Effect.gen(function* () {
     );
   }, Effect.scoped);
 
+  // The projects the running worker watches ("*" for all); null while it is stopped.
+  let running: string | null = null;
   /** Runs the worker while any project is opted in and stops it with the last; inert otherwise. */
   const sync = transitions.withPermits(1)(
     Effect.gen(function* () {
       const projectIds = yield* optedIn;
-      if (projectIds.length === 0) {
+      const wanted =
+        projectIds === undefined ? "*" : projectIds.length === 0 ? null : projectIds.join(",");
+      if (wanted === running) return;
+      running = wanted;
+      if (wanted === null) {
         yield* FiberHandle.clear(active);
         yield* FiberMap.clear(idle);
       } else yield* FiberHandle.run(active, worker(projectIds));
@@ -208,17 +212,24 @@ export const make = Effect.gen(function* () {
 
   const setProject: Lessons["Service"]["setProject"] = Effect.fn("Lessons.setProject")(
     function* (input) {
+      // Off is stored, so it outlasts the default a local decision model turns on.
       yield* decisions.setConsent({
         point: "lessons",
         projectId: input.projectId,
-        source: input.source,
+        source: input.source ?? "off",
       });
       yield* sync;
     },
   );
 
-  yield* sync.pipe(
+  const syncLogged = sync.pipe(
     Effect.catchCause((cause) => Effect.logWarning("Lessons could not start.", cause)),
+  );
+  yield* syncLogged;
+  // Picking or clearing a local decision model turns the default on or off for every project.
+  yield* settingsService.streamChanges.pipe(
+    Stream.runForEach(() => syncLogged),
+    Effect.forkScoped,
   );
   return Lessons.of({ setProject, consolidate });
 });

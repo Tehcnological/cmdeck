@@ -65,13 +65,25 @@ const pendingIds = Effect.gen(function* () {
 });
 
 describe("SkillProposals", () => {
-  it.effect("a project that is not opted in makes no model call and proposes nothing", () => {
+  it.effect("a project turned off makes no model call and proposes nothing", () => {
     const world = makeWorld();
     return withWorld(world, () =>
       Effect.gen(function* () {
         const skills = yield* SkillProposals.SkillProposals;
+        yield* skills.setProject({ projectId: project, source: null });
         expect(yield* skills.propose(thread.id)).toBe(0);
         expect(world.state.prompts).toEqual([]);
+      }),
+    );
+  });
+
+  it.effect("with a local decision model, a project with no choice is read", () => {
+    const world = makeWorld();
+    return withWorld(world, () =>
+      Effect.gen(function* () {
+        const skills = yield* SkillProposals.SkillProposals;
+        yield* skills.propose(thread.id);
+        expect(world.state.prompts).toHaveLength(1);
       }),
     );
   });

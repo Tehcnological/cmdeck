@@ -1,4 +1,5 @@
 import {
+  type DecisionChoice,
   type DecisionConsent,
   type DecisionConsentSetInput,
   type DecisionConsentSource,
@@ -7,7 +8,9 @@ import {
   DecisionsError,
   type DecisionsStatus,
   type ModelSelection,
+  isLocalByDefault,
   type ProjectId,
+  resolveDecisionConsent,
   resolveProjectProviderInstanceEnabled,
   type ScheduledTask,
   textGeneratorForSelection,
@@ -90,7 +93,7 @@ const ALL_PROJECTS = "";
 interface ConsentRow {
   readonly point: DecisionPoint;
   readonly project_id: string;
-  readonly source: DecisionConsentSource;
+  readonly source: DecisionChoice;
   readonly granted_at: string;
 }
 
@@ -99,6 +102,9 @@ export type ModelChoice =
   | { readonly source: "rules"; readonly reason: string };
 
 const isDecisionsError = Schema.is(DecisionsError);
+
+const projectOf = (row: ConsentRow) =>
+  row.project_id === ALL_PROJECTS ? null : (row.project_id as ProjectId);
 
 const failed = (detail: string) => (cause: unknown) => new DecisionsError({ detail, cause });
 
@@ -116,7 +122,7 @@ const make = Effect.gen(function* () {
     const rows = yield* sql<ConsentRow>`
       SELECT point, project_id, source, granted_at FROM decision_consents
       WHERE point = ${point} AND project_id IN (${ALL_PROJECTS}, ${projectId ?? ALL_PROJECTS})`;
-    // A project's own consent overrides the one for every project.
+    // A project's own choice, `off` included, overrides the one for every project.
     const own = rows.find((row) => projectId !== null && row.project_id === projectId);
     return (own ?? rows.find((row) => row.project_id === ALL_PROJECTS))?.source;
   });
@@ -132,10 +138,10 @@ const make = Effect.gen(function* () {
     if (config === undefined || !config.enabled) {
       return { source: "rules", reason: "model unavailable" } satisfies ModelChoice;
     }
-    const consent = yield* consentFor(point, projectId);
+    const local = isLocalModelAddress(config.baseUrl);
+    const consent = resolveDecisionConsent(point, yield* consentFor(point, projectId), local);
     if (consent === undefined)
       return { source: "rules", reason: "no consent" } satisfies ModelChoice;
-    const local = isLocalModelAddress(config.baseUrl);
     if (local && settings.cmdeck.localModelsOff) {
       return { source: "rules", reason: "local models off" } satisfies ModelChoice;
     }
@@ -242,12 +248,21 @@ const make = Effect.gen(function* () {
         model === null
           ? null
           : { ...model, local: config !== undefined && isLocalModelAddress(config.baseUrl) },
-      consents: rows.map((row): DecisionConsent => ({
-        point: row.point,
-        projectId: row.project_id === ALL_PROJECTS ? null : (row.project_id as ProjectId),
-        source: row.source,
-        grantedAt: row.granted_at,
-      })),
+      consents: rows.flatMap((row): Array<DecisionConsent> =>
+        row.source === "off"
+          ? []
+          : [
+              {
+                point: row.point,
+                projectId: projectOf(row),
+                source: row.source,
+                grantedAt: row.granted_at,
+              },
+            ],
+      ),
+      optOuts: rows.flatMap((row) =>
+        row.source === "off" ? [{ point: row.point, projectId: projectOf(row) }] : [],
+      ),
     } satisfies DecisionsStatus;
   }).pipe(Effect.mapError(failed("Could not read the decision settings.")));
 
@@ -270,7 +285,10 @@ const make = Effect.gen(function* () {
             source = excluded.source, granted_at = excluded.granted_at`;
       }
       yield* AuditLog.note({
-        kind: input.source === null ? "decisions.consent.revoked" : "decisions.consent.granted",
+        kind:
+          input.source === null || input.source === "off"
+            ? "decisions.consent.revoked"
+            : "decisions.consent.granted",
         subject: input.point,
         detail: { projectId: input.projectId, source: input.source },
       });
@@ -293,6 +311,20 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(Decisions, make);
+
+/**
+ * The projects a lessons-style worker watches, or undefined for every project while the point's
+ * local default is on. Each pass still asks `modelFor`, which honors opt-outs.
+ */
+export const watchedProjects = (
+  status: DecisionsStatus,
+  point: DecisionPoint,
+): ReadonlyArray<ProjectId> | undefined =>
+  status.model?.local === true && isLocalByDefault(point)
+    ? undefined
+    : status.consents.flatMap((consent) =>
+        consent.point === point && consent.projectId !== null ? [consent.projectId] : [],
+      );
 
 const automationKind = (task: Pick<ScheduledTask, "schedule">): AutomationKind =>
   task.schedule.type === "webhook" ? "webhook" : "scheduled";

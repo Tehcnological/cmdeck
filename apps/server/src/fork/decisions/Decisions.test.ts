@@ -45,6 +45,43 @@ describe("isLocalModelAddress", () => {
 });
 
 describe("Decisions", () => {
+  it.effect("lessons default to Local model only with a local model; a project's choice wins", () =>
+    Effect.gen(function* () {
+      const local = yield* Effect.gen(function* () {
+        const decisions = yield* Decisions;
+        const noChoice = yield* decisions.modelFor("lessons", project);
+        yield* decisions.setConsent({ point: "lessons", projectId: otherProject, source: "off" });
+        const off = yield* decisions.modelFor("lessons", otherProject);
+        return { noChoice, off, status: yield* decisions.status };
+      }).pipe(
+        Effect.provide(
+          layerDecisionsTest({ model: makeFakeModel(), settings: { cmdeck: localModel } }),
+        ),
+      );
+      expect(local.noChoice.source).toBe("local");
+      expect(local.off.source).toBe("rules");
+      expect(local.status.optOuts).toEqual([{ point: "lessons", projectId: otherProject }]);
+      expect(local.status.consents).toEqual([]);
+
+      const remote = yield* Effect.gen(function* () {
+        const decisions = yield* Decisions;
+        const noChoice = yield* decisions.modelFor("skillProposals", project);
+        yield* decisions.setConsent({
+          point: "skillProposals",
+          projectId: otherProject,
+          source: "remote",
+        });
+        return { noChoice, chosen: yield* decisions.modelFor("skillProposals", otherProject) };
+      }).pipe(
+        Effect.provide(
+          layerDecisionsTest({ model: makeFakeModel(), settings: { cmdeck: remoteModel } }),
+        ),
+      );
+      expect(remote.noChoice.source).toBe("rules");
+      expect(remote.chosen.source).toBe("remote");
+    }),
+  );
+
   it.effect("with no model configured, every point takes its rule and makes no call", () => {
     const model = makeFakeModel();
     model.replyWith(quiet);
