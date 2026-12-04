@@ -4,7 +4,9 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import * as NodeVM from "node:vm";
 
 import {
   type PendingWorkflowFile,
@@ -54,26 +56,33 @@ const commonJs = NodeModule.createRequire(import.meta.url).cache;
 const parents = new Map<string, string | undefined>();
 // The files those modules reached, by address: each load of one is checked against `approvals`.
 const helpers = new Map<string, string | undefined>();
-// Workflow folders by real address: a file in one is checked whoever imports it (a `data:` module).
+// Files that loaded unchecked as no workflow had reached them: the server's own modules.
+const serverLoaded = new Set<string>();
+// Workflow folders by native real address: a file in one is checked whoever imports it (a `data:` module).
 const folders = new Set<string>();
 // Node keeps the case a file was asked for, and Windows paths ignore case.
 const caseKey = (address: string) =>
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
   process.platform === "win32" ? address.toLowerCase() : address;
-// Node resolves imports with the JS realpath, which keeps an 8.3 short name (`CHRISD~1`).
-const longName = (address: string) => {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
-  if (process.platform !== "win32" || !/~|%7e/i.test(address)) return address;
-  try {
-    return NodeURL.pathToFileURL(NodeFS.realpathSync.native(NodeURL.fileURLToPath(address))).href;
-  } catch {
-    return address;
-  }
-};
-const inFolder = (address: string) => {
-  if (folders.size === 0) return false;
-  const key = caseKey(longName(address));
+const underFolder = (address: string) => {
+  const key = caseKey(address);
   return [...folders].some((folder) => key.startsWith(folder));
+};
+/**
+ * Whether an import's address is in a workflows folder. Node resolves with the JS realpath, which
+ * keeps an 8.3 short name (`CHRISD~1`), so it is resolved natively first. A UNC address
+ * (`file://127.0.0.1/C$/`) or one that cannot be resolved counts as inside, so it is checked.
+ */
+export const inFolder = (address: string) => {
+  if (folders.size === 0) return false;
+  if (new URL(address).host !== "") return true;
+  try {
+    return underFolder(
+      NodeURL.pathToFileURL(NodeFS.realpathSync.native(NodeURL.fileURLToPath(address))).href,
+    );
+  } catch {
+    return true;
+  }
 };
 // Approved hashes by path as last read or written, for checks outside a gated load.
 const approvals = new Map<string, string>();
@@ -86,6 +95,58 @@ let holdLate: ((helper: string, workflow: string | undefined) => void) | undefin
 const bare = (url: string) => url.replace(/[?#].*$/s, "");
 // No wait for a writer when a FIFO is opened (POSIX only; Windows has no FIFOs at a path).
 const noWait = NodeFS.constants.O_NONBLOCK ?? 0;
+/** `file`'s bytes, read synchronously only when it is a regular file: a FIFO would stop the server. */
+const readRegularSync = (file: string) => {
+  let fd: number | undefined;
+  try {
+    if (!NodeFS.statSync(file).isFile()) return undefined;
+    fd = NodeFS.openSync(file, NodeFS.constants.O_RDONLY | noWait);
+    return NodeFS.fstatSync(fd).isFile() ? NodeFS.readFileSync(fd) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) NodeFS.closeSync(fd);
+  }
+};
+/** The `type` of the nearest package.json, as Node reads it for a `.js` or `.ts` file. */
+const packageType = (file: string) => {
+  for (let directory = NodePath.dirname(file); ; directory = NodePath.dirname(directory)) {
+    const bytes = readRegularSync(NodePath.join(directory, "package.json"));
+    if (bytes !== undefined) {
+      try {
+        const type: unknown = JSON.parse(new TextDecoder().decode(bytes)).type;
+        return type === "module" || type === "commonjs" ? type : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+    if (NodePath.dirname(directory) === directory) return undefined;
+  }
+};
+/**
+ * The format Node would give `source` as `file`, so checked bytes are loaded without Node reading the
+ * file again (a FIFO swapped in would block it). With no package type, ESM syntax decides, as in Node.
+ */
+const formatOf = (file: string, source: Uint8Array) => {
+  const extension = NodePath.extname(file).toLowerCase();
+  if (extension === ".json") return "json";
+  const typescript = /^\.[cm]?ts$/.test(extension);
+  const suffix = typescript ? "-typescript" : "";
+  if (/^\.m[jt]s$/.test(extension)) return `module${suffix}`;
+  if (/^\.c[jt]s$/.test(extension)) return `commonjs${suffix}`;
+  const type = packageType(file);
+  if (type !== undefined) return `${type}${suffix}`;
+  try {
+    const text = new TextDecoder().decode(source);
+    const code = typescript ? NodeModule.stripTypeScriptTypes(text) : text;
+    // Compiled, never run: only a module's syntax fails as a CommonJS function body.
+    // oxlint-disable-next-line no-new -- compiled only to see whether it throws.
+    new NodeVM.Script(`(function (exports, require, module, __filename, __dirname) {${code}\n})`);
+    return `commonjs${suffix}`;
+  } catch {
+    return `module${suffix}`;
+  }
+};
 const textHash = (bytes: Uint8Array) =>
   NodeCrypto.createHash("sha256")
     .update(new TextEncoder().encode(new TextDecoder().decode(bytes)))
@@ -118,7 +179,7 @@ const serveApproved = () => {
           url,
           (parent === undefined ? undefined : parents.get(parent)) ?? helpers.get(url),
         );
-      } else if (parent?.startsWith("file:")) {
+      } else if (parent !== undefined && serverLoaded.has(parent)) {
         // The server's own import of a file outside every workflows folder, which loads unchecked
         // had no workflow reached it first: a workflow reaching it does not hold it from the server.
         helpers.delete(url);
@@ -128,27 +189,19 @@ const serveApproved = () => {
     load(url, context, next) {
       const address = addressIn(serving, url);
       const served = address === undefined ? undefined : serving.get(address);
-      if (served !== undefined) return { ...next(url, context), source: served };
-      if (!helpers.has(bare(url))) return next(url, context);
+      if (served !== undefined) {
+        const format = formatOf(NodeURL.fileURLToPath(address!), served);
+        return { format, source: served, shortCircuit: true };
+      }
+      if (!helpers.has(bare(url))) {
+        if (url.startsWith("file:")) serverLoaded.add(bare(url));
+        return next(url, context);
+      }
       const workflow = helpers.get(bare(url));
       const file = NodeURL.fileURLToPath(bare(url));
-      let source: Uint8Array | undefined;
-      let sha256: string | undefined;
-      let fd: number | undefined;
-      try {
-        // Synchronous, so a FIFO read would stop the server until a writer came: refused unread.
-        if (NodeFS.statSync(file).isFile()) {
-          fd = NodeFS.openSync(file, NodeFS.constants.O_RDONLY | noWait);
-          if (NodeFS.fstatSync(fd).isFile()) {
-            source = NodeFS.readFileSync(fd);
-            sha256 = textHash(source);
-          }
-        }
-      } catch {
-        // Unreadable is not approved.
-      } finally {
-        if (fd !== undefined) NodeFS.closeSync(fd);
-      }
+      // Unreadable, or not a regular file (refused unread), is not approved.
+      const source = readRegularSync(file);
+      const sha256 = source === undefined ? undefined : textHash(source);
       if (source === undefined || sha256 !== approvals.get(file)) {
         if (checking !== undefined && (workflow ?? checking.workflow) === checking.workflow) {
           checking.refused.set(file, sha256);
@@ -156,7 +209,7 @@ const serveApproved = () => {
         throw new Error(`${file} needs approval.`);
       }
       parents.set(bare(url), workflow);
-      return { ...next(url, context), source };
+      return { format: formatOf(file, source), source, shortCircuit: true };
     },
   });
 };
@@ -169,7 +222,7 @@ const unshownHash = (text: string) =>
 /** A test of real file addresses against the real path of `folder`, or the workflows folders. */
 const inside = (folder: string | undefined) =>
   folder === undefined
-    ? Promise.resolve(inFolder)
+    ? Promise.resolve(underFolder)
     : NodeFS.promises.realpath(folder).then((real) => {
         const key = caseKey(NodeURL.pathToFileURL(real).href + "/");
         return (address: string) => caseKey(address).startsWith(key);
@@ -404,7 +457,11 @@ const make = Effect.gen(function* () {
       approvals.clear();
       for (const [at, sha] of was) approvals.set(at, sha);
       // Unresolved, it would not match the real addresses imports load from: not checked, so not run.
-      const realFolder = yield* fileSystem.realPath(path.dirname(path.resolve(workflow)));
+      // Native, as `inFolder` resolves imports, so 8.3 names are expanded on both sides.
+      const realFolder = yield* Effect.tryPromise({
+        try: () => NodeFS.promises.realpath(path.dirname(path.resolve(workflow))),
+        catch: () => new WorkflowTrustError({ reason: "The workflows folder could not be found." }),
+      });
       const folder = caseKey(NodeURL.pathToFileURL(realFolder).href + "/");
       // Every file in it is gated, so the server's own later imports from it would be refused.
       const own = yield* Effect.forEach(
