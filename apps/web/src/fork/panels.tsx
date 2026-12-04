@@ -1,10 +1,12 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
 import { BrainIcon } from "lucide-react";
 import { create } from "zustand";
 
 import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
+import { useComposerDraftStore } from "../composerDraftStore";
+import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import type { MessageResolver } from "../i18n/messages";
 import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import * as Modules from "./panelModules";
@@ -34,6 +36,31 @@ export function openForkPanel(threadRef: ScopedThreadRef, tab: ForkPanelTabId) {
     threadByHost: { ...state.threadByHost, [hostKey]: threadRef },
   }));
   useRightPanelStore.getState().open(threadRef, "cmdeck");
+}
+
+/** The open thread, or the thread a new-thread draft becomes once it is sent. */
+export function useRouteThreadRef(): ScopedThreadRef | null {
+  const target = useThreadRouteTarget();
+  const draft = useComposerDraftStore((store) =>
+    target?.kind === "draft" ? store.getDraftSession(target.draftId) : null,
+  );
+  if (target?.kind === "server") return target.threadRef;
+  return draft === null ? null : scopeThreadRef(draft.environmentId, draft.threadId);
+}
+
+/** One "Open a surface" row per tab, for the thread on screen; a draft gets the tabs that work there. */
+export function useForkSurfaceActions() {
+  const threadRef = useRouteThreadRef();
+  const isDraft = useThreadRouteTarget()?.kind === "draft";
+  if (threadRef === null) return [];
+  return FORK_PANEL_TABS.filter((tab) => !isDraft || "inDraft" in tab).map((tab) => ({
+    label: tab.title,
+    icon: tab.icon,
+    shortcut: tab.shortcut,
+    available: true,
+    disabledReason: "",
+    onClick: () => openForkPanel(threadRef, tab.id),
+  }));
 }
 
 /** The surface's tab title: its only tab's, or CMDeck once there are several. */

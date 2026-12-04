@@ -1,17 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { ListChecksIcon, WorkflowIcon } from "lucide-react";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../components/CommandPalette.logic";
 import { toastManager } from "../components/ui/toast";
-import { useComposerDraftStore } from "../composerDraftStore";
-import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { useQuietThreadShell } from "../state/entities";
 import { useAtomCommand } from "../state/use-atom-command";
-import { openForkPanel } from "./panels";
+import { openForkPanel, useRouteThreadRef } from "./panels";
 import { noteConductorChanged, setConductor } from "./workLedger";
 import {
   isDelegatedShell,
@@ -20,16 +17,6 @@ import {
 } from "./workLedger.logic";
 
 const NO_COMMANDS: ReadonlyArray<CommandPaletteActionItem> = [];
-
-/** The open thread, or the thread a new-thread draft becomes once it is sent. */
-function useRouteThreadRef(): ScopedThreadRef | null {
-  const target = useThreadRouteTarget();
-  const draft = useComposerDraftStore((store) =>
-    target?.kind === "draft" ? store.getDraftSession(target.draftId) : null,
-  );
-  if (target?.kind === "server") return target.threadRef;
-  return draft === null ? null : scopeThreadRef(draft.environmentId, draft.threadId);
-}
 
 export const commandOrder = 50;
 
