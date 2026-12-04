@@ -339,6 +339,21 @@ describe("claudeUsageFetchError", () => {
     );
   });
 
+  // regression: #432 Claude Code 2.1.336 logs 404 and 5xx answers as a raw AxiosError
+  it("keeps the status of a usage request Claude Code logs as a raw AxiosError", () => {
+    const log = [
+      String.raw`2026-12-04T11:10:18.386Z [ERROR] "AxiosError: [url=/api/oauth/usage,status=503,body=Service unavailable] AxiosError: Request failed with status code 503\n    at settle (B:/~BUN/root/chunk-45htggw6.js:5:10918)\n    at emit (node:events:118:23)"`,
+      String.raw`2026-12-04T11:10:19.000Z [ERROR] "AxiosError: [url=/api/oauth/profile,status=500,body=other] AxiosError: Request failed with status code 500\n"`,
+      "",
+    ].join("\n");
+    expect(claudeUsageFetchError(log)).toBe("Usage fetch returned status 503: Service unavailable");
+    expect(
+      claudeUsageFetchError(
+        `2026-12-04T11:10:18.386Z [ERROR] "AxiosError: [url=/api/oauth/usage,status=529] AxiosError: Request failed with status code 529"\n`,
+      ),
+    ).toBe("Usage fetch returned status 529");
+  });
+
   // regression: #304 a line split across stderr chunks was shown half-written
   it("waits for the rest of a line split across stderr chunks", () => {
     const first = "2026-11-30T10:55:00.000Z [ERROR] Failed to load usage data: Requ";
