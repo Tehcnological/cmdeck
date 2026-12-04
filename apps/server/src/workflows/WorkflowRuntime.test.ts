@@ -1134,13 +1134,16 @@ it.live("a save does not run a helper nobody approved, and says which one it nee
           Effect.succeed(true),
         ).pipe(Effect.provideService(WorkflowTrust.WorkflowTrust, trust));
         const definitions = Context.get(context, WorkflowRuntime.WorkflowDefinitions);
+        const before = (yield* definitions.read).revision;
         const refused = yield* definitions.save("uses.ts", source);
+        const told = (yield* definitions.read).revision > before;
         const ranBefore = globalThis.t3HelperRan === true;
         const pending = yield* trust.pending;
         for (const file of pending) yield* trust.approve(file.path, file.sha256);
         const saved = yield* definitions.save("uses.ts", source);
         return {
           refused,
+          told,
           ranBefore,
           pending: pending.map((file) => file.name),
           saved: saved.changed,
@@ -1166,6 +1169,8 @@ it.live("a save does not run a helper nobody approved, and says which one it nee
     const result = JSON.parse(stdout.trim().split("\n").at(-1) || "{}");
     assert.isFalse(result.refused?.changed, stderr);
     assert.include(result.refused.problems[0]?.message, "util.ts");
+    // Open clients read the held helper again, with no workflow file on disk to point at it.
+    assert.isTrue(result.told);
     assert.isFalse(result.ranBefore);
     assert.deepStrictEqual(result.pending, ["util.ts"]);
     assert.isTrue(result.saved);
