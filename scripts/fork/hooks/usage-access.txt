@@ -4,11 +4,16 @@ packages/provider-core/src/server/driver.ts:readonly clearUsage\?: \(instanceId:
 apps/server/src/provider/ProviderInstanceRegistry.ts:import \{ clearRevokedUsage \} from "\.\./fork/usageAccess/revokedUsage\.ts";
 apps/server/src/provider/ProviderInstanceRegistry.ts:if \(entry\.usageAccess !== "allowed"\) +yield\* existing\.instance\.clearUsage \?\? Effect\.void;
 apps/server/src/provider/ProviderInstanceRegistry.ts:Ref\.getAndSet\(configMapRef, configMap\)\.pipe\( +Effect\.tap\(\(\) => reconcileWithR\(configMap\)\), +Effect\.flatMap\(\(previous\) => clearRevokedUsage\(driversById, previous, configMap\)\),
-apps/server/src/provider/AntigravityProvider.ts:const withoutUsageLimits = \(\{ +draft: \{ usageLimits: _revoked, \.\.\.draft \},
-apps/server/src/provider/AntigravityProvider.ts:clearUsage: resetUsage\.pipe\( +Effect\.andThen\(SubscriptionRef\.update\(metadata, withoutUsageLimits\)\),
+apps/server/src/provider/AntigravityProvider.ts:clearUsage: resetUsage\.pipe\( +Effect\.andThen\(needsUsageAccessLimits\),
 apps/server/src/provider/Drivers/AntigravityDriver.ts:import \{ clearAntigravityUsageHome \} from "\.\./\.\./fork/usageAccess/revokedUsage\.ts";
 apps/server/src/provider/Drivers/AntigravityDriver.ts:clearUsage: clearAntigravityUsageHome,
 apps/server/src/provider/Drivers/AntigravityDriver.ts:clearUsage: provider\.clearUsage,
 # #405: taking Antigravity usage access back removes the whole copied usage home.
 apps/server/src/provider/antigravityUsageLimits.ts:const removeCopy = fs\.remove\(usageHome, \{ recursive: true, force: true \}\);
 apps/server/src/provider/antigravityUsageLimits.ts:clear: removeCopy\.pipe\(Effect\.ignore\),
+# #419: revoked limits stay as a needs-access state, and Limits offers to set usage access up.
+packages/provider-core/src/server/usageLimits.ts:export const needsUsageAccessLimits
+apps/server/src/provider/AntigravityProvider.ts:import \{ +needsUsageAccessLimits,
+apps/web/src/components/usage/UsageLimitsPooled.tsx:import \{ needsUsageAccessPrompts, UsageAccessSetupButton \} from "\.\./\.\./fork/LimitsUsageAccess";
+apps/web/src/components/usage/UsageLimitsPooled.tsx:<LimitNotices notices=\{notices\} accessPrompts=\{needsUsageAccessPrompts\(presentations\)\} />
+apps/web/src/components/usage/UsageLimitsPooled.tsx:<UsageAccessSetupButton prompts=\{accessPrompts\} />
