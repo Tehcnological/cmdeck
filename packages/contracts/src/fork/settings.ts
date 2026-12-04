@@ -83,16 +83,29 @@ export const CmdeckSettingsPatch = Schema.Struct({
 });
 
 /**
- * Settings that open network access, loosen agent limits, or choose where prompts go. Agents and
- * MCP tokens can hold `settings:write`, so changing these also needs `access:write`.
+ * The scope each CMDeck setting's write needs besides `settings:write`. Settings that open network
+ * access, loosen agent limits, or choose where prompts go need `access:write`, so a grant narrowed to
+ * `settings:write` can't change them. Exhaustive: a new key fails typecheck until its scope is chosen.
  */
-const ACCESS_GATED_SETTINGS = [
-  "lanFallback",
-  "agentBrakes",
-  "agentDiscipline",
-  "decisionModel",
-  "routingTierModels",
-] as const satisfies ReadonlyArray<keyof typeof CmdeckSettingsPatch.Type>;
+const CMDECK_SETTING_SCOPE = {
+  memoryEnabled: "settings",
+  decisionModel: "access",
+  routingTierModels: "access",
+  memoryEmbedder: "settings",
+  usageAlertPercents: "settings",
+  approvalPolicy: "access",
+  agentDiscipline: "access",
+  agentBrakes: "access",
+  heartbeat: "settings",
+  lanFallback: "access",
+  cloudflareAccess: "access",
+  autoArchiveMergedWorktrees: "settings",
+  localModelsOff: "settings",
+} as const satisfies Record<keyof typeof CmdeckSettingsPatch.Type, "settings" | "access">;
 
 export const changesAccessGatedSetting = (patch: typeof CmdeckSettingsPatch.Type | undefined) =>
-  ACCESS_GATED_SETTINGS.some((key) => patch?.[key] !== undefined);
+  patch !== undefined &&
+  Object.entries(CMDECK_SETTING_SCOPE).some(
+    ([key, scope]) =>
+      scope === "access" && patch[key as keyof typeof CMDECK_SETTING_SCOPE] !== undefined,
+  );

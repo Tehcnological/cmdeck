@@ -25,7 +25,7 @@ headless server, set `cmdeck.routingTierModels` in `settings.json`, for example
 `{ "simple": { "instanceId": "codex", "model": "gpt-5.4-mini" } }`.
 
 The tier pins, the decision model and every consent below need a session that may manage access,
-since they choose where prompts go. An agent cannot change them.
+since they choose where prompts go. A session limited to changing settings cannot change them; a full-access agent acts as you.
 
 ## Memory facts
 

@@ -46,8 +46,8 @@ there is one. Open the counter to give one thread its own subagent cap, or no ca
 | Changes without improvement before stopping | 3       | 0 is no limit.                                              |
 
 These are server settings, so each CMDeck host keeps its own. Change them in
-**Settings → Providers → Agent discipline**, from a session that may manage access, so an agent
-cannot loosen its own limits. On a headless server, set them in
+**Settings → Providers → Agent discipline**, from a session that may manage access, so a session limited to changing
+settings cannot loosen them (a full-access agent acts as you). On a headless server, set them in
 `userdata/settings.json` in the CMDeck data folder (`~/.cmdeck` by default):
 
 ```json
