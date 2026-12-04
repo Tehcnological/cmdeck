@@ -29,19 +29,21 @@ export function E2eeRequireRow({
     (candidate) => candidate.environmentId === environmentId,
   );
   const prepared = usePreparedConnection(environmentId);
+  const connectedTarget =
+    environment?.connection.phase === "connected" && prepared._tag === "Some"
+      ? prepared.value.target
+      : null;
   const badge =
     environment === undefined
       ? null
-      : connectionSecurityBadge({
-          entry: environment.entry,
-          connectedTarget:
-            environment.connection.phase === "connected" && prepared._tag === "Some"
-              ? prepared.value.target
-              : null,
-        });
+      : connectionSecurityBadge({ entry: environment.entry, connectedTarget });
   // The host keeps only loopback and end-to-end encrypted sessions under "require", so turning it
   // on from any other session would cut that session off with no way back but this machine.
-  const sessionSurvives = badge?.kind === "local" || badge?.kind === "e2ee-app";
+  // An SSH tunnel forwards to the host's loopback, so it survives too.
+  const sessionSurvives =
+    badge?.kind === "local" ||
+    badge?.kind === "e2ee-app" ||
+    connectedTarget?._tag === "SshConnectionTarget";
   const required = e2eeMode === "require";
   const description = gt`Refuse every remote session that is not end-to-end encrypted, and remote file downloads and uploads over plain HTTP. Turn on only if every device you use is CMDeck: the official T3 Code apps cannot connect.`;
   const disabledReason = !canManage
