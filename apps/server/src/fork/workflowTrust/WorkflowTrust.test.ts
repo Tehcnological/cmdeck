@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- directory junctions need node:fs symlink types.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodeURL from "node:url";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -452,7 +453,7 @@ it.effect("a file an approved workflow imports later, as a step runs, is checked
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("a package beside a workflow is not exempt: only the server's own are", () =>
+it.effect("a package beside a workflow is not exempt", () =>
   Effect.gen(function* () {
     const { trust, at, load } = yield* approvedWorkflow(`module.exports = require("helper");\n`, {
       "node_modules/helper/index.js": `module.exports = "unapproved package";\n`,
@@ -477,5 +478,80 @@ it.effect("a native addon is refused even when its bytes were approved", () =>
     yield* trust.record(directory, "addon.node", addon, "user");
     const failed = yield* Effect.exit(load);
     assert.include(String(Exit.isFailure(failed) && Cause.squash(failed.cause)), "native addon");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("no package is exempt, not even one in the server's own node_modules", () =>
+  Effect.gen(function* () {
+    // Packaged builds bundle the server's packages, so a `node_modules` above the install that
+    // happens to hold one is an agent's folder, not the server's.
+    const planted = NodeModule.createRequire(import.meta.url).resolve("effect/package.json");
+    const { trust, load } = yield* approvedWorkflow(
+      `module.exports = require(${JSON.stringify(planted)}).name;
+`,
+      {},
+    );
+    const loaded = (yield* load) as WorkflowTrust.Withheld;
+    assert.equal(loaded.problem?.message, WorkflowTrust.NEEDS_APPROVAL);
+    assert.deepStrictEqual(
+      (yield* trust.pending).map((file) => file.path),
+      [planted],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a file in the workflows folder is checked even when a data: module imports it", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const { trust, at, load } = yield* approvedWorkflow(
+      `module.exports = (url) => import(url);
+`,
+      {
+        "lib/x.mjs": `export default "unchecked";
+`,
+      },
+    );
+    const run = (yield* load) as (url: string) => Promise<unknown>;
+    const target = NodeURL.pathToFileURL(at("lib/x.mjs")).href;
+    const imported = yield* Effect.promise(() =>
+      run(`data:text/javascript,export { default } from ${JSON.stringify(target)};`).then(
+        String,
+        String,
+      ),
+    );
+    assert.include(imported, "needs approval");
+    assert.deepStrictEqual(
+      (yield* trust.pending).map((file) => file.path),
+      [yield* fileSystem.realPath(at("lib/x.mjs"))],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a held file outside the workflows folder is not shown, only where it is", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const elsewhere = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-secret-" }),
+    );
+    const secret = path.join(elsewhere, "secret.js");
+    yield* fileSystem.writeFileString(
+      secret,
+      `module.exports = "hunter2";
+`,
+    );
+    const { trust, load } = yield* approvedWorkflow(
+      `module.exports = require(${JSON.stringify(secret)});
+`,
+      {},
+    );
+    yield* load;
+    const [shown] = yield* trust.pending;
+    assert.equal(shown?.path, secret);
+    assert.notInclude(shown?.source, "hunter2");
+    assert.include(shown?.source, "outside the workflows folder");
+    // Still approvable by its hash once a person has read it on the server.
+    yield* trust.approve(shown!.path, shown!.sha256);
+    assert.equal(yield* load, "hunter2");
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

@@ -48,11 +48,14 @@ const addressIn = (known: ReadonlyMap<string, unknown>, specifier: string) => {
 // That path is the gate's (the case on disk on Windows), so the gate forgets it around each load.
 const commonJs = NodeModule.createRequire(import.meta.url).cache;
 // Process-wide and kept: approved modules (workflow files and helpers that passed), each with the
-// workflow file a refused helper is held for. Every local file they import is checked whenever it
-// loads, so a dynamic `import()` in a step or a load that overran its deadline is checked too.
-const parents = new Map<string, string>();
+// workflow file a refused helper is held for. Every file they import is checked whenever it loads,
+// so a dynamic `import()` in a step or a load that overran its deadline is checked too. No package
+// is exempt: the server bundles its own, so a `node_modules` a workflow reaches is never the server's.
+const parents = new Map<string, string | undefined>();
 // The files those modules reached, by address: each load of one is checked against `approvals`.
-const helpers = new Map<string, string>();
+const helpers = new Map<string, string | undefined>();
+// Workflow folders by real address: a file in one is checked whoever imports it (a `data:` module).
+const folders = new Set<string>();
 // Approved hashes by path as last read or written, for checks outside a gated load.
 const approvals = new Map<string, string>();
 // The gated load running now: what it refused, with each hash (none when unreadable).
@@ -60,18 +63,7 @@ let checking:
   | { readonly workflow: string; readonly refused: Map<string, string | undefined> }
   | undefined;
 // Holds a helper refused outside a gated load until a person approves it.
-let holdLate: ((helper: string, workflow: string) => void) | undefined;
-// The server's own packages, which agents cannot change without changing the server itself.
-// Every other `node_modules` (beside a workflow, in the home folder) is gated like any helper.
-const serverPackages = (() => {
-  try {
-    const url = import.meta.resolve("effect");
-    const at = url.indexOf("/node_modules/");
-    return at === -1 ? undefined : url.slice(0, at + "/node_modules/".length);
-  } catch {
-    return undefined;
-  }
-})();
+let holdLate: ((helper: string, workflow: string | undefined) => void) | undefined;
 const bare = (url: string) => url.replace(/[?#].*$/s, "");
 const textHash = (bytes: Uint8Array) =>
   NodeCrypto.createHash("sha256")
@@ -92,18 +84,20 @@ const serveApproved = () => {
       }
       const resolved = next(specifier, context);
       const url = bare(resolved.url);
-      const workflow =
-        context.parentURL === undefined ? undefined : parents.get(bare(context.parentURL));
+      const parent = context.parentURL === undefined ? undefined : bare(context.parentURL);
       if (
-        workflow !== undefined &&
         url.startsWith("file:") &&
-        (serverPackages === undefined || !url.startsWith(serverPackages))
+        ((parent !== undefined && parents.has(parent)) ||
+          [...folders].some((folder) => url.startsWith(folder)))
       ) {
         // Node reads these from disk itself, past the load hook, so checked bytes are not what runs.
         if (/\.(?:node|wasm)$/i.test(url)) {
           throw new Error(`${url}: a workflow cannot load a native addon or WebAssembly module.`);
         }
-        helpers.set(url, workflow);
+        helpers.set(
+          url,
+          (parent === undefined ? undefined : parents.get(parent)) ?? helpers.get(url),
+        );
       }
       return resolved;
     },
@@ -111,8 +105,8 @@ const serveApproved = () => {
       const address = addressIn(serving, url);
       const served = address === undefined ? undefined : serving.get(address);
       if (served !== undefined) return { ...next(url, context), source: served };
+      if (!helpers.has(bare(url))) return next(url, context);
       const workflow = helpers.get(bare(url));
-      if (workflow === undefined) return next(url, context);
       const file = NodeURL.fileURLToPath(bare(url));
       let source: Uint8Array | undefined;
       let sha256: string | undefined;
@@ -123,8 +117,9 @@ const serveApproved = () => {
         // Unreadable is not approved.
       }
       if (source === undefined || sha256 !== approvals.get(file)) {
-        if (checking?.workflow === workflow) checking.refused.set(file, sha256);
-        else holdLate?.(file, workflow);
+        if (checking !== undefined && (workflow ?? checking.workflow) === checking.workflow) {
+          checking.refused.set(file, sha256);
+        } else holdLate?.(file, workflow);
         throw new Error(`${file} needs approval.`);
       }
       parents.set(bare(url), workflow);
@@ -180,8 +175,11 @@ const make = Effect.gen(function* () {
   const approved = yield* PubSub.unbounded<string>();
   /** Each held file, and the workflow files to load again once it is approved. */
   const held = new Map<string, Set<string>>();
-  const hold = (file: string, workflow: string) =>
-    held.set(file, (held.get(file) ?? new Set()).add(workflow));
+  const hold = (file: string, workflow: string | undefined) => {
+    const workflows = held.get(file) ?? new Set<string>();
+    if (workflow !== undefined) workflows.add(workflow);
+    held.set(file, workflows);
+  };
   holdLate = hold;
 
   const hash = (bytes: Uint8Array) =>
@@ -241,6 +239,11 @@ const make = Effect.gen(function* () {
       const was = new Map(rows.map((row) => [row.path, row.sha256]));
       approvals.clear();
       for (const [at, sha] of was) approvals.set(at, sha);
+      const folder = path.dirname(path.resolve(workflow));
+      const realFolder = yield* fileSystem
+        .realPath(folder)
+        .pipe(Effect.orElseSucceed(() => folder));
+      folders.add(NodeURL.pathToFileURL(realFolder).href + "/");
       const trusted = draftOf === undefined ? was.get(file) : sha256;
       if (trusted === sha256) {
         if (draftOf === undefined) held.delete(file);
@@ -307,9 +310,21 @@ const make = Effect.gen(function* () {
   const pending = Effect.suspend(() =>
     Effect.forEach([...held.keys()], (file) =>
       Effect.gen(function* () {
-        const source = yield* read(file);
+        const real = yield* fileSystem.realPath(file);
+        const source = yield* read(real);
+        // A helper can resolve anywhere, through a link an agent planted too: a secret is not shown.
+        const inside = [...folders].some((folder) =>
+          NodeURL.pathToFileURL(real).href.startsWith(folder),
+        );
         return [
-          { name: path.basename(file), path: file, sha256: yield* hashSource(source), source },
+          {
+            name: path.basename(file),
+            path: file,
+            sha256: yield* hashSource(source),
+            source: inside
+              ? source
+              : `This file is outside the workflows folder, so it is not shown here. Read ${real} on the server before you approve it.`,
+          },
         ];
       }).pipe(
         // Kept while unreadable: an editor's atomic save briefly leaves no file to read.
