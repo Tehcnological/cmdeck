@@ -160,6 +160,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ScheduledTaskCheckControl } from "~/fork/ScheduledTaskCheck";
 import { EventTriggerFields, EventTriggerToggle } from "~/fork/EventTriggerFields";
 import { EVENT_TRIGGER_DRAFT_DEFAULT } from "~/fork/eventTriggers.logic";
+import { ForkSettingsSections } from "~/fork/settingsSections";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 const WEEKDAY_SHORT = [
@@ -529,6 +530,7 @@ export function ScheduledTasksSettings(target: {
           </div>
         )}
       </SettingsSection>
+      <ForkSettingsSections page="scheduledTasks" />
       {editor ? (
         <ScheduledTaskEditorDialog
           key={`${editor.environmentId}:${editor.task?.id ?? "new"}`}

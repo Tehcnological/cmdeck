@@ -17,6 +17,7 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Switch } from "../ui/switch";
 import {
   draftFromInferenceServer,
   EMPTY_INFERENCE_SERVER_DRAFT,
@@ -243,6 +244,25 @@ export function InferenceServerDialog({
                 <FieldError id="inference-server-fallback-error" message={shown.fallbackServerId} />
               </div>
             ) : null}
+            <div className="flex items-start justify-between gap-3">
+              <div className="grid gap-1">
+                <Label htmlFor="inference-server-watchdog">
+                  <T>Stop runaway replies</T>
+                </Label>
+                <p id="inference-server-watchdog-hint" className="text-xs text-muted-foreground">
+                  <T>
+                    Ends a streaming reply that keeps repeating itself, reasons for about 128 KB
+                    without answering, or goes silent, so it no longer holds the GPU.
+                  </T>
+                </p>
+              </div>
+              <Switch
+                id="inference-server-watchdog"
+                aria-describedby="inference-server-watchdog-hint"
+                checked={draft.watchdog}
+                onCheckedChange={(watchdog) => update({ watchdog })}
+              />
+            </div>
           </form>
         </DialogPanel>
         <DialogFooter variant="bare">

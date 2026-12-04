@@ -2204,18 +2204,19 @@ export function requiredScopesForServerSettingsPatch(
   let changesSettings = false;
   let changesAccess = false;
   if (patch.cmdeck?.cloudflareAccess !== undefined) changesAccess = true;
+  if (patch.cmdeck?.approvalPolicy !== undefined) changesAccess = true;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     if (
       key === "requireConnectDeviceApproval" ||
       key === "enablePreviewTunnel" ||
       key === "remoteMcpEnabled" ||
-      key === "publicBaseUrl"
+      key === "publicBaseUrl" ||
+      key === "remoteTransportPolicy" ||
+      key === "e2eeMode"
     ) {
       changesAccess = true;
     } else if (
-      key === "remoteTransportPolicy" ||
-      key === "e2eeMode" ||
       key === "providers" ||
       key === "providerInstances" ||
       key === "usageLimitSources" ||

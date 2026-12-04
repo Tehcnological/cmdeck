@@ -61,6 +61,8 @@ export interface InferenceServerDraft {
   readonly maxConcurrency: string;
   /** Another registered server's id, or "" for none. */
   readonly fallbackServerId: string;
+  /** Stops runaway streaming replies; on unless the server's entry turns it off. */
+  readonly watchdog: boolean;
 }
 
 export const EMPTY_INFERENCE_SERVER_DRAFT: InferenceServerDraft = {
@@ -69,6 +71,7 @@ export const EMPTY_INFERENCE_SERVER_DRAFT: InferenceServerDraft = {
   apiKey: "",
   maxConcurrency: "",
   fallbackServerId: "",
+  watchdog: true,
 };
 
 export function draftFromInferenceServer(config: InferenceServerConfig): InferenceServerDraft {
@@ -79,6 +82,7 @@ export function draftFromInferenceServer(config: InferenceServerConfig): Inferen
     apiKey: config.apiKey,
     maxConcurrency: config.maxConcurrency === undefined ? "" : String(config.maxConcurrency),
     fallbackServerId: config.fallbackServerId ?? "",
+    watchdog: config.watchdog?.enabled !== false,
   };
 }
 
@@ -143,6 +147,8 @@ export function inferenceServerFromDraft(
       enabled: target.mode === "edit" ? target.enabled : true,
       ...(maxConcurrency === undefined ? {} : { maxConcurrency }),
       ...(fallbackServerId === undefined ? {} : { fallbackServerId }),
+      // The entry is saved whole, so leaving this out turns the watchdog back on.
+      ...(draft.watchdog ? {} : { watchdog: { enabled: false } }),
     },
   });
 }

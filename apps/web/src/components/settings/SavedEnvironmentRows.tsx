@@ -83,6 +83,7 @@ import {
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
 import { CloudEnvironmentConnectRows } from "../cloud/CloudEnvironmentConnectList";
+import { E2eeRequireRow } from "~/fork/E2eeRequireRow";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 
 type SavedBackendListRowProps = {
@@ -997,6 +998,13 @@ export function TransportSecurityRows({
               }}
             />
           }
+        />
+      ) : null}
+      {transportSecurity?.fingerprint && transportSecurity.e2eeMode !== "off" ? (
+        <E2eeRequireRow
+          environmentId={environmentId}
+          e2eeMode={transportSecurity.e2eeMode}
+          canManage={transportSecurity.canManage}
         />
       ) : null}
     </>

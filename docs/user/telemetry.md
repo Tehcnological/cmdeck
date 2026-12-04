@@ -37,8 +37,9 @@ Besides the traffic you or your tools create, these are the outbound calls CMDec
   update checks**; new models may then not appear until you update CMDeck.
 - **Model prices** from LiteLLM's public price table on `raw.githubusercontent.com` (falling back
   to `api.github.com`), at most once a day, when you open **Usage**. Prices are cached on disk.
-  To stop it, set `"usagePriceDownload": false` in `~/.cmdeck/userdata/settings.json`; Usage then
-  prices only from the saved table and your [custom prices](./usage.md#custom-model-prices-and-filtering).
+  To stop it, turn off **Settings → Providers → Usage → Download model prices** (headless:
+  `"usagePriceDownload": false` in `~/.cmdeck/userdata/settings.json`); Usage then prices only
+  from the saved table and your [custom prices](./usage.md#custom-model-prices-and-filtering).
 - **Claude reset credits**: for a Claude instance signed in with a subscription, each provider
   status check asks `api.anthropic.com` how many reset credits the subscription has banked, using
   that instance's own sign-in. Turn it off per instance with **Check reset credits** in the Claude
