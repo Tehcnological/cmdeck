@@ -19,6 +19,7 @@ import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { DecisionChoiceSelect } from "./DecisionChoiceSelect";
+import { DecisionModelRow } from "./DecisionModelRow";
 import { setDecisionConsent } from "./decisionConsentCommand";
 import {
   ALL_PROJECTS_CHOICES,
@@ -36,8 +37,11 @@ type ConsentPoint = (typeof CONSENT_POINTS)[number];
 /** Settings > Memory: which questions the decision model may answer, for every project or one. */
 export function DecisionConsentsSection({
   environmentId,
+  showModelPicker = false,
 }: {
   readonly environmentId: EnvironmentId;
+  /** The picker otherwise lives in Lessons, which is hidden while memory is off. */
+  readonly showModelPicker?: boolean;
 }) {
   const gt = useGT();
   const query = useEnvironmentQuery(decisionsStatus({ environmentId, input: {} }));
@@ -78,6 +82,9 @@ export function DecisionConsentsSection({
       id="memory-decision-consents"
       title={gt({ context: "settings section" })`Decision consents`}
     >
+      {showModelPicker ? (
+        <DecisionModelRow environmentId={environmentId} onChanged={query.refresh} />
+      ) : null}
       <SettingsRow
         title={gt`Question`}
         description={points[point].description}

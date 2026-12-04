@@ -50,7 +50,25 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   }) as never,
 }));
 
+vi.mock(import("./DecisionModelRow"), () => ({
+  DecisionModelRow: (() => <div>decision model picker</div>) as never,
+}));
+
 import { DecisionConsentsSection } from "./DecisionConsentsSection";
+
+it("shows the decision model picker only when asked, as with memory off", async () => {
+  {
+    await using _screen = await render(
+      <DecisionConsentsSection environmentId={environmentId} showModelPicker />,
+    );
+    await expect.element(page.getByText("decision model picker")).toBeInTheDocument();
+  }
+  await using _screen = await render(<DecisionConsentsSection environmentId={environmentId} />);
+  await expect
+    .element(page.getByRole("combobox", { name: "Scheduled task model for App" }))
+    .toBeInTheDocument();
+  expect(page.getByText("decision model picker").elements()).toHaveLength(0);
+});
 
 it("sends off and remote consents for one project", async () => {
   await using _screen = await render(<DecisionConsentsSection environmentId={environmentId} />);

@@ -151,7 +151,7 @@ function MemoryEnvironment({ environmentId }: { readonly environmentId: Environm
           <SkillProposalsSection environmentId={environmentId} />
         </>
       ) : null}
-      <DecisionConsentsSection environmentId={environmentId} />
+      <DecisionConsentsSection environmentId={environmentId} showModelPicker={!enabled} />
     </>
   );
 }
