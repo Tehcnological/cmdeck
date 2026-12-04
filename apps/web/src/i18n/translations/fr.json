@@ -23313,9 +23313,7 @@
   "155539b0339ef48f": "N'importe quel modèle",
   "265adac5cf97e51d": "Leçons",
   "e839f32bf31d5b75": "Apprendre des conversations",
-  "84f18f5a0de6992a": "Aucun modèle de décision n'est défini, donc aucune conversation n'est lue. Indiquez-en un avec cmdeck.decisionModel dans settings.json.",
   "13c4d825190416db": "Le modèle de décision n'est ni sur cette machine ni sur ce réseau, donc les projets réglés sur modèle local uniquement ne sont pas lus.",
-  "dc8e081d64b6ceb5": "De temps en temps, le modèle de décision lit ce que vous et l'agent avez écrit dans un projet activé ici, jamais la sortie des outils, et propose ci-dessous comme faits ce que vous avez enseigné. Rien n'est utilisé tant que vous ne l'avez pas accepté.",
   "c32ef43d4c018687": ["Leçons pour ", ["project"]],
   "f9d3fdfdd65cd9e4": "Recherche dans la mémoire",
   "c596ac9a90d7ef51": "Rechercher par le sens",
@@ -23876,5 +23874,11 @@
   "30720df286ca429b": "Pour toujours",
   "67ab301bccdeb826": "Conservation de l'historique d'utilisation en jours",
   "6a4c452fa835c1b7": "Arrêter les réponses qui s'emballent",
-  "7a354449495999b6": "Arrête une réponse en streaming qui se répète sans cesse, raisonne environ 128 Ko sans répondre ou se tait, pour qu'elle n'occupe plus le GPU."
+  "7a354449495999b6": "Arrête une réponse en streaming qui se répète sans cesse, raisonne environ 128 Ko sans répondre ou se tait, pour qu'elle n'occupe plus le GPU.",
+  "a6f0fe1c865f095c": "Modèle de décision",
+  "1756dc2ef52b0e7b": "Le générateur de texte qui lit les conversations pour les leçons et les propositions de skills. Un modèle hors de cette machine et de votre réseau ne lit que les projets réglés sur « N'importe quel modèle ». Configurez les générateurs de texte dans Fournisseurs.",
+  "05f1d540acadfa4c": "Retirer le modèle de décision",
+  "6963f9d1daa3f45a": "Aucun",
+  "1c518b7618276719": "Aucun modèle de décision n'est défini, donc aucune conversation n'est lue. Choisissez-en un ci-dessus.",
+  "85a45afd115c5581": "De temps en temps, le modèle de décision lit ce que vous et l'agent avez écrit dans un projet activé ici, jamais la sortie des outils, et propose ci-dessous comme faits ce que vous avez enseigné. Avec un modèle local, chaque projet est activé sauf si vous le désactivez. Rien n'est utilisé tant que vous ne l'avez pas accepté."
 }

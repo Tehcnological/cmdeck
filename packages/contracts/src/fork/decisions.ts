@@ -9,7 +9,7 @@ export const DecisionPoint = Schema.Literals([
   "memoryNarrowing",
   "wakeSuppression",
   "riskAnnotation",
-  /** Lessons from a project's chats (WI-2.07); consented one project at a time, which opts it in. */
+  /** Lessons from a project's chats (WI-2.07); consented per project, Local by default with a local model. */
   "lessons",
   /** Skill proposals from a project's busy sessions (WI-3.05); consented per project like lessons. */
   "skillProposals",
@@ -23,6 +23,29 @@ export type DecisionPoint = typeof DecisionPoint.Type;
 export const DecisionConsentSource = Schema.Literals(["local", "remote"]);
 export type DecisionConsentSource = typeof DecisionConsentSource.Type;
 
+/** A project's own choice for a point: a consent, or `off` to opt out of the point's default. */
+export const DecisionChoice = Schema.Literals(["off", "local", "remote"]);
+export type DecisionChoice = typeof DecisionChoice.Type;
+
+/** Points that read a project's chats. With a local decision model they are on for every project. */
+const LOCAL_BY_DEFAULT_POINTS: ReadonlyArray<DecisionPoint> = ["lessons", "skillProposals"];
+
+export const isLocalByDefault = (point: DecisionPoint): boolean =>
+  LOCAL_BY_DEFAULT_POINTS.includes(point);
+
+/**
+ * The consent a point has for a project: its explicit choice, else Local model only for the points
+ * that default to it while the decision model is local. A remote model is never a default.
+ */
+export const resolveDecisionConsent = (
+  point: DecisionPoint,
+  choice: DecisionChoice | undefined,
+  modelLocal: boolean,
+): DecisionConsentSource | undefined =>
+  choice === "off"
+    ? undefined
+    : (choice ?? (modelLocal && isLocalByDefault(point) ? "local" : undefined));
+
 export const DecisionConsent = Schema.Struct({
   point: DecisionPoint,
   /** Null covers every project; a remote consent always names one. */
@@ -32,11 +55,11 @@ export const DecisionConsent = Schema.Struct({
 });
 export type DecisionConsent = typeof DecisionConsent.Type;
 
-/** A null `source` withdraws the consent. */
+/** A null `source` withdraws the choice, so the point's default applies; `off` opts out of it. */
 export const DecisionConsentSetInput = Schema.Struct({
   point: DecisionPoint,
   projectId: Schema.NullOr(ProjectId),
-  source: Schema.NullOr(DecisionConsentSource),
+  source: Schema.NullOr(DecisionChoice),
 });
 export type DecisionConsentSetInput = typeof DecisionConsentSetInput.Type;
 
@@ -57,6 +80,10 @@ export const DecisionsStatus = Schema.Struct({
     }),
   ),
   consents: Schema.Array(DecisionConsent),
+  /** Explicit `off` choices; absent from servers that predate them. */
+  optOuts: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ point: DecisionPoint, projectId: Schema.NullOr(ProjectId) })),
+  ),
 });
 export type DecisionsStatus = typeof DecisionsStatus.Type;
 

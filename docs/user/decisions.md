@@ -32,7 +32,7 @@ one, reorder them, or touch your rules.
 
 ## Using a model
 
-Decisions use a [text generator](./text-generation.md). Name it in `settings.json`:
+Decisions use a [text generator](./text-generation.md). Pick it in **Settings → Memory → Lessons → Decision model**, or clear it there to keep every question on its rule. On a headless server you can set it in `settings.json` instead:
 
 ```json
 { "cmdeck": { "decisionModel": { "instanceId": "my-ollama", "model": "qwen3:4b" } } }
@@ -46,5 +46,5 @@ Nothing is sent until a question also has your consent. Consent is per question:
 
 Each consent is recorded with its time, and granting or withdrawing one is written to the
 [audit log](./audit-log.md). There is no screen for these questions' consent yet, so until there
-is, each uses its rule. [Lessons](./memory.md#lessons) use the same model and consent, given one
-project at a time in **Settings → Memory → Lessons**, and so do [skill proposals](./memory.md#skill-proposals) under **Skill proposals**. CMDeck never calls a hosted decision service and never downloads a model.
+is, each uses its rule. [Lessons](./memory.md#lessons) use the same model and consent, set per
+project in **Settings → Memory → Lessons**, and so do [skill proposals](./memory.md#skill-proposals) under **Skill proposals**. Both are on with **Local model only** for every project while the decision model is local, unless you turn a project off. CMDeck never calls a hosted decision service and never downloads a model.

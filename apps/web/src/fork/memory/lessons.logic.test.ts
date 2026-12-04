@@ -25,6 +25,17 @@ describe("lessons settings", () => {
     expect(lessonChoice(null, app)).toBe("off");
   });
 
+  it("defaults a project with no choice to Local model only while the model is local", () => {
+    const current = { ...status, optOuts: [{ point: "lessons", projectId: app }] } as const;
+    expect(lessonChoice(current, other)).toBe("local");
+    expect(lessonChoice(current, other, "skillProposals")).toBe("local");
+    // An explicit Off wins, and a remote model is never a default.
+    expect(lessonChoice(current, app)).toBe("off");
+    const remote = { ...current, model: { ...status.model, local: false } };
+    expect(lessonChoice(remote, other)).toBe("off");
+    expect(lessonChoice({ ...status, model: null, optOuts: [] }, other)).toBe("off");
+  });
+
   it("says when no model, or only a model off this network, can read the chats", () => {
     expect(lessonsModelNote(status)).toBeNull();
     expect(lessonsModelNote({ ...status, model: null })).toBe("none");

@@ -18,6 +18,7 @@ import { connectionAtomRuntime } from "../../connection/runtime";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { DecisionModelRow } from "./DecisionModelRow";
 import {
   LESSON_CHOICES,
   type LessonChoice,
@@ -53,14 +54,15 @@ export function LessonsSection({ environmentId }: { readonly environmentId: Envi
 
   return (
     <SettingsSection id="memory-lessons" title={gt({ context: "settings section" })`Lessons`}>
+      <DecisionModelRow environmentId={environmentId} onChanged={query.refresh} />
       <SettingsRow
         title={gt`Learn from chats`}
         description={
           note === "none"
-            ? gt`No decision model is set, so no chat is read. Name one as cmdeck.decisionModel in settings.json.`
+            ? gt`No decision model is set, so no chat is read. Choose one above.`
             : note === "remote"
               ? gt`The decision model is not on this machine or network, so projects set to local only are not read.`
-              : gt`Now and then the decision model reads what you and the agent wrote in a project you turn on here, never tool output, and proposes what you taught as facts below. Nothing is used until you accept it.`
+              : gt`Now and then the decision model reads what you and the agent wrote in a project that is on here, never tool output, and proposes what you taught as facts below. With a local model every project is on unless you turn it off. Nothing is used until you accept it.`
         }
       />
       {projects.map((project) => {
