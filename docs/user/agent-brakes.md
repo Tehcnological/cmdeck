@@ -32,8 +32,9 @@ tool and the reason.
 | Wake cooldown       | 30      | 0–600    | Seconds between two wakes of one idle thread. 0 is off.   |
 | New threads per day | 200     | 1–10,000 | Threads agents may start in this environment per UTC day. |
 
-These are server settings, so each CMDeck host keeps its own. Without the desktop app, set them in
-`userdata/settings.json` in the CMDeck data folder (`~/.cmdeck` by default):
+These are server settings, so each CMDeck host keeps its own. Change them in
+**Settings → Threads → Agent brakes**. On a headless server, set them in `userdata/settings.json`
+in the CMDeck data folder (`~/.cmdeck` by default):
 
 ```json
 {

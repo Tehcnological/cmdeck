@@ -45,7 +45,8 @@ there is one. Open the counter to give one thread its own subagent cap, or no ca
 | Minutes between progress reports            | 20      | 0 turns progress reports off.                               |
 | Changes without improvement before stopping | 3       | 0 is no limit.                                              |
 
-These are server settings, so each CMDeck host keeps its own. Without the desktop app, set them in
+These are server settings, so each CMDeck host keeps its own. Change them in
+**Settings → Providers → Agent discipline**. On a headless server, set them in
 `userdata/settings.json` in the CMDeck data folder (`~/.cmdeck` by default):
 
 ```json
@@ -68,4 +69,5 @@ Leave out any field to keep its default.
 
 The defaults ship with CMDeck, so another host (a Mac mini, for example) gets them as soon as it
 runs a build that includes this feature. Nothing needs copying. To use different values there,
-change them in that host's **Settings → Providers**, or edit its `settings.json` as above.
+change them in that host's **Settings → Providers** (or, on a headless host, its `settings.json` as
+above).

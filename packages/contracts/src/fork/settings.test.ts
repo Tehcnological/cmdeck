@@ -2,12 +2,19 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
-import { ClientServerSettingsPatch, ServerSettings, ServerSettingsPatch } from "../settings.ts";
+import { AuthAccessWriteScope, AuthSettingsWriteScope } from "../auth.ts";
+import {
+  ClientServerSettingsPatch,
+  requiredScopesForServerSettingsPatch,
+  ServerSettings,
+  ServerSettingsPatch,
+} from "../settings.ts";
 
 const decodeServerSettings = Schema.decodeSync(ServerSettings);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeSync(ServerSettingsPatch);
 const decodeClientPatch = Schema.decodeUnknownSync(ClientServerSettingsPatch);
+const decodeUnknownPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const decodeUnknownSettings = Schema.decodeUnknownSync(ServerSettings);
 const decodeUpstreamSettings = Schema.decodeSync(ServerSettings.mapFields(Struct.omit(["cmdeck"])));
 
@@ -70,6 +77,27 @@ describe("cmdeck settings key", () => {
     const stored = encodeServerSettings(decodeServerSettings({}));
     expect(stored).toHaveProperty("cmdeck");
     expect(decodeUpstreamSettings(stored)).not.toHaveProperty("cmdeck");
+  });
+});
+
+describe("settings write scopes", () => {
+  // Each of these loosens what reaches this host or what agents may do on it.
+  it.each([
+    { cmdeck: { approvalPolicy: { protectedPaths: [] } } },
+    { e2eeMode: "off" },
+    { remoteTransportPolicy: "any" },
+  ])("needs access management for %j", (patch) => {
+    expect(requiredScopesForServerSettingsPatch(decodeUnknownPatch(patch))).toContain(
+      AuthAccessWriteScope,
+    );
+  });
+
+  it("keeps other CMDeck settings on settings:write", () => {
+    expect(
+      requiredScopesForServerSettingsPatch(
+        decodeServerSettingsPatch({ cmdeck: { routingTierModels: { simple: null } } }),
+      ),
+    ).toEqual([AuthSettingsWriteScope]);
   });
 });
 

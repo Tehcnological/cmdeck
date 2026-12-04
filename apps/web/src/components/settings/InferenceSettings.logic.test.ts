@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   EMPTY_INFERENCE_SERVER_DRAFT,
+  draftFromInferenceServer,
   inferenceServerFromDraft,
   inferenceServerIdFromName,
   inferenceServerOffers,
@@ -110,6 +111,21 @@ describe("inferenceServerFromDraft", () => {
         inferenceServerFromDraft({ ...draft, fallbackServerId }, new Set(["rtx"]), target),
       ).toEqual(Result.fail({ fallbackServerId: "Choose another registered server, or none." }));
     }
+  });
+});
+
+describe("inference server watchdog", () => {
+  const target = { mode: "edit", id: InferenceServerId.make("rtx"), enabled: true } as const;
+  const config = { baseUrl: "http://rtx:8888/v1", apiKey: "", enabled: true };
+
+  it("keeps a server's watchdog off through an edit and turns it back on", () => {
+    const draft = draftFromInferenceServer({ ...config, watchdog: { enabled: false } });
+    expect(draft.watchdog).toBe(false);
+    const saved = inferenceServerFromDraft(draft, new Set(["rtx"]), target);
+    expect(Result.isSuccess(saved) && saved.success.config.watchdog).toEqual({ enabled: false });
+    const on = inferenceServerFromDraft({ ...draft, watchdog: true }, new Set(["rtx"]), target);
+    expect(Result.isSuccess(on) && on.success.config).not.toHaveProperty("watchdog");
+    expect(draftFromInferenceServer(config).watchdog).toBe(true);
   });
 });
 

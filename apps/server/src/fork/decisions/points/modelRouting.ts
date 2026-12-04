@@ -123,7 +123,7 @@ export const modelRouting: DecisionPointSpec<ModelRoutingInput, ModelRoute> = {
   rule: (input) => route(input, classifyComplexity(input.prompt).tier),
   // With no tier pinned every tier routes alike, so there is nothing to ask.
   ask: (input) =>
-    Object.keys(input.tierModels).length === 0
+    TIERS.every((tier) => input.tierModels[tier] == null)
       ? undefined
       : {
           state: `Task kind: ${input.kind}\nRequest:\n${input.prompt.slice(0, MAX_PROMPT_CHARS)}`,

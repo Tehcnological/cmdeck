@@ -1,10 +1,14 @@
 import {
   type MemoryItem,
+  ServerSettings,
+  ServerSettingsPatch,
   type ModelSelection,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Answer } from "../questions.ts";
@@ -16,6 +20,8 @@ import { wakeSuppression, type WakeInput } from "./wakeSuppression.ts";
 
 const answers = (entries: Record<string, Answer>) => new Map(Object.entries(entries));
 const NOW = Date.parse("2026-11-27T12:00:00.000Z");
+const decodeSettings = Schema.decodeSync(ServerSettings);
+const decodeSettingsPatch = Schema.decodeSync(ServerSettingsPatch);
 
 describe("classifyComplexity", () => {
   it.each([
@@ -117,9 +123,21 @@ const routing = (overrides: Partial<ModelRoutingInput> = {}): ModelRoutingInput 
 });
 
 describe("model routing", () => {
+  it("clears one pinned tier from Settings and keeps the others", () => {
+    const pinned = decodeSettings({
+      cmdeck: { routingTierModels: { simple: cheap, complex: task } },
+    });
+    const next = applyServerSettingsPatch(
+      pinned,
+      decodeSettingsPatch({ cmdeck: { routingTierModels: { simple: null } } }),
+    );
+    expect(next.cmdeck.routingTierModels).toEqual({ simple: null, complex: task });
+  });
+
   it.each([
     ["no tier pinned keeps the task's model", {}, task, "requested"],
     ["a pinned tier model wins", { tierModels: { simple: cheap } }, cheap, "tier"],
+    ["a cleared tier keeps the task's model", { tierModels: { simple: null } }, task, "requested"],
     [
       "an exhausted task model moves to the project fallback",
       { providers: [provider("task", used(100)), provider("fallback")] },
@@ -185,6 +203,11 @@ describe("model routing", () => {
 
   it("asks nothing when no tier is pinned, since every tier routes alike", () => {
     const input = routing();
+    expect(modelRouting.ask(input, modelRouting.rule(input))).toBeUndefined();
+  });
+
+  it("asks nothing once every tier is reset in Settings", () => {
+    const input = routing({ tierModels: { simple: null, medium: null, complex: null } });
     expect(modelRouting.ask(input, modelRouting.rule(input))).toBeUndefined();
   });
 

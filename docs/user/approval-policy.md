@@ -10,7 +10,9 @@ The policy acts on approval requests, so it does nothing in **Full access**, or 
 
 ## Set rules
 
-With no rules, nothing changes. Add rules under `cmdeck.approvalPolicy` in the server's `userdata/settings.json`; CMDeck applies a change as soon as the file is saved:
+With no rules, nothing changes. Add rules in **Settings → Threads → Approval policy**, one per line; a list is saved when you leave it. Changing the rules needs a session that may manage access, because removing one loosens what agents may do.
+
+On a headless server, add them under `cmdeck.approvalPolicy` in the server's `userdata/settings.json`; CMDeck applies a change as soon as the file is saved:
 
 ```json
 {
@@ -25,12 +27,12 @@ With no rules, nothing changes. Add rules under `cmdeck.approvalPolicy` in the s
 }
 ```
 
-| Rule                         | Declines                                                                                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `protectedPaths`             | Any request whose command, file names or tool input names the path, to read or to write. `~` is your home folder. A relative entry such as `.env` matches in any folder. |
-| `denyCommands`               | Commands matching a regular expression (case-insensitive). While a pattern is not a valid expression, every command is declined and the reason says so.                  |
-| `denyTools`                  | Tools by name, case-insensitive. End a name with `*` to match a prefix.                                                                                                  |
-| `denyWritesOutsideWorkspace` | File changes outside the thread's working folder.                                                                                                                        |
+| Rule                         | Declines                                                                                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `protectedPaths`             | Any request whose command, file names or tool input names the path, to read or to write. `~` is your home folder. A relative entry such as `.env` matches in any folder.                  |
+| `denyCommands`               | Commands matching a regular expression (case-insensitive). Settings refuses a pattern that is not a valid expression; one put in the file declines every command, and the reason says so. |
+| `denyTools`                  | Tools by name, case-insensitive. End a name with `*` to match a prefix.                                                                                                                   |
+| `denyWritesOutsideWorkspace` | File changes outside the thread's working folder.                                                                                                                                         |
 
 Agents cannot change these rules through CMDeck's MCP tools. An agent with a shell could still edit `settings.json`, but only through a command you approve.
 

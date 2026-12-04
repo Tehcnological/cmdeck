@@ -13,3 +13,5 @@ packages/provider-opencode/src/server/v2/adapter.ts:\.\.\.\(tool === undefined \
 packages/provider-muse/src/server/adapter.ts:nativeItemId: itemIdentity\(turn, native\.value\.itemId\),
 packages/provider-muse/src/server/adapter.ts:\.\.\.\(native\.value\.toolName \? \{ appName: native\.value\.toolName \} : \{\}\),
 packages/provider-pi/src/server/adapter.ts:: \{ appName: piConfirmToolName\(title\) \}\),
+# #443: editing the rules from Settings needs access management, since removing one loosens them.
+packages/contracts/src/settings.ts:if \(patch\.cmdeck\?\.approvalPolicy !== undefined\) changesAccess = true;

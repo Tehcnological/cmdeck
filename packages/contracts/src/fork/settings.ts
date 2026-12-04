@@ -4,17 +4,20 @@ import * as Schema from "effect/Schema";
 import { ModelSelection } from "../modelSelection.ts";
 import { AgentBrakesSettings, AgentBrakesSettingsPatch } from "./agentBrakes.ts";
 import { AgentDisciplineSettings, AgentDisciplineSettingsPatch } from "./agentDiscipline.ts";
-import { ApprovalPolicyRules } from "./approvalPolicy.ts";
+import { ApprovalPolicyRules, ApprovalPolicyRulesPatch } from "./approvalPolicy.ts";
 import { CloudflareAccessSettings, CloudflareAccessSettingsPatch } from "./cloudflareAccess.ts";
 import { DecisionModelSetting } from "./decisions.ts";
 import { MemoryEmbedderSetting } from "./memory.ts";
 import { HeartbeatSettings, HeartbeatSettingsPatch } from "./monitoring.ts";
 
-/** Models a scheduled task's new thread runs on for each routing tier; an unset tier keeps the task's model. */
+/**
+ * Models a scheduled task's new thread runs on for each routing tier; an unset tier keeps the
+ * task's model. `null` is unset too: settings patches merge, so null is how Settings clears a tier.
+ */
 export const RoutingTierModels = Schema.Struct({
-  simple: Schema.optionalKey(ModelSelection),
-  medium: Schema.optionalKey(ModelSelection),
-  complex: Schema.optionalKey(ModelSelection),
+  simple: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  medium: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  complex: Schema.optionalKey(Schema.NullOr(ModelSelection)),
 });
 export type RoutingTierModels = typeof RoutingTierModels.Type;
 
@@ -69,7 +72,7 @@ export const CmdeckSettingsPatch = Schema.Struct({
   routingTierModels: Schema.optionalKey(RoutingTierModels),
   memoryEmbedder: Schema.optionalKey(Schema.NullOr(MemoryEmbedderSetting)),
   usageAlertPercents: Schema.optionalKey(Schema.Array(UsageAlertPercent)),
-  approvalPolicy: Schema.optionalKey(ApprovalPolicyRules),
+  approvalPolicy: Schema.optionalKey(ApprovalPolicyRulesPatch),
   agentDiscipline: Schema.optionalKey(AgentDisciplineSettingsPatch),
   agentBrakes: Schema.optionalKey(AgentBrakesSettingsPatch),
   heartbeat: Schema.optionalKey(HeartbeatSettingsPatch),
