@@ -43,7 +43,10 @@ import {
   isCommandMissingCause,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
-import { resolveUsageLimitsAfterProbe } from "@t3tools/provider-core/server/usageLimits";
+import {
+  needsUsageAccessLimits,
+  resolveUsageLimitsAfterProbe,
+} from "@t3tools/provider-core/server/usageLimits";
 
 import { antigravityThinkingConfig } from "./acp/AntigravityAcpSupport.ts";
 
@@ -377,10 +380,6 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       { onlyIfMissing: true, startImmediately: false },
     );
   });
-  const withoutUsageLimits = ({
-    draft: { usageLimits: _revoked, ...draft },
-    ...state
-  }: AntigravityProviderState) => ({ ...state, draft });
   const resetUsage = Effect.gen(function* () {
     lastUsageReadAt = undefined;
     yield* FiberHandle.clear(usageRead);
@@ -718,9 +717,16 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       Effect.asVoid,
     ),
     onSignedOut: clearAccountMetadata(),
-    // Usage access taken back: limits read with it go too. The registry refreshes right after.
+    // Usage access taken back: limits read with it go too. Limits saying so stay, since a
+    // refresh only rereads an instance that publishes some.
     clearUsage: resetUsage.pipe(
-      Effect.andThen(SubscriptionRef.update(metadata, withoutUsageLimits)),
+      Effect.andThen(needsUsageAccessLimits),
+      Effect.flatMap((usageLimits) =>
+        SubscriptionRef.update(metadata, (state) => ({
+          ...state,
+          draft: { ...state.draft, usageLimits },
+        })),
+      ),
     ),
     onAuthRequired: clearAccountMetadata(),
     snapshotForCwd,
