@@ -23880,5 +23880,6 @@
   "05f1d540acadfa4c": "Retirer le modèle de décision",
   "6963f9d1daa3f45a": "Aucun",
   "1c518b7618276719": "Aucun modèle de décision n'est défini, donc aucune conversation n'est lue. Choisissez-en un ci-dessus.",
-  "85a45afd115c5581": "De temps en temps, le modèle de décision lit ce que vous et l'agent avez écrit dans un projet activé ici, jamais la sortie des outils, et propose ci-dessous comme faits ce que vous avez enseigné. Avec un modèle local, chaque projet est activé sauf si vous le désactivez. Rien n'est utilisé tant que vous ne l'avez pas accepté."
+  "85a45afd115c5581": "De temps en temps, le modèle de décision lit ce que vous et l'agent avez écrit dans un projet activé ici, jamais la sortie des outils, et propose ci-dessous comme faits ce que vous avez enseigné. Avec un modèle local, chaque projet est activé sauf si vous le désactivez. Rien n'est utilisé tant que vous ne l'avez pas accepté.",
+  "4161821723d337ef": "Cette session n'est pas chiffrée de bout en bout : l'activer la déconnecterait. Activez-le depuis cette machine ou depuis un appareil CMDeck associé avec chiffrement."
 }

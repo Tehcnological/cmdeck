@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import { ModelSelection } from "../modelSelection.ts";
 import { AgentBrakesSettings, AgentBrakesSettingsPatch } from "./agentBrakes.ts";
 import { AgentDisciplineSettings, AgentDisciplineSettingsPatch } from "./agentDiscipline.ts";
-import { ApprovalPolicyRules } from "./approvalPolicy.ts";
+import { ApprovalPolicyRules, ApprovalPolicyRulesPatch } from "./approvalPolicy.ts";
 import { CloudflareAccessSettings, CloudflareAccessSettingsPatch } from "./cloudflareAccess.ts";
 import { DecisionModelSetting } from "./decisions.ts";
 import { MemoryEmbedderSetting } from "./memory.ts";
@@ -72,7 +72,7 @@ export const CmdeckSettingsPatch = Schema.Struct({
   routingTierModels: Schema.optionalKey(RoutingTierModels),
   memoryEmbedder: Schema.optionalKey(Schema.NullOr(MemoryEmbedderSetting)),
   usageAlertPercents: Schema.optionalKey(Schema.Array(UsageAlertPercent)),
-  approvalPolicy: Schema.optionalKey(ApprovalPolicyRules),
+  approvalPolicy: Schema.optionalKey(ApprovalPolicyRulesPatch),
   agentDiscipline: Schema.optionalKey(AgentDisciplineSettingsPatch),
   agentBrakes: Schema.optionalKey(AgentBrakesSettingsPatch),
   heartbeat: Schema.optionalKey(HeartbeatSettingsPatch),

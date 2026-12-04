@@ -23778,5 +23778,6 @@
   "05f1d540acadfa4c": "Limpar o modelo de decisão",
   "6963f9d1daa3f45a": "Nenhum",
   "1c518b7618276719": "Nenhum modelo de decisão está definido, então nenhuma conversa é lida. Escolha um acima.",
-  "85a45afd115c5581": "De vez em quando, o modelo de decisão lê o que você e o agente escreveram em um projeto ativado aqui, nunca a saída de ferramentas, e propõe abaixo como fatos o que você ensinou. Com um modelo local, todo projeto fica ativado a menos que você o desative. Nada é usado até você aceitar."
+  "85a45afd115c5581": "De vez em quando, o modelo de decisão lê o que você e o agente escreveram em um projeto ativado aqui, nunca a saída de ferramentas, e propõe abaixo como fatos o que você ensinou. Com um modelo local, todo projeto fica ativado a menos que você o desative. Nada é usado até você aceitar.",
+  "4161821723d337ef": "Esta sessão não tem criptografia de ponta a ponta, então ativar isto a desconectaria. Ative nesta máquina ou em um dispositivo CMDeck pareado com criptografia."
 }

@@ -25422,5 +25422,6 @@
   "05f1d540acadfa4c": "Wyczyść model decyzji",
   "6963f9d1daa3f45a": "Brak",
   "1c518b7618276719": "Nie ustawiono modelu decyzji, więc żaden czat nie jest czytany. Wybierz go powyżej.",
-  "85a45afd115c5581": "Od czasu do czasu model decyzji czyta, co Ty i agent napisaliście w projekcie, który jest tu włączony, nigdy wyników narzędzi, i proponuje poniżej jako fakty to, czego nauczyłeś. Z modelem lokalnym każdy projekt jest włączony, dopóki go nie wyłączysz. Nic nie jest używane, dopóki tego nie zaakceptujesz."
+  "85a45afd115c5581": "Od czasu do czasu model decyzji czyta, co Ty i agent napisaliście w projekcie, który jest tu włączony, nigdy wyników narzędzi, i proponuje poniżej jako fakty to, czego nauczyłeś. Z modelem lokalnym każdy projekt jest włączony, dopóki go nie wyłączysz. Nic nie jest używane, dopóki tego nie zaakceptujesz.",
+  "4161821723d337ef": "Ta sesja nie jest szyfrowana end-to-end, więc włączenie tego by ją rozłączyło. Włącz to na tym komputerze albo na urządzeniu CMDeck sparowanym z szyfrowaniem."
 }

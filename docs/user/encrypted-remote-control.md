@@ -95,7 +95,9 @@ keep connecting as before while encryption is on, without its protection.
 The host also has a stricter mode that refuses every remote connection without
 end-to-end encryption. Turn on **Require end-to-end encryption** under
 **End-to-end encryption** in **Settings → Sharing & access** only if every device
-you use is CMDeck, since it locks out the official apps. On a headless host, set
+you use is CMDeck, since it locks out the official apps. Settings lets you turn
+it on only from this machine or from a session that is itself end-to-end
+encrypted, so it cannot cut off the session you are using. On a headless host, set
 `"e2eeMode": "require"` in its `settings.json`.
 
 Connections from this machine itself are still allowed without encryption.

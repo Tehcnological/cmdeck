@@ -32,3 +32,12 @@ export const ApprovalPolicyRules = Schema.Struct({
   ),
 });
 export type ApprovalPolicyRules = typeof ApprovalPolicyRules.Type;
+
+/** A missing rule means unchanged, so two controls saving at once cannot undo each other's edit. */
+export const ApprovalPolicyRulesPatch = Schema.Struct({
+  denyCommands: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  denyTools: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  protectedPaths: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  denyWritesOutsideWorkspace: Schema.optionalKey(Schema.Boolean),
+});
+export type ApprovalPolicyRulesPatch = typeof ApprovalPolicyRulesPatch.Type;

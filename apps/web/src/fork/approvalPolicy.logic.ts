@@ -1,5 +1,3 @@
-import type { ApprovalPolicyRules } from "@t3tools/contracts";
-
 export type ApprovalRuleList = "protectedPaths" | "denyCommands" | "denyTools";
 
 export const formatRuleLines = (rules: ReadonlyArray<string>) => rules.join("\n");
@@ -30,13 +28,3 @@ export const invalidCommandPatterns = (patterns: ReadonlyArray<string>): Readonl
 
 export const sameRuleLines = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((rule, index) => rule === b[index]);
-
-/**
- * The full rule set with one list replaced. The patch schema fills a missing list with `[]`, so a
- * patch carrying only the edited list would clear the others.
- */
-export const withRuleList = (
-  rules: ApprovalPolicyRules,
-  list: ApprovalRuleList,
-  value: ReadonlyArray<string>,
-): ApprovalPolicyRules => ({ ...rules, [list]: value });

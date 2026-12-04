@@ -1,4 +1,8 @@
-import type { EnvironmentId, UnifiedSettings } from "@t3tools/contracts";
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  type UnifiedSettings,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
@@ -11,6 +15,7 @@ import { useSearchableSetting } from "../components/settings/settingsSearch";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
 import { useUpdateEnvironmentSettings } from "../hooks/useSettings";
+import { useEnvironmentScope } from "../state/session";
 import {
   DEFAULT_USAGE_ALERT_PERCENTS,
   formatUsageAlertPercents,
@@ -43,6 +48,8 @@ export function UsageAlertsSection({
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
+  // `readOnly` is the provider gate; these two rows are plain settings, saved with settings:write.
+  const settingsReadOnly = !useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const saved = formatUsageAlertPercents(percents);
   const [field, setField] = useState({ saved, draft: saved });
   if (field.saved !== saved) setField({ saved, draft: saved });
@@ -100,7 +107,7 @@ export function UsageAlertsSection({
         control={
           <Switch
             checked={settings.usagePriceDownload}
-            disabled={readOnly}
+            disabled={settingsReadOnly}
             aria-label={gt`Download model prices`}
             onCheckedChange={(usagePriceDownload) => updateSettings({ usagePriceDownload })}
           />
@@ -110,7 +117,7 @@ export function UsageAlertsSection({
         key={String(settings.usageHistoryRetentionDays)}
         environmentId={environmentId}
         value={settings.usageHistoryRetentionDays}
-        readOnly={readOnly}
+        readOnly={settingsReadOnly}
       />
     </SettingsSection>
   );

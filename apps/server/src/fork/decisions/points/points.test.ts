@@ -206,6 +206,11 @@ describe("model routing", () => {
     expect(modelRouting.ask(input, modelRouting.rule(input))).toBeUndefined();
   });
 
+  it("asks nothing once every tier is reset in Settings", () => {
+    const input = routing({ tierModels: { simple: null, medium: null, complex: null } });
+    expect(modelRouting.ask(input, modelRouting.rule(input))).toBeUndefined();
+  });
+
   it("takes a model's higher tier, but a lower one only when it is confident", () => {
     const input = routing({
       prompt:

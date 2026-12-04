@@ -23766,5 +23766,6 @@
   "05f1d540acadfa4c": "Quitar el modelo de decisión",
   "6963f9d1daa3f45a": "Ninguno",
   "1c518b7618276719": "No hay ningún modelo de decisión configurado, así que no se lee ningún chat. Elige uno arriba.",
-  "85a45afd115c5581": "De vez en cuando, el modelo de decisión lee lo que tú y el agente escribieron en un proyecto activado aquí, nunca la salida de las herramientas, y propone abajo como hechos lo que enseñaste. Con un modelo local, todos los proyectos están activados salvo que los desactives. No se usa nada hasta que lo aceptes."
+  "85a45afd115c5581": "De vez en cuando, el modelo de decisión lee lo que tú y el agente escribieron en un proyecto activado aquí, nunca la salida de las herramientas, y propone abajo como hechos lo que enseñaste. Con un modelo local, todos los proyectos están activados salvo que los desactives. No se usa nada hasta que lo aceptes.",
+  "4161821723d337ef": "Esta sesión no está cifrada de extremo a extremo, así que activarlo la desconectaría. Actívalo desde este equipo o desde un dispositivo CMDeck emparejado con cifrado."
 }

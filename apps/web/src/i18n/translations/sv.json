@@ -23624,5 +23624,6 @@
   "05f1d540acadfa4c": "Rensa beslutsmodellen",
   "6963f9d1daa3f45a": "Ingen",
   "1c518b7618276719": "Ingen beslutsmodell är angiven, så inga chattar läses. Välj en ovan.",
-  "85a45afd115c5581": "Då och då läser beslutsmodellen det du och agenten skrev i ett projekt som är påslaget här, aldrig verktygsutdata, och föreslår det du lärde ut som fakta nedan. Med en lokal modell är varje projekt påslaget tills du stänger av det. Inget används förrän du godkänner det."
+  "85a45afd115c5581": "Då och då läser beslutsmodellen det du och agenten skrev i ett projekt som är påslaget här, aldrig verktygsutdata, och föreslår det du lärde ut som fakta nedan. Med en lokal modell är varje projekt påslaget tills du stänger av det. Inget används förrän du godkänner det.",
+  "4161821723d337ef": "Den här sessionen är inte totalsträckskrypterad, så att slå på det skulle koppla från den. Slå på det från den här datorn eller från en CMDeck-enhet som parkopplats med kryptering."
 }

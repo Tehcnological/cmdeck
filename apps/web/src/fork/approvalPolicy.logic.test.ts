@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  invalidCommandPatterns,
-  parseRuleLines,
-  sameRuleLines,
-  withRuleList,
-} from "./approvalPolicy.logic";
+import { invalidCommandPatterns, parseRuleLines, sameRuleLines } from "./approvalPolicy.logic";
 
 describe("approval policy rule editing", () => {
   it("reads one trimmed rule per line, without blanks or repeats", () => {
@@ -23,14 +18,7 @@ describe("approval policy rule editing", () => {
     expect(invalidCommandPatterns(["\\p{L}+"])).toEqual([]);
   });
 
-  it("keeps the other lists when one list changes", () => {
-    const rules = {
-      protectedPaths: ["~/.aws"],
-      denyCommands: ["sudo"],
-      denyTools: ["WebFetch"],
-      denyWritesOutsideWorkspace: true,
-    };
-    expect(withRuleList(rules, "denyTools", [])).toEqual({ ...rules, denyTools: [] });
+  it("compares rule lists in order", () => {
     expect(sameRuleLines(["a", "b"], ["a", "b"])).toBe(true);
     expect(sameRuleLines(["a", "b"], ["b", "a"])).toBe(false);
   });

@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   AuthAccessWriteScope,
   type ApprovalPolicyRules,
+  type ApprovalPolicyRulesPatch,
   type EnvironmentId,
   isManagedSettingPath,
 } from "@t3tools/contracts";
@@ -23,7 +24,6 @@ import {
   invalidCommandPatterns,
   parseRuleLines,
   sameRuleLines,
-  withRuleList,
 } from "./approvalPolicy.logic";
 
 /** Settings > Threads: deny rules for provider approvals (`cmdeck.approvalPolicy`, WI-2.16). */
@@ -48,7 +48,8 @@ function ApprovalPolicyRows({ environmentId }: { readonly environmentId: Environ
   const locked = (rule: keyof ApprovalPolicyRules) =>
     isManagedSettingPath(policy, `cmdeck.approvalPolicy.${rule}`);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const save = (next: ApprovalPolicyRules, onFailed?: () => void) =>
+  // Only the changed rule is sent: the server keeps the others, including ones this view has not seen.
+  const save = (next: ApprovalPolicyRulesPatch, onFailed?: () => void) =>
     updateSettings(
       { cmdeck: { approvalPolicy: next } },
       onFailed === undefined ? undefined : { onFailed },
@@ -65,7 +66,7 @@ function ApprovalPolicyRows({ environmentId }: { readonly environmentId: Environ
       label={label}
       placeholder={placeholder}
       disabled={!canWrite || locked(rule)}
-      onSave={(value, onFailed) => save(withRuleList(rules, rule, value), onFailed)}
+      onSave={(value, onFailed) => save({ [rule]: value }, onFailed)}
     />
   );
 
@@ -101,9 +102,7 @@ function ApprovalPolicyRows({ environmentId }: { readonly environmentId: Environ
             checked={rules.denyWritesOutsideWorkspace}
             disabled={!canWrite}
             aria-label={gt`Decline writes outside the workspace`}
-            onCheckedChange={(denyWritesOutsideWorkspace) =>
-              save({ ...rules, denyWritesOutsideWorkspace })
-            }
+            onCheckedChange={(denyWritesOutsideWorkspace) => save({ denyWritesOutsideWorkspace })}
           />
         }
       />

@@ -23844,5 +23844,6 @@
   "05f1d540acadfa4c": "Entscheidungsmodell entfernen",
   "6963f9d1daa3f45a": "Keines",
   "1c518b7618276719": "Es ist kein Entscheidungsmodell festgelegt, daher wird kein Chat gelesen. Wähle oben eines aus.",
-  "85a45afd115c5581": "Ab und zu liest das Entscheidungsmodell, was du und der Agent in einem hier eingeschalteten Projekt geschrieben habt, nie Tool-Ausgaben, und schlägt unten als Fakten vor, was du beigebracht hast. Mit einem lokalen Modell ist jedes Projekt eingeschaltet, bis du es ausschaltest. Nichts wird verwendet, bevor du es annimmst."
+  "85a45afd115c5581": "Ab und zu liest das Entscheidungsmodell, was du und der Agent in einem hier eingeschalteten Projekt geschrieben habt, nie Tool-Ausgaben, und schlägt unten als Fakten vor, was du beigebracht hast. Mit einem lokalen Modell ist jedes Projekt eingeschaltet, bis du es ausschaltest. Nichts wird verwendet, bevor du es annimmst.",
+  "4161821723d337ef": "Diese Sitzung ist nicht Ende-zu-Ende-verschlüsselt, daher würde sie beim Einschalten getrennt. Schalte es auf diesem Rechner ein oder auf einem CMDeck-Gerät, das mit Verschlüsselung gekoppelt ist."
 }

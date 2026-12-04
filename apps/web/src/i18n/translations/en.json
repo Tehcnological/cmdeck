@@ -23461,5 +23461,6 @@
   "05f1d540acadfa4c": "Clear the decision model",
   "6963f9d1daa3f45a": "None",
   "1c518b7618276719": "No decision model is set, so no chat is read. Choose one above.",
-  "85a45afd115c5581": "Now and then the decision model reads what you and the agent wrote in a project that is on here, never tool output, and proposes what you taught as facts below. With a local model every project is on unless you turn it off. Nothing is used until you accept it."
+  "85a45afd115c5581": "Now and then the decision model reads what you and the agent wrote in a project that is on here, never tool output, and proposes what you taught as facts below. With a local model every project is on unless you turn it off. Nothing is used until you accept it.",
+  "4161821723d337ef": "This session is not end-to-end encrypted, so turning this on would disconnect it. Turn it on from this machine or from a CMDeck device paired with encryption."
 }
