@@ -9827,7 +9827,7 @@
   ],
   "e0f357999b401497": "Nowe lub zmienione pliki przepływów pracy działają z pełnym dostępem tego serwera, więc czekają, aż je przeczytasz i zatwierdzisz. Zmiana zatwierdzonego pliku ponownie wymaga zatwierdzenia.",
   "ab5002891e589e59": "Zatwierdzanie wymaga dostępu do terminala i odczytu plików na tym serwerze.",
-  "938e1d5ff4df0282": "Przegląd",
+  "938e1d5ff4df0282": "Przejrzyj",
   "fffe340b2df36ebf": [
     "Zachowano Twój ",
     ["name"],
@@ -9858,7 +9858,7 @@
   "cc6179fba06b1d30": "Różni się od wersji dostarczanej przez CMDeck i może zawierać Twoje zmiany.",
   "265cda8f12debf69": "CMDeck dostarcza nowsze wersje dodanych przez Ciebie presetów. Przejrzyj zmiany przed aktualizacją: obecny plik zostanie najpierw skopiowany do folderu preset-backups.",
   "2d108ddaabdbfa34": "Aktualizacja wymaga dostępu do terminala na tym serwerze.",
-  "bc4a982366396d53": "Przegląd",
+  "bc4a982366396d53": "Przejrzyj",
   "3c74c511ee9ac4ef": "Ładowanie zmian…",
   "e8fb1197bf825041": "Wiersze zaczynające się od - są w Twoim pliku; wiersze zaczynające się od + są w nowej wersji.",
   "4e79516d3f2a046c": "Zachowaj moje",
