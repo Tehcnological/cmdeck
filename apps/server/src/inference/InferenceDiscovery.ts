@@ -21,7 +21,13 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { parseLsofListeningPorts, parseProcNetTcp } from "../preview/PortScanner.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as Settings from "../serverSettings.ts";
-import { PROTOCOL_PATHS, parseBaseUrl, readModelList } from "./InferenceServerRegistry.ts";
+import {
+  PROTOCOL_PATHS,
+  UNSLOTH_STUDIO,
+  isUnslothStudioHealth,
+  parseBaseUrl,
+  readModelList,
+} from "./InferenceServerRegistry.ts";
 
 export class InferenceDiscovery extends Context.Service<
   InferenceDiscovery,
@@ -31,8 +37,8 @@ export class InferenceDiscovery extends Context.Service<
   }
 >()("t3/inference/InferenceDiscovery") {}
 
-// Ollama, LM Studio, llama.cpp, vLLM, SGLang.
-export const WELL_KNOWN_PORTS: ReadonlyArray<number> = [11434, 1234, 8080, 8000, 30000];
+// Ollama, LM Studio, llama.cpp, vLLM, SGLang, Unsloth Studio.
+export const WELL_KNOWN_PORTS: ReadonlyArray<number> = [11434, 1234, 8080, 8000, 30000, 8888];
 const PROBE_TIMEOUT = Duration.millis(1500);
 const SEARCH_DEADLINE = Duration.seconds(8);
 const MAX_LISTENERS = 48;
@@ -278,7 +284,16 @@ export const make = Effect.gen(function* () {
       // A model server that wants a key says why in its body. An empty refusal on a port found
       // only by listing listeners is some other service, such as macOS AirPlay on 5000 and 7000.
       if (candidate.fromListener === true && !listed.body) return undefined;
-      return { ...common, status: "needs-key", models: [] } satisfies InferenceDiscoveredServer;
+      // Studio's health check needs no key, so it can be named before the user enters one.
+      const health = yield* get(`${new URL(candidate.base).origin}/api/health`);
+      const studio =
+        health?.status === 200 && health.body !== undefined && isUnslothStudioHealth(health.body);
+      return {
+        ...common,
+        status: "needs-key",
+        ...(studio ? { engine: UNSLOTH_STUDIO } : {}),
+        models: [],
+      } satisfies InferenceDiscoveredServer;
     }
     if (listed.status < 200 || listed.status >= 300 || listed.body === undefined) return undefined;
     const list = readModelList(listed.body);

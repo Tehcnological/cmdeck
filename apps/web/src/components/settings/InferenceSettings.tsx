@@ -42,7 +42,11 @@ import { RefreshIcon } from "../ui/refresh-icon";
 import { Switch } from "../ui/switch";
 import { InferenceServerDialog } from "./InferenceServerDialog";
 import { FindInferenceServerDialog } from "./FindInferenceServerDialog";
-import { knownServerModelIds } from "./localModelSetup.logic";
+import {
+  knownServerModelIds,
+  UNSLOTH_STUDIO_ENGINE,
+  unslothStudioKeyHint,
+} from "./localModelSetup.logic";
 import { UseLocalModelDialog } from "./UseLocalModelDialog";
 import {
   describeInferenceModelContext,
@@ -357,6 +361,18 @@ function EnvironmentInferenceServers({
           environmentId={environmentId}
           machineLabel={environment.label}
           onClose={closeLocalSetup}
+          onAddWithKey={(server) => {
+            closeLocalSetup();
+            setDialog({
+              mode: "add",
+              draft: {
+                ...EMPTY_INFERENCE_SERVER_DRAFT,
+                name: server.engine ?? "",
+                baseUrl: server.baseUrl,
+              },
+              ...(server.engine === UNSLOTH_STUDIO_ENGINE ? { note: unslothStudioKeyHint() } : {}),
+            });
+          }}
         />
       ) : null}
       {dialog !== null && !readOnly && (dialog.mode === "add" || editing !== undefined) ? (

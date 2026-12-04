@@ -43,6 +43,23 @@ f12
 n192.168.1.20:9999
 `;
 
+// Captured from Unsloth Studio on Windows (2026-12-04), ids and hashes trimmed.
+const STUDIO_HEALTH = {
+  status: "healthy",
+  timestamp: "2026-12-04T13:28:08.387664",
+  service: "Unsloth UI Backend",
+  chat_only: false,
+  desktop_protocol_version: 1,
+  desktop_manageability_version: 2,
+  supports_desktop_auth: true,
+  supports_desktop_backend_ownership: true,
+  native_path_leases_supported: true,
+  hub_source: "huggingface",
+};
+const STUDIO_401 = {
+  error: { message: "Not authenticated", type: "authentication_error", param: null, code: null },
+};
+
 const glm = {
   object: "list",
   data: [{ id: "GLM-5.3-Flash", owned_by: "tensorfold", context_length: 702464 }],
@@ -101,9 +118,11 @@ function discover(
           );
         }
         const response =
-          typeof route === "number"
-            ? new Response("", { status: route })
-            : Response.json(route, { status: 200 });
+          typeof route === "function"
+            ? (route as () => Response)()
+            : typeof route === "number"
+              ? new Response("", { status: route })
+              : Response.json(route, { status: 200 });
         return Effect.succeed(HttpClientResponse.fromWeb(request, response));
       }),
     ),
@@ -207,7 +226,12 @@ describe("InferenceDiscovery", () => {
         servers: [{ baseUrl: "http://localhost:11434/v1", status: "needs-key", models: [] }],
         searchedListeningPorts: false,
       });
-      expect(seen.map((request) => request.url).toSorted()).toEqual(
+      expect(
+        seen
+          .map((request) => request.url)
+          .filter((url) => url.endsWith("/v1/models"))
+          .toSorted(),
+      ).toEqual(
         InferenceDiscovery.WELL_KNOWN_PORTS.map(
           (port) => `http://localhost:${port}/v1/models`,
         ).toSorted(),
@@ -248,6 +272,56 @@ describe("InferenceDiscovery", () => {
       ]);
     }),
   );
+
+  it.effect("names Unsloth Studio from its health check while it still needs a key", () =>
+    Effect.gen(function* () {
+      const { result, seen } = yield* discover(
+        {},
+        {
+          "http://localhost:8888/v1/models": () => Response.json(STUDIO_401, { status: 401 }),
+          "http://localhost:8888/api/health": STUDIO_HEALTH,
+        },
+        {},
+      );
+      expect(result.servers).toEqual([
+        {
+          baseUrl: "http://localhost:8888/v1",
+          status: "needs-key",
+          engine: "Unsloth Studio",
+          models: [],
+        },
+      ]);
+      expect(seen.every((request) => request.auth === undefined)).toBe(true);
+    }),
+  );
+
+  it.effect("does not take another service on Studio's port for Studio", () =>
+    Effect.gen(function* () {
+      // Jupyter answers 404 for a model list, so it is not listed at all.
+      const jupyter = yield* discover(
+        {},
+        {
+          "http://localhost:8888/v1/models": 404,
+          "http://localhost:8888/api/health": 404,
+          "http://localhost:8888/api": { version: "2.14.2" },
+        },
+        {},
+      );
+      expect(jupyter.result.servers).toEqual([]);
+      // A model server that wants a key but answers no Studio health check keeps no engine.
+      const other = yield* discover(
+        {},
+        {
+          "http://localhost:8888/v1/models": () => Response.json(STUDIO_401, { status: 401 }),
+          "http://localhost:8888/api/health": { status: "healthy", service: "Something Else" },
+        },
+        {},
+      );
+      expect(other.result.servers).toEqual([
+        { baseUrl: "http://localhost:8888/v1", status: "needs-key", models: [] },
+      ]);
+    }),
+  );
 });
 
 describe("discoveryCandidates", () => {
@@ -266,7 +340,9 @@ describe("discoveryCandidates", () => {
       }).map((candidate) => candidate.base),
     ).toEqual([
       "http://spark1:8888/v1",
-      ...InferenceDiscovery.WELL_KNOWN_PORTS.map((port) => `http://spark1:${port}/v1`),
+      ...InferenceDiscovery.WELL_KNOWN_PORTS.filter((port) => port !== 8888).map(
+        (port) => `http://spark1:${port}/v1`,
+      ),
     ]);
   });
 

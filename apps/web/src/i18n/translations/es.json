@@ -21589,6 +21589,8 @@
   ],
   "d94a2d6e41b3ba81": "Needs an API key",
   "24cf021b4ff4df2e": "It answered, but lists its models only with a key. Add it in Settings, Inference, with its key.",
+  "f271a46cb6ed6a76": "En Unsloth Studio, abre Configuración, API y crea un token de acceso. Empieza por sk-unsloth-.",
+  "93b3c503873fee56": "Añadir con su clave",
   "abf442f5d96ccc55": "No se pudieron guardar las acciones del proyecto",
   "6e3ed65e6d847101": "No hay ninguna máquina disponible o se está guardando otro cambio de acciones.",
   "6122526b8479a6bd": "No se guardaron las acciones",

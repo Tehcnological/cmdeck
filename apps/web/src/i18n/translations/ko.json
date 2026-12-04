@@ -20591,6 +20591,8 @@
   ],
   "d94a2d6e41b3ba81": "Needs an API key",
   "24cf021b4ff4df2e": "It answered, but lists its models only with a key. Add it in Settings, Inference, with its key.",
+  "f271a46cb6ed6a76": "Unsloth Studio에서 설정의 API를 열고 액세스 토큰을 만드세요. 토큰은 sk-unsloth-로 시작합니다.",
+  "93b3c503873fee56": "키와 함께 추가",
   "abf442f5d96ccc55": "프로젝트 작업을 저장하지 못했습니다",
   "6e3ed65e6d847101": "사용 가능한 머신이 없거나 다른 작업 변경 사항을 저장하는 중입니다.",
   "6122526b8479a6bd": "작업이 저장되지 않았습니다",

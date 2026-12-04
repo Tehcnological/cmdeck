@@ -112,7 +112,7 @@ function button(label: string) {
   return found;
 }
 
-async function renderAfterMissingAgent() {
+function prepare(result: InferenceDiscoveryResult) {
   state.runningTerminalIds = Atom.make<ReadonlyArray<string>>([]).pipe(Atom.keepAlive);
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]).pipe(Atom.keepAlive);
   state.config = Atom.make({
@@ -121,7 +121,11 @@ async function renderAfterMissingAgent() {
     keybindings: [],
     settings: DEFAULT_SERVER_SETTINGS,
   }).pipe(Atom.keepAlive);
-  state.discover.mockReset().mockResolvedValue(AsyncResult.success(discovered));
+  state.discover.mockReset().mockResolvedValue(AsyncResult.success(result));
+}
+
+async function renderAfterMissingAgent() {
+  prepare(discovered);
   state.saveSettings.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.refreshServers
     .mockReset()
@@ -194,4 +198,37 @@ it("offers Install only while the agent that is missing stays chosen", async () 
   );
   await act(async () => openCode!.click());
   expect(() => button("Install")).toThrow("Missing button: Install");
+});
+
+it("says where Unsloth Studio's key comes from and offers to add the server with it", async () => {
+  prepare({
+    servers: [
+      {
+        baseUrl: "http://localhost:8888/v1",
+        status: "needs-key",
+        engine: "Unsloth Studio",
+        models: [],
+      },
+    ],
+    searchedListeningPorts: true,
+  });
+  const onAddWithKey = vi.fn();
+  await using _screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <UseLocalModelDialog
+        environmentId={environmentId}
+        machineLabel="This PC"
+        onClose={vi.fn()}
+        onAddWithKey={onAddWithKey}
+      />
+    </RegistryContext.Provider>,
+  );
+  await vi.waitFor(() => button("Add with its key"));
+  expect(document.body.textContent).toContain(
+    "In Unsloth Studio, open Settings, API and create an access token.",
+  );
+  await act(async () => button("Add with its key").click());
+  expect(onAddWithKey).toHaveBeenCalledWith(
+    expect.objectContaining({ baseUrl: "http://localhost:8888/v1", engine: "Unsloth Studio" }),
+  );
 });

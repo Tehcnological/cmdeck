@@ -14,8 +14,21 @@ import {
 import { effectiveTextGenerationFallback } from "@t3tools/shared/serverSettings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react";
 
+import { m, type MessageResolver } from "../../i18n/messages";
 import { inferenceServerIdFromName } from "./InferenceSettings.logic";
+
+/** The engine discovery names from Unsloth Studio's health check, even before it has a key. */
+export const UNSLOTH_STUDIO_ENGINE = "Unsloth Studio";
+
+/** Where a Studio key comes from, for a server that answered but wants one. */
+export const unslothStudioKeyHint = (resolve: MessageResolver = m) =>
+  resolve(
+    msg(
+      "In Unsloth Studio, open Settings, API and create an access token. It starts with sk-unsloth-.",
+    ),
+  );
 
 const decodeInstanceId = Schema.decodeOption(ProviderInstanceId);
 
