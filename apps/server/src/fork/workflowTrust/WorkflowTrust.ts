@@ -165,6 +165,8 @@ const packageFiles = (specifier: string, parent: string | undefined) => {
 /** The `type` of the nearest package.json, as Node reads it for a `.js` or `.ts` file. */
 const packageType = (file: string) => {
   for (let directory = NodePath.dirname(file); ; directory = NodePath.dirname(directory)) {
+    // Node's getPackageScopeConfig stops at the package boundary, before `node_modules/package.json`.
+    if (NodePath.basename(directory) === "node_modules") return undefined;
     const bytes = readRegularSync(NodePath.join(directory, "package.json"));
     if (bytes !== undefined) {
       try {
