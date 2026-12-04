@@ -10,8 +10,9 @@ export const TELEMETRY_OPT_OUT_ENV: Readonly<Record<string, string>> = {
   DISABLE_TELEMETRY: "1",
   DISABLE_ERROR_REPORTING: "1",
   OPENCODE_DISABLE_TELEMETRY: "1",
-  // Claude Code: also stops its auto-updater, bug reports and error reporting.
-  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+  // Claude Code's individual opt-outs: CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC would also stop its usage fetch.
+  DISABLE_AUTOUPDATER: "1",
+  DISABLE_BUG_COMMAND: "1",
 };
 
 export const mergeProviderInstanceEnvironment = Effect.fn(function* (

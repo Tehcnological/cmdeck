@@ -66,9 +66,11 @@ Besides the traffic you or your tools create, these are the outbound calls CMDec
   needed). CMDeck installs updates only from a build mirror you configure.
 
 Agents run with their own telemetry off: CMDeck starts provider processes with `DO_NOT_TRACK`,
-`DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `OPENCODE_DISABLE_TELEMETRY` and
-`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` set (the last also stops Claude Code updating itself
-from inside CMDeck). A value you set in your own environment or a provider instance wins.
+`DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `OPENCODE_DISABLE_TELEMETRY`, `DISABLE_AUTOUPDATER`
+and `DISABLE_BUG_COMMAND` set (the last two stop Claude Code updating itself and sending bug
+reports from inside CMDeck). A value you set in your own environment or a provider instance wins.
+Setting `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` yourself also stops Claude Code fetching your
+usage, so Claude limits stay empty.
 
 CMDeck does not use T3 Connect or its relay, does not look up its own releases on the npm
 registry, and never checks T3 Code's releases for desktop updates.

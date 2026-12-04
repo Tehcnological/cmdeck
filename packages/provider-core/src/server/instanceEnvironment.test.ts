@@ -239,8 +239,11 @@ describe("mergeProviderInstanceEnvironment", () => {
         DISABLE_TELEMETRY: "1",
         DISABLE_ERROR_REPORTING: "1",
         OPENCODE_DISABLE_TELEMETRY: "1",
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        DISABLE_AUTOUPDATER: "1",
+        DISABLE_BUG_COMMAND: "1",
       });
+      // regression: #432 Claude Code skips its usage fetch when nonessential traffic is off
+      expect(env).not.toHaveProperty("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC");
     }),
   );
 
