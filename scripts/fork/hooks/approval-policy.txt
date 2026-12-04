@@ -17,3 +17,5 @@ packages/provider-pi/src/server/adapter.ts:: \{ appName: piConfirmToolName\(titl
 packages/contracts/src/settings.ts:if \(patch\.cmdeck\?\.approvalPolicy !== undefined\) changesAccess = true;
 # #448: settings that open network access, loosen agent limits or choose where prompts go need access management too.
 packages/contracts/src/settings.ts:if \(changesAccessGatedSetting\(patch\.cmdeck\)\) changesAccess = true;
+# #458: a settings save the server received survives the client reloading while it waits for the lock.
+apps/server/src/serverSettings.ts:Effect\.uninterruptible\(writeSemaphore\.withPermits\(1\)\(save\)\);
