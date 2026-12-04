@@ -69,16 +69,6 @@ hits="$(git grep -n -i 'app\.t3\.codes' -- apps packages ':!apps/mobile/**' ':!a
 [ -z "$hits" ] || bad "upstream's hosted app (app.t3.codes) is referenced again:"$'
 '"$hits"
 
-# Code that must not come back in one file.
-forbidden_in=(
-  # The Antigravity CLI keeps per-profile sign-ins only when it believes it runs over SSH.
-  'apps/server/src/provider/antigravityAuthSupport.ts:SSH_CONNECTION'
-)
-for entry in "${forbidden_in[@]}"; do
-  file="${entry%%:*}"
-  ! grep -q -E "${entry#*:}" "$file" || bad "$file has '${entry#*:}' again"
-done
-
 # 4. The only release feed an installer may carry is CMDeck's own GitHub releases
 #    (Tehcnological/cmdeck); any other feed would let the app replace itself with an upstream build.
 if git grep -q -E 'resolveGitHubPublishConfig\(updateChannel\)|GITHUB_REPOSITORY|pingdotgg|repo: "t3code"' -- scripts/build-desktop-artifact.ts; then

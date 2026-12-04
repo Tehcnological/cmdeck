@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import { antigravityUsageEnvironment } from "./antigravityAuthSupport.ts";
 import { makeAntigravityUsageProbe } from "./antigravityUsageLimits.ts";
 
 // Recorded from `agy usage --json` 1.5.22 (descriptions trimmed).
@@ -87,6 +88,25 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
 
 // The fake agy is a POSIX shell script.
 describe("Antigravity usage limits", () => {
+  // Without an SSH session agy reads the one keyring entry every profile shares (Windows Credential
+  // Manager), so the instance's copied sign-in would never be used.
+  it("runs agy usage on a Windows profile's copied sign-in, not the shared keyring", () => {
+    const usageHome = String.raw`C:\Users\dev\.cmdeck\userdata\providers\antigravity\abc\usage-home`;
+    const windowsEnv = {
+      USERPROFILE: String.raw`C:\Users\dev`,
+      APPDATA: String.raw`C:\Users\dev\AppData\Roaming`,
+    };
+    expect(antigravityUsageEnvironment(windowsEnv, usageHome, undefined)).toMatchObject({
+      HOME: usageHome,
+      USERPROFILE: usageHome,
+      SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0",
+    });
+    const overSsh = { ...windowsEnv, SSH_CONNECTION: "10.0.0.2 51000 10.0.0.3 22" };
+    expect(antigravityUsageEnvironment(overSsh, usageHome, undefined).SSH_CONNECTION).toBe(
+      overSsh.SSH_CONNECTION,
+    );
+  });
+
   it.layer(NodeServices.layer)((it) => {
     it.effect("reads `agy usage --json` with the instance's sign-in", () =>
       Effect.gen(function* () {
@@ -94,6 +114,7 @@ describe("Antigravity usage limits", () => {
         const limits = yield* probeWith({
           script: [
             `[ "$1 $2" = "usage --json" ] || exit 9`,
+            `[ -n "$SSH_CONNECTION" ] || exit 7`,
             `[ "$(cat "$HOME/.gemini/antigravity-cli/antigravity-oauth-token")" = instance-token ] || exit 8`,
             `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
           ].join("\n"),

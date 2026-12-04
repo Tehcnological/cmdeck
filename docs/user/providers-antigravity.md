@@ -1,6 +1,6 @@
 # Antigravity
 
-CMDeck runs Google's official Antigravity CLI (`agy acp`) unchanged on your selected environment. It does not patch the CLI, fake its environment, or identify itself as another client: the CLI signs in through its own flow and talks to Google itself.
+CMDeck runs Google's official Antigravity CLI (`agy acp`) unchanged on your selected environment, with a CMDeck-managed installation and a sign-in separate from your terminal or IDE. It does not patch the CLI or identify itself as another client: the CLI signs in through its own flow and talks to Google itself.
 
 ## Set up Antigravity
 
@@ -43,7 +43,7 @@ API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Goog
 
 ## Accounts and removal
 
-Add Antigravity instances in **Settings → Providers** (runtimes are shared on disk). The CLI decides where it keeps a Google-account sign-in; where it uses the operating system's keyring, every instance on that environment, and your own `agy` in a terminal, share one Google account.
+Add a separate Antigravity instance in **Settings → Providers** for each Google account (runtimes are shared on disk). Each Google-account instance keeps its sign-in in its own profile, not the operating system's keyring, so an instance whose sign-in was kept in the keyring may ask you to sign in once more.
 
 | Action                              | Effect                                                                  |
 | ----------------------------------- | ----------------------------------------------------------------------- |
