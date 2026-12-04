@@ -1476,11 +1476,15 @@ const make = Effect.gen(function* () {
     );
   };
 
+  // A received save finishes even if its caller disconnects (a reload) while it waits for the lock.
+  const withSaveLock = <A, E>(save: Effect.Effect<A, E>) =>
+    Effect.uninterruptible(writeSemaphore.withPermits(1)(save));
+
   const updateAndPersistSettings = (
     patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
-    writeSemaphore.withPermits(1)(
+    withSaveLock(
       Effect.gen(function* () {
         const { settings: current, parseFailure } = yield* reloadSettings;
         if (Option.isSome(parseFailure)) {

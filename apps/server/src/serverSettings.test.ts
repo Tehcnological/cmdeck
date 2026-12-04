@@ -693,6 +693,40 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  // A browser reload disconnects the socket, and the RPC server interrupts its requests.
+  it.effect("keeps a save whose caller disconnects while another save holds the lock", () =>
+    Effect.gen(function* () {
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const lockHeld = yield* Deferred.make<void>();
+      const releaseLock = yield* Deferred.make<void>();
+      const holder = yield* serverSettings
+        .withSettingsSnapshot(() =>
+          Deferred.succeed(lockHeld, undefined).pipe(Effect.andThen(Deferred.await(releaseLock))),
+        )
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.await(lockHeld);
+
+      const listSave = yield* serverSettings
+        .updateSettings({ cmdeck: { approvalPolicy: { denyTools: ["WebFetch"] } } })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      const toggle = yield* serverSettings
+        .updateSettings({ cmdeck: { approvalPolicy: { denyWritesOutsideWorkspace: true } } })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Effect.yieldNow;
+      const disconnect = yield* Fiber.interrupt(toggle).pipe(
+        Effect.forkChild({ startImmediately: true }),
+      );
+
+      yield* Deferred.succeed(releaseLock, undefined);
+      yield* Fiber.join(holder);
+      yield* Fiber.join(listSave);
+      yield* Fiber.join(disconnect);
+      const { approvalPolicy } = (yield* serverSettings.getSettings).cmdeck;
+      assert.deepEqual(approvalPolicy.denyTools, ["WebFetch"]);
+      assert.isTrue(approvalPolicy.denyWritesOutsideWorkspace);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("buffers changes after a subscription is acquired but before it is consumed", () =>
     Effect.scoped(
       Effect.gen(function* () {
