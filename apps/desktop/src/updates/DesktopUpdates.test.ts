@@ -335,6 +335,31 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
+  it.effect("drops a pending retry when automatic checks are turned off", () => {
+    const harness = makeHarness({
+      checkForUpdates: Effect.fail(
+        new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+          channel: null,
+          cause: new Error("net::ERR_INTERNET_DISCONNECTED"),
+        }),
+      ),
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+        yield* updates.configure;
+
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(harness.checkCount(), 1);
+        yield* settings.setUpdateAutoCheck(false);
+        yield* TestClock.adjust("2 minutes");
+        assert.equal(harness.checkCount(), 1);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
   it.effect("skips automatic checks while they are off and resumes without a restart", () => {
     const harness = makeHarness({ autoCheck: false });
 

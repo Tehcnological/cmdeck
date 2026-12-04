@@ -1105,7 +1105,7 @@ export const make = Effect.gen(function* () {
     if (!(yield* autoCheck(poller))) return;
     if (!(yield* Ref.get(lastCheckFailedRef))) return;
     yield* Effect.sleep(AUTO_UPDATE_RETRY_DELAY);
-    if (yield* Ref.get(lastCheckFailedRef)) yield* checkForUpdates(`${poller}-retry`);
+    if (yield* Ref.get(lastCheckFailedRef)) yield* autoCheck(`${poller}-retry`);
   });
 
   const forkPoller = (
