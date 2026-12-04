@@ -12,7 +12,7 @@ Workflows are on by default. Turn them off or on again in **Settings â†’ Labs â†
 
 A workflow file runs inside the server with its full access, so CMDeck runs a new or changed file only after you approve it. Until then the Workflows page shows **Needs approval**: choose **Review**, read the file, and choose **Approve**. Your approval covers those exact contents. Any later edit, by you or an agent, needs approval again, and the last approved version keeps running until then. Saving a file in **Definitions** counts as approving it. Approvals are recorded in the [audit log](./audit-log.md).
 
-Approval covers the file itself, not other modules it imports. Approving needs terminal access to the server.
+Files a workflow imports from disk (shared helpers, anything outside `node_modules`) run with the same access, so each needs approval too. A workflow whose helper is new or edited waits under **Needs approval** with that helper listed for review, and runs again once you approve it. Approving needs terminal access to the server.
 
 ## Ready-made workflows
 
