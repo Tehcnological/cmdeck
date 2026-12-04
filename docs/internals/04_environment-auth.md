@@ -48,7 +48,8 @@ model.
   loosens agent limits or approval rules, or chooses where prompts go also needs `access:write`, so
   a grant narrowed to `settings:write` can't change it. Every CMDeck setting's scope is chosen in
   `CMDECK_SETTING_SCOPE` ([settings.ts](../../packages/contracts/src/fork/settings.ts)), which is
-  exhaustive. RPCs that grant a decision consent need `access:write` for the same reason. This
+  exhaustive. RPCs that grant a decision consent, and setting or clearing a thread's
+  `subagent-cap:` tag, need `access:write` for the same reason. This
   guards the RPC path only: a full-access agent acts as the user (CLI, `settings.json`) and is not
   bounded by it (`SECURITY.md`).
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the

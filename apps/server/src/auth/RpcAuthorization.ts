@@ -40,6 +40,7 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import { isProviderSignOutPrompt } from "../orchestration-v2/CommandPolicy.ts";
+import { changesSubagentCapTag, SUBAGENT_CAP_TAG_SCOPES } from "../fork/agentDiscipline/logic.ts";
 
 type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 
@@ -369,6 +370,7 @@ const requiredScopesForRpcCall = (
   if (method === WS_METHODS.projectsMutate) {
     return requiredScopesForProjectMutation(decodeProjectMutation(payload));
   }
+  if (changesSubagentCapTag(method, payload)) return SUBAGENT_CAP_TAG_SCOPES;
   const guarded = clientRpcRequiredScopes(method, payload);
   const scopes = guarded.length > 0 ? guarded : [requiredScopeForRpcMethod(method)];
   return sendsProviderSignOutPrompt(method, payload)

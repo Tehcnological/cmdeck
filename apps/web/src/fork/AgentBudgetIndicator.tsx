@@ -26,6 +26,7 @@ import { useQuietThreadProjection } from "../state/entities";
 import { useEnvironmentScope } from "../state/session";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { useCanWriteAccessGatedSettings } from "./accessGatedSettings";
 
 const CAP_CHOICES = ["0", "1", "2", "3", "4", "6", "8"] as const;
 
@@ -41,6 +42,8 @@ export function AgentBudgetIndicator({ threadRef }: { readonly threadRef: Scoped
   );
   const projection = useQuietThreadProjection(threadRef)?.projection;
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  // The server asks for the agentDiscipline setting's scopes to change a cap tag.
+  const canSetCap = useCanWriteAccessGatedSettings(threadRef.environmentId) && canOperate;
   const setTag = useOrchestrationCommand(threadEnvironment.setTag, { label: "set subagent cap" });
   if (projection === undefined || !discipline.enabled) return null;
 
@@ -84,7 +87,7 @@ export function AgentBudgetIndicator({ threadRef }: { readonly threadRef: Scoped
             size="xs"
             variant="ghost-muted"
             className="shrink-0"
-            disabled={!canOperate}
+            disabled={!canSetCap}
             aria-label={summary}
             title={summary}
           />

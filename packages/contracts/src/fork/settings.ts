@@ -96,7 +96,7 @@ const CMDECK_SETTING_SCOPE = {
   approvalPolicy: "access",
   agentDiscipline: "access",
   agentBrakes: "access",
-  heartbeat: "settings",
+  heartbeat: "access",
   lanFallback: "access",
   cloudflareAccess: "access",
   autoArchiveMergedWorktrees: "settings",

@@ -15,3 +15,5 @@ apps/server/src/mcp/OrchestratorMcpService.ts:RemoteDelegation\.remoteDelegateCo
 apps/server/src/peer/RemoteDelegation.ts:export const remoteDelegateCommandId =
 packages/contracts/src/pullRequest.ts:reviewUrl: Schema\.optional\(Schema\.NullOr\(Schema\.String\)\), // CMDeck: an inline comment's review
 packages/source-control-github/src/server/gitHubPullRequestJson.ts:\.\.\.\(comment\.reviewUrl != null && \{ reviewUrl: comment\.reviewUrl \}\),
+# #455: a thread's cap tag loosens an agent limit, so it needs access:write like the setting.
+apps/server/src/auth/RpcAuthorization.ts:if \(changesSubagentCapTag\(method, payload\)\) return SUBAGENT_CAP_TAG_SCOPES;
