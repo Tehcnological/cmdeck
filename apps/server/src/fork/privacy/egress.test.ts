@@ -1082,7 +1082,8 @@ describe("decisions", () => {
   });
 });
 
-it.effect("lessons subscribe to nothing and call no model until a project opts in", () => {
+// With a local decision model every project is on by default, so no model is the inert state.
+it.effect("lessons subscribe to nothing and call no model with no decision model set", () => {
   let subscriptions = 0;
   const hub = Layer.mock(MilestoneHub.MilestoneHub)({
     subscribe: () =>
@@ -1091,7 +1092,7 @@ it.effect("lessons subscribe to nothing and call no model until a project opts i
         return Stream.never;
       }),
   });
-  const world = LessonsTestkit.makeWorld({ memoryEnabled: true, model: true, hub });
+  const world = LessonsTestkit.makeWorld({ memoryEnabled: true, model: false, hub });
   const { project, thread } = LessonsTestkit;
   return Effect.gen(function* () {
     world.chat.messages = LessonsTestkit.correctionChat();
@@ -1112,34 +1113,37 @@ it.effect("lessons subscribe to nothing and call no model until a project opts i
   }).pipe(Effect.provide(world.layer));
 });
 
-it.effect("skill proposals subscribe to nothing and call no model until a project opts in", () => {
-  let subscriptions = 0;
-  const hub = Layer.mock(MilestoneHub.MilestoneHub)({
-    subscribe: () =>
-      Effect.sync(() => {
-        subscriptions += 1;
-        return Stream.never;
-      }),
-  });
-  const world = SkillProposalsTestkit.makeWorld();
-  return Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const home = yield* fs.makeTempDirectoryScoped({ prefix: "egress-skills-home-" });
-    yield* Effect.gen(function* () {
-      const skills = yield* SkillProposals.SkillProposals;
-      yield* TestClock.adjust("40 days");
-      expect(yield* skills.propose(SkillProposalsTestkit.thread.id)).toBe(0);
-      expect(subscriptions).toBe(0);
-      expect(world.state.prompts).toEqual([]);
-      // Nothing is written to a harness folder without an approval.
-      expect(yield* fs.readDirectory(home)).toEqual([]);
+it.effect(
+  "skill proposals subscribe to nothing and call no model with no decision model set",
+  () => {
+    let subscriptions = 0;
+    const hub = Layer.mock(MilestoneHub.MilestoneHub)({
+      subscribe: () =>
+        Effect.sync(() => {
+          subscriptions += 1;
+          return Stream.never;
+        }),
+    });
+    const world = SkillProposalsTestkit.makeWorld({ model: false });
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "egress-skills-home-" });
+      yield* Effect.gen(function* () {
+        const skills = yield* SkillProposals.SkillProposals;
+        yield* TestClock.adjust("40 days");
+        expect(yield* skills.propose(SkillProposalsTestkit.thread.id)).toBe(0);
+        expect(subscriptions).toBe(0);
+        expect(world.state.prompts).toEqual([]);
+        // Nothing is written to a harness folder without an approval.
+        expect(yield* fs.readDirectory(home)).toEqual([]);
 
-      yield* skills.setProject({ projectId: SkillProposalsTestkit.project, source: "local" });
-      yield* TestClock.adjust("1 millis");
-      expect(subscriptions).toBe(1);
-    }).pipe(Effect.provide(world.layer(home, hub)));
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
-});
+        yield* skills.setProject({ projectId: SkillProposalsTestkit.project, source: "local" });
+        yield* TestClock.adjust("1 millis");
+        expect(subscriptions).toBe(1);
+      }).pipe(Effect.provide(world.layer(home, hub)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+  },
+);
 
 it.effect("LaTeX compile, with no compiler installed, starts no process and never downloads", () =>
   Effect.gen(function* () {
