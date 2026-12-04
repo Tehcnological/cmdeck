@@ -186,12 +186,19 @@ export function claudeRateLimitEventToUpdate(
 
 // get_usage answers `rate_limits: null` without the endpoint's error; Claude Code logs it at error level.
 // Only whole lines: stderr arrives in chunks, so a line can still be half-written.
+// Claude Code 2.1.336 logs statuses other than 401, 403 and 429 (404, 5xx) as a raw AxiosError.
 const USAGE_FETCH_ERROR =
-  /\[ERROR\] ((?:Failed to load usage data|Usage fetch returned)[^\r\n]*)(?=\r?\n)/g;
+  /\[ERROR\] (?:((?:Failed to load usage data|Usage fetch returned)[^\r\n]*)|"?AxiosError: \[url=[^,\]\r\n]*\/api\/oauth\/usage[^,\]\r\n]*,status=(\d{3})(?:,body=([^\]\r\n]*))?\][^\r\n]*)(?=\r?\n)/g;
 
 /** The last usage-endpoint error in Claude Code's `--debug-to-stderr` output, redacted. */
 export function claudeUsageFetchError(stderr: string): string | undefined {
-  const line = [...stderr.matchAll(USAGE_FETCH_ERROR)].at(-1)?.[1];
+  const match = [...stderr.matchAll(USAGE_FETCH_ERROR)].at(-1);
+  const [, logged, status, body] = match ?? [];
+  const line =
+    logged ??
+    (status
+      ? `Usage fetch returned status ${status}${body?.trim() ? `: ${body.trim()}` : ""}`
+      : "");
   return line ? redactSecrets(line).trim().replace(/\.+$/, "").slice(0, 200) : undefined;
 }
 
