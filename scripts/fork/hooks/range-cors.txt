@@ -1,0 +1,3 @@
+# Upstream #48518 DMG preview reads by suffix Range over HTTP; cross-origin clients need range allowed and Content-Range exposed.
+apps/server/src/httpCors.ts:  "range",
+apps/server/src/http.ts:exposedHeaders: browserApiCorsExposedHeaders,

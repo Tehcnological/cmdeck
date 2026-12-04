@@ -199,6 +199,70 @@ describe("browser API CORS", () => {
     }
   });
 
+  it("lets cross-origin clients make and read range requests", async () => {
+    const layerRoute = Layer.effectDiscard(
+      Effect.gen(function* () {
+        const router = yield* HttpRouter.HttpRouter;
+        yield* router.add(
+          "GET",
+          "/api/file",
+          HttpServerResponse.empty({ status: 206, headers: { "content-range": "bytes 0-0/1" } }),
+        );
+      }),
+    );
+    const layerDevConfig = Layer.effect(
+      ServerConfig.ServerConfig,
+      Effect.map(ServerConfig.ServerConfig, (config) => ({
+        ...config,
+        devUrl: new URL("http://127.0.0.1:5733"),
+      })),
+    ).pipe(
+      Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "http-range-cors-test-" })),
+    );
+    for (const [layerConfig, origin] of [
+      [
+        ServerConfig.layerTest(process.cwd(), { prefix: "http-range-cors-test-" }),
+        "https://app.t3.codes",
+      ],
+      [layerDevConfig, "http://127.0.0.1:5733"],
+    ] as const) {
+      const layerApp = Layer.merge(layerRoute, ServerHttp.layerBrowserApiCors).pipe(
+        Layer.provide(layerConfig),
+        Layer.provide(NodeServices.layer),
+      );
+      const { handler, dispose } = HttpRouter.toWebHandler(layerApp, { disableLogger: true });
+      try {
+        const preflight = await handler(
+          new Request("https://backend.example/api/file", {
+            method: "OPTIONS",
+            headers: {
+              origin,
+              "access-control-request-method": "GET",
+              "access-control-request-headers": "range",
+            },
+          }),
+        );
+        const allowedHeaders = (preflight.headers.get("access-control-allow-headers") ?? "")
+          .split(",")
+          .map((header) => header.trim().toLowerCase());
+        expect(allowedHeaders).toContain("range");
+
+        const response = await handler(
+          new Request("https://backend.example/api/file", {
+            method: "GET",
+            headers: { origin, range: "bytes=-512" },
+          }),
+        );
+        const exposed = (response.headers.get("access-control-expose-headers") ?? "")
+          .split(",")
+          .map((header) => header.trim().toLowerCase());
+        expect(exposed).toContain("content-range");
+      } finally {
+        await dispose();
+      }
+    }
+  });
+
   it("allows originless desktop requests in dev mode while still rejecting disallowed browser origins", async () => {
     const layerRoute = Layer.effectDiscard(
       Effect.gen(function* () {
