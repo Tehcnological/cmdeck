@@ -38,4 +38,4 @@ The run is interrupted, not the session. The thread shows **Paused: looping** ab
 
 Each check alerts once when it stops responding and once when it recovers, through your notification channels and the open app, never once per minute. A stalled turn that ends counts as recovered. The section lists each check's current state.
 
-Probes are the only requests health monitoring makes. With no probes listed and linked environments unchecked, it contacts nothing.
+Probes are the only requests health monitoring makes. With no probes listed and linked environments unchecked, it contacts nothing. Since it decides what the host contacts, changing this section needs a session that may manage access; a session limited to changing settings cannot.

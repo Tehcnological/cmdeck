@@ -92,6 +92,8 @@ describe("settings write scopes", () => {
     { cmdeck: { agentDiscipline: { enabled: false } } },
     { cmdeck: { decisionModel: null } },
     { cmdeck: { routingTierModels: { simple: null } } },
+    // Probes have the server contact any host and report which ones answer.
+    { cmdeck: { heartbeat: { probes: [{ name: "db", target: "10.0.0.5:5432" }] } } },
   ])("needs access management for %j", (patch) => {
     expect(requiredScopesForServerSettingsPatch(decodeUnknownPatch(patch))).toContain(
       AuthAccessWriteScope,

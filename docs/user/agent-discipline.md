@@ -33,7 +33,8 @@ Antigravity and other ACP agents get none of this.
   round.
 
 The thread header shows both counts: subagents running against the cap, and review rounds once
-there is one. Open the counter to give one thread its own subagent cap, or no cap.
+there is one. Open the counter to give one thread its own subagent cap, or no cap. Like the
+settings below, this needs a session that may manage access.
 
 ## Settings
 

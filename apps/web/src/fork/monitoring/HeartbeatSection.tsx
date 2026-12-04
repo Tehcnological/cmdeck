@@ -19,7 +19,7 @@ import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
-import { serverEnvironment } from "../../state/server";
+import { useCanWriteAccessGatedSettings } from "../accessGatedSettings";
 import { formatProbeLines, parseProbeLines, sameProbes } from "./heartbeat.logic";
 
 const heartbeatStatus = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
@@ -43,7 +43,7 @@ function HeartbeatSettingsPanel({ environmentId }: { readonly environmentId: Env
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const heartbeat = useEnvironmentSettings(environmentId, (settings) => settings.cmdeck.heartbeat);
-  const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const canWrite = useCanWriteAccessGatedSettings(environmentId);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const statusQuery = heartbeatStatus({ environmentId, input: {} });
   const status = AsyncResult.getOrElse(useAtomValue(statusQuery), () => null);
