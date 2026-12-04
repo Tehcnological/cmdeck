@@ -906,6 +906,19 @@ it.effect("a package.json type decides a helper's format, as it does for Node", 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a package with no package.json does not take the type of the project around it", () =>
+  Effect.gen(function* () {
+    const { load } = yield* approvedWithHelpers(
+      `module.exports = require("./lib/node_modules/legacy/index.js");\n`,
+      {
+        "lib/package.json": `{ "type": "module" }\n`,
+        "lib/node_modules/legacy/index.js": `module.exports = "working";\n`,
+      },
+    );
+    assert.equal(yield* load, "working");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a TypeScript helper with no package type loads as what its syntax says", () =>
   Effect.gen(function* () {
     const { load } = yield* approvedWithHelpers(
