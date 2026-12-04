@@ -2,8 +2,8 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationReadScope,
-  AuthSettingsWriteScope,
   EnvironmentAuthorizationError,
 } from "../auth.ts";
 import { DecisionConsentSetInput, DecisionsError, DecisionsStatus } from "./decisions.ts";
@@ -31,6 +31,6 @@ export const readScopes = {
 } as const;
 
 export const scopes = {
-  // Consent decides whether turn text may reach a model API, so only a settings writer grants it.
-  [methods.decisionsSetConsent]: AuthSettingsWriteScope,
+  // Consent decides whether turn text may reach a model API. Agents can hold settings:write.
+  [methods.decisionsSetConsent]: AuthAccessWriteScope,
 } as const satisfies ForkRpcScopes<typeof rpcs, typeof readScopes>;

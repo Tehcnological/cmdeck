@@ -16,6 +16,7 @@ import { useSearchableSetting } from "../components/settings/settingsSearch";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
 import { useUpdateEnvironmentSettings } from "../hooks/useSettings";
+import { useCanWriteAccessGatedSettings } from "./accessGatedSettings";
 
 type CountKey = Exclude<keyof AgentDisciplineSettings, "enabled">;
 
@@ -30,12 +31,11 @@ const MAXIMUMS: Record<CountKey, number> = {
 export function AgentDisciplineSection({
   environmentId,
   settings,
-  readOnly,
 }: {
   readonly environmentId: EnvironmentId;
   readonly settings: Pick<UnifiedSettings, "cmdeck">;
-  readonly readOnly: boolean;
 }) {
+  const readOnly = !useCanWriteAccessGatedSettings(environmentId);
   const discipline = settings.cmdeck.agentDiscipline;
   const gt = useGT();
   const searchableSetting = useSearchableSetting();

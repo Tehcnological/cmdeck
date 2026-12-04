@@ -44,6 +44,13 @@ model.
 - **Project scripts need `orchestration:operate`.** The host runs a saved project script itself,
   on worktree creation and on settle, so saving one needs `orchestration:operate` on top of
   `settings:write`, whether it arrives in a settings patch or a project update.
+- **Settings that loosen limits need `access:write`.** A setting that opens network access,
+  loosens agent limits or approval rules, or chooses where prompts go also needs `access:write`, so
+  a grant narrowed to `settings:write` can't change it. Every CMDeck setting's scope is chosen in
+  `CMDECK_SETTING_SCOPE` ([settings.ts](../../packages/contracts/src/fork/settings.ts)), which is
+  exhaustive. RPCs that grant a decision consent need `access:write` for the same reason. This
+  guards the RPC path only: a full-access agent acts as the user (CLI, `settings.json`) and is not
+  bounded by it (`SECURITY.md`).
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
   pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
   Stored grants are never expanded when scopes split. Auth responses preserve legacy `scopes`

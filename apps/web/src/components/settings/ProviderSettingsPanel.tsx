@@ -1147,12 +1147,8 @@ export function EnvironmentProviderSettings({
         sources={settings.usageLimitSources}
         readOnly={readOnly}
       />
-      <UsageAlertsSection environmentId={environmentId} settings={settings} readOnly={readOnly} />
-      <AgentDisciplineSection
-        environmentId={environmentId}
-        settings={settings}
-        readOnly={readOnly}
-      />
+      <UsageAlertsSection environmentId={environmentId} settings={settings} />
+      <AgentDisciplineSection environmentId={environmentId} settings={settings} />
 
       {/* The server drops text generators under a provider allow-list. */}
       {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (

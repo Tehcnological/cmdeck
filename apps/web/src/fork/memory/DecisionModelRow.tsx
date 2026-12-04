@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import type { DecisionModelSetting, EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -13,6 +12,7 @@ import { getTextGenerationModelOptionsByInstance } from "../../modelSelection";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useTextGenerationTargets } from "../../textGenerators";
+import { useCanWriteAccessGatedSettings } from "../accessGatedSettings";
 
 /** Settings > Memory: the text generator decision points and lessons ask (`cmdeck.decisionModel`). */
 export function DecisionModelRow({
@@ -25,7 +25,7 @@ export function DecisionModelRow({
   const gt = useGT();
   const settings = useEnvironmentSettings(environmentId);
   const current = settings.cmdeck.decisionModel;
-  const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const canWrite = useCanWriteAccessGatedSettings(environmentId);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   // The decision service only asks text generators, never a coding agent's provider.
   const targets = useTextGenerationTargets({

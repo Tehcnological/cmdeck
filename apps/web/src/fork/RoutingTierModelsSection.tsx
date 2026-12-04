@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ModelSelection, RoutingTierModels } from "@t3tools/contracts";
 import { pickModelSelection } from "@t3tools/shared/model";
 import { useGT } from "gt-react";
@@ -16,7 +15,8 @@ import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../hooks/u
 import { getCustomModelOptionsByInstance } from "../modelSelection";
 import { providerInstanceEntriesFor } from "../providerInstances";
 import { useEnvironmentProviders } from "../state/environments";
-import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../state/server";
+import { EMPTY_SERVER_PROVIDERS } from "../state/server";
+import { useCanWriteAccessGatedSettings } from "./accessGatedSettings";
 
 type Tier = keyof RoutingTierModels;
 
@@ -34,7 +34,7 @@ function RoutingTierRows({ environmentId }: { readonly environmentId: Environmen
   const settings = useEnvironmentSettings(environmentId);
   const providers = useEnvironmentProviders().get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
   const entries = providerInstanceEntriesFor(providers, settings, null);
-  const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const canWrite = useCanWriteAccessGatedSettings(environmentId);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const tiers = settings.cmdeck.routingTierModels;
   const save = (tier: Tier, selection: ModelSelection | null) =>

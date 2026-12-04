@@ -74,6 +74,7 @@ export function SkillProposalsSection({
   const status = useEnvironmentQuery(decisionsStatus({ environmentId, input: {} }));
   const query = useEnvironmentQuery(skillProposalsList({ environmentId, input: {} }));
   const canWrite = useAtomValue(approveSkill.permissionAtom(environmentId));
+  const canSetProject = useAtomValue(setSkillProposalsProject.permissionAtom(environmentId));
   const setProject = useAtomCommand(setSkillProposalsProject);
   const projects = lessonProjects(useProjects(), environmentId);
   const { pending, written, rejected } = groupSkillProposals(query.data);
@@ -113,7 +114,7 @@ export function SkillProposalsSection({
                 value={choice}
                 labels={labels}
                 ariaLabel={gt`Skill proposals for ${{ project: project.title }}`}
-                disabled={!canWrite || status.data === null}
+                disabled={!canSetProject || status.data === null}
                 onChange={(next) =>
                   void setProject({
                     environmentId,

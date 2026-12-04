@@ -4,6 +4,7 @@ Agents in CMDeck can message other threads (`t3_thread_send`), hand them work (`
 start new ones. The agent brakes stop two agents from answering each other forever, or one agent
 from starting threads without end. They are always on, and the defaults leave ordinary delegation,
 the Conductor and the presets alone. Change the limits in **Settings → Threads → Agent brakes**.
+Changing them in Settings needs a session that may manage access, so a session limited to changing settings cannot loosen them. A full-access agent acts as you and is not stopped by this.
 
 ## What the brakes do
 
