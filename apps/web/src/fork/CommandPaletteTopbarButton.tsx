@@ -4,7 +4,6 @@ import { SearchIcon } from "lucide-react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { Button } from "~/components/ui/button";
-import { Kbd } from "~/components/ui/kbd";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useSidebarMobile } from "~/components/ui/sidebar";
 import { shortcutLabelForCommand } from "~/keybindings";
@@ -38,11 +37,18 @@ export function CommandPaletteTopbarButton() {
       >
         <SearchIcon />
         {shortcutLabel ? (
-          <span className="hidden md:@[5rem]:inline-flex" data-palette-shortcut-hint="">
-            <Kbd>{shortcutLabel}</Kbd>
+          // Plain text, not a Kbd chip: the chip's padding pushes Ctrl+K past the room left
+          // beside back/forward at the default desktop sidebar width. A long binding truncates.
+          <span className="hidden max-w-[calc(100cqw-2rem)] truncate font-normal text-muted-foreground md:@[4rem]:inline">
+            {shortcutLabel}
           </span>
         ) : null}
       </SharedTooltipTrigger>
     </div>
   );
+}
+
+/** The icon-only button's room in the sidebar's minimum width, so the button never wraps away. */
+export function CommandPaletteTopbarButtonSpace() {
+  return <div className="ml-2 w-7 shrink-0" />;
 }

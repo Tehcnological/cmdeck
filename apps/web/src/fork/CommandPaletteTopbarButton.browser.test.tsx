@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import "~/index.css";
 import { act, render } from "../../test/render";
 import { useCommandPaletteMount, useCommandPaletteStore } from "../commandPaletteStore";
+import { SidebarChromeHeader } from "../components/sidebar/SidebarChrome";
 import { SidebarProvider } from "../components/ui/sidebar";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../rpc/atomRegistry";
 
@@ -41,22 +42,29 @@ const bind = (key: string | null) =>
 describe("command palette top bar button", () => {
   it("opens the palette and shows the palette's own shortcut, hidden when unbound", async () => {
     await page.viewport(1280, 800);
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
     await bind("mod+k");
+    // The desktop header at the default sidebar width, back/forward included.
     await using screen = await render(
       <AppAtomRegistryProvider>
         <SidebarProvider>
           <PaletteMount />
-          <CommandPaletteTopbarButton />
+          <div style={{ width: 256 }}>
+            <SidebarChromeHeader isElectron />
+          </div>
         </SidebarProvider>
       </AppAtomRegistryProvider>,
     );
 
     const button = screen.getByRole("button", { name: "Search and commands" });
-    await expect.element(screen.getByText("Ctrl+K")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Go back" })).toBeVisible();
+    const hint = screen.getByText("Ctrl+K");
+    await expect.element(hint).toBeVisible();
+    const hintElement = hint.element();
+    expect(hintElement.scrollWidth).toBeLessThanOrEqual(hintElement.clientWidth);
 
     await bind("mod+shift+p");
-    await expect.element(screen.getByText("Ctrl+Shift+P")).toBeVisible();
+    await expect.element(button).toHaveTextContent("Ctrl+Shift+P");
 
     await bind(null);
     await expect.element(button).toHaveTextContent("");
