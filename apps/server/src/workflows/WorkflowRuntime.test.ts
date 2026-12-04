@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1169,5 +1170,65 @@ it.live("a save does not run a helper nobody approved, and says which one it nee
     assert.deepStrictEqual(result.pending, ["util.ts"]);
     assert.isTrue(result.saved);
     assert.isTrue(result.ranAfter);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** A secret outside the folder, and what reading the definitions shows of `name` linked to it. */
+const shownThroughLink = (
+  name: string,
+  link: (
+    fileSystem: FileSystem.FileSystem,
+    secret: string,
+    at: string,
+  ) => Effect.Effect<void, PlatformError.PlatformError>,
+) =>
+  Effect.gen(function* () {
+    const { fileSystem, at, runtime } = yield* setup();
+    const path = yield* Path.Path;
+    const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-workflow-secret-" });
+    const secret = path.join(elsewhere, "secret.ts");
+    yield* fileSystem.writeFileString(secret, `export const pin = "4821";\n`);
+    yield* link(fileSystem, secret, at(name));
+    const read = yield* Effect.gen(function* () {
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      return yield* definitions.read;
+    }).pipe(Effect.provide(runtime));
+    const source = (file: string) => read.files.find((entry) => entry.name === file)?.source;
+    assert.equal(source("hold.ts"), hold);
+    assert.notInclude(source(name), "4821");
+    assert.include(source(name), "not shown");
+  });
+
+it.effect("the definitions editor does not show a file hard linked from elsewhere", () =>
+  shownThroughLink("linked.ts", (fileSystem, secret, at) => fileSystem.link(secret, at)).pipe(
+    Effect.provide(NodeServices.layer),
+    Effect.scoped,
+  ),
+);
+
+it.effect.skipIf(!symlinksSupported)(
+  "the definitions editor does not show a file a symlink reaches elsewhere",
+  () =>
+    shownThroughLink("linked.ts", (fileSystem, secret, at) => fileSystem.symlink(secret, at)).pipe(
+      Effect.provide(NodeServices.layer),
+      Effect.scoped,
+    ),
+);
+
+it.effect("a save does not write through a hard link to a file elsewhere", () =>
+  Effect.gen(function* () {
+    const { fileSystem, at, runtime } = yield* setup();
+    const path = yield* Path.Path;
+    const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-workflow-secret-" });
+    const secret = path.join(elsewhere, "secret.ts");
+    yield* fileSystem.writeFileString(secret, `export const pin = "4821";\n`);
+    yield* fileSystem.link(secret, at("linked.ts"));
+    const saved = yield* Effect.gen(function* () {
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      return yield* definitions.save("linked.ts", "export default [];\n");
+    }).pipe(Effect.provide(runtime));
+    assert.isFalse(saved.changed);
+    assert.include(saved.problems[0]?.message, "edit it on the server");
+    assert.equal(yield* fileSystem.readFileString(secret), `export const pin = "4821";\n`);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

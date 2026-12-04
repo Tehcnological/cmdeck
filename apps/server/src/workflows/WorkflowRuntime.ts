@@ -791,11 +791,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     if (moved !== undefined) return refusal([moved]);
     // Beside the real file, so what it imports resolves the same way. The dot keeps it out.
     const draft = path.join(directory, `.${name}.check-${loads + 1}${path.extname(name)}`);
-    const checked = yield* fileSystem.writeFileString(draft, source).pipe(
+    const checked = yield* WorkflowTrust.writeOwn(draft, directory, source).pipe(
       Effect.andThen(trust.gated(draft, source, (from) => load(from, name), file)),
       Effect.ensuring(Effect.ignore(fileSystem.remove(draft))),
       Effect.catchTags({
-        PlatformError: (error) =>
+        WorkflowTrustError: (error) =>
           Effect.succeed({
             problem: { message: `Could not write in ${directory}: ${text(error)}` },
           } as const),
@@ -805,9 +805,12 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     const definitions = checked.definitions;
     const problems = yield* wouldBreak((files) => files.set(name, definitions));
     if (problems.length > 0) return refusal(problems);
-    const written = yield* fileSystem.writeFileString(file, source).pipe(Effect.result);
+    const written = yield* WorkflowTrust.writeOwn(file, directory, source).pipe(Effect.result);
     if (written._tag === "Failure") {
-      return refusal([{ message: `Could not write ${file}: ${text(written.failure)}` }]);
+      const why = text(written.failure);
+      return refusal([
+        { message: why === WorkflowTrust.LINKED ? why : `Could not write ${file}: ${why}` },
+      ]);
     }
     yield* trust.record(directory, name, source, "user");
     return yield* taken(name);
@@ -833,7 +836,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           const files = yield* Effect.forEach(
             yield* Effect.orElseSucceed(names, () => []),
             (name) =>
-              fileSystem.readFileString(path.join(directory, name)).pipe(
+              WorkflowTrust.readShown(path.join(directory, name), directory).pipe(
+                Effect.map((read) => read.source),
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
                 Effect.orElseSucceed(() => ""),
                 Effect.map((source) => {
                   const problem = broken.get(name);
