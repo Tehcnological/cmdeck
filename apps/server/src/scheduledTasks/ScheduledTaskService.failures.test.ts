@@ -136,9 +136,12 @@ const boundThreadLayer = Effect.gen(function* () {
     getThreadShell: () =>
       Effect.succeed({ projectId: "project:test", archivedAt: null, deletedAt: null } as never),
     getThreadRecords: () => Effect.succeed({ runs: [], messages: [] } as never),
-    getProjectThreadRecords: () =>
+    getProjectThreadRecords: (_thread, _parts, filter) =>
       Effect.gen(function* () {
-        const messageIds = yield* Ref.get(sent);
+        const messageIds = (yield* Ref.get(sent)).filter(
+          (id) =>
+            filter?.scheduledRunMessageId === undefined || id === filter.scheduledRunMessageId,
+        );
         const { failure } = yield* Ref.get(outcome);
         return {
           runs: messageIds.map((id) => ({ id: runOf(id), status: "running", userMessageId: id })),

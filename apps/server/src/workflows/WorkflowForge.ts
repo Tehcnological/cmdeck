@@ -341,10 +341,7 @@ export class WorkflowForge extends Context.Service<
 const failed =
   (what: string) =>
   (cause: unknown): WorkflowForgeError =>
-    new WorkflowForgeError({
-      reason: `${what}: ${cause instanceof Error ? cause.message : String(cause)}`,
-      cause,
-    });
+    new WorkflowForgeError({ reason: what, cause });
 
 const missing = (what: string) => () =>
   Effect.fail(

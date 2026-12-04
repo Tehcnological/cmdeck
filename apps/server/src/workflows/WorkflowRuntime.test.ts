@@ -522,6 +522,8 @@ it.live("a rescan takes a helper edit when the file that imports it is unchanged
       import * as Layer from "effect/Layer";
       import * as WorkflowRuntime from ${JSON.stringify(new URL("./WorkflowRuntime.ts", import.meta.url).href)};
       import * as Workflows from ${JSON.stringify(new URL("./Workflows.ts", import.meta.url).href)};
+      import * as WorkflowTrust from ${JSON.stringify(new URL("../fork/workflowTrust/WorkflowTrust.ts", import.meta.url).href)};
+      import * as WorkflowTrustTestkit from ${JSON.stringify(new URL("../fork/workflowTrust/WorkflowTrust.testkit.ts", import.meta.url).href)};
       const directory = process.argv.at(-2);
       const demo = process.argv.at(-1);
       const builds = [];
@@ -535,7 +537,7 @@ it.live("a rescan takes a helper edit when the file that imports it is unchanged
           ),
           directory,
           Effect.succeed(true),
-        );
+        ).pipe(Effect.provideService(WorkflowTrust.WorkflowTrust, WorkflowTrustTestkit.trustingAll));
         NodeFS.writeFileSync(NodePath.join(directory, "_helpers.ts"), "export const version = 2;\\n");
         const saved = yield* Context.get(context, WorkflowRuntime.WorkflowDefinitions).save("demo.ts", demo);
         return { problems: saved.problems, builds };
@@ -583,6 +585,8 @@ it.live("the folder watch reloads a workflow when only a helper in a subfolder c
       import * as Layer from "effect/Layer";
       import * as WorkflowRuntime from ${JSON.stringify(new URL("./WorkflowRuntime.ts", import.meta.url).href)};
       import * as Workflows from ${JSON.stringify(new URL("./Workflows.ts", import.meta.url).href)};
+      import * as WorkflowTrust from ${JSON.stringify(new URL("../fork/workflowTrust/WorkflowTrust.ts", import.meta.url).href)};
+      import * as WorkflowTrustTestkit from ${JSON.stringify(new URL("../fork/workflowTrust/WorkflowTrust.testkit.ts", import.meta.url).href)};
       const directory = process.argv.at(-1);
       const builds = [];
       let waiting;
@@ -603,7 +607,7 @@ it.live("the folder watch reloads a workflow when only a helper in a subfolder c
           ),
           directory,
           Effect.succeed(true),
-        );
+        ).pipe(Effect.provideService(WorkflowTrust.WorkflowTrust, WorkflowTrustTestkit.trustingAll));
         // Only the watch loads a new file, so once it runs the watch is live.
         const live = built("ready@1");
         NodeFS.writeFileSync(
@@ -843,6 +847,7 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
               return "stopped" as const;
             }),
         },
+        false,
         store,
       );
       yield* fileSystem.writeFileString(
@@ -955,6 +960,7 @@ it.effect("cleanup waits for the first recovery stop after cancellation is inter
             );
           }),
       },
+      false,
       store,
     );
     yield* fileSystem.writeFileString(at("linked.ts"), linkedWorkflow(true));
