@@ -14,6 +14,8 @@ apps/server/src/provider/antigravityUsageLimits.ts:clear: removeCopy\.pipe\(Effe
 # #419: revoked limits stay as a needs-access state, and Limits offers to set usage access up.
 packages/provider-core/src/server/usageLimits.ts:export const needsUsageAccessLimits
 apps/server/src/provider/AntigravityProvider.ts:import \{ +needsUsageAccessLimits,
-apps/web/src/components/usage/UsageLimitsPooled.tsx:import \{ needsUsageAccessPrompts, UsageAccessSetupButton \} from "\.\./\.\./fork/LimitsUsageAccess";
+apps/web/src/components/usage/UsageLimitsPooled.tsx:import \{ +needsUsageAccessPrompts, +UsageAccessSetupButton, +usageAccessNotices, +\} from "\.\./\.\./fork/LimitsUsageAccess";
 apps/web/src/components/usage/UsageLimitsPooled.tsx:<LimitNotices notices=\{notices\} accessPrompts=\{needsUsageAccessPrompts\(presentations\)\} />
 apps/web/src/components/usage/UsageLimitsPooled.tsx:<UsageAccessSetupButton prompts=\{accessPrompts\} />
+# #433: Set up sits beside the usage access notices, apart from other agents' notices.
+apps/web/src/components/usage/UsageLimitsPooled.tsx:const accessNotices = usageAccessNotices\(notices, accessPrompts, m\);

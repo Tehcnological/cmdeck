@@ -6,6 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { CHATGPT_USAGE_URL } from "@t3tools/shared/usageLimits";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -132,6 +133,48 @@ describe("UsageLimitsPooled usage access", () => {
       .element(screen.getByText("Antigravity: Allow usage access to show this agent's limits."))
       .toBeVisible();
     await screen.getByRole("button", { name: "Set up" }).click();
-    await expect.element(screen.getByText("Conversation history")).toBeVisible();
+    // regression: #433 the prompt left out that Antigravity's access also reads its Google sign-in
+    await expect.element(screen.getByText("Conversation history and Google sign-in")).toBeVisible();
+  });
+
+  // regression: #433 at phone width the button sat beside another agent's notice
+  it("keeps the Set up button beside the notice it answers, without horizontal scroll", async () => {
+    const claude: ServerProvider = {
+      ...managedChatGpt("claude", "Claude"),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      usageLimits: { checkedAt, windows: [], unavailable: { reason: "probeFailed" } },
+    };
+    const antigravity: ServerProvider = {
+      ...managedChatGpt("antigravity", "Antigravity"),
+      driver: ProviderDriverKind.make("antigravity"),
+      usageLimits: { checkedAt, windows: [], needsUsageAccess: true },
+    };
+    const presentations = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: { providers: [claude, antigravity] },
+        },
+      ],
+    ]);
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(390, 844);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    await using screen = await render(
+      <UsageLimitsPooled presentations={presentations} now={Date.parse(checkedAt)} />,
+    );
+
+    const button = screen.getByRole("button", { name: "Set up" });
+    await expect.element(button).toBeVisible();
+    const alert = button.element().closest('[role="alert"]');
+    expect(alert?.textContent).toContain("Antigravity: Allow usage access");
+    expect(alert?.textContent).not.toContain("Claude");
+    await expect.element(screen.getByText("Claude: Could not read limits.")).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
   });
 });
