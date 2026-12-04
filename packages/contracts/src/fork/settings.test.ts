@@ -86,16 +86,33 @@ describe("settings write scopes", () => {
     { cmdeck: { approvalPolicy: { protectedPaths: [] } } },
     { e2eeMode: "off" },
     { remoteTransportPolicy: "any" },
+    // Agents and MCP tokens can hold settings:write, so these must not rest on it alone.
+    { cmdeck: { lanFallback: true } },
+    { cmdeck: { agentBrakes: { maxHops: 10 } } },
+    { cmdeck: { agentDiscipline: { enabled: false } } },
+    { cmdeck: { decisionModel: null } },
+    { cmdeck: { routingTierModels: { simple: null } } },
   ])("needs access management for %j", (patch) => {
     expect(requiredScopesForServerSettingsPatch(decodeUnknownPatch(patch))).toContain(
       AuthAccessWriteScope,
     );
   });
 
+  it("needs both scopes when an access-gated setting rides with plain settings", () => {
+    expect(
+      requiredScopesForServerSettingsPatch(
+        decodeUnknownPatch({
+          enableProviderUpdateChecks: false,
+          cmdeck: { usageAlertPercents: [50], agentDiscipline: { subagentCap: 8 } },
+        }),
+      ),
+    ).toEqual([AuthSettingsWriteScope, AuthAccessWriteScope]);
+  });
+
   it("keeps other CMDeck settings on settings:write", () => {
     expect(
       requiredScopesForServerSettingsPatch(
-        decodeServerSettingsPatch({ cmdeck: { routingTierModels: { simple: null } } }),
+        decodeServerSettingsPatch({ cmdeck: { usageAlertPercents: [50], memoryEnabled: true } }),
       ),
     ).toEqual([AuthSettingsWriteScope]);
   });

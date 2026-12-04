@@ -44,6 +44,11 @@ model.
 - **Project scripts need `orchestration:operate`.** The host runs a saved project script itself,
   on worktree creation and on settle, so saving one needs `orchestration:operate` on top of
   `settings:write`, whether it arrives in a settings patch or a project update.
+- **Settings an agent could loosen need `access:write`.** Full-access agents and MCP tokens hold
+  `settings:write`. A setting that opens network access, loosens agent limits or approval rules, or
+  chooses where prompts go also needs `access:write`: list it in
+  [`changesAccessGatedSetting`](../../packages/contracts/src/fork/settings.ts). RPCs that grant a
+  decision consent need `access:write` instead of `settings:write` for the same reason.
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
   pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
   Stored grants are never expanded when scopes split. Auth responses preserve legacy `scopes`

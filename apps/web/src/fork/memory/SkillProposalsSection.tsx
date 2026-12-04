@@ -73,6 +73,7 @@ export function SkillProposalsSection({
   const status = useEnvironmentQuery(decisionsStatus({ environmentId, input: {} }));
   const query = useEnvironmentQuery(skillProposalsList({ environmentId, input: {} }));
   const canWrite = useAtomValue(approveSkill.permissionAtom(environmentId));
+  const canSetProject = useAtomValue(setSkillProposalsProject.permissionAtom(environmentId));
   const setProject = useAtomCommand(setSkillProposalsProject);
   const projects = lessonProjects(useProjects(), environmentId);
   const { pending, written, rejected } = groupSkillProposals(query.data);
@@ -110,7 +111,7 @@ export function SkillProposalsSection({
             control={
               <Select
                 value={choice}
-                disabled={!canWrite || status.data === null}
+                disabled={!canSetProject || status.data === null}
                 onValueChange={(value) => {
                   const next = LESSON_CHOICES.find((option) => option === value);
                   if (next === undefined || next === choice) return;

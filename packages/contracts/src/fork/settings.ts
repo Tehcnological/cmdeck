@@ -81,3 +81,18 @@ export const CmdeckSettingsPatch = Schema.Struct({
   autoArchiveMergedWorktrees: Schema.optionalKey(Schema.Boolean),
   localModelsOff: Schema.optionalKey(Schema.Boolean),
 });
+
+/**
+ * Settings that open network access, loosen agent limits, or choose where prompts go. Agents and
+ * MCP tokens can hold `settings:write`, so changing these also needs `access:write`.
+ */
+const ACCESS_GATED_SETTINGS = [
+  "lanFallback",
+  "agentBrakes",
+  "agentDiscipline",
+  "decisionModel",
+  "routingTierModels",
+] as const satisfies ReadonlyArray<keyof typeof CmdeckSettingsPatch.Type>;
+
+export const changesAccessGatedSetting = (patch: typeof CmdeckSettingsPatch.Type | undefined) =>
+  ACCESS_GATED_SETTINGS.some((key) => patch?.[key] !== undefined);

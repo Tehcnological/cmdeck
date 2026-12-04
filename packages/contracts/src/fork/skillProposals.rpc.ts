@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   EnvironmentAuthorizationError,
@@ -73,7 +74,8 @@ export const readScopes = {
 
 // Each writes to a harness's skill folder in the user's home or lets chats reach a model.
 export const scopes = {
-  [methods.skillProposalsSetProject]: AuthSettingsWriteScope,
+  // Opting in is a decision consent, as `cmdeck.decisions.setConsent` is.
+  [methods.skillProposalsSetProject]: AuthAccessWriteScope,
   [methods.skillProposalsApprove]: AuthSettingsWriteScope,
   [methods.skillProposalsReject]: AuthSettingsWriteScope,
   [methods.skillProposalsReopen]: AuthSettingsWriteScope,

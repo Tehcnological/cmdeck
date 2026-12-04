@@ -57,7 +57,7 @@ import {
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { PullRequestMergeMethod } from "./pullRequest.ts";
-import { CmdeckSettings, CmdeckSettingsPatch } from "./fork/settings.ts";
+import { changesAccessGatedSetting, CmdeckSettings, CmdeckSettingsPatch } from "./fork/settings.ts";
 import {
   CloudSpeechModelId,
   SpeechAcceleration,
@@ -2205,6 +2205,7 @@ export function requiredScopesForServerSettingsPatch(
   let changesAccess = false;
   if (patch.cmdeck?.cloudflareAccess !== undefined) changesAccess = true;
   if (patch.cmdeck?.approvalPolicy !== undefined) changesAccess = true;
+  if (changesAccessGatedSetting(patch.cmdeck)) changesAccess = true;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     if (

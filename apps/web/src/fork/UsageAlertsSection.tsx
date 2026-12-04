@@ -35,21 +35,18 @@ import {
 export function UsageAlertsSection({
   environmentId,
   settings,
-  readOnly,
 }: {
   readonly environmentId: EnvironmentId;
   readonly settings: Pick<
     UnifiedSettings,
     "cmdeck" | "usagePriceDownload" | "usageHistoryRetentionDays"
   >;
-  readonly readOnly: boolean;
 }) {
   const percents = settings.cmdeck.usageAlertPercents;
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  // `readOnly` is the provider gate; these two rows are plain settings, saved with settings:write.
-  const settingsReadOnly = !useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const readOnly = !useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const saved = formatUsageAlertPercents(percents);
   const [field, setField] = useState({ saved, draft: saved });
   if (field.saved !== saved) setField({ saved, draft: saved });
@@ -107,7 +104,7 @@ export function UsageAlertsSection({
         control={
           <Switch
             checked={settings.usagePriceDownload}
-            disabled={settingsReadOnly}
+            disabled={readOnly}
             aria-label={gt`Download model prices`}
             onCheckedChange={(usagePriceDownload) => updateSettings({ usagePriceDownload })}
           />
@@ -117,7 +114,7 @@ export function UsageAlertsSection({
         key={String(settings.usageHistoryRetentionDays)}
         environmentId={environmentId}
         value={settings.usageHistoryRetentionDays}
-        readOnly={settingsReadOnly}
+        readOnly={readOnly}
       />
     </SettingsSection>
   );

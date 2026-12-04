@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import { DEFAULT_AGENT_BRAKES, type EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useState } from "react";
@@ -12,8 +11,8 @@ import { useSettingsScope } from "../components/settings/SettingsScopeContext";
 import { useSearchableSetting } from "../components/settings/settingsSearch";
 import { Input } from "../components/ui/input";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../hooks/useSettings";
-import { serverEnvironment } from "../state/server";
 import { type AgentBrakeKey, parseAgentBrakeLimit } from "./agentBrakes.logic";
+import { useCanWriteAccessGatedSettings } from "./accessGatedSettings";
 
 /** Settings > Threads: how far agents may drive each other (hops, wake cooldown, daily spawns). */
 export function AgentBrakesSection() {
@@ -27,7 +26,7 @@ function AgentBrakesRows({ environmentId }: { readonly environmentId: Environmen
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const brakes = useEnvironmentSettings(environmentId, (settings) => settings.cmdeck.agentBrakes);
-  const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const canWrite = useCanWriteAccessGatedSettings(environmentId);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const save = (key: AgentBrakeKey, value: number) =>
     updateSettings({ cmdeck: { agentBrakes: { [key]: value } } });

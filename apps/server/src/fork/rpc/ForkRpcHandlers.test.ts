@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthAccessReadScope,
+  AuthAccessWriteScope,
   AuthDiagnosticsReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -11,6 +12,7 @@ import {
   CMDECK_WS_METHODS,
   ForkWsRpcGroup,
   MessageId,
+  ProjectId,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   RpcScopeAuthorization,
@@ -48,6 +50,41 @@ it.effect("serves fork methods behind the same scope middleware as upstream ones
       _tag: "EnvironmentAuthorizationError",
       requiredPermission: AuthOrchestrationReadScope,
     });
+  }).pipe(Effect.scoped),
+);
+
+it.effect("refuses decision consents to a settings writer without access management", () =>
+  Effect.gen(function* () {
+    // Full-access agents and MCP tokens hold settings:write; a consent lets turn text reach a model API.
+    const group = ForkWsRpcGroup.middleware(RpcScopeAuthorization);
+    const agent = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.merge(
+          group.toLayer(ForkRpcHandlers.make),
+          RpcAuthorization.layer([
+            AuthOrchestrationReadScope,
+            AuthOrchestrationOperateScope,
+            AuthSettingsWriteScope,
+          ]),
+        ),
+      ),
+    );
+    const projectId = ProjectId.make("project-1");
+    const refused = {
+      _tag: "EnvironmentAuthorizationError",
+      requiredPermission: AuthAccessWriteScope,
+    };
+    for (const call of [
+      agent[CMDECK_WS_METHODS.decisionsSetConsent]({
+        point: "lessons",
+        projectId,
+        source: "remote",
+      }),
+      agent[CMDECK_WS_METHODS.lessonsSetProject]({ projectId, source: "remote" }),
+      agent[CMDECK_WS_METHODS.skillProposalsSetProject]({ projectId, source: "remote" }),
+    ]) {
+      expect(yield* call.pipe(Effect.flip)).toMatchObject(refused);
+    }
   }).pipe(Effect.scoped),
 );
 

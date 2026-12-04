@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -7,7 +6,7 @@ import { useSettingsScope } from "../components/settings/SettingsScopeContext";
 import { useSearchableSetting } from "../components/settings/settingsSearch";
 import { Switch } from "../components/ui/switch";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../hooks/useSettings";
-import { serverEnvironment } from "../state/server";
+import { useCanWriteAccessGatedSettings } from "./accessGatedSettings";
 
 /** Settings > General: LAN fallback, a pinned HTTPS backup route on this machine's LAN. */
 export function LanFallbackSection() {
@@ -21,7 +20,7 @@ function LanFallbackToggle({ environmentId }: { readonly environmentId: Environm
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const enabled = useEnvironmentSettings(environmentId, (settings) => settings.cmdeck.lanFallback);
-  const canWrite = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const canWrite = useCanWriteAccessGatedSettings(environmentId);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
 
   return (

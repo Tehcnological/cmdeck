@@ -24,6 +24,9 @@ pinned tier's model is tried first. A tier left on **Task's model** keeps the ta
 headless server, set `cmdeck.routingTierModels` in `settings.json`, for example
 `{ "simple": { "instanceId": "codex", "model": "gpt-5.4-mini" } }`.
 
+The tier pins, the decision model and every consent below need a session that may manage access,
+since they choose where prompts go. An agent cannot change them.
+
 ## Memory facts
 
 With memory on (`cmdeck.memoryEnabled`), every ranked fact reaches the turn by default. A model
