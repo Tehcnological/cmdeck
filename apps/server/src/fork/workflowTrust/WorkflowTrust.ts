@@ -128,6 +128,62 @@ const serveApproved = () => {
   });
 };
 
+// Keys the hash sent for a file whose text is not shown, so a short secret cannot be guessed from it.
+const unshownKey = NodeCrypto.randomBytes(32);
+const unshownHash = (text: string) =>
+  NodeCrypto.createHmac("sha256", unshownKey).update(text).digest("hex");
+
+/**
+ * Reads `file` once. Its `source` is that text only when the file is its own and inside `folder` (or,
+ * without one, a workflows folder a load checked): its real path is inside before and after the read,
+ * that path is no link, and no other hard link reaches it. A link an agent planted would otherwise show
+ * any file on the server. Else `source` says where to read it instead.
+ */
+export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
+  file: string,
+  folder?: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const real = yield* fileSystem.realPath(file);
+  const within =
+    folder === undefined
+      ? [...folders]
+      : [NodeURL.pathToFileURL(yield* fileSystem.realPath(folder)).href + "/"];
+  const { bytes, own } = yield* Effect.try({
+    try: () => {
+      const fd = NodeFS.openSync(real, "r");
+      try {
+        const opened = NodeFS.fstatSync(fd, { bigint: true });
+        const bytes = NodeFS.readFileSync(fd);
+        // What was read is still what the real path names, and no symlink was swapped in for it.
+        const there = NodeFS.lstatSync(real, { bigint: true });
+        const own =
+          opened.isFile() &&
+          opened.nlink === 1n &&
+          there.isFile() &&
+          there.dev === opened.dev &&
+          there.ino === opened.ino;
+        return { bytes, own };
+      } finally {
+        NodeFS.closeSync(fd);
+      }
+    },
+    catch: () => new WorkflowTrustError({ reason: "The file could not be read." }),
+  });
+  const text = new TextDecoder().decode(bytes);
+  const inside =
+    own &&
+    (yield* fileSystem.realPath(file)) === real &&
+    within.some((at) => NodeURL.pathToFileURL(real).href.startsWith(at));
+  return {
+    text,
+    inside,
+    source: inside
+      ? text
+      : `This file is outside the workflows folder or linked from elsewhere, so it is not shown here. Read ${real} on the server itself.`,
+  };
+});
+
 /** What a file that is not approved loads as. Shaped like a failed load, so the runtime reports it. */
 export interface Withheld {
   readonly problem: WorkflowDefinitionProblem;
@@ -310,23 +366,18 @@ const make = Effect.gen(function* () {
   const pending = Effect.suspend(() =>
     Effect.forEach([...held.keys()], (file) =>
       Effect.gen(function* () {
-        const real = yield* fileSystem.realPath(file);
-        const source = yield* read(real);
         // A helper can resolve anywhere, through a link an agent planted too: a secret is not shown.
-        const inside = [...folders].some((folder) =>
-          NodeURL.pathToFileURL(real).href.startsWith(folder),
-        );
+        const { text, inside, source } = yield* readShown(file);
         return [
           {
             name: path.basename(file),
             path: file,
-            sha256: yield* hashSource(source),
-            source: inside
-              ? source
-              : `This file is outside the workflows folder, so it is not shown here. Read ${real} on the server before you approve it.`,
+            sha256: inside ? yield* hashSource(text) : unshownHash(text),
+            source,
           },
         ];
       }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
         // Kept while unreadable: an editor's atomic save briefly leaves no file to read.
         Effect.orElseSucceed(() => []),
       ),
@@ -338,13 +389,14 @@ const make = Effect.gen(function* () {
       if (!held.has(file)) {
         return yield* new WorkflowTrustError({ reason: "That file is not waiting for approval." });
       }
-      const now = yield* read(file).pipe(Effect.flatMap(hashSource));
-      if (now !== sha256) {
+      const text = yield* read(file);
+      const now = yield* hashSource(text);
+      if (now !== sha256 && unshownHash(text) !== sha256) {
         return yield* new WorkflowTrustError({
           reason: "The file changed after it was shown. Review it again before approving.",
         });
       }
-      yield* store(file, sha256, "user");
+      yield* store(file, now, "user");
     },
     Effect.catchTags({
       PlatformError: () =>

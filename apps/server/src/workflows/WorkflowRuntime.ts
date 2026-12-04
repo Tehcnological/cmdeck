@@ -833,7 +833,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           const files = yield* Effect.forEach(
             yield* Effect.orElseSucceed(names, () => []),
             (name) =>
-              fileSystem.readFileString(path.join(directory, name)).pipe(
+              WorkflowTrust.readShown(path.join(directory, name), directory).pipe(
+                Effect.map((read) => read.source),
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
                 Effect.orElseSucceed(() => ""),
                 Effect.map((source) => {
                   const problem = broken.get(name);

@@ -555,3 +555,29 @@ it.effect("a held file outside the workflows folder is not shown, only where it 
     assert.equal(yield* load, "hunter2");
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("a hard link in the workflows folder to a file elsewhere is not shown either", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-trust-secret-" });
+    const secret = path.join(elsewhere, "secret.js");
+    yield* fileSystem.writeFileString(secret, `module.exports = "4821";\n`);
+    const { trust, at, load } = yield* approvedWorkflow(
+      `module.exports = require("./pin.js");\n`,
+      {},
+    );
+    yield* fileSystem.link(secret, at("pin.js"));
+    yield* load;
+    const [shown] = yield* trust.pending;
+    assert.equal(shown?.path, yield* fileSystem.realPath(at("pin.js")));
+    assert.notInclude(shown?.source, "4821");
+    // Its hash is keyed, so a short secret cannot be guessed from it, yet it still approves.
+    const plain = yield* Effect.promise(() =>
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(`module.exports = "4821";\n`)),
+    );
+    assert.notEqual(shown?.sha256, Buffer.from(plain).toString("hex"));
+    yield* trust.approve(shown!.path, shown!.sha256);
+    assert.equal(yield* load, "4821");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

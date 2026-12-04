@@ -18,3 +18,6 @@ apps/server/src/orchestration-v2/ThreadLaunchService.ts:input\.createdBy === "ag
 # #405: a save test-loads its draft through the gate, so an unapproved helper never runs.
 apps/server/src/workflows/WorkflowRuntime.ts:Effect\.andThen\(trust\.gated\(draft, source, \(from\) => load\(from, name\), file\)\),
 apps/server/src/workflows/WorkflowRuntime.ts:if \(!\("definitions" in checked\) \|\| !checked\.definitions\) return refusal\(\[checked\.problem\]\);
+# #413: the editor shows a file's text only when it is its own and inside the folder, as approval does.
+apps/server/src/workflows/WorkflowRuntime.ts:WorkflowTrust\.readShown\(path\.join\(directory, name\), directory\)\.pipe\(
+apps/server/src/workflows/WorkflowRuntime.test.ts:the definitions editor does not show a file hard linked from elsewhere
