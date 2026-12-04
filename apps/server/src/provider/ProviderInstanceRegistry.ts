@@ -29,6 +29,7 @@ import * as Stream from "effect/Stream";
 
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
+import { clearRevokedUsage } from "../fork/usageAccess/revokedUsage.ts";
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -565,6 +566,8 @@ const makeReconcile = <R>(input: {
             builtEntries.set(instanceId, { ...existing, entry });
             presentationChanged = true;
             if (existing.entry.usageAccess !== entry.usageAccess) {
+              if (entry.usageAccess !== "allowed")
+                yield* existing.instance.clearUsage ?? Effect.void;
               const { snapshot } = existing.instance;
               yield* (snapshot.refreshUsage ?? snapshot.refresh).pipe(
                 Effect.ignore,
@@ -681,8 +684,9 @@ export const makeProviderInstanceRegistry = Effect.fn(
   const reconcile: ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutatorShape["reconcile"] =
     (configMap) =>
       semaphore.withPermits(1)(
-        Ref.set(configMapRef, configMap).pipe(
-          Effect.andThen(reconcileWithR(configMap)),
+        Ref.getAndSet(configMapRef, configMap).pipe(
+          Effect.tap(() => reconcileWithR(configMap)),
+          Effect.flatMap((previous) => clearRevokedUsage(driversById, previous, configMap)),
           Effect.provideContext(driverContext),
         ),
       );

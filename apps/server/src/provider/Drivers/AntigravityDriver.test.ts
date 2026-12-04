@@ -15,6 +15,7 @@ import {
   ThreadId,
   type AntigravitySettings,
   type ProviderInstallState,
+  type ProviderInstanceConfig,
   type ServerProvider,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -53,6 +54,8 @@ import { AntigravityDriver } from "./AntigravityDriver.ts";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as ProviderHostLive from "../ProviderHostLive.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
+import { makeProviderInstanceRegistry } from "../ProviderInstanceRegistry.ts";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 const hostPlatform = HostProcess.Platform.defaultValue();
 const windowsHost = hostPlatform === "win32";
@@ -1128,5 +1131,54 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
         expect(levelOf(yield* h.instance.snapshot.getSnapshot, "gemini-test-low")).toBe("high");
         yield* h.assertClosed;
       }),
+  );
+
+  it.effect(
+    "taking usage access back removes the usage copy of an instance that is not running",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const config = yield* ServerConfig.ServerConfig;
+        const instanceId = ProviderInstanceId.make("antigravity_parked");
+        const { profile } = yield* resolveAntigravityInstanceDirectories(
+          config.stateDir,
+          instanceId,
+        );
+        const usageHome = path.join(profile, "usage-home");
+        const copiedToken = path.join(
+          usageHome,
+          ".gemini",
+          "antigravity-cli",
+          "antigravity-oauth-token",
+        );
+        yield* fs.makeDirectory(path.dirname(copiedToken), { recursive: true });
+        yield* fs.writeFileString(copiedToken, "instance-token");
+        const entry = {
+          driver: AntigravityDriver.driverKind,
+          usageAccess: "allowed",
+        } satisfies ProviderInstanceConfig;
+        const { registry, mutator } = yield* makeProviderInstanceRegistry({
+          drivers: [AntigravityDriver],
+          configMap: { [instanceId]: entry },
+          // Parked: no instance runs, so no read can clear the copy.
+          blockedReason: () => "Blocked by policy.",
+        });
+        expect(yield* registry.getInstance(instanceId)).toBeUndefined();
+        expect(yield* fs.exists(copiedToken)).toBe(true);
+        const { usageAccess: _allowed, ...revoked } = entry;
+        yield* mutator.reconcile({ [instanceId]: revoked });
+        expect(yield* fs.exists(usageHome)).toBe(false);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(SecretResolver.SecretResolver)({}),
+            Layer.mock(AntigravityInstallation.AntigravityInstallation)({
+              managedDirectory: "unused",
+            }),
+          ),
+        ),
+      ),
   );
 });
