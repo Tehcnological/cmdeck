@@ -801,7 +801,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           } as const),
       }),
     );
-    if (!("definitions" in checked) || !checked.definitions) return refusal([checked.problem]);
+    if (!("definitions" in checked) || !checked.definitions) {
+      // Its helpers now wait in Workflows: a new revision has every client list them.
+      if ("helpers" in checked && checked.helpers.length > 0) yield* report;
+      return refusal([checked.problem]);
+    }
     const definitions = checked.definitions;
     const problems = yield* wouldBreak((files) => files.set(name, definitions));
     if (problems.length > 0) return refusal(problems);

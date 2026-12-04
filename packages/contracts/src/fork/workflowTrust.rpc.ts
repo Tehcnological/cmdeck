@@ -66,11 +66,11 @@ export const rpcs = [
 export const readScopes = {
   // A review returns the installed file's text in its diff.
   [methods.workflowPresetStatus]: AuthFilesystemReadScope,
+  // Returns each file's source, as reading a definition does. Read by the Workflows banner's query.
+  [methods.workflowTrustPending]: AuthFilesystemReadScope,
 } as const;
 
 export const scopes = {
-  // Returns each file's source, as reading a definition does.
-  [methods.workflowTrustPending]: AuthFilesystemReadScope,
   // Approving or installing a file lets the server run it, as saving one in the editor does.
   [methods.workflowTrustApprove]: AuthTerminalOperateScope,
   [methods.workflowPresetInstall]: AuthTerminalOperateScope,
