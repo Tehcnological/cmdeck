@@ -202,7 +202,10 @@ export function readModelList(body: string) {
   const list = decodeModelList(body);
   if (list._tag === "None") return undefined;
   const owner = list.value.data.find(isRecord)?.owned_by;
-  const engine = typeof owner === "string" ? ENGINE_BY_OWNER[owner] : undefined;
+  const engine =
+    typeof owner === "string" && Object.hasOwn(ENGINE_BY_OWNER, owner)
+      ? ENGINE_BY_OWNER[owner]
+      : undefined;
   // Studio lists its speech, transcription and image models too, each with a `task`; chat ones have none.
   const rows =
     engine === UNSLOTH_STUDIO

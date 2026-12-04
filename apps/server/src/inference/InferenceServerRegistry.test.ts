@@ -393,6 +393,19 @@ describe("InferenceServerRegistry probes", () => {
       }),
   );
 
+  it.effect("an owner named after an Object member names no engine", () =>
+    Effect.gen(function* () {
+      const snapshot = yield* probe({
+        [`${HOST}/v1/models`]: {
+          object: "list",
+          data: [{ id: "m", object: "model", owned_by: "constructor" }],
+        },
+      });
+      expect(snapshot).toMatchObject({ status: "ready", models: [{ id: "m" }] });
+      expect(snapshot?.engine).toBeUndefined();
+    }),
+  );
+
   it.effect("leaves oMLX's load out when its status does not carry both counts", () =>
     Effect.gen(function* () {
       const snapshot = yield* probe({
