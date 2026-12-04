@@ -9,7 +9,7 @@ apps/server/src/scheduledTasks/ScheduledTaskService.ts:const dispatchExit = Chec
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:\? yield\* dispatchExit\( +// Routing can call a model, so it runs only once the check
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:: yield\* dispatchExit\( +// The stored selection
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:\(checked\?\._tag !== "Failed" \|\| checked\.counts\) &&
-apps/server/src/scheduledTasks/ScheduledTaskService.ts:runTask\(task, "scheduled"\)\.pipe\(checkScripts\.runsAside\(task\.id, serviceScope\)\)
+apps/server/src/scheduledTasks/ScheduledTaskService.ts:runTask\(task, "scheduled", undefined, slot\)\.pipe\( +checkScripts\.runsAside\(task\.id, serviceScope\)
 apps/server/src/fork/schemas.ts:export \{ ensureCheckScriptsSchema \}
 apps/web/src/components/settings/ScheduledTasksSettings.tsx:import \{ ScheduledTaskCheckControl \} from "~/fork/ScheduledTaskCheck";
 apps/web/src/components/settings/ScheduledTasksSettings.tsx:<ScheduledTaskCheckControl environmentId=\{environmentId\} task=\{task\} />
