@@ -56,6 +56,14 @@ const parents = new Map<string, string | undefined>();
 const helpers = new Map<string, string | undefined>();
 // Workflow folders by real address: a file in one is checked whoever imports it (a `data:` module).
 const folders = new Set<string>();
+// Node keeps the case a file was asked for, and Windows paths ignore case.
+const caseKey = (address: string) =>
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
+  process.platform === "win32" ? address.toLowerCase() : address;
+const inFolder = (address: string) => {
+  const key = caseKey(address);
+  return [...folders].some((folder) => key.startsWith(folder));
+};
 // Approved hashes by path as last read or written, for checks outside a gated load.
 const approvals = new Map<string, string>();
 // The gated load running now: what it refused, with each hash (none when unreadable).
@@ -87,8 +95,7 @@ const serveApproved = () => {
       const parent = context.parentURL === undefined ? undefined : bare(context.parentURL);
       if (
         url.startsWith("file:") &&
-        ((parent !== undefined && parents.has(parent)) ||
-          [...folders].some((folder) => url.startsWith(folder)))
+        ((parent !== undefined && parents.has(parent)) || inFolder(url))
       ) {
         // Node reads these from disk itself, past the load hook, so checked bytes are not what runs.
         if (/\.(?:node|wasm)$/i.test(url)) {
@@ -239,11 +246,23 @@ const make = Effect.gen(function* () {
       const was = new Map(rows.map((row) => [row.path, row.sha256]));
       approvals.clear();
       for (const [at, sha] of was) approvals.set(at, sha);
-      const folder = path.dirname(path.resolve(workflow));
-      const realFolder = yield* fileSystem
-        .realPath(folder)
-        .pipe(Effect.orElseSucceed(() => folder));
-      folders.add(NodeURL.pathToFileURL(realFolder).href + "/");
+      // Unresolved, it would not match the real addresses imports load from: not checked, so not run.
+      const realFolder = yield* fileSystem.realPath(path.dirname(path.resolve(workflow)));
+      const folder = caseKey(NodeURL.pathToFileURL(realFolder).href + "/");
+      // Every file in it is gated, so the server's own later imports from it would be refused.
+      const own = yield* Effect.forEach(
+        [NodeURL.fileURLToPath(import.meta.url), process.execPath],
+        (at) => fileSystem.realPath(at).pipe(Effect.orElseSucceed(() => at)),
+      );
+      if (
+        path.dirname(realFolder) === realFolder ||
+        own.some((at) => caseKey(NodeURL.pathToFileURL(at).href).startsWith(folder))
+      ) {
+        return withheld(
+          "Its folder is the top of a drive or holds the server's own files, so nothing in it runs as a workflow. Keep workflow files in a folder of their own.",
+        );
+      }
+      folders.add(folder);
       const trusted = draftOf === undefined ? was.get(file) : sha256;
       if (trusted === sha256) {
         if (draftOf === undefined) held.delete(file);
@@ -313,9 +332,7 @@ const make = Effect.gen(function* () {
         const real = yield* fileSystem.realPath(file);
         const source = yield* read(real);
         // A helper can resolve anywhere, through a link an agent planted too: a secret is not shown.
-        const inside = [...folders].some((folder) =>
-          NodeURL.pathToFileURL(real).href.startsWith(folder),
-        );
+        const inside = inFolder(NodeURL.pathToFileURL(real).href);
         return [
           {
             name: path.basename(file),
