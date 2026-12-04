@@ -1,5 +1,6 @@
 import { AuthProvidersManageScope, type EnvironmentId } from "@t3tools/contracts";
 import { type LimitPresentations, providersWithLimits } from "@t3tools/shared/usageLimits";
+import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
@@ -25,6 +26,17 @@ export function needsUsageAccessPrompts(
           }))
       : [],
   );
+}
+
+/** The notices Set up answers, so the button can sit beside them and not another agent's. */
+export function usageAccessNotices(
+  notices: readonly string[],
+  prompts: readonly UsageAccessPrompt[],
+  resolve: Parameters<typeof limitsNotice>[1],
+): readonly string[] {
+  if (prompts.length === 0) return [];
+  const notice = limitsNotice({ checkedAt: "", windows: [], needsUsageAccess: true }, resolve);
+  return notice === null ? [] : notices.filter((candidate) => candidate.endsWith(notice));
 }
 
 /** Opens the same usage access question the first Usage visit and thread details ask. */

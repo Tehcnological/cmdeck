@@ -37,7 +37,11 @@ import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertAction, AlertTitle } from "../ui/alert";
-import { needsUsageAccessPrompts, UsageAccessSetupButton } from "../../fork/LimitsUsageAccess";
+import {
+  needsUsageAccessPrompts,
+  UsageAccessSetupButton,
+  usageAccessNotices,
+} from "../../fork/LimitsUsageAccess";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import type { UsageAccessPrompt } from "./UsageAccessDialog";
@@ -798,6 +802,27 @@ function LimitNotices({
   readonly notices: readonly string[];
   readonly accessPrompts: readonly UsageAccessPrompt[];
 }) {
+  const m = useMessages();
+  if (notices.length === 0) return null;
+  const accessNotices = usageAccessNotices(notices, accessPrompts, m);
+  return (
+    <div className="flex flex-col gap-2">
+      <NoticeAlert notices={notices.filter((notice) => !accessNotices.includes(notice))} />
+      <NoticeAlert
+        notices={accessNotices}
+        action={<UsageAccessSetupButton prompts={accessPrompts} />}
+      />
+    </div>
+  );
+}
+
+function NoticeAlert({
+  notices,
+  action,
+}: {
+  readonly notices: readonly string[];
+  readonly action?: ReactNode;
+}) {
   if (notices.length === 0) return null;
   return (
     <Alert variant="warning" controlAlignment="first-line">
@@ -807,11 +832,7 @@ function LimitNotices({
           {notice}
         </AlertTitle>
       ))}
-      {accessPrompts.length > 0 ? (
-        <AlertAction>
-          <UsageAccessSetupButton prompts={accessPrompts} />
-        </AlertAction>
-      ) : null}
+      {action ? <AlertAction>{action}</AlertAction> : null}
     </Alert>
   );
 }
