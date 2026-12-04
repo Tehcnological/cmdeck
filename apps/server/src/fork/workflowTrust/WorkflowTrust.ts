@@ -133,6 +133,29 @@ const unshownKey = NodeCrypto.randomBytes(32);
 const unshownHash = (text: string) =>
   NodeCrypto.createHmac("sha256", unshownKey).update(text).digest("hex");
 
+// Windows paths ignore case, and Node keeps the case a path was asked for.
+const caseKey = (address: string) =>
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node's module hooks run outside Effect.
+  process.platform === "win32" ? address.toLowerCase() : address;
+
+/**
+ * Whether the open `fd` is the file at `at` itself, with no other hard link, inside one of `folders`
+ * (real folder addresses). Checked on the open file, so a link swapped in before the open is caught.
+ */
+const ownFile = (fd: number, at: string, folders: ReadonlyArray<string>) => {
+  const opened = NodeFS.fstatSync(fd, { bigint: true });
+  const there = NodeFS.lstatSync(at, { bigint: true });
+  const address = caseKey(NodeURL.pathToFileURL(NodeFS.realpathSync.native(at)).href);
+  return (
+    opened.isFile() &&
+    opened.nlink === 1n &&
+    there.isFile() &&
+    there.dev === opened.dev &&
+    there.ino === opened.ino &&
+    folders.some((folder) => address.startsWith(caseKey(folder)))
+  );
+};
+
 /**
  * Reads `file` once. Its `source` is that text only when the file is its own and inside `folder` (or,
  * without one, a workflows folder a load checked): its real path is inside before and after the read,
@@ -153,17 +176,8 @@ export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
     try: () => {
       const fd = NodeFS.openSync(real, "r");
       try {
-        const opened = NodeFS.fstatSync(fd, { bigint: true });
         const bytes = NodeFS.readFileSync(fd);
-        // What was read is still what the real path names, and no symlink was swapped in for it.
-        const there = NodeFS.lstatSync(real, { bigint: true });
-        const own =
-          opened.isFile() &&
-          opened.nlink === 1n &&
-          there.isFile() &&
-          there.dev === opened.dev &&
-          there.ino === opened.ino;
-        return { bytes, own };
+        return { bytes, own: ownFile(fd, real, within) };
       } finally {
         NodeFS.closeSync(fd);
       }
@@ -171,10 +185,7 @@ export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
     catch: () => new WorkflowTrustError({ reason: "The file could not be read." }),
   });
   const text = new TextDecoder().decode(bytes);
-  const inside =
-    own &&
-    (yield* fileSystem.realPath(file)) === real &&
-    within.some((at) => NodeURL.pathToFileURL(real).href.startsWith(at));
+  const inside = own && (yield* fileSystem.realPath(file)) === real;
   return {
     text,
     inside,
@@ -183,6 +194,45 @@ export const readShown = Effect.fn("WorkflowTrust.readShown")(function* (
       : `This file is outside the workflows folder or linked from elsewhere, so it is not shown here. Read ${real} on the server itself.`,
   };
 });
+
+export const LINKED = "This file links outside the workflows folder; edit it on the server.";
+
+/**
+ * Writes `text` to `file` in `folder` without following a link: a new file is created exclusively, and
+ * one already there is changed only when it is the folder's own (as `readShown` would show it),
+ * checked on the open file before it is emptied. Fails with `LINKED` when it is not.
+ */
+export const writeOwn = (file: string, folder: string, text: string) =>
+  Effect.try({
+    try: () => {
+      let fd: number;
+      let created = true;
+      try {
+        fd = NodeFS.openSync(file, "wx");
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
+        fd = NodeFS.openSync(file, "r+");
+        created = false;
+      }
+      try {
+        if (!created) {
+          const within = [NodeURL.pathToFileURL(NodeFS.realpathSync.native(folder)).href + "/"];
+          if (!ownFile(fd, file, within)) return false;
+          NodeFS.ftruncateSync(fd);
+        }
+        NodeFS.writeFileSync(fd, text);
+        return true;
+      } finally {
+        NodeFS.closeSync(fd);
+      }
+    },
+    catch: (cause) =>
+      new WorkflowTrustError({ reason: cause instanceof Error ? cause.message : String(cause) }),
+  }).pipe(
+    Effect.flatMap((written) =>
+      written ? Effect.void : Effect.fail(new WorkflowTrustError({ reason: LINKED })),
+    ),
+  );
 
 /** What a file that is not approved loads as. Shaped like a failed load, so the runtime reports it. */
 export interface Withheld {

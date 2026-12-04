@@ -1214,3 +1214,21 @@ it.effect.skipIf(!symlinksSupported)(
       Effect.scoped,
     ),
 );
+
+it.effect("a save does not write through a hard link to a file elsewhere", () =>
+  Effect.gen(function* () {
+    const { fileSystem, at, runtime } = yield* setup();
+    const path = yield* Path.Path;
+    const elsewhere = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-workflow-secret-" });
+    const secret = path.join(elsewhere, "secret.ts");
+    yield* fileSystem.writeFileString(secret, `export const pin = "4821";\n`);
+    yield* fileSystem.link(secret, at("linked.ts"));
+    const saved = yield* Effect.gen(function* () {
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      return yield* definitions.save("linked.ts", "export default [];\n");
+    }).pipe(Effect.provide(runtime));
+    assert.isFalse(saved.changed);
+    assert.include(saved.problems[0]?.message, "edit it on the server");
+    assert.equal(yield* fileSystem.readFileString(secret), `export const pin = "4821";\n`);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
