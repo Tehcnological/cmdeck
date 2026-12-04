@@ -102,6 +102,8 @@ const isDefinition = (value: unknown): value is WorkflowDefinition =>
 // a time. A load that was given up on still runs, so `T3.workflow` registers with the load whose
 // code calls it, and with none once that load is over.
 const loading = Semaphore.makeUnsafe(1);
+// Loaded before the workflow gate's hooks, so it says itself that its lazy imports are the server's.
+WorkflowTrust.serverModule(import.meta.url);
 // A file whose top-level code never settles would otherwise hold every later load. Real time,
 // since importing a module is.
 const LOAD_DEADLINE_MS = 20_000;
@@ -355,7 +357,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   const snapshot = (source: string, files: ReadonlyArray<string>) =>
     Effect.map(
       Effect.forEach(files, (file) =>
-        fileSystem.readFileString(file).pipe(Effect.option, Effect.map(Option.getOrNull)),
+        WorkflowTrust.readRegular(file).pipe(Effect.option, Effect.map(Option.getOrNull)),
       ),
       (contents) => JSON.stringify([source, ...files.map((file, at) => [file, contents[at]])]),
     );
@@ -515,7 +517,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }
     for (const name of present) {
       const file = path.join(directory, name);
-      const source = yield* fileSystem.readFileString(file).pipe(Effect.option);
+      const source = yield* WorkflowTrust.readRegular(file).pipe(Effect.option);
       if (Option.isNone(source)) continue;
       if (seen.get(name) === (yield* snapshot(source.value, helpers.get(name) ?? []))) continue;
       changed = true;
