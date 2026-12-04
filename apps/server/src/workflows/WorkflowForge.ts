@@ -590,7 +590,8 @@ export const layer = Layer.effect(
           const problem = result.errors[0];
           if (result.entries.length === 0 && problem !== undefined) {
             return yield* new WorkflowForgeError({
-              reason: `Could not list pull requests: ${problem.message}`,
+              reason: "Could not list pull requests",
+              cause: problem,
             });
           }
           return result.entries;
