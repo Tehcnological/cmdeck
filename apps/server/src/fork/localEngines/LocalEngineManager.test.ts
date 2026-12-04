@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import type { InferenceServerId, LocalEngineKind } from "@t3tools/contracts";
+import { InferenceServerId, type LocalEngineKind } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsShellEnvironment } from "@t3tools/shared/shell";
 import * as Deferred from "effect/Deferred";
@@ -493,5 +493,73 @@ describe("LocalEngineManager", () => {
           );
         }),
       ),
+  );
+
+  it.effect("unloads a model CMDeck used on a registered Unsloth Studio server, with its key", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const engines = yield* LocalEngineManager;
+        const settings = yield* ServerSettings.ServerSettingsService;
+        yield* settings.updateSettings({
+          inferenceServers: {
+            [InferenceServerId.make("studio")]: {
+              baseUrl: "http://127.0.0.1:8888/v1",
+              apiKey: "sk-unsloth-test",
+              enabled: true,
+            },
+            [InferenceServerId.make("other")]: {
+              baseUrl: "http://127.0.0.1:9999/v1",
+              apiKey: "",
+              enabled: true,
+            },
+          },
+        });
+        world.snapshots.push(
+          {
+            id: InferenceServerId.make("studio"),
+            displayName: "Unsloth Studio",
+            baseUrl: "http://127.0.0.1:8888/v1",
+            enabled: true,
+            status: "ready",
+            checkedAt: null,
+            engine: "Unsloth Studio",
+            models: [],
+          },
+          {
+            id: InferenceServerId.make("other"),
+            displayName: "other",
+            baseUrl: "http://127.0.0.1:9999/v1",
+            enabled: true,
+            status: "ready",
+            checkedAt: null,
+            engine: "llama.cpp",
+            models: [],
+          },
+        );
+        const resident = "http://127.0.0.1:8888/api/inference/loaded-models";
+        world.serving.set(
+          resident,
+          JSON.stringify({
+            object: "list",
+            data: [{ id: "unsloth/Qwen3-8B-GGUF", owned_by: "unsloth-studio", loaded: true }],
+          }),
+        );
+        world.requiredKeys.set(resident, "sk-unsloth-test");
+        world.serving.set("http://127.0.0.1:8888/models/unload", "{}");
+        world.requiredKeys.set("http://127.0.0.1:8888/models/unload", "sk-unsloth-test");
+        world.serving.set("http://127.0.0.1:9999/models/unload", "{}");
+
+        const unloaded = yield* engines.unloadOwn([
+          { baseUrl: "http://127.0.0.1:8888/v1", model: "unsloth/Qwen3-8B-GGUF" },
+          // Not loaded in Studio now, and a server that is not Studio: neither is asked to unload.
+          { baseUrl: "http://127.0.0.1:8888/v1", model: "unsloth/gemma-3-27b-it-GGUF" },
+          { baseUrl: "http://127.0.0.1:9999/v1", model: "unsloth/Qwen3-8B-GGUF" },
+        ]);
+        expect(unloaded).toEqual(["unsloth/Qwen3-8B-GGUF"]);
+        expect(world.requests.filter((url) => url.endsWith("/models/unload"))).toEqual([
+          "http://127.0.0.1:8888/models/unload",
+        ]);
+      }),
+    ),
   );
 });

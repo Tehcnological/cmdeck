@@ -22963,6 +22963,8 @@
   ],
   "d94a2d6e41b3ba81": "Needs an API key",
   "24cf021b4ff4df2e": "It answered, but lists its models only with a key. Add it in Settings, Inference, with its key.",
+  "f271a46cb6ed6a76": "В Unsloth Studio откройте «Настройки», «API» и создайте токен доступа. Он начинается с sk-unsloth-.",
+  "93b3c503873fee56": "Добавить с ключом",
   "abf442f5d96ccc55": "Не удалось сохранить действия проекта",
   "6e3ed65e6d847101": "Нет доступной машины, или сохраняется другое изменение действий.",
   "6122526b8479a6bd": "Действия не сохранены",

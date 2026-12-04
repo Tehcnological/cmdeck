@@ -19,8 +19,8 @@ not authenticate requests or prevent the proxy from routing to a cloud model.
 
 The quickest start is **Use a local model**: on first run under **Agents**, in **Settings →
 Inference**, from the model picker, or from the command palette. CMDeck looks for model
-servers on the environment's machine (the usual ports for Ollama, LM Studio, llama.cpp, vLLM and
-SGLang, and on Linux and macOS every port the machine listens on) and on hosts you already
+servers on the environment's machine (the usual ports for Ollama, LM Studio, llama.cpp, vLLM,
+SGLang and Unsloth Studio, and on Linux and macOS every port the machine listens on) and on hosts you already
 registered. Pick a model and an agent, and it registers the server, links the agent to it, and
 makes that model the default for new threads. Running it again reuses what it set up before.
 
@@ -33,7 +33,7 @@ To start another engine that is installed but not running, or to pull a model in
 [Local engines](./local-engines.md).
 
 The search never sends a saved API key. A server that wants a key shows as **Needs an API key**;
-add it below with its key. A server on another machine is found only on its usual ports; enter
+in **Settings → Inference**, **Add with its key** opens **Add server** with its address filled in. A server on another machine is found only on its usual ports; enter
 its address if it uses another one.
 
 ## Register your inference servers
@@ -44,9 +44,10 @@ concurrent requests**. CMDeck checks each server and shows whether it is ready, 
 serves with their context windows, and its current load when the server reports one. **Refresh**
 checks again.
 
-The engine is named for TensorFold, vLLM, llama.cpp, Ollama, LM Studio, oMLX, Osaurus and Locals.
-Load (requests running and waiting) comes from TensorFold, vLLM, llama.cpp and oMLX; Osaurus and
-Locals do not report how many requests are waiting, so no load is shown for them.
+The engine is named for TensorFold, vLLM, llama.cpp, Ollama, LM Studio, oMLX, Osaurus, Locals and
+Unsloth Studio. Load (requests running and waiting) comes from TensorFold, vLLM, llama.cpp, oMLX
+and Unsloth Studio; Osaurus and Locals do not report how many requests are waiting, so no load is
+shown for them.
 
 Each machine keeps its own list, because `localhost` means a different computer on each. To use a
 server you registered on one machine from another, such as a Spark added over SSH, select that
@@ -138,6 +139,33 @@ size, cached share and time to first token. Its tooltip names the server that an
 including when a fallback did, and notes when the instructions or tools changed or a different
 server answered than for the previous request. Compare those notes with the cached share when a
 request starts slowly.
+
+### Unsloth Studio
+
+Unsloth Studio serves its models on `http://localhost:8888/v1`, and **Find servers** names it even
+before it has a key. Its API needs one: in Unsloth Studio, open **Settings → API** and create an
+access token (it starts with `sk-unsloth-`), then in CMDeck choose **Add with its key** next to
+Unsloth Studio and paste it as the API key. If you turned on keyless API access in Studio, no key
+is needed.
+
+What works:
+
+- Every chat model Studio has downloaded is listed, loaded or not; its speech, transcription and
+  image models are left out. Studio loads a model a request names only while **Switch model by
+  request** is on, under **Model auto-switch (OpenAI API)** on the same **API** page; it is off by
+  default, so either turn it on or load the model in Studio before picking it in CMDeck.
+- The loaded model shows its served context window and whether it reads images. Models not loaded
+  show neither until Studio loads them.
+- Load and **Max concurrent requests** come from the llama.cpp server Studio runs, while a GGUF
+  model is loaded.
+- Pi, OpenCode and Codex can be linked to it like any other server; Studio serves Chat
+  Completions, Responses and Anthropic Messages.
+- **Turn local models off** unloads the models CMDeck used for background writing on Studio. Studio
+  refuses while a chat is still generating on that model, so that model stays loaded.
+
+What doesn't: CMDeck does not start or stop Studio, so it is not listed under
+[Local engines](./local-engines.md); start the Studio app yourself. A model loaded only by your
+threads or by Studio's own chat stays loaded when you turn local models off.
 
 ## Choose a provider
 

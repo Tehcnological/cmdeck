@@ -15,7 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { describeInferenceModelContext } from "@t3tools/client-runtime/state/inference-presentation";
 import * as Result from "effect/Result";
-import { msg, T, useGT, Var, select, part } from "gt-react";
+import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 import { CheckIcon, CpuIcon, SearchIcon } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 
@@ -57,6 +57,8 @@ import {
   linkedModelSlug,
   localModelAgentChoices,
   planLocalModelSetup,
+  UNSLOTH_STUDIO_ENGINE,
+  unslothStudioKeyHint,
 } from "./localModelSetup.logic";
 
 const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
@@ -109,10 +111,13 @@ export function UseLocalModelDialog({
   environmentId,
   machineLabel,
   onClose,
+  onAddWithKey,
 }: {
   readonly environmentId: EnvironmentId;
   readonly machineLabel: string;
   readonly onClose: () => void;
+  /** Opens Add server for a server that wants a key; absent where that dialog is not at hand. */
+  readonly onAddWithKey?: (server: InferenceDiscoveredServer) => void;
 }) {
   const gt = useGT();
   const settings = useEnvironmentSettings(environmentId);
@@ -486,6 +491,7 @@ export function UseLocalModelDialog({
                             : (settings.inferenceServers[server.registeredServerId]?.displayName ??
                               server.registeredServerId)
                         }
+                        onAddWithKey={onAddWithKey}
                       />
                     ))}
                   </RadioGroup>
@@ -624,10 +630,13 @@ export function UseLocalModelDialog({
 function DiscoveredServerOption({
   server,
   registeredName,
+  onAddWithKey,
 }: {
   readonly server: InferenceDiscoveredServer;
   readonly registeredName: string | undefined;
+  readonly onAddWithKey: ((server: InferenceDiscoveredServer) => void) | undefined;
 }) {
+  const resolve = useMessages();
   const heading = [server.engine, server.baseUrl].filter(Boolean).join(" · ");
   return (
     <div className="grid gap-1.5 rounded-lg border p-2.5">
@@ -647,12 +656,20 @@ function DiscoveredServerOption({
         ) : null}
       </div>
       {server.status === "needs-key" ? (
-        <p className="text-xs text-muted-foreground">
-          <T>
-            It answered, but lists its models only with a key. Add it in Settings, Inference, with
-            its key.
-          </T>
-        </p>
+        <div className="grid justify-items-start gap-1.5">
+          <p className="text-xs text-muted-foreground">
+            <T>
+              It answered, but lists its models only with a key. Add it in Settings, Inference, with
+              its key.
+            </T>
+            {server.engine === UNSLOTH_STUDIO_ENGINE ? ` ${unslothStudioKeyHint(resolve)}` : null}
+          </p>
+          {onAddWithKey === undefined ? null : (
+            <Button size="xs" variant="outline" onClick={() => onAddWithKey(server)}>
+              <T>Add with its key</T>
+            </Button>
+          )}
+        </div>
       ) : (
         server.models.map((model) => (
           <label key={model.id} className="flex items-center gap-2.5 text-sm">

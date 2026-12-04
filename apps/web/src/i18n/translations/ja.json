@@ -20735,6 +20735,8 @@
   ],
   "d94a2d6e41b3ba81": "Needs an API key",
   "24cf021b4ff4df2e": "It answered, but lists its models only with a key. Add it in Settings, Inference, with its key.",
+  "f271a46cb6ed6a76": "Unsloth Studio で「設定」の「API」を開き、アクセストークンを作成してください。トークンは sk-unsloth- で始まります。",
+  "93b3c503873fee56": "キーを入力して追加",
   "abf442f5d96ccc55": "プロジェクトのアクションを保存できませんでした",
   "6e3ed65e6d847101": "利用できるマシンがないか、別のアクションの変更を保存中です。",
   "6122526b8479a6bd": "アクションは保存されませんでした",
