@@ -93,13 +93,10 @@ The official T3 Code mobile and web apps do not support this encryption. They
 keep connecting as before while encryption is on, without its protection.
 
 The host also has a stricter mode that refuses every remote connection without
-end-to-end encryption. It is not in Settings because it locks out the official
-apps; set it in the host's `settings.json` only if every device you use is
-CMDeck:
-
-```json
-{ "e2eeMode": "require" }
-```
+end-to-end encryption. Turn on **Require end-to-end encryption** under
+**End-to-end encryption** in **Settings → Sharing & access** only if every device
+you use is CMDeck, since it locks out the official apps. On a headless host, set
+`"e2eeMode": "require"` in its `settings.json`.
 
 Connections from this machine itself are still allowed without encryption.
 In this mode the host also refuses remote file downloads and uploads over plain
@@ -107,4 +104,5 @@ HTTP, so remote devices can no longer play videos or open the previews listed
 above. A thread moved here from a linked environment can bring its Git work
 only when the link reaches this host over Tailscale; a move through a tunnel or
 reverse proxy is refused.
-Change it back to `"prefer"` (on) or `"off"` to let the official apps in again.
+Turn **Require end-to-end encryption** off again (or set `"e2eeMode"` back to
+`"prefer"` or `"off"`) to let the official apps in again.

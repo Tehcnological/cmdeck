@@ -18,20 +18,11 @@ limits before it starts:
 - If no candidate can run, the task keeps its model and waits for the limit to reset, as before.
 - Continuing an existing thread never changes its model.
 
-You can also pin a model per difficulty tier in `settings.json`. CMDeck rates each task's prompt
-as `simple`, `medium` or `complex` from its wording, and a pinned tier's model is tried first:
-
-```json
-{
-  "cmdeck": {
-    "routingTierModels": {
-      "simple": { "instanceId": "codex", "model": "gpt-5.4-mini" }
-    }
-  }
-}
-```
-
-A tier you leave unset keeps the task's own model.
+You can also pin a model per difficulty tier in **Settings → Scheduled tasks → Model per
+difficulty**. CMDeck rates each task's prompt as simple, medium or complex from its wording, and a
+pinned tier's model is tried first. A tier left on **Task's model** keeps the task's own model. On a
+headless server, set `cmdeck.routingTierModels` in `settings.json`, for example
+`{ "simple": { "instanceId": "codex", "model": "gpt-5.4-mini" } }`.
 
 ## Memory facts
 

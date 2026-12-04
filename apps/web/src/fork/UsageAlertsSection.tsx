@@ -9,6 +9,7 @@ import {
 } from "../components/settings/settingsLayout";
 import { useSearchableSetting } from "../components/settings/settingsSearch";
 import { Input } from "../components/ui/input";
+import { Switch } from "../components/ui/switch";
 import { useUpdateEnvironmentSettings } from "../hooks/useSettings";
 import {
   DEFAULT_USAGE_ALERT_PERCENTS,
@@ -16,15 +17,26 @@ import {
   parseUsageAlertPercents,
   sameUsageAlertPercents,
 } from "./usageAlertPercents.logic";
+import {
+  DEFAULT_USAGE_HISTORY_RETENTION_DAYS,
+  formatUsageHistoryRetention,
+  parseUsageHistoryRetention,
+} from "./usageSettings.logic";
 
-/** Settings > Providers: usage threshold alerts (WI-2.14), sent through notification channels. */
+/**
+ * Settings > Providers: usage threshold alerts (WI-2.14), sent through notification channels, and
+ * the Usage view's price download and history retention.
+ */
 export function UsageAlertsSection({
   environmentId,
   settings,
   readOnly,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly settings: Pick<UnifiedSettings, "cmdeck">;
+  readonly settings: Pick<
+    UnifiedSettings,
+    "cmdeck" | "usagePriceDownload" | "usageHistoryRetentionDays"
+  >;
   readonly readOnly: boolean;
 }) {
   const percents = settings.cmdeck.usageAlertPercents;
@@ -46,7 +58,7 @@ export function UsageAlertsSection({
   };
 
   return (
-    <SettingsSection title={gt`Usage alerts`}>
+    <SettingsSection title={gt`Usage`}>
       <SettingsRow
         {...searchableSetting("usage-alerts")}
         description={
@@ -82,6 +94,85 @@ export function UsageAlertsSection({
           />
         }
       />
+      <SettingsRow
+        {...searchableSetting("usage-price-download")}
+        description={gt`Download model prices from LiteLLM's public price table on GitHub, at most once a day when you open Usage. Off, Usage prices only from the saved table and your custom prices.`}
+        control={
+          <Switch
+            checked={settings.usagePriceDownload}
+            disabled={readOnly}
+            aria-label={gt`Download model prices`}
+            onCheckedChange={(usagePriceDownload) => updateSettings({ usagePriceDownload })}
+          />
+        }
+      />
+      <UsageRetentionRow
+        key={String(settings.usageHistoryRetentionDays)}
+        environmentId={environmentId}
+        value={settings.usageHistoryRetentionDays}
+        readOnly={readOnly}
+      />
     </SettingsSection>
+  );
+}
+
+function UsageRetentionRow({
+  environmentId,
+  value,
+  readOnly,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly value: UnifiedSettings["usageHistoryRetentionDays"];
+  readonly readOnly: boolean;
+}) {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const updateSettings = useUpdateEnvironmentSettings(environmentId);
+  const saved = formatUsageHistoryRetention(value);
+  const [draft, setDraft] = useState(saved);
+  const parsed = parseUsageHistoryRetention(draft);
+  const save = (next: UnifiedSettings["usageHistoryRetentionDays"]) => {
+    if (next !== value) {
+      updateSettings({ usageHistoryRetentionDays: next }, { onFailed: () => setDraft(saved) });
+    }
+  };
+  return (
+    <SettingsRow
+      {...searchableSetting("usage-history-retention")}
+      description={
+        parsed === null
+          ? gt`Enter a whole number of days, or leave it empty to keep history forever.`
+          : gt`Days of scanned usage history this server keeps, including Claude history past Claude's own 30-day cleanup. Leave empty to keep it forever. Views show up to 90 days.`
+      }
+      resetAction={
+        !readOnly && value !== DEFAULT_USAGE_HISTORY_RETENTION_DAYS ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset usage history retention to default`}
+            onClick={() => save(DEFAULT_USAGE_HISTORY_RETENTION_DAYS)}
+          />
+        ) : null
+      }
+      control={
+        <Input
+          size="sm"
+          className="w-24"
+          inputMode="numeric"
+          value={draft}
+          placeholder={gt({ context: "keep usage history" })`Forever`}
+          disabled={readOnly}
+          aria-invalid={parsed === null}
+          aria-label={gt`Usage history retention in days`}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onBlur={() => {
+            if (parsed !== null) save(parsed);
+            else setDraft(saved);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && parsed !== null) save(parsed);
+            if (event.key === "Escape") setDraft(saved);
+          }}
+        />
+      }
+    />
   );
 }

@@ -10,3 +10,8 @@ apps/web/src/routes/__root.tsx:isPrimaryEnvironmentTransportNotAllowedError\(err
 # Pairing links skip addresses the policy refuses.
 apps/web/src/components/settings/ConnectionsSettings.tsx:pairingEndpointsAllowedByTransportPolicy\(
 apps/web/src/components/settings/AuthorizedClientsSettings.tsx:shareablePairingUrl === null && privateTransportsOnly
+# #443: the transport policy and E2EE mode are remote access, so they need access management.
+packages/contracts/src/settings.ts:key === "remoteTransportPolicy" \|\| +key === "e2eeMode" +\) \{ +changesAccess = true;
+# #443: Settings > Connections can require end-to-end encryption.
+apps/web/src/components/settings/SavedEnvironmentRows.tsx:import \{ E2eeRequireRow \} from "~/fork/E2eeRequireRow";
+apps/web/src/components/settings/SavedEnvironmentRows.tsx:<E2eeRequireRow

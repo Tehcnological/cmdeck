@@ -10,11 +10,14 @@ import { DecisionModelSetting } from "./decisions.ts";
 import { MemoryEmbedderSetting } from "./memory.ts";
 import { HeartbeatSettings, HeartbeatSettingsPatch } from "./monitoring.ts";
 
-/** Models a scheduled task's new thread runs on for each routing tier; an unset tier keeps the task's model. */
+/**
+ * Models a scheduled task's new thread runs on for each routing tier; an unset tier keeps the
+ * task's model. `null` is unset too: settings patches merge, so null is how Settings clears a tier.
+ */
 export const RoutingTierModels = Schema.Struct({
-  simple: Schema.optionalKey(ModelSelection),
-  medium: Schema.optionalKey(ModelSelection),
-  complex: Schema.optionalKey(ModelSelection),
+  simple: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  medium: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  complex: Schema.optionalKey(Schema.NullOr(ModelSelection)),
 });
 export type RoutingTierModels = typeof RoutingTierModels.Type;
 
