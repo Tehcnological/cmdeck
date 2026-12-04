@@ -6,6 +6,9 @@ A conductor is a thread that owns a goal too big for one turn. It splits the goa
 
 1. Open a new or existing thread.
 2. Open the command palette and choose **Start conductor**. The **Work ledger** tab opens beside the thread.
+
+   Or open the side panel's **Open a surface** menu (or its **+** button), choose **Work ledger**, and click **Start conductor** in the tab. The same menu opens the other CMDeck tabs: Memory used here, Agent room, Pinned messages and State card.
+
 3. Tell the thread the goal, such as "Clear the flaky-test backlog" or "Land these three fixes, each with green checks". The conductor replies with a plan before it starts workers, unless you said to go ahead.
 
 **Stop conducting** in the Work ledger tab ends the role. The thread's items stay listed.

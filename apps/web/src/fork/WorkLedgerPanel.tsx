@@ -175,5 +175,9 @@ export const panelTab = {
   id: "work-ledger",
   order: 20,
   title: msg("Work ledger"),
+  icon: ListChecksIcon,
+  shortcut: "W",
+  /** A new-thread draft can start a conductor before its first message. */
+  inDraft: true,
   Content: WorkLedgerPanel,
 } as const;

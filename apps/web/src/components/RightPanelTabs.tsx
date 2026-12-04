@@ -127,7 +127,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { ForkPanelIcon, forkPanelTitle } from "~/fork/panels";
+import { ForkPanelIcon, forkPanelTitle, useForkSurfaceActions } from "~/fork/panels";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -450,6 +450,7 @@ function RightPanelEmptyState(props: {
           },
         ]
       : []),
+    ...useForkSurfaceActions(),
   ] as const;
 
   type SurfaceAction = (typeof actions)[number];
@@ -1356,6 +1357,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...useForkSurfaceActions(),
   ] as const;
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 

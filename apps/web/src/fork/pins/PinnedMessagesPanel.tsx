@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { msg, T, useGT } from "gt-react";
-import { PinOffIcon } from "lucide-react";
+import { PinIcon, PinOffIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { RelativeTime } from "../../components/RelativeTime";
@@ -103,5 +103,7 @@ export const panelTab = {
   id: "pins",
   order: 30,
   title: msg("Pinned messages"),
+  icon: PinIcon,
+  shortcut: "N",
   Content: PinnedMessagesPanel,
 } as const;
