@@ -26,8 +26,7 @@ and Start does not launch a second copy.
   settings**, if any. LM Studio keeps running its server itself, so **Stop** runs `lms server stop`.
 - **Unsloth Studio** starts with `unsloth studio` on the port in **Launch settings**, reachable from
   this computer only, as a process CMDeck holds; **Stop** ends that process and the model server it
-  runs. For network access, use Studio's own **LAN access** setting, which asks for its admin
-  password. A Studio you opened yourself (its desktop app, or `unsloth studio` in a terminal) shows
+  runs. For network access, use Studio's own setting (**Settings → API keys → LAN access**). A Studio you opened yourself (its desktop app, or `unsloth studio` in a terminal) shows
   as running and is stopped where you started it. Studio is never added to your inference servers
   on its own, because its API needs a key you create in Studio: while it runs without one, its card
   offers **Add with its key** (and **Stop** if CMDeck started it). **Load** takes only a model
