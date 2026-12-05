@@ -2,12 +2,14 @@
 
 **Settings → Inference → Local engines** starts and stops the model engines installed on the
 environment's computer, and pulls, loads and removes their models: LM Studio, Ollama, llama.cpp
-(`llama-server`) on every system, and MLX (`mlx_lm.server`) on Apple silicon Macs. It needs the
+(`llama-server`) and Unsloth Studio on every system, and MLX (`mlx_lm.server`) on Apple silicon
+Macs. It needs the
 **Manage providers** permission.
 
 CMDeck never installs an engine or runs a package manager. An engine that is not installed shows a
 link to its install instructions; install it, then press **Refresh**. CMDeck looks for each engine on
-`PATH` and in its usual install folder (for example `~/.lmstudio/bin` for LM Studio's `lms`). On
+`PATH` and in its usual install folder (for example `~/.lmstudio/bin` for LM Studio's `lms`, and
+`~/.unsloth/studio` for Unsloth Studio's `unsloth` command). On
 Windows, a folder you add to your `PATH` while CMDeck runs is found on the next **Refresh**.
 
 ## Start an engine
@@ -22,6 +24,12 @@ and Start does not launch a second copy.
 
 - **LM Studio** starts its server with `lms server start`, and loads the model set in **Launch
   settings**, if any. LM Studio keeps running its server itself, so **Stop** runs `lms server stop`.
+- **Unsloth Studio** starts with `unsloth studio`, on the port and address in **Launch settings**,
+  as a process CMDeck holds; **Stop** runs `unsloth studio stop`. A Studio you opened yourself (its
+  desktop app, or `unsloth studio` in a terminal) shows as running and is stopped where you started
+  it. Studio is never added to your inference servers on its own, because its API needs a key you
+  create in Studio: while it runs without one, its card offers only **Add with its key**. See
+  [Unsloth Studio](./local-models.md#unsloth-studio).
 - **Ollama, llama.cpp and MLX** run as processes CMDeck holds. They stop when you press **Stop** or
   when the CMDeck server shuts down. An engine started elsewhere has to be stopped where it was
   started.
@@ -36,6 +44,8 @@ shell. Values after options such as `--api-key` are hidden in the logs.
 While an engine runs, its models are listed. **Pull** downloads a model by name (`qwen3:8b` for
 Ollama, `qwen/qwen3-8b` for LM Studio) in the background; progress shows in **Logs**. LM Studio
 removes models in its own app, and llama.cpp and MLX serve the model set in **Launch settings**.
+Unsloth Studio lists its chat models, with **Load** and **Unload**, once it is added with its key;
+it downloads and removes models in its own app.
 
 ## Privacy
 

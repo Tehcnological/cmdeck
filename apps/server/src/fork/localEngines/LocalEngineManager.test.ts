@@ -562,4 +562,178 @@ describe("LocalEngineManager", () => {
       }),
     ),
   );
+  describe("Unsloth Studio", () => {
+    // Captured from Unsloth Studio on Windows (2026-12-04), its root id and owner token hash left out.
+    const STUDIO_HEALTH = JSON.stringify({
+      status: "healthy",
+      timestamp: "2026-12-04T18:05:16.203511",
+      service: "Unsloth UI Backend",
+      chat_only: false,
+      desktop_protocol_version: 1,
+      desktop_manageability_version: 2,
+      supports_desktop_auth: true,
+      supports_desktop_backend_ownership: true,
+      native_path_leases_supported: true,
+      hf_endpoint: "https://huggingface.co",
+      hf_datasets_server: "https://datasets-server.huggingface.co",
+      hub_source: "huggingface",
+      hub_proxy: null,
+      datasets_server_proxy: null,
+      desktop_owner: { kind: "tauri" },
+    });
+    const STUDIO = "http://127.0.0.1:8888";
+    const KEY = "sk-unsloth-test";
+    const serveStudio = (world: World) => {
+      world.serving.set(`${STUDIO}/api/health`, STUDIO_HEALTH);
+      world.serving.set(
+        `${STUDIO}/v1/models`,
+        JSON.stringify({
+          object: "list",
+          data: [
+            { id: "unsloth/gemma-3-27b-it-GGUF", owned_by: "unsloth-studio", loaded: true },
+            { id: "unsloth/Qwen3-8B-GGUF", owned_by: "unsloth-studio", loaded: false },
+            { id: "unsloth/orpheus-3b", owned_by: "unsloth-studio", task: "text-to-speech" },
+          ],
+        }),
+      );
+      world.requiredKeys.set(`${STUDIO}/v1/models`, KEY);
+      for (const action of ["load", "unload"]) {
+        world.serving.set(`${STUDIO}/models/${action}`, "{}");
+        world.requiredKeys.set(`${STUDIO}/models/${action}`, KEY);
+      }
+    };
+    // Only the files the test made, never the real Windows PATH.
+    const isolated = <A, E, R>(effect: Effect.Effect<A, E, R>, dir: () => string) =>
+      effect.pipe(
+        Effect.provideService(WindowsShellEnvironment, () => Effect.succeed({ PATH: dir() })),
+      );
+
+    it.effect(
+      "is installed when its launcher is in Studio's install folder, and not otherwise",
+      () => {
+        let dir = "";
+        return isolated(
+          withWorld((world) =>
+            Effect.gen(function* () {
+              dir = world.dir;
+              expect(yield* engine("unsloth-studio")).toMatchObject({
+                installed: false,
+                running: false,
+                models: [],
+              });
+              const fs = yield* FileSystem.FileSystem;
+              const path = yield* Path.Path;
+              const platform = yield* HostProcess.Platform;
+              const bin =
+                platform === "win32"
+                  ? path.join(world.dir, ".unsloth", "studio", "bin")
+                  : path.join(world.dir, ".unsloth", "studio", "unsloth_studio", "bin");
+              yield* fs.makeDirectory(bin, { recursive: true });
+              const launcher = path.join(bin, platform === "win32" ? "unsloth.exe" : "unsloth");
+              yield* fs.writeFileString(launcher, "");
+              yield* fs.chmod(launcher, 0o755);
+              const found = yield* engine("unsloth-studio");
+              expect(found).toMatchObject({ installed: true, running: false });
+              expect(found.binaryPath?.toLowerCase()).toBe(launcher.toLowerCase());
+            }),
+          ),
+          () => dir,
+        );
+      },
+    );
+
+    it.effect(
+      "knows a running Studio by its health check before it has a key, and never registers it itself",
+      () =>
+        withWorld((world) =>
+          Effect.gen(function* () {
+            serveStudio(world);
+            const status = yield* engine("unsloth-studio");
+            expect(status).toMatchObject({ running: true, portIssue: "unauthorized", models: [] });
+            expect(status.registeredServerId).toBeUndefined();
+            const started = yield* control("unsloth-studio", "start");
+            expect(started._tag).toBe("Failure");
+            if (started._tag === "Failure") {
+              expect(started.failure.detail).toContain(
+                "Add it as an inference server with its API key",
+              );
+            }
+            const load = yield* Effect.result(
+              (yield* LocalEngineManager).model({
+                kind: "unsloth-studio",
+                action: "load",
+                model: "unsloth/Qwen3-8B-GGUF",
+              }),
+            );
+            expect(load._tag).toBe("Failure");
+            expect(world.requests.filter((url) => url.includes("/models/"))).toEqual([]);
+            expect(serverStarts(world)).toEqual([]);
+            expect(world.refreshed).toEqual([]);
+            const servers = (yield* (yield* ServerSettings.ServerSettingsService).getSettings)
+              .inferenceServers;
+            expect(servers).toEqual({});
+          }),
+        ),
+    );
+
+    it.effect("does not take another service on port 8888 for Studio", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          world.serving.set(`${STUDIO}/api/health`, JSON.stringify({ status: "ok" }));
+          // A keyed model server whose 401 alone would read as a Studio waiting for its key.
+          world.serving.set(`${STUDIO}/v1/models`, JSON.stringify({ object: "list", data: [] }));
+          world.requiredKeys.set(`${STUDIO}/v1/models`, KEY);
+          expect(yield* engine("unsloth-studio")).toMatchObject({
+            running: false,
+            portIssue: "otherService",
+          });
+        }),
+      ),
+    );
+
+    it.effect("lists Studio's chat models and loads and unloads them with its server's key", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          serveStudio(world);
+          yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
+            inferenceServers: {
+              [InferenceServerId.make("unsloth-studio")]: {
+                displayName: "Unsloth Studio",
+                baseUrl: `${STUDIO}/v1`,
+                apiKey: KEY,
+                enabled: true,
+              },
+            },
+          });
+          const status = yield* engine("unsloth-studio");
+          expect(status).toMatchObject({
+            running: true,
+            registeredServerId: "unsloth-studio",
+            models: [
+              { id: "unsloth/gemma-3-27b-it-GGUF", loaded: true },
+              { id: "unsloth/Qwen3-8B-GGUF", loaded: false },
+            ],
+          });
+          expect(status.portIssue).toBeUndefined();
+          const engines = yield* LocalEngineManager;
+          yield* engines.model({
+            kind: "unsloth-studio",
+            action: "load",
+            model: "unsloth/Qwen3-8B-GGUF",
+          });
+          yield* engines.model({
+            kind: "unsloth-studio",
+            action: "unload",
+            model: "unsloth/gemma-3-27b-it-GGUF",
+          });
+          // The key is required on both endpoints, so the two calls succeeding proves it was sent.
+          expect(world.requests.filter((url) => url.includes("/models/"))).toEqual([
+            `${STUDIO}/models/load`,
+            `${STUDIO}/models/unload`,
+          ]);
+          expect(serverStarts(world)).toEqual([]);
+        }),
+      ),
+    );
+  });
 });

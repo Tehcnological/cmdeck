@@ -63,6 +63,7 @@ import {
   enginePort,
   parseLmStudioModels,
   parseOllamaModels,
+  parseStudioModels,
   parseVersionOutput,
   secretArgValues,
 } from "./adapters.ts";
@@ -126,6 +127,9 @@ const encodeOllamaBody = Schema.encodeSync(
       keep_alive: Schema.Union([Schema.String, Schema.Number]),
     }),
   ),
+);
+const encodeModelBody = Schema.encodeSync(
+  Schema.fromJsonString(Schema.Struct({ model: Schema.String })),
 );
 
 /** Whether a registered server's URL is this engine's port on this machine. */
@@ -317,6 +321,16 @@ const make = Effect.gen(function* () {
       answer?.status === 401 || answer?.status === 403;
     const ok = (answer: Answer | undefined): answer is Answer =>
       answer !== undefined && answer.status >= 200 && answer.status < 300;
+    // Engines share the OpenAI model list, so each is told apart by an endpoint of its own.
+    const root = baseUrl.replace(/\/v1$/, "");
+    const claim = (identity: NonNullable<EngineAdapter["identity"]>) =>
+      fetch(`${root}${identity.path}`, apiKey);
+    let known: Answer | undefined;
+    if (adapter.identity?.anonymous === true) {
+      known = yield* fetch(`${root}${adapter.identity.path}`, "");
+      if (known === undefined || known.status >= 500) return { _tag: "Down" };
+      if (!ok(known) || !adapter.identity.matches(known.body)) return { _tag: "OtherService" };
+    }
     const listed = yield* fetch(`${baseUrl}/models`, apiKey);
     if (unauthorized(listed)) return { _tag: "Unauthorized" };
     // llama.cpp answers 503 while it loads its model.
@@ -324,10 +338,7 @@ const make = Effect.gen(function* () {
     if (!ok(listed) || InferenceServerRegistry.readModelList(listed.body) === undefined) {
       return { _tag: "OtherService" };
     }
-    // Engines share the OpenAI model list, so each is told apart by an endpoint of its own.
-    const root = baseUrl.replace(/\/v1$/, "");
-    const claim = (identity: NonNullable<EngineAdapter["identity"]>) =>
-      fetch(`${root}${identity.path}`, apiKey);
+    if (known !== undefined) return { _tag: "Models", body: listed.body, identity: known.body };
     if (adapter.identity !== undefined) {
       const answer = yield* claim(adapter.identity);
       if (unauthorized(answer)) return { _tag: "Unauthorized" };
@@ -408,6 +419,7 @@ const make = Effect.gen(function* () {
     if (served._tag === "Models" && served.identity !== undefined && kind === "lm-studio") {
       models = parseLmStudioModels(served.identity) ?? models;
     }
+    if (listed && kind === "unsloth-studio") models = parseStudioModels(served.body) ?? models;
     return {
       ...common,
       installed: binaryPath !== undefined,
@@ -437,7 +449,7 @@ const make = Effect.gen(function* () {
     adapter: EngineAdapter,
     config: LocalEngineLaunchConfig,
   ) {
-    if (config.autoRegister === false) return;
+    if (config.autoRegister === false || adapter.keyed === true) return;
     const port = enginePort(adapter, config);
     const existing = (yield* registeredServers).find(([, server]) =>
       servesEngine(server.baseUrl, port),
@@ -554,6 +566,13 @@ const make = Effect.gen(function* () {
     const proc = managed.get(adapter.kind);
     if (proc !== undefined) {
       managed.delete(adapter.kind);
+      if (adapter.stopArgs !== undefined) {
+        const result = yield* run(binaryPath, adapter.stopArgs);
+        log(
+          adapter.kind,
+          `[cmdeck] ${adapter.binary} ${adapter.stopArgs.join(" ")}: ${result.ok ? "ok" : result.output}`,
+        );
+      }
       yield* Scope.close(proc.scope, Exit.void);
       log(adapter.kind, `[cmdeck] stopped ${adapter.binary}`);
       return `Stopped ${adapter.displayName}.`;
@@ -586,8 +605,13 @@ const make = Effect.gen(function* () {
       return `${adapter.displayName} is already running on port ${port}.`;
     }
     if (served._tag === "Unauthorized") {
+      const unregistered =
+        adapter.keyed === true &&
+        !(yield* registeredServers).some(([, server]) => servesEngine(server.baseUrl, port));
       return yield* fail(
-        `${adapter.displayName} is running on port ${port} but rejected the API key. Set the key on its inference server.`,
+        unregistered
+          ? `${adapter.displayName} is already running on port ${port}. Add it as an inference server with its API key.`
+          : `${adapter.displayName} is running on port ${port} but rejected the API key. Set the key on its inference server.`,
       );
     }
     if (served._tag === "OtherService") {
@@ -634,6 +658,7 @@ const make = Effect.gen(function* () {
       const body = encodeOllamaBody({ model, keep_alive: "10m" });
       return yield* ollamaGenerate(engineBaseUrl(adapter, config), body);
     }
+    if (adapter.kind === "unsloth-studio") return yield* studioModel("load", model, config);
     return yield* run(binaryPath, [
       "load",
       model,
@@ -643,10 +668,35 @@ const make = Effect.gen(function* () {
   });
 
   const ollamaGenerate = (baseUrl: string, body: string) =>
+    post(`${baseUrl.replace(/\/v1$/, "")}/api/generate`, body, "");
+
+  /** Studio's llama-server-style `/models/load` and `/models/unload`, with its inference server's key. */
+  const studioModel = Effect.fn("LocalEngineManager.studioModel")(function* (
+    action: "load" | "unload",
+    model: string,
+    config: LocalEngineLaunchConfig,
+  ) {
+    const adapter = adapterFor("unsloth-studio");
+    const port = enginePort(adapter, config);
+    const registered = yield* registeredServers;
+    if (!registered.some(([, server]) => servesEngine(server.baseUrl, port))) {
+      return {
+        ok: false,
+        output: `Add ${adapter.displayName} as an inference server with its API key first.`,
+        timedOut: false,
+      };
+    }
+    const apiKey = yield* apiKeyFor(registered, port);
+    const root = engineBaseUrl(adapter, config).replace(/\/v1$/, "");
+    return yield* post(`${root}/models/${action}`, encodeModelBody({ model }), apiKey);
+  });
+
+  const post = (url: string, body: string, apiKey: string) =>
     http
       .execute(
-        HttpClientRequest.post(`${baseUrl.replace(/\/v1$/, "")}/api/generate`).pipe(
+        HttpClientRequest.post(url).pipe(
           HttpClientRequest.bodyText(body, "application/json"),
+          apiKey === "" ? (request) => request : HttpClientRequest.bearerToken(apiKey),
         ),
       )
       .pipe(
@@ -769,7 +819,9 @@ const make = Effect.gen(function* () {
       return yield* fail(
         adapter.kind === "lm-studio" && input.action === "remove"
           ? "LM Studio removes models in its own app (My Models)."
-          : `${adapter.displayName} serves the model set in its launch settings. Change it there and restart.`,
+          : adapter.kind === "unsloth-studio"
+            ? "Unsloth Studio downloads and removes models in its own app."
+            : `${adapter.displayName} serves the model set in its launch settings. Change it there and restart.`,
       );
     }
     const config = yield* readConfig(adapter.kind);
@@ -801,7 +853,9 @@ const make = Effect.gen(function* () {
                   engineBaseUrl(adapter, config),
                   encodeOllamaBody({ model: input.model, keep_alive: 0 }),
                 )
-              : yield* run(binaryPath, ["unload", input.model])
+              : adapter.kind === "unsloth-studio"
+                ? yield* studioModel("unload", input.model, config)
+                : yield* run(binaryPath, ["unload", input.model])
             : yield* run(binaryPath, ["rm", input.model], ollamaEnv ? { env: ollamaEnv } : {});
       log(
         adapter.kind,

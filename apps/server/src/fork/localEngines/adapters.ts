@@ -1,5 +1,5 @@
 // Ported from m3code@6a8f1b0741 apps/server/src/inference/LocalEngineAdapters.ts (MIT). Changes:
-// four engines, no install or update commands, LM Studio binds its host, Windows paths in extra
+// five engines (Unsloth Studio added), no install or update commands, LM Studio binds its host, Windows paths in extra
 // arguments keep their backslashes, and model lists come from each engine's local HTTP API.
 import type {
   LocalEngineCapabilities,
@@ -9,6 +9,8 @@ import type {
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+
+import { isUnslothStudioHealth } from "../../inference/InferenceServerRegistry.ts";
 
 export interface LaunchSpec {
   readonly args: ReadonlyArray<string>;
@@ -33,7 +35,12 @@ export interface EngineAdapter {
    * A GET only this engine answers this way, so another engine on its port is not taken for it.
    * MLX has none; it is whatever none of the others claims.
    */
-  readonly identity?: { readonly path: string; readonly matches: (body: string) => boolean };
+  readonly identity?: {
+    readonly path: string;
+    readonly matches: (body: string) => boolean;
+    /** Answers without a key, so it is asked first and a keyless 401 is still known as this engine. */
+    readonly anonymous?: boolean;
+  };
   readonly supported: (platform: NodeJS.Platform, arch: string) => boolean;
   /**
    * `server`: the command is the long-lived server this process holds. `cli`: the command asks a
@@ -41,6 +48,10 @@ export interface EngineAdapter {
    */
   readonly start: "server" | "cli";
   readonly buildStart: (config: LocalEngineLaunchConfig) => LaunchSpec;
+  /** Its API needs a key the user creates in the engine's own app, so CMDeck never registers it itself. */
+  readonly keyed?: boolean;
+  /** Run before CMDeck kills a server it holds, so the engine stops the processes it started too. */
+  readonly stopArgs?: ReadonlyArray<string>;
 }
 
 /**
@@ -199,6 +210,42 @@ export function parseLmStudioModels(body: string): ReadonlyArray<LocalEngineMode
   );
 }
 
+const decodeStudioModels = Schema.decodeOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      data: Schema.Array(
+        Schema.Struct({
+          id: Schema.String,
+          task: Schema.optional(Schema.NullOr(Schema.String)),
+          quant: Schema.optional(Schema.NullOr(Schema.String)),
+          loaded: Schema.optional(Schema.NullOr(Schema.Boolean)),
+        }),
+      ),
+    }),
+  ),
+);
+
+/** Unsloth Studio's `/v1/models`: every downloaded model with `loaded`; speech and image ones carry a `task`. */
+export function parseStudioModels(body: string): ReadonlyArray<LocalEngineModel> | undefined {
+  return Option.getOrUndefined(
+    Option.map(decodeStudioModels(body), (value) =>
+      value.data
+        .filter((model) => model.task == null)
+        .map((model) => ({
+          id: model.id,
+          ...(model.quant ? { quantization: model.quant } : {}),
+          loaded: model.loaded === true,
+        })),
+    ),
+  );
+}
+
+/** Where Studio's installers put it: UNSLOTH_STUDIO_HOME, STUDIO_HOME, UNSLOTH_HOME/studio, ~/.unsloth/studio. */
+const studioHome = (home: string, env: NodeJS.ProcessEnv) =>
+  env.UNSLOTH_STUDIO_HOME?.trim() ||
+  env.STUDIO_HOME?.trim() ||
+  (env.UNSLOTH_HOME?.trim() ? `${env.UNSLOTH_HOME.trim()}/studio` : `${home}/.unsloth/studio`);
+
 const decodeLlamaCppProps = Schema.decodeOption(
   Schema.fromJsonString(Schema.Struct({ default_generation_settings: Schema.Struct({}) })),
 );
@@ -314,6 +361,36 @@ export const ADAPTERS: ReadonlyArray<EngineAdapter> = [
       if (config.kvCacheQuant === "q4_0") args.push("--kv-bits", "4");
       return { args: [...args, ...parseExtraArgs(config.extraArgs)] };
     },
+  },
+  {
+    // `unsloth studio -H <host> -p <port>` serves in the foreground; `unsloth studio stop` stops it
+    // and its llama-server (unslothai/unsloth unsloth_cli/commands/studio.py).
+    kind: "unsloth-studio",
+    displayName: "Unsloth Studio",
+    defaultPort: 8888,
+    binary: "unsloth",
+    installDirs: (home, env, platform) => {
+      const studio = studioHome(home, env);
+      return platform === "win32"
+        ? [`${studio}/bin`, `${studio}/unsloth_studio/Scripts`]
+        : [`${home}/.local/bin`, `${studio}/unsloth_studio/bin`];
+    },
+    capabilities: { pull: false, remove: false, loadUnload: true },
+    identity: { path: "/api/health", matches: isUnslothStudioHealth, anonymous: true },
+    supported: everywhere,
+    start: "server",
+    keyed: true,
+    stopArgs: ["studio", "stop"],
+    buildStart: (config) => ({
+      args: [
+        "studio",
+        "--host",
+        engineHost(config),
+        "--port",
+        String(enginePort({ defaultPort: 8888 }, config)),
+        ...parseExtraArgs(config.extraArgs),
+      ],
+    }),
   },
 ];
 
