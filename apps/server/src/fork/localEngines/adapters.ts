@@ -50,8 +50,6 @@ export interface EngineAdapter {
   readonly buildStart: (config: LocalEngineLaunchConfig) => LaunchSpec;
   /** Its API needs a key the user creates in the engine's own app, so CMDeck never registers it itself. */
   readonly keyed?: boolean;
-  /** Run before CMDeck kills a server it holds, so the engine stops the processes it started too. */
-  readonly stopArgs?: ReadonlyArray<string>;
 }
 
 /**
@@ -363,8 +361,8 @@ export const ADAPTERS: ReadonlyArray<EngineAdapter> = [
     },
   },
   {
-    // `unsloth studio -H <host> -p <port>` serves in the foreground; `unsloth studio stop` stops it
-    // and its llama-server (unslothai/unsloth unsloth_cli/commands/studio.py).
+    // `unsloth studio -H <host> -p <port>` serves in the foreground (unslothai/unsloth
+    // unsloth_cli/commands/studio.py). Its `stop` ends every Studio of the install, so it is not used.
     kind: "unsloth-studio",
     displayName: "Unsloth Studio",
     defaultPort: 8888,
@@ -380,12 +378,12 @@ export const ADAPTERS: ReadonlyArray<EngineAdapter> = [
     supported: everywhere,
     start: "server",
     keyed: true,
-    stopArgs: ["studio", "stop"],
     buildStart: (config) => ({
+      // Always loopback: a headless LAN bind skips Studio's admin-password prompt and exposes all of it.
       args: [
         "studio",
         "--host",
-        engineHost(config),
+        "127.0.0.1",
         "--port",
         String(enginePort({ defaultPort: 8888 }, config)),
         ...parseExtraArgs(config.extraArgs),

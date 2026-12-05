@@ -271,7 +271,8 @@ function EngineCard(props: {
               <T>Add with its key</T>
             </Button>
           ) : null}
-          {live && !needsKey ? (
+          {/* A Studio CMDeck started can always be stopped, key or not. */}
+          {live && (!needsKey || engine.managed) ? (
             <>
               {offerRegister(engine) ? (
                 <Button size="xs" disabled={busy !== null} onClick={() => void act("start")}>
@@ -526,24 +527,27 @@ function LaunchSettings(props: {
               onChange={(event) => edit({ port: event.target.value })}
             />
           </Field>
-          <Field label={gt`Reachable from`}>
-            <Select
-              value={current.host}
-              onValueChange={(value) => {
-                if (value === "127.0.0.1" || value === "0.0.0.0") edit({ host: value });
-              }}
-            >
-              <SelectTrigger aria-label={gt`Reachable from`} size="sm">
-                <SelectValue>
-                  {current.host === "0.0.0.0" ? gt`Local network` : gt`This computer only`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                <SelectItem value="127.0.0.1">{gt`This computer only`}</SelectItem>
-                <SelectItem value="0.0.0.0">{gt`Local network`}</SelectItem>
-              </SelectPopup>
-            </Select>
-          </Field>
+          {/* Headless, Studio skips its admin-password prompt on a LAN bind, so it stays on loopback. */}
+          {engine.kind === "unsloth-studio" ? null : (
+            <Field label={gt`Reachable from`}>
+              <Select
+                value={current.host}
+                onValueChange={(value) => {
+                  if (value === "127.0.0.1" || value === "0.0.0.0") edit({ host: value });
+                }}
+              >
+                <SelectTrigger aria-label={gt`Reachable from`} size="sm">
+                  <SelectValue>
+                    {current.host === "0.0.0.0" ? gt`Local network` : gt`This computer only`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  <SelectItem value="127.0.0.1">{gt`This computer only`}</SelectItem>
+                  <SelectItem value="0.0.0.0">{gt`Local network`}</SelectItem>
+                </SelectPopup>
+              </Select>
+            </Field>
+          )}
           {fields.has("model") ? (
             <Field
               label={gt`Model`}
@@ -654,7 +658,7 @@ function LaunchSettings(props: {
           </Button>
         </div>
         {invalid === null ? null : <p className="mt-1 text-destructive text-xs">{invalid}</p>}
-        {current.host === "0.0.0.0" ? (
+        {current.host === "0.0.0.0" && engine.kind !== "unsloth-studio" ? (
           <p className="mt-1 text-muted-foreground text-xs">
             <T>Other devices on your network can then use this engine without a password.</T>
           </p>

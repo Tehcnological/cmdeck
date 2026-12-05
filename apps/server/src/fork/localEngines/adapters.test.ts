@@ -33,15 +33,15 @@ describe("local engine adapters", () => {
 
   it("starts Unsloth Studio with its CLI and looks for it where its installers put it", () => {
     const studio = adapterFor("unsloth-studio");
+    // A LAN bind is never passed: headless, Studio would skip its admin-password prompt.
     expect(studio.buildStart({ host: "0.0.0.0", port: 8890, extraArgs: "--silent" }).args).toEqual([
       "studio",
       "--host",
-      "0.0.0.0",
+      "127.0.0.1",
       "--port",
       "8890",
       "--silent",
     ]);
-    expect(studio.stopArgs).toEqual(["studio", "stop"]);
     expect(studio.installDirs("C:/Users/u", {}, "win32")).toEqual([
       "C:/Users/u/.unsloth/studio/bin",
       "C:/Users/u/.unsloth/studio/unsloth_studio/Scripts",

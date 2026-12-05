@@ -566,13 +566,7 @@ const make = Effect.gen(function* () {
     const proc = managed.get(adapter.kind);
     if (proc !== undefined) {
       managed.delete(adapter.kind);
-      if (adapter.stopArgs !== undefined) {
-        const result = yield* run(binaryPath, adapter.stopArgs);
-        log(
-          adapter.kind,
-          `[cmdeck] ${adapter.binary} ${adapter.stopArgs.join(" ")}: ${result.ok ? "ok" : result.output}`,
-        );
-      }
+      // Ends the whole process tree (taskkill /T, or the process group), so Studio's llama-server too.
       yield* Scope.close(proc.scope, Exit.void);
       log(adapter.kind, `[cmdeck] stopped ${adapter.binary}`);
       return `Stopped ${adapter.displayName}.`;
@@ -688,6 +682,19 @@ const make = Effect.gen(function* () {
     }
     const apiKey = yield* apiKeyFor(registered, port);
     const root = engineBaseUrl(adapter, config).replace(/\/v1$/, "");
+    if (action === "load") {
+      // Studio downloads a model a load names that it lacks; CMDeck pulls nothing from Studio.
+      const listed = yield* getText(`${root}/v1/models`, apiKey);
+      const wanted = model.toLowerCase();
+      const downloaded = (listed === undefined ? undefined : parseStudioModels(listed)) ?? [];
+      if (!downloaded.some((entry) => entry.id.toLowerCase() === wanted)) {
+        return {
+          ok: false,
+          output: `${model} is not downloaded in ${adapter.displayName}. Download it in Studio first.`,
+          timedOut: false,
+        };
+      }
+    }
     return yield* post(`${root}/models/${action}`, encodeModelBody({ model }), apiKey);
   });
 
@@ -808,7 +815,11 @@ const make = Effect.gen(function* () {
 
   const model = Effect.fn("LocalEngineManager.model")(function* (input: LocalEngineModelInput) {
     const adapter = adapterFor(input.kind);
-    const binaryPath = yield* requireInstalled(adapter);
+    // Ollama's and Studio's load and unload are HTTP calls, so they work without the CLI on PATH.
+    const overHttp =
+      (input.action === "load" || input.action === "unload") &&
+      (adapter.kind === "ollama" || adapter.kind === "unsloth-studio");
+    const binaryPath = overHttp ? "" : yield* requireInstalled(adapter);
     const allowed =
       input.action === "pull"
         ? adapter.capabilities.pull
@@ -918,7 +929,8 @@ const make = Effect.gen(function* () {
                 candidate.loaded &&
                 (candidate.id === engine.launchConfig.model ||
                   loadedHere.get(engine.kind)?.has(candidate.id) === true ||
-                  usedOn(engine, candidate.id)),
+                  // A used Studio model goes through unloadFromStudio, which reaches it at any address.
+                  (engine.kind !== "unsloth-studio" && usedOn(engine, candidate.id))),
             )
             .map((candidate) => ({ kind: engine.kind, model: candidate.id }))
         : [],
@@ -934,8 +946,8 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Unsloth Studio is an app CMDeck does not start, so it is no engine here; a model CMDeck used on
-   * a registered Studio server is unloaded through Studio's llama-server-style `/models/unload`.
+   * A model CMDeck used on a registered Unsloth Studio server, at whatever address it was added, is
+   * unloaded through Studio's llama-server-style `/models/unload`.
    */
   const unloadFromStudio = Effect.fn("LocalEngineManager.unloadFromStudio")(function* (entry: {
     readonly baseUrl: string;

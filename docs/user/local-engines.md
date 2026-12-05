@@ -24,12 +24,14 @@ and Start does not launch a second copy.
 
 - **LM Studio** starts its server with `lms server start`, and loads the model set in **Launch
   settings**, if any. LM Studio keeps running its server itself, so **Stop** runs `lms server stop`.
-- **Unsloth Studio** starts with `unsloth studio`, on the port and address in **Launch settings**,
-  as a process CMDeck holds; **Stop** runs `unsloth studio stop`. A Studio you opened yourself (its
-  desktop app, or `unsloth studio` in a terminal) shows as running and is stopped where you started
-  it. Studio is never added to your inference servers on its own, because its API needs a key you
-  create in Studio: while it runs without one, its card offers only **Add with its key**. See
-  [Unsloth Studio](./local-models.md#unsloth-studio).
+- **Unsloth Studio** starts with `unsloth studio` on the port in **Launch settings**, reachable from
+  this computer only, as a process CMDeck holds; **Stop** ends that process and the model server it
+  runs. For network access, use Studio's own **LAN access** setting, which asks for its admin
+  password. A Studio you opened yourself (its desktop app, or `unsloth studio` in a terminal) shows
+  as running and is stopped where you started it. Studio is never added to your inference servers
+  on its own, because its API needs a key you create in Studio: while it runs without one, its card
+  offers **Add with its key** (and **Stop** if CMDeck started it). **Load** takes only a model
+  Studio has already downloaded. See [Unsloth Studio](./local-models.md#unsloth-studio).
 - **Ollama, llama.cpp and MLX** run as processes CMDeck holds. They stop when you press **Stop** or
   when the CMDeck server shuts down. An engine started elsewhere has to be stopped where it was
   started.
