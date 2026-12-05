@@ -20519,13 +20519,9 @@
     ["model"],
     " the default for new threads."
   ],
-  "ae3fbd5771a89af2": [
-    "Find a model server on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " (Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold) and run new threads on it. Nothing leaves your hardware."
+  "d6f93e58b6506410": [
+    { "i": 1, "v": "v" },
+    "에서 모델 서버(Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold, Unsloth Studio)를 찾아 새 스레드를 실행합니다. 데이터는 하드웨어 밖으로 나가지 않습니다."
   ],
   "b848773fd942cc02": "설치",
   "c8751a8c3aa12a5d": [
@@ -22061,7 +22057,9 @@
   "75e0e311ba222585": "Flash Attention",
   "5f4ae4bd1a198992": "시작할 때 추론 서버에 추가",
   "ec6e8da2775636c3": "네트워크의 다른 기기가 비밀번호 없이 이 엔진을 사용할 수 있게 됩니다.",
-  "b7d1fe12a4823221": "lm studio ollama llama.cpp mlx 시작 중지 받기 모델 로컬 서버 엔진",
+  "f2bc028e93e84a88": "lm studio ollama llama.cpp mlx unsloth studio 시작 중지 받기 모델 로컬 서버 엔진",
+  "fa099faa367d0ec1": "이 머신이나 네트워크의 모델 서버(Ollama, LM Studio, llama.cpp, vLLM, SGLang, Unsloth Studio)를 등록하세요. localhost는 이 환경을 실행하는 머신입니다.",
+  "2adda48be6cf8dcf": "Unsloth Studio를 설치 프로그램으로 설치하세요. unsloth 명령이 함께 설치됩니다. 또는 Unsloth 앱을 연 다음 새로 고침을 누르세요.",
   "59fac4c75733d440": "LM Studio가 시작되지 않았습니다.",
   "77dd24ec964428bc": "LM Studio가 설치되어 있지만 서버가 실행 중이 아닙니다.",
   "78473ac78e857342": "LM Studio 서버 시작",

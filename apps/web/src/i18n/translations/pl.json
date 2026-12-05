@@ -23033,13 +23033,10 @@
     ["model"],
     " the default for new threads."
   ],
-  "ae3fbd5771a89af2": [
-    "Find a model server on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " (Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold) and run new threads on it. Nothing leaves your hardware."
+  "d6f93e58b6506410": [
+    "Znajdź serwer modeli na ",
+    { "i": 1, "v": "v" },
+    " (Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold, Unsloth Studio) i uruchamiaj na nim nowe wątki. Nic nie opuszcza Twojego sprzętu."
   ],
   "b848773fd942cc02": "Zainstaluj",
   "c8751a8c3aa12a5d": [
@@ -24789,7 +24786,9 @@
   "75e0e311ba222585": "Flash attention",
   "5f4ae4bd1a198992": "Dodaj do serwerów wnioskowania po uruchomieniu",
   "ec6e8da2775636c3": "Inne urządzenia w Twojej sieci mogą wtedy używać tego silnika bez hasła.",
-  "b7d1fe12a4823221": "lm studio ollama llama.cpp mlx uruchom zatrzymaj pobierz modele lokalny serwer start stop pull models local server",
+  "f2bc028e93e84a88": "lm studio ollama llama.cpp mlx unsloth studio uruchom zatrzymaj pobierz modele lokalny serwer start stop pull models local server",
+  "fa099faa367d0ec1": "Zarejestruj serwery modeli na tej maszynie lub w swojej sieci (Ollama, LM Studio, llama.cpp, vLLM, SGLang, Unsloth Studio). localhost oznacza maszynę, na której działa to środowisko.",
+  "2adda48be6cf8dcf": "Zainstaluj Unsloth Studio jego instalatorem; dostarcza on polecenie unsloth. Albo otwórz aplikację Unsloth, a potem naciśnij Odśwież.",
   "59fac4c75733d440": "LM Studio się nie uruchomił.",
   "77dd24ec964428bc": "LM Studio jest zainstalowany, ale jego serwer nie działa.",
   "78473ac78e857342": "Uruchom serwer LM Studio",

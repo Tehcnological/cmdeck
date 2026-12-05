@@ -6,6 +6,7 @@ import {
   engineState,
   formatBytes,
   formFromConfig,
+  offerAddWithKey,
   offerLmStudioStart,
   offerRegister,
   refreshIntervalMs,
@@ -108,5 +109,45 @@ describe("offerRegister", () => {
     expect(offerRegister({ ...running, portIssue: "unauthorized" })).toBe(false);
     // The user turned auto-register off, so start would not add it.
     expect(offerRegister({ ...running, launchConfig: { autoRegister: false } })).toBe(false);
+  });
+});
+
+describe("Unsloth Studio card", () => {
+  const studio: LocalEngineStatus = {
+    ...engine,
+    kind: "unsloth-studio",
+    installed: false,
+    baseUrl: "http://127.0.0.1:8888/v1",
+    capabilities: { pull: false, remove: false, loadUnload: true },
+  };
+
+  it("is Not installed, Stopped, Running without a key, then Ready once added with its key", () => {
+    expect(engineState(studio)).toBe("notInstalled");
+    expect(engineState({ ...studio, installed: true })).toBe("stopped");
+
+    // Started from Studio's own app: its model list answers 401 until the key is set.
+    const waiting = {
+      ...studio,
+      installed: true,
+      running: true,
+      portIssue: "unauthorized" as const,
+    };
+    expect(engineState(waiting)).toBe("running");
+    expect(offerAddWithKey(waiting)).toBe(true);
+    expect(offerRegister(waiting)).toBe(false);
+    expect(offerRegister({ ...waiting, portIssue: undefined })).toBe(false);
+
+    const ready = {
+      ...waiting,
+      portIssue: undefined,
+      registeredServerId: "unsloth-studio",
+      models: [{ id: "unsloth/Qwen3-8B-GGUF", loaded: true }],
+    };
+    expect(engineState(ready)).toBe("running");
+    expect(offerAddWithKey(ready)).toBe(false);
+  });
+
+  it("offers the key only for Studio", () => {
+    expect(offerAddWithKey({ ...engine, running: true })).toBe(false);
   });
 });

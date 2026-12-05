@@ -21426,13 +21426,10 @@
     ["model"],
     " the default for new threads."
   ],
-  "ae3fbd5771a89af2": [
-    "Find a model server on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " (Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold) and run new threads on it. Nothing leaves your hardware."
+  "d6f93e58b6506410": [
+    "Hitta en modellserver på ",
+    { "i": 1, "v": "v" },
+    " (Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold, Unsloth Studio) och kör nya trådar på den. Inget lämnar din hårdvara."
   ],
   "b848773fd942cc02": "Installera",
   "c8751a8c3aa12a5d": [
@@ -23026,7 +23023,9 @@
   "75e0e311ba222585": "Flash attention",
   "5f4ae4bd1a198992": "Lägg till bland inferensservrar vid start",
   "ec6e8da2775636c3": "Andra enheter i ditt nätverk kan då använda motorn utan lösenord.",
-  "b7d1fe12a4823221": "lm studio ollama llama.cpp mlx starta stoppa hämta modeller lokal server motor",
+  "f2bc028e93e84a88": "lm studio ollama llama.cpp mlx unsloth studio starta stoppa hämta modeller lokal server motor",
+  "fa099faa367d0ec1": "Registrera modellservrarna på den här datorn eller i ditt nätverk (Ollama, LM Studio, llama.cpp, vLLM, SGLang, Unsloth Studio). localhost är datorn som kör den här miljön.",
+  "2adda48be6cf8dcf": "Installera Unsloth Studio med dess installationsprogram; det ger kommandot unsloth. Eller öppna Unsloth-appen och tryck sedan på Uppdatera.",
   "59fac4c75733d440": "LM Studio startade inte.",
   "77dd24ec964428bc": "LM Studio är installerat, men dess server körs inte.",
   "78473ac78e857342": "Starta LM Studio-servern",

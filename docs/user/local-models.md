@@ -1,7 +1,7 @@
 # Local models
 
 Run your agents on models served from your own hardware: Ollama, LM Studio,
-llama.cpp's `llama-server`, vLLM, SGLang, or anything else that speaks the OpenAI
+llama.cpp's `llama-server`, vLLM, SGLang, Unsloth Studio, or anything else that speaks the OpenAI
 or Anthropic API. CMDeck does not run models itself. A provider such as Pi or
 OpenCode talks to your inference server, and CMDeck drives that provider.
 
@@ -142,11 +142,16 @@ request starts slowly.
 
 ### Unsloth Studio
 
-Unsloth Studio serves its models on `http://localhost:8888/v1`, and **Find servers** names it even
-before it has a key. Its API needs one: in Unsloth Studio, open **Settings → API** and create an
-access token (it starts with `sk-unsloth-`), then in CMDeck choose **Add with its key** next to
-Unsloth Studio and paste it as the API key. If you turned on keyless API access in Studio, no key
-is needed.
+Unsloth Studio serves its models on `http://localhost:8888/v1`. It has its own card under
+**Settings → Inference → [Local engines](./local-engines.md)**, which shows **Not installed** (with
+a link to Unsloth's install instructions), **Stopped**, or **Running** as soon as Studio answers,
+even before it has a key. **Find servers** names it too.
+
+Its API needs a key: in Unsloth Studio, open **Settings → API** and create an access token (it
+starts with `sk-unsloth-`), then in CMDeck choose **Add with its key** on its card (or next to it in
+**Find servers**) and paste it as the API key. It then shows as ready under **Inference servers**,
+and its card lists Studio's chat models with **Load** and **Unload**. Before the key, the card shows
+no models. If you turned on keyless API access in Studio, leave the key empty.
 
 What works:
 
@@ -163,9 +168,8 @@ What works:
 - **Turn local models off** unloads the models CMDeck used for background writing on Studio. Studio
   refuses while a chat is still generating on that model, so that model stays loaded.
 
-What doesn't: CMDeck does not start or stop Studio, so it is not listed under
-[Local engines](./local-engines.md); start the Studio app yourself. A model loaded only by your
-threads or by Studio's own chat stays loaded when you turn local models off.
+What doesn't: CMDeck does not download or remove Studio's models; do that in Studio. A model loaded
+only by your threads or by Studio's own chat stays loaded when you turn local models off.
 
 ## Choose a provider
 

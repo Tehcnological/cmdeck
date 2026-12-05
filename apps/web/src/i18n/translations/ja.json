@@ -20664,13 +20664,9 @@
     ["model"],
     " the default for new threads."
   ],
-  "ae3fbd5771a89af2": [
-    "Find a model server on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " (Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold) and run new threads on it. Nothing leaves your hardware."
+  "d6f93e58b6506410": [
+    { "i": 1, "v": "v" },
+    " 上のモデルサーバー（Ollama、LM Studio、llama.cpp、vLLM、SGLang、TensorFold、Unsloth Studio）を見つけて、新しいスレッドをそこで実行します。データがハードウェアの外に出ることはありません。"
   ],
   "b848773fd942cc02": "インストール",
   "c8751a8c3aa12a5d": [
@@ -22211,7 +22207,9 @@
   "75e0e311ba222585": "Flash Attention",
   "5f4ae4bd1a198992": "起動時に推論サーバーに追加",
   "ec6e8da2775636c3": "ネットワーク上の他のデバイスが、パスワードなしでこのエンジンを使えるようになります。",
-  "b7d1fe12a4823221": "lm studio ollama llama.cpp mlx 起動 停止 取得 モデル ローカル サーバー エンジン",
+  "f2bc028e93e84a88": "lm studio ollama llama.cpp mlx unsloth studio 起動 停止 取得 モデル ローカル サーバー エンジン",
+  "fa099faa367d0ec1": "このマシンまたはネットワーク上のモデルサーバー（Ollama、LM Studio、llama.cpp、vLLM、SGLang、Unsloth Studio）を登録します。localhost はこの環境を実行しているマシンです。",
+  "2adda48be6cf8dcf": "Unsloth Studio をインストーラーでインストールしてください。unsloth コマンドが使えるようになります。または Unsloth アプリを開いてから、更新を押してください。",
   "59fac4c75733d440": "LM Studio を起動できませんでした。",
   "77dd24ec964428bc": "LM Studio はインストールされていますが、サーバーが起動していません。",
   "78473ac78e857342": "LM Studio サーバーを起動",

@@ -4,8 +4,14 @@ import * as Schema from "effect/Schema";
 
 import { IsoDateTime, NonNegativeInt, PositiveInt } from "../baseSchemas.ts";
 
-/** LM Studio, Ollama and llama.cpp on every OS; MLX on Apple silicon only. */
-export const LocalEngineKind = Schema.Literals(["lm-studio", "ollama", "llama-cpp", "mlx"]);
+/** LM Studio, Ollama, llama.cpp and Unsloth Studio on every OS; MLX on Apple silicon only. */
+export const LocalEngineKind = Schema.Literals([
+  "lm-studio",
+  "ollama",
+  "llama-cpp",
+  "mlx",
+  "unsloth-studio",
+]);
 export type LocalEngineKind = typeof LocalEngineKind.Type;
 
 /** This computer only, or the local network too. Status probes always go to 127.0.0.1. */

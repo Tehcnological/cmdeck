@@ -38,6 +38,7 @@ export const LAUNCH_FIELDS: Record<
     "flashAttention",
   ]),
   mlx: new Set(["model", "kvCacheQuant"]),
+  "unsloth-studio": new Set(),
 };
 
 const text = (value: number | undefined) => (value === undefined ? "" : String(value));
@@ -116,6 +117,7 @@ export const ENGINE_NAMES: Record<LocalEngineKind, string> = {
   ollama: "Ollama",
   "llama-cpp": "llama.cpp",
   mlx: "MLX",
+  "unsloth-studio": "Unsloth Studio",
 };
 
 export const INSTALL_LINKS: Record<LocalEngineKind, string> = {
@@ -123,6 +125,7 @@ export const INSTALL_LINKS: Record<LocalEngineKind, string> = {
   ollama: "https://ollama.com/download",
   "llama-cpp": "https://github.com/ggml-org/llama.cpp",
   mlx: "https://github.com/ml-explore/mlx-lm",
+  "unsloth-studio": "https://github.com/unslothai/unsloth#unsloth-studio-web-ui",
 };
 
 export function formatBytes(bytes: number | undefined): string | null {
@@ -148,7 +151,18 @@ export function offerRegister(engine: LocalEngineStatus): boolean {
     engine.installed &&
     engine.registeredServerId === undefined &&
     engine.portIssue === undefined &&
-    engine.launchConfig.autoRegister !== false
+    engine.launchConfig.autoRegister !== false &&
+    engine.kind !== "unsloth-studio"
+  );
+}
+
+/**
+ * Whether the card's one action is "Add with its key": Unsloth Studio answers, but its models need
+ * a key the user creates in Studio, so CMDeck cannot register it on its own.
+ */
+export function offerAddWithKey(engine: LocalEngineStatus): boolean {
+  return (
+    engine.kind === "unsloth-studio" && engine.running && engine.registeredServerId === undefined
   );
 }
 

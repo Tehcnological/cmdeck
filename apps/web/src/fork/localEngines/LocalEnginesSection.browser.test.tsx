@@ -9,7 +9,7 @@ import { render } from "../../../test/render";
 import { LocalEnginesSection } from "./LocalEnginesSection";
 
 const environmentId = EnvironmentId.make("laptop");
-const state = vi.hoisted(() => ({ registered: true }));
+const state = vi.hoisted(() => ({ registered: true, studio: false, studioManaged: false }));
 const settings = vi.hoisted(() => ({ atom: null as unknown }));
 
 vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => {
@@ -34,6 +34,25 @@ vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => {
           logs: [],
           ...(state.registered ? { registeredServerId: "ollama-local" } : {}),
         },
+        // Started from Studio's own app: it answers, but lists models only with its key.
+        ...(state.studio
+          ? [
+              {
+                kind: "unsloth-studio",
+                supported: true,
+                installed: true,
+                running: true,
+                managed: state.studioManaged,
+                baseUrl: "http://127.0.0.1:8888/v1",
+                launchConfig: {},
+                capabilities: { pull: false, remove: false, loadUnload: true },
+                models: [],
+                pulling: [],
+                logs: [],
+                portIssue: "unauthorized",
+              },
+            ]
+          : []),
       ],
     }),
   );
@@ -84,4 +103,52 @@ it("offers to add an engine again once its inference server is removed", async (
 
   await expect.element(page.getByRole("button", { name: "Add as inference server" })).toBeVisible();
   await expect.element(page.getByText("Port 11434", { exact: true })).toBeVisible();
+});
+
+it("offers only Add with its key for a running Unsloth Studio, prefilled with its address", async () => {
+  state.registered = true;
+  state.studio = true;
+  await using _screen = await render(
+    <RegistryContext.Provider value={AtomRegistry.make()}>
+      <LocalEnginesSection />
+    </RegistryContext.Provider>,
+  );
+
+  await expect.element(page.getByText("Unsloth Studio", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/create an access token/i)).toBeVisible();
+  expect(page.getByText(/rejected the API key/).elements()).toEqual([]);
+  // Ollama's card keeps its Restart and Stop; Studio's card adds none.
+  expect(page.getByRole("button", { name: "Stop" }).elements()).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Add with its key" }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  const values = [...document.querySelectorAll<HTMLInputElement>("[role=dialog] input")].map(
+    (input) => input.value,
+  );
+  expect(values).toContain("http://127.0.0.1:8888/v1");
+  expect(values).toContain("Unsloth Studio");
+  state.studio = false;
+});
+
+it("keeps Stop for a Studio CMDeck started before it has a key, and never offers a LAN bind", async () => {
+  state.registered = true;
+  state.studio = true;
+  state.studioManaged = true;
+  await using _screen = await render(
+    <RegistryContext.Provider value={AtomRegistry.make()}>
+      <LocalEnginesSection />
+    </RegistryContext.Provider>,
+  );
+
+  await expect.element(page.getByRole("button", { name: "Add with its key" })).toBeVisible();
+  // One Stop and one Restart each for Ollama and the Studio CMDeck holds.
+  expect(page.getByRole("button", { name: "Stop" }).elements()).toHaveLength(2);
+  expect(page.getByRole("button", { name: "Restart" }).elements()).toHaveLength(2);
+
+  await page.getByText("Launch settings").nth(1).click();
+  await expect.element(page.getByText("Extra arguments").nth(0)).toBeVisible();
+  // Ollama's card is closed, so a "Reachable from" select here would be Studio's.
+  expect(page.getByRole("combobox", { name: "Reachable from" }).elements()).toEqual([]);
+  state.studio = false;
+  state.studioManaged = false;
 });

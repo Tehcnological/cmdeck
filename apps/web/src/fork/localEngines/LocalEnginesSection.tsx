@@ -12,9 +12,16 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT } from "gt-react";
+import {
+  inferenceServerDisplayName,
+  presentInferenceServers,
+} from "@t3tools/client-runtime/state/inference-presentation";
+import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
+import { InferenceServerDialog } from "../../components/settings/InferenceServerDialog";
+import { EMPTY_INFERENCE_SERVER_DRAFT } from "../../components/settings/InferenceSettings.logic";
+import { unslothStudioKeyHint } from "../../components/settings/localModelSetup.logic";
 import { SettingsSection } from "../../components/settings/settingsLayout";
 import { useSettingsScope } from "../../components/settings/SettingsScopeContext";
 import { Badge } from "../../components/ui/badge";
@@ -41,6 +48,7 @@ import {
   INSTALL_LINKS,
   LAUNCH_FIELDS,
   type LaunchForm,
+  offerAddWithKey,
   offerRegister,
   refreshIntervalMs,
 } from "./localEngines.logic";
@@ -70,19 +78,32 @@ export const saveEngineConfig = createEnvironmentRpcCommand(connectionAtomRuntim
 export function LocalEnginesSection() {
   const { environment } = useSettingsScope();
   return environment === null ? null : (
-    <ManageGate key={environment.environmentId} environmentId={environment.environmentId} />
+    <ManageGate
+      key={environment.environmentId}
+      environmentId={environment.environmentId}
+      environmentLabel={environment.label}
+    />
   );
 }
 
 /** Listing needs `providers:manage` too, so without it the section stays hidden. */
-function ManageGate({ environmentId }: { readonly environmentId: EnvironmentId }) {
-  const canManage = useAtomValue(controlEngine.permissionAtom(environmentId));
-  return canManage ? <LocalEngines environmentId={environmentId} /> : null;
+function ManageGate(props: {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+}) {
+  const canManage = useAtomValue(controlEngine.permissionAtom(props.environmentId));
+  return canManage ? <LocalEngines {...props} /> : null;
 }
 
 type Run = <A, E>(label: string, action: () => Promise<AtomCommandResult<A, E>>) => Promise<void>;
 
-function LocalEngines({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function LocalEngines({
+  environmentId,
+  environmentLabel,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+}) {
   const gt = useGT();
   const listAtom = localEngines({ environmentId, input: {} });
   const result = useAtomValue(listAtom);
@@ -91,6 +112,8 @@ function LocalEngines({ environmentId }: { readonly environmentId: EnvironmentId
   const [message, setMessage] = useState<{ readonly text: string; readonly error: boolean } | null>(
     null,
   );
+  const [addingWithKey, setAddingWithKey] = useState<LocalEngineStatus | null>(null);
+  const resolve = useMessages();
   const engines = AsyncResult.getOrElse(result, () => null)?.engines ?? null;
   const interval = engines === null ? null : refreshIntervalMs(engines);
 
@@ -169,9 +192,28 @@ function LocalEngines({ environmentId }: { readonly environmentId: EnvironmentId
               environmentId={environmentId}
               busy={busy}
               run={run}
+              onAddWithKey={() => setAddingWithKey(engine)}
             />
           ))}
         </div>
+      )}
+      {addingWithKey === null ? null : (
+        <InferenceServerDialog
+          onClose={() => setAddingWithKey(null)}
+          environmentId={environmentId}
+          environmentLabel={environmentLabel}
+          existingIds={new Set(Object.keys(servers ?? {}))}
+          fallbackOptions={presentInferenceServers(servers).map(([id, config]) => ({
+            id,
+            name: inferenceServerDisplayName(id, config),
+          }))}
+          initialDraft={{
+            ...EMPTY_INFERENCE_SERVER_DRAFT,
+            name: ENGINE_NAMES[addingWithKey.kind],
+            baseUrl: addingWithKey.baseUrl,
+          }}
+          note={unslothStudioKeyHint(resolve)}
+        />
       )}
     </SettingsSection>
   );
@@ -182,8 +224,11 @@ function EngineCard(props: {
   readonly environmentId: EnvironmentId;
   readonly busy: string | null;
   readonly run: Run;
+  readonly onAddWithKey: () => void;
 }) {
   const { engine, environmentId, busy, run } = props;
+  const resolve = useMessages();
+  const needsKey = offerAddWithKey(engine);
   const gt = useGT();
   const control = useAtomCommand(controlEngine, { reportFailure: false });
   const manage = useAtomCommand(manageEngineModel, { reportFailure: false });
@@ -221,7 +266,13 @@ function EngineCard(props: {
               {busy === `${engine.kind}:start` ? gt`Starting…` : gt`Start`}
             </Button>
           ) : null}
-          {live ? (
+          {needsKey ? (
+            <Button size="xs" disabled={busy !== null} onClick={props.onAddWithKey}>
+              <T>Add with its key</T>
+            </Button>
+          ) : null}
+          {/* A Studio CMDeck started can always be stopped, key or not. */}
+          {live && (!needsKey || engine.managed) ? (
             <>
               {offerRegister(engine) ? (
                 <Button size="xs" disabled={busy !== null} onClick={() => void act("start")}>
@@ -255,7 +306,10 @@ function EngineCard(props: {
         </p>
       ) : null}
       {state === "notInstalled" ? <InstallHint kind={engine.kind} /> : null}
-      {engine.portIssue === "unauthorized" ? (
+      {needsKey ? (
+        <p className="mt-2 text-muted-foreground text-xs">{unslothStudioKeyHint(resolve)}</p>
+      ) : null}
+      {engine.portIssue === "unauthorized" && !needsKey ? (
         <p className="mt-2 text-destructive text-xs">
           {gt`${{ engine: name }} rejected the API key. Set its key on the matching inference server.`}
         </p>
@@ -402,6 +456,7 @@ function InstallHint({ kind }: { readonly kind: LocalEngineKind }) {
     ollama: gt`Install Ollama from its download page.`,
     "llama-cpp": gt`Install llama.cpp from a release build or your package manager so llama-server is on PATH.`,
     mlx: gt`Install mlx-lm with pip; it provides mlx_lm.server.`,
+    "unsloth-studio": gt`Install Unsloth Studio with its installer; it provides the unsloth command. Or open the Unsloth app, then press Refresh.`,
   };
   return (
     <p className="mt-2 text-muted-foreground text-xs">
@@ -472,24 +527,27 @@ function LaunchSettings(props: {
               onChange={(event) => edit({ port: event.target.value })}
             />
           </Field>
-          <Field label={gt`Reachable from`}>
-            <Select
-              value={current.host}
-              onValueChange={(value) => {
-                if (value === "127.0.0.1" || value === "0.0.0.0") edit({ host: value });
-              }}
-            >
-              <SelectTrigger aria-label={gt`Reachable from`} size="sm">
-                <SelectValue>
-                  {current.host === "0.0.0.0" ? gt`Local network` : gt`This computer only`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                <SelectItem value="127.0.0.1">{gt`This computer only`}</SelectItem>
-                <SelectItem value="0.0.0.0">{gt`Local network`}</SelectItem>
-              </SelectPopup>
-            </Select>
-          </Field>
+          {/* Headless, Studio skips its admin-password prompt on a LAN bind, so it stays on loopback. */}
+          {engine.kind === "unsloth-studio" ? null : (
+            <Field label={gt`Reachable from`}>
+              <Select
+                value={current.host}
+                onValueChange={(value) => {
+                  if (value === "127.0.0.1" || value === "0.0.0.0") edit({ host: value });
+                }}
+              >
+                <SelectTrigger aria-label={gt`Reachable from`} size="sm">
+                  <SelectValue>
+                    {current.host === "0.0.0.0" ? gt`Local network` : gt`This computer only`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  <SelectItem value="127.0.0.1">{gt`This computer only`}</SelectItem>
+                  <SelectItem value="0.0.0.0">{gt`Local network`}</SelectItem>
+                </SelectPopup>
+              </Select>
+            </Field>
+          )}
           {fields.has("model") ? (
             <Field
               label={gt`Model`}
@@ -581,13 +639,15 @@ function LaunchSettings(props: {
               <T>Flash attention</T>
             </label>
           ) : null}
-          <label className="flex items-center gap-2">
-            <Switch
-              checked={current.autoRegister}
-              onCheckedChange={(checked) => edit({ autoRegister: checked })}
-            />
-            <T>Add to inference servers when started</T>
-          </label>
+          {engine.kind === "unsloth-studio" ? null : (
+            <label className="flex items-center gap-2">
+              <Switch
+                checked={current.autoRegister}
+                onCheckedChange={(checked) => edit({ autoRegister: checked })}
+              />
+              <T>Add to inference servers when started</T>
+            </label>
+          )}
           <Button
             className="sm:ms-auto"
             size="xs"
@@ -598,7 +658,7 @@ function LaunchSettings(props: {
           </Button>
         </div>
         {invalid === null ? null : <p className="mt-1 text-destructive text-xs">{invalid}</p>}
-        {current.host === "0.0.0.0" ? (
+        {current.host === "0.0.0.0" && engine.kind !== "unsloth-studio" ? (
           <p className="mt-1 text-muted-foreground text-xs">
             <T>Other devices on your network can then use this engine without a password.</T>
           </p>

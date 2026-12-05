@@ -77,9 +77,6 @@ import { useSearchableSetting } from "./settingsSearch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ForkSettingsSections } from "~/fork/settingsSections";
 
-const EMPTY_STATE =
-  "Register the model servers on this machine or your network (Ollama, LM Studio, llama.cpp, vLLM, SGLang). localhost means the machine running this environment.";
-
 const STATUS_BADGE_VARIANTS = {
   checking: "outline",
   ready: "success",
@@ -281,7 +278,7 @@ function EnvironmentInferenceServers({
         {entries.length === 0 ? (
           <SettingsRow
             title={gt`No model servers yet.`}
-            description={EMPTY_STATE}
+            description={gt`Register the model servers on this machine or your network (Ollama, LM Studio, llama.cpp, vLLM, SGLang, Unsloth Studio). localhost means the machine running this environment.`}
             control={
               !readOnly && canDiscover ? (
                 <Button size="sm" onClick={() => setLocalSetupRequested(true)}>

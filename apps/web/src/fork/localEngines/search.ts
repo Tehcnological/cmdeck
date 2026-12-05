@@ -9,6 +9,8 @@ export const items = [
     id: "local-engines",
     title: msg("Local engines"),
     to: "/settings/inference",
-    searchTerms: [msg("lm studio ollama llama.cpp mlx start stop pull models local server")],
+    searchTerms: [
+      msg("lm studio ollama llama.cpp mlx unsloth studio start stop pull models local server"),
+    ],
   },
 ] as const satisfies ReadonlyArray<SettingsSearchItem>;

@@ -370,7 +370,8 @@ export function UseLocalModelDialog({
           <DialogDescription>
             <T>
               Find a model server on <Var>{machineLabel}</Var> (Ollama, LM Studio, llama.cpp, vLLM,
-              SGLang, TensorFold) and run new threads on it. Nothing leaves your hardware.
+              SGLang, TensorFold, Unsloth Studio) and run new threads on it. Nothing leaves your
+              hardware.
             </T>
           </DialogDescription>
         </DialogHeader>

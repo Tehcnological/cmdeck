@@ -20143,13 +20143,10 @@
     ["model"],
     " the default for new threads."
   ],
-  "ae3fbd5771a89af2": [
-    "Find a model server on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " (Ollama, LM Studio, llama.cpp, vLLM, SGLang, TensorFold) and run new threads on it. Nothing leaves your hardware."
+  "d6f93e58b6506410": [
+    "在 ",
+    { "i": 1, "v": "v" },
+    " 上查找模型服务器（Ollama、LM Studio、llama.cpp、vLLM、SGLang、TensorFold、Unsloth Studio），并在其上运行新会话。数据不会离开你的硬件。"
   ],
   "b848773fd942cc02": "安装",
   "c8751a8c3aa12a5d": [
@@ -21637,7 +21634,9 @@
   "75e0e311ba222585": "Flash Attention",
   "5f4ae4bd1a198992": "启动时添加到推理服务器",
   "ec6e8da2775636c3": "网络中的其他设备将可以无需密码使用此引擎。",
-  "b7d1fe12a4823221": "lm studio ollama llama.cpp mlx 启动 停止 拉取 模型 本地 服务器 引擎",
+  "f2bc028e93e84a88": "lm studio ollama llama.cpp mlx unsloth studio 启动 停止 拉取 模型 本地 服务器 引擎",
+  "fa099faa367d0ec1": "注册此机器或你的网络中的模型服务器（Ollama、LM Studio、llama.cpp、vLLM、SGLang、Unsloth Studio）。localhost 指运行此环境的机器。",
+  "2adda48be6cf8dcf": "用 Unsloth Studio 的安装程序安装它，它会提供 unsloth 命令。或者打开 Unsloth 应用，然后点击刷新。",
   "59fac4c75733d440": "LM Studio 未能启动。",
   "77dd24ec964428bc": "LM Studio 已安装，但其服务器未运行。",
   "78473ac78e857342": "启动 LM Studio 服务器",

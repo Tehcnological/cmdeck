@@ -10,23 +10,50 @@ import {
   parseExtraArgs,
   parseLmStudioModels,
   parseOllamaModels,
+  parseStudioModels,
   parseVersionOutput,
   secretArgValues,
 } from "./adapters.ts";
 
 describe("local engine adapters", () => {
-  it("manages only LM Studio, Ollama, llama.cpp and MLX, MLX on Apple silicon alone", () => {
+  it("manages only LM Studio, Ollama, llama.cpp, MLX and Unsloth Studio, MLX on Apple silicon alone", () => {
     expect(ADAPTERS.map((adapter) => adapter.kind)).toEqual([
       "lm-studio",
       "ollama",
       "llama-cpp",
       "mlx",
+      "unsloth-studio",
     ]);
     const mlx = adapterFor("mlx");
     expect(mlx.supported("darwin", "arm64")).toBe(true);
     expect(mlx.supported("darwin", "x64")).toBe(false);
     expect(mlx.supported("win32", "x64")).toBe(false);
     expect(adapterFor("lm-studio").supported("win32", "x64")).toBe(true);
+  });
+
+  it("starts Unsloth Studio with its CLI and looks for it where its installers put it", () => {
+    const studio = adapterFor("unsloth-studio");
+    // A LAN bind is never passed: headless, Studio would skip its admin-password prompt.
+    expect(studio.buildStart({ host: "0.0.0.0", port: 8890, extraArgs: "--silent" }).args).toEqual([
+      "studio",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "8890",
+      "--silent",
+    ]);
+    expect(studio.installDirs("C:/Users/u", {}, "win32")).toEqual([
+      "C:/Users/u/.unsloth/studio/bin",
+      "C:/Users/u/.unsloth/studio/unsloth_studio/Scripts",
+    ]);
+    expect(studio.installDirs("/home/u", {}, "linux")).toEqual([
+      "/home/u/.local/bin",
+      "/home/u/.unsloth/studio/unsloth_studio/bin",
+    ]);
+    expect(studio.installDirs("/home/u", { UNSLOTH_HOME: "/data/unsloth" }, "darwin")).toEqual([
+      "/home/u/.local/bin",
+      "/data/unsloth/studio/unsloth_studio/bin",
+    ]);
   });
 
   it("splits extra arguments without a shell and keeps Windows paths", () => {
@@ -208,6 +235,23 @@ describe("local engine adapters", () => {
       { id: "google/gemma-3-4b", loaded: false },
     ]);
     expect(parseLmStudioModels("{}")).toBeUndefined();
+  });
+
+  it("reads Unsloth Studio's chat models with their load state, leaving out task models", () => {
+    // Row shapes from studio/backend/routes/inference.py `GET /v1/models`.
+    const catalog = JSON.stringify({
+      object: "list",
+      data: [
+        { id: "unsloth/gemma-3-27b-it-GGUF", quant: "Q4_K_M", loaded: true, task: null },
+        { id: "unsloth/Qwen3-8B-GGUF", loaded: false },
+        { id: "unsloth/orpheus-3b-0.1-ft-GGUF", task: "text-to-speech", loaded: false },
+      ],
+    });
+    expect(parseStudioModels(catalog)).toEqual([
+      { id: "unsloth/gemma-3-27b-it-GGUF", quantization: "Q4_K_M", loaded: true },
+      { id: "unsloth/Qwen3-8B-GGUF", loaded: false },
+    ]);
+    expect(parseStudioModels("{}")).toBeUndefined();
   });
 
   it("refuses model names that a CLI would read as an option, and remote binds", () => {

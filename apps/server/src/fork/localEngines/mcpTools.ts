@@ -42,7 +42,7 @@ const shared = {
 const StatusTool = Tool.make("local_engines_status", {
   ...shared,
   description:
-    "Local model engines on this server's machine (LM Studio, Ollama, llama.cpp, MLX): installed, running, their models and the inference server each registers as.",
+    "Local model engines on this server's machine (LM Studio, Ollama, llama.cpp, MLX, Unsloth Studio): installed, running, their models and the inference server each registers as.",
   success: Schema.Struct({ engines: Schema.Array(EngineSummary) }),
 })
   .annotate(Tool.Title, "Local engine status")
@@ -54,7 +54,7 @@ const StatusTool = Tool.make("local_engines_status", {
 const ControlTool = Tool.make("local_engine_control", {
   ...shared,
   description:
-    "Start, stop or restart a local model engine with the launch settings the user saved. A started engine registers as an inference server. Use only when the user asks.",
+    "Start, stop or restart a local model engine with the launch settings the user saved. A started engine registers as an inference server, except Unsloth Studio, which the user adds with its API key in Settings. Use only when the user asks.",
   parameters: LocalEngineControlInput,
   success: ActionResult,
 })
@@ -67,7 +67,7 @@ const ControlTool = Tool.make("local_engine_control", {
 const ModelTool = Tool.make("local_engine_model", {
   ...shared,
   description:
-    "Pull (download), remove, load or unload a model in LM Studio or Ollama. A pull downloads from the internet and runs in the background; check local_engines_status for progress. Use only when the user asks for that model.",
+    "Pull (download), remove, load or unload a model in LM Studio or Ollama; load or unload one in Unsloth Studio. A pull downloads from the internet and runs in the background; check local_engines_status for progress. Use only when the user asks for that model.",
   parameters: LocalEngineModelInput,
   success: ActionResult,
 })
