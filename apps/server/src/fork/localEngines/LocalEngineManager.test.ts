@@ -644,36 +644,54 @@ describe("LocalEngineManager", () => {
 
     it.effect(
       "knows a running Studio by its health check before it has a key, and never registers it itself",
-      () =>
-        withWorld((world) =>
-          Effect.gen(function* () {
-            serveStudio(world);
-            const status = yield* engine("unsloth-studio");
-            expect(status).toMatchObject({ running: true, portIssue: "unauthorized", models: [] });
-            expect(status.registeredServerId).toBeUndefined();
-            const started = yield* control("unsloth-studio", "start");
-            expect(started._tag).toBe("Failure");
-            if (started._tag === "Failure") {
-              expect(started.failure.detail).toContain(
-                "Add it as an inference server with its API key",
+      () => {
+        let dir = "";
+        return isolated(
+          withWorld((world) =>
+            Effect.gen(function* () {
+              dir = world.dir;
+              const fs = yield* FileSystem.FileSystem;
+              const path = yield* Path.Path;
+              const launcher = path.join(
+                world.dir,
+                (yield* HostProcess.Platform) === "win32" ? "unsloth.exe" : "unsloth",
               );
-            }
-            const load = yield* Effect.result(
-              (yield* LocalEngineManager).model({
-                kind: "unsloth-studio",
-                action: "load",
-                model: "unsloth/Qwen3-8B-GGUF",
-              }),
-            );
-            expect(load._tag).toBe("Failure");
-            expect(world.requests.filter((url) => url.includes("/models/"))).toEqual([]);
-            expect(serverStarts(world)).toEqual([]);
-            expect(world.refreshed).toEqual([]);
-            const servers = (yield* (yield* ServerSettings.ServerSettingsService).getSettings)
-              .inferenceServers;
-            expect(servers).toEqual({});
-          }),
-        ),
+              yield* fs.writeFileString(launcher, "");
+              yield* fs.chmod(launcher, 0o755);
+              serveStudio(world);
+              const status = yield* engine("unsloth-studio");
+              expect(status).toMatchObject({
+                running: true,
+                portIssue: "unauthorized",
+                models: [],
+              });
+              expect(status.registeredServerId).toBeUndefined();
+              const started = yield* control("unsloth-studio", "start");
+              expect(started._tag).toBe("Failure");
+              if (started._tag === "Failure") {
+                expect(started.failure.detail).toContain(
+                  "Add it as an inference server with its API key",
+                );
+              }
+              const load = yield* Effect.result(
+                (yield* LocalEngineManager).model({
+                  kind: "unsloth-studio",
+                  action: "load",
+                  model: "unsloth/Qwen3-8B-GGUF",
+                }),
+              );
+              expect(load._tag).toBe("Failure");
+              expect(world.requests.filter((url) => url.includes("/models/"))).toEqual([]);
+              expect(serverStarts(world)).toEqual([]);
+              expect(world.refreshed).toEqual([]);
+              const servers = (yield* (yield* ServerSettings.ServerSettingsService).getSettings)
+                .inferenceServers;
+              expect(servers).toEqual({});
+            }),
+          ),
+          () => dir,
+        );
+      },
     );
 
     it.effect("does not take another service on port 8888 for Studio", () =>
