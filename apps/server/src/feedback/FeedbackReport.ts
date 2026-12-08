@@ -1,4 +1,5 @@
 import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts";
+import { APP_CLI_NAME } from "@t3tools/shared/appIdentity";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -250,6 +251,8 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
  */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (T3_CLI_COMMANDS.includes(subject)) return subject;
+  // The fork's CLI help name; stored subjects keep the `t3` form agents are told to use.
+  const command = subject.replace(new RegExp(`^${APP_CLI_NAME}(?= |$)`, "u"), "t3");
+  if (T3_CLI_COMMANDS.includes(command)) return command;
   return resolveT3ToolName(subject, toolNames) ?? "general";
 };
