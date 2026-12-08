@@ -4,7 +4,7 @@ CMDeck can add MCP servers to the agent sessions on an environment and hide skil
 agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
 for any key in a private card. Either way, a value marked **Secret** goes to CMDeck's secret store,
 never into settings.json. You can also edit the environment's `<t3-home>/userdata/settings.json`
-(`~/.t3/userdata/settings.json` by default) yourself. CMDeck reads the file as soon as it's saved.
+(`~/.cmdeck/userdata/settings.json` by default) yourself. CMDeck reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
 **Found in your agents** in Settings → Tools lists the servers Claude, Codex, Grok Build, Kiro,
@@ -66,8 +66,8 @@ agent like any other key:
 }
 ```
 
-With **Settings → Labs → MCP gateway** on, T3 Code signs in to such servers itself, and every agent
-that gets your servers reaches them through T3 Code, which keeps the sign-in out of the agent's
+With **Settings → Labs → MCP gateway** on, CMDeck signs in to such servers itself, and every agent
+that gets your servers reaches them through CMDeck, which keeps the sign-in out of the agent's
 config. With it off, only Claude and Codex use `oauth`; other agents connect without it.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `t3-code` and
