@@ -85,6 +85,7 @@ export function ForkPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }
       {FORK_PANEL_TABS.length > 1 ? (
         <div className="border-b px-3 py-2">
           <ToggleGroup
+            className="flex-wrap"
             value={[active.id]}
             onValueChange={(value: ReadonlyArray<string>) => {
               const [next] = value;
