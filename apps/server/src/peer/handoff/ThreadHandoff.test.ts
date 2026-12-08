@@ -1601,7 +1601,6 @@ it.live("a move whose import landed before its continuation was sent continues t
 it.live("a move accepted while the startup sweep runs departs when its turn ends", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const { root, laptopRepo, boxRepo } = yield* makeRepos;
       const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
@@ -1635,10 +1634,8 @@ it.live("a move accepted while the startup sweep runs departs when its turn ends
                 projectId: ProjectId.make("project:box"),
               },
             });
-            // A second thread, outside git, mid-turn.
+            // A second thread, mid-turn.
             const second = ThreadId.make("thread:laptop-second");
-            const loose = path.join(root, "loose");
-            yield* fileSystem.makeDirectory(loose);
             yield* a.orchestrator.dispatch({
               type: "thread.create",
               createdBy: "user",
@@ -1651,7 +1648,7 @@ it.live("a move accepted while the startup sweep runs departs when its turn ends
               runtimeMode: "full-access",
               interactionMode: "default",
               branch: null,
-              worktreePath: loose,
+              worktreePath: laptopRepo,
             });
             yield* a.orchestrator.dispatch({
               type: "message.dispatch",

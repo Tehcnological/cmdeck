@@ -1685,7 +1685,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
     InferenceServerRegistry.InferenceServerRegistry,
     InferenceServerRegistry.InferenceServerRegistry.of({
       current: Effect.succeed([]),
-      streamChanges: Stream.empty,
+      // Like the real registry, which emits its snapshot first; provider status updates wait for it.
+      streamChanges: Stream.make([]),
       refresh: () => Effect.succeed([]),
       publishGatewayQueue: () => Effect.void,
     }),

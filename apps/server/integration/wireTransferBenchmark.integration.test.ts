@@ -1509,6 +1509,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           getEnvironmentId: Effect.succeed(BENCH_ENV_ID),
         }),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
+          getEnvironmentId: Effect.succeed(BENCH_ENV_ID),
           getDescriptor: Effect.succeed({
             environmentId: BENCH_ENV_ID,
             label: "Wire Benchmark Host",

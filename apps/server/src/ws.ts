@@ -4460,7 +4460,8 @@ export const layerWsRpc = (
                   },
                 })),
               );
-              const providerStatuses = Stream.zipLatestWith(
+              // Fork: inference servers join the same zip, so provider changes take no extra fiber hop.
+              const providerStatuses = Stream.zipLatestAll(
                 // Seed the changes-only stream so early source refreshes pair with current providers.
                 Stream.concat(
                   Stream.fromEffect(providerRegistry.getProviders),
@@ -4471,29 +4472,29 @@ export const layerWsRpc = (
                     usageLimitsCommand ? sameUsageLimitCommandCoverage : () => true,
                   ),
                 ),
-                (providers, sources) =>
-                  usageLimitsCommand ? withUsageLimitsCommands(providers, sources) : providers,
+                inferenceServers.streamChanges,
               ).pipe(
                 // Stripped before the de-dupe below, so snapshot-only changes send nothing.
-                Stream.mapEffect((commandProviders) =>
-                  workspaceSnapshotsOnDemand
-                    ? currentCatalogsPerCwd.pipe(
-                        Effect.map((catalogsPerCwd) =>
-                          withoutWorkspaceSnapshots(
-                            commandProviders,
-                            catalogsPerCwd,
-                            catalogDigests,
+                Stream.mapEffect(([providers, sources, servers]) => {
+                  const commandProviders = usageLimitsCommand
+                    ? withUsageLimitsCommands(providers, sources)
+                    : providers;
+                  return (
+                    workspaceSnapshotsOnDemand
+                      ? currentCatalogsPerCwd.pipe(
+                          Effect.map((catalogsPerCwd) =>
+                            withoutWorkspaceSnapshots(
+                              commandProviders,
+                              catalogsPerCwd,
+                              catalogDigests,
+                            ),
                           ),
-                        ),
-                      )
-                    : Effect.succeed(commandProviders),
-                ),
-                (providerUpdates) =>
-                  Stream.zipLatestWith(
-                    providerUpdates,
-                    inferenceServers.streamChanges,
-                    (providers, servers) => ({ providers, inferenceServers: servers }),
-                  ),
+                        )
+                      : Effect.succeed(commandProviders)
+                  ).pipe(
+                    Effect.map((payload) => ({ providers: payload, inferenceServers: servers })),
+                  );
+                }),
                 // Compare initial paired values with the snapshot; blindly dropping them loses changes between snapshot and subscription.
                 (updates) =>
                   Stream.concat(

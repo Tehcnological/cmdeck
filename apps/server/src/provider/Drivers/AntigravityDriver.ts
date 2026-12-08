@@ -1112,7 +1112,13 @@ export const AntigravityDriver: ProviderDriver<
         ),
       ),
       probe,
-      probeUsage: withAntigravityUsageAccess(usageAccess, usage),
+      // Same credential bypass as the provider's gate: these sign-ins report unsupported unread.
+      probeUsage: withAntigravityUsageAccess(
+        auth.authMethod === "gemini-api-key" || auth.authMethod === "agent-platform"
+          ? Effect.succeed(true)
+          : usageAccess,
+        usage,
+      ),
       usageAccess,
       clearUsage: usage.clear,
       auth: { type: auth.authMethod, label: antigravityAuthLabel(auth.authMethod) },
