@@ -37,8 +37,6 @@ describe("reuseUnchanged", () => {
   });
 });
 
-describe("applyServerConfigProjection settingsUpdated", () => {});
-
 describe("applyServerConfigProjection providerStatuses", () => {
   const server = (status: string, running: number) => ({
     id: "rtx",

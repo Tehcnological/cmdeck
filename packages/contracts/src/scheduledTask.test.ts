@@ -55,7 +55,6 @@ it.each(["literal", "{{body.bad", "{{unknown.field}}"])(
     ).toThrow();
   },
 );
-describe("webhook filters", () => {});
 
 describe("cron schedules", () => {
   const rejection = (schedule: unknown) => {

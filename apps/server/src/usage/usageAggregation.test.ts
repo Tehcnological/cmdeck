@@ -214,5 +214,3 @@ describe("UsageAggregator", () => {
     expect(priced).toMatchObject({ costUsd: 0, estimatedCostUsd: 0.00116 });
   });
 });
-
-describe("resolveModelAliases", () => {});

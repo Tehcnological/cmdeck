@@ -322,7 +322,7 @@ describe("hosted thread links", () => {
   it("writes a copied link on this web origin, labeled when it has a title", () => {
     const origin = "https://box.tail1234.ts.net";
     expect(formatHostedThreadLink(ref("e", "t1"), "Fix [ci]", origin)).toBe(
-      "[Fix ci](https://box.tail1234.ts.net/threads/e/t1)",
+      "[Fix \\[ci\\]](https://box.tail1234.ts.net/threads/e/t1)",
     );
     expect(formatHostedThreadLink(ref("e", "t1"), " ", origin)).toBe(
       "https://box.tail1234.ts.net/threads/e/t1",
