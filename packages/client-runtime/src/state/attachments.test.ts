@@ -154,7 +154,3 @@ describe("uploadAttachmentOverRpc", () => {
     }),
   );
 });
-
-describe("verifyPersistedAttachmentUpload", () => {});
-
-describe("formatAttachmentSize", () => {});
