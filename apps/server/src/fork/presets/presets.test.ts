@@ -27,6 +27,7 @@ import WorkflowPoolsMigration from "../../persistence/Migrations/118_WorkflowPoo
 import WorkflowRunSubjectMigration from "../../persistence/Migrations/119_WorkflowRunSubject.ts";
 import WorkflowOpenedRunReceiptsMigration from "../../persistence/Migrations/122_WorkflowOpenedRunReceipts.ts";
 import WorkflowRunTagIndexMigration from "../../persistence/Migrations/123_WorkflowRunTagIndex.ts";
+import WorkflowRunResultPreviewsMigration from "../../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
 import {
   type AgentResult,
   WorkflowAgentError,
@@ -73,6 +74,7 @@ const presetServer = Effect.fnUntraced(function* (
       Effect.andThen(WorkflowRunSubjectMigration),
       Effect.andThen(WorkflowOpenedRunReceiptsMigration),
       Effect.andThen(WorkflowRunTagIndexMigration),
+      Effect.andThen(WorkflowRunResultPreviewsMigration),
     ),
     database,
   );

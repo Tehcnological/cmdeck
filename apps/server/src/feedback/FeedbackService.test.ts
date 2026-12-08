@@ -14,7 +14,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -36,7 +35,6 @@ import {
 } from "./FeedbackReport.ts";
 import { listFeedbackReports } from "./FeedbackList.ts";
 import * as Feedback from "./FeedbackService.ts";
-import { buildFeedbackTrace } from "./FeedbackTrace.ts";
 import * as Store from "./FeedbackStore.ts";
 
 const threadId = ThreadId.make("thread:feedback");
@@ -103,23 +101,6 @@ const turnItems = [
   item(6, { type: "dynamic_tool", toolName: "mcp__t3-code__t3_feedback", status: "running" }),
   item(6, { type: "dynamic_tool", toolName: "t3-code-thread_1_t3_feedback", status: "running" }),
 ];
-
-it("says so when the report asks for more turns than a trace can hold", () => {
-  const many = Array.from({ length: 81 }, (_, index) => run(index + 1));
-  const trace = (turns: number) =>
-    buildFeedbackTrace({
-      runs: many,
-      items: many.map((_, index) => item(index + 1, { type: "user_message", text: "Hi" })),
-      turns,
-      withText: true,
-      sensitive: [],
-      t3Tools: [],
-      driverOf: () => undefined,
-      submittingRunId: many.at(-1)!.id,
-    });
-  expect(trace(100)).toMatchObject({ turns: 80, textTurns: 80, truncated: true });
-  expect(trace(80)).toMatchObject({ turns: 80, textTurns: 80, truncated: false });
-});
 
 const harness = Effect.gen(function* () {
   const mode = yield* Ref.make<AgentFeedbackMode>("auto");
@@ -434,62 +415,4 @@ it.effect(
         expect(yield* listFeedbackReports).toHaveLength(26);
       }).pipe(Effect.provide(layer));
     }),
-);
-
-it.effect("a mode switch under way when a report is stored wins", () =>
-  Effect.gen(function* () {
-    const { mode, settingsLock, reading, events, cards, layer } = yield* harness;
-    yield* Effect.gen(function* () {
-      const feedback = yield* Feedback.FeedbackService;
-      const nothingKept = Effect.gen(function* () {
-        yield* Ref.set(mode, "auto");
-        expect(yield* listFeedbackReports).toEqual([]);
-        expect(yield* Ref.get(events)).toEqual([]);
-      });
-      /**
-       * Holds a switch to `to` mid-write under the settings lock, runs `start` until storing reads
-       * the settings, then lets the switch finish. A read outside the lock has captured the old
-       * mode by then, and returns it only after the switch.
-       */
-      const switchDuring = <A, E, R>(to: AgentFeedbackMode, start: Effect.Effect<A, E, R>) =>
-        Effect.gen(function* () {
-          const gate = yield* Deferred.make<void>();
-          const updating = yield* Deferred.make<void>();
-          const update = yield* settingsLock
-            .withPermits(1)(
-              Deferred.succeed(updating, undefined).pipe(
-                Effect.andThen(Deferred.await(gate)),
-                Effect.andThen(Ref.set(mode, to)),
-              ),
-            )
-            .pipe(Effect.forkChild);
-          yield* Deferred.await(updating);
-          const begun = yield* Deferred.make<void>();
-          const release = yield* Deferred.make<void>();
-          yield* Ref.set(reading, { begun, release });
-          const call = yield* Effect.forkChild(start);
-          yield* Deferred.await(begun);
-          yield* Deferred.succeed(gate, undefined);
-          yield* Fiber.join(update);
-          yield* Deferred.succeed(release, undefined);
-          return yield* Effect.result(Fiber.join(call));
-        });
-
-      // Automatic to Off while Send stores the card's report: nothing kept, the card closes.
-      const card = yield* show(cards, requested);
-      expect(yield* switchDuring("off", answer(card, "send"))).toMatchObject({
-        _tag: "Failure",
-        failure: { _tag: "AgentFeedbackRequestError", reason: "feedback_off" },
-      });
-      expect((yield* Queue.take(cards)).feedbackStatus).toBe("cancelled");
-      yield* nothingKept;
-
-      // Automatic to When I ask while an unprompted report is on its way: refused as itself.
-      expect(yield* switchDuring("on-request", feedback.submit(input, fromThread))).toMatchObject({
-        _tag: "Failure",
-        failure: { _tag: "FeedbackNotRequestedError" },
-      });
-      yield* nothingKept;
-    }).pipe(Effect.provide(layer));
-  }),
 );

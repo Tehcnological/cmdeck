@@ -1,4 +1,5 @@
 import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts";
+import { APP_CLI_NAME } from "@t3tools/shared/appIdentity";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -127,8 +128,8 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 /** The MCP client label `t3 feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
 
-/** Listed `t3` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
+/** Listed `t3` command paths a report may name. */
+const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3",
   "t3 help",
   "t3 serve",
@@ -155,6 +156,7 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 auth session list",
   "t3 auth session revoke",
   "t3 environment",
+  "t3 environment name",
   "t3 environment link",
   "t3 environment list",
   "t3 environment unlink",
@@ -217,6 +219,9 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 connect login",
   "t3 connect logout",
   "t3 connect publish",
+  "t3 connect request",
+  "t3 connect request status",
+  "t3 connect request cancel",
   "t3 connect status",
   "t3 connect unlink",
 ];
@@ -246,6 +251,8 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
  */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (T3_CLI_COMMANDS.includes(subject)) return subject;
+  // The fork's CLI help name; stored subjects keep the `t3` form agents are told to use.
+  const command = subject.replace(new RegExp(`^${APP_CLI_NAME}(?= |$)`, "u"), "t3");
+  if (T3_CLI_COMMANDS.includes(command)) return command;
   return resolveT3ToolName(subject, toolNames) ?? "general";
 };

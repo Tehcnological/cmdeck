@@ -17,6 +17,7 @@ const environment = (): EnvironmentPresentation =>
     label: "Desk",
     displayUrl: host.url,
     relayManaged: false,
+    pinned: false,
     entry: {
       target: host.ssh
         ? sshTarget()

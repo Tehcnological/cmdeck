@@ -40,7 +40,8 @@ forbidden=(
   'github\.com/\$\{CLI_RELEASE_REPOSITORY\}/releases/download'
   'AnalyticsService'
   'telemetryId'
-  'axiom'
+  # Upstream's task-cache telemetry went to Axiom; an MCP server named axiom is fine.
+  'api\.axiom\.co|@axiomhq|AXIOM_'
   'u\.expo\.dev'
   'registry\.npmjs\.org/t3'
   'name: "zed"'

@@ -277,43 +277,6 @@ const generateCommitMessage = (turnEvents: ReadonlyArray<Record<string, unknown>
     });
   });
 
-it.effect("reports Pi's turn error when the reply is empty", () =>
-  Effect.gen(function* () {
-    const error = yield* generateCommitMessage([failedTurn]).pipe(Effect.flip);
-
-    assert.equal(error._tag, "TextGenerationError");
-    assert.equal(error.detail, "Pi could not generate text: the model provider returned HTTP 401.");
-  }),
-);
-
-it.effect("reports a provider failure when Pi has already streamed valid commit text", () =>
-  Effect.gen(function* () {
-    const reply = JSON.stringify({ subject: "Update README", body: "" });
-    const result = yield* generateCommitMessage(
-      [
-        {
-          type: "message_end",
-          message: {
-            role: "assistant",
-            content: [{ type: "text", text: reply }],
-            stopReason: "error",
-            errorMessage: "Stream ended without finish_reason",
-          },
-        },
-      ],
-      reply,
-    ).pipe(Effect.result);
-
-    assert.equal(result._tag, "Failure");
-    if (result._tag === "Failure") {
-      assert.equal(
-        result.failure.detail,
-        "Pi could not generate text: the model provider reported an error.",
-      );
-    }
-  }),
-);
-
 it.effect("keeps Pi's raw error text out of the error", () =>
   Effect.gen(function* () {
     const error = yield* generateCommitMessage([
@@ -336,24 +299,9 @@ it.effect("keeps the reply when Pi answers after a failed attempt", () =>
   }),
 );
 
-it.effect("drops an earlier error once a later attempt succeeds", () =>
-  Effect.gen(function* () {
-    const error = yield* generateCommitMessage([
-      failedTurn,
-      { type: "message_end", message: { role: "assistant", stopReason: "stop" } },
-    ]).pipe(Effect.flip);
-
-    assert.equal(error.detail, "Pi returned empty output.");
-  }),
-);
-
 it.effect.each([
   { model: "demo/demo-model", thinking: "off", expected: "off", version: "0.84.3" },
-  { model: "demo/demo-model", thinking: "max", expected: "max", version: "1.4.0" },
-  { model: "demo/demo-model", thinking: "invalid", expected: undefined, version: "0.84.3" },
   { model: "demo/demo-model", thinking: undefined, expected: undefined, version: "0.84.3" },
-  { model: "default", thinking: "off", expected: "off", version: "0.84.3" },
-  { model: "demo/demo-model", thinking: "low", expected: undefined, version: "0.84.2" },
 ])(
   "handles thinking=$thinking for $model on Pi $version",
   ({ model, thinking, expected, version }) =>

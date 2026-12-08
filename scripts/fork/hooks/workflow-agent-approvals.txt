@@ -2,5 +2,5 @@
 packages/client-runtime/src/workflows.ts:node\.questions\.length > 0 \|\| node\.approvals\.length > 0 \|\| node\.run\.status === "paused"
 packages/client-runtime/src/state/threadShell.ts:const workflowAgentApprovalsAtom = Atom\.make
 apps/web/src/state/entities.ts:export function useWorkflowAgentApprovals\(
-apps/web/src/components/workflows/WorkflowRunsView.tsx:const approvals = useWorkflowAgentApprovals\(environmentId\);
+apps/web/src/components/workflows/WorkflowInbox.tsx:const approvals = useWorkflowAgentApprovals\(environmentId\);
 apps/web/src/components/workflows/WorkflowRunFeed.tsx:approvals: node\.approvals,

@@ -5,6 +5,10 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
+import {
+  type VendorCliInstallDriver,
+  vendorCliInstallCommand,
+} from "@t3tools/shared/vendorCliInstall";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -46,16 +50,15 @@ export function getOnboardingProviderState(provider: ServerProvider | undefined)
   return "attention";
 }
 
+const vendorInstallCommands = (driver: VendorCliInstallDriver) => ({
+  windows: vendorCliInstallCommand(driver, "windows"),
+  posix: vendorCliInstallCommand(driver, "linux"),
+});
+
 // Install where provider maintenance recognizes the agent's binary. Windows commands run in PowerShell.
 const NATIVE_INSTALL_COMMANDS = {
-  claudeAgent: {
-    windows: "irm https://claude.ai/install.ps1 | iex",
-    posix: "curl -fsSL https://claude.ai/install.sh | bash",
-  },
-  codex: {
-    windows: "irm https://chatgpt.com/codex/install.ps1 | iex",
-    posix: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
-  },
+  claudeAgent: vendorInstallCommands("claudeAgent"),
+  codex: vendorInstallCommands("codex"),
   ...FORK_AGENT_INSTALL_COMMANDS,
 } as const;
 
@@ -71,11 +74,12 @@ export function resolveOnboardingProviderInstallCommand(
   return platform === "windows" ? commands.windows : commands.posix;
 }
 
+/** The terminal sign-in command for Claude Code and Codex; other agents have none. */
 export function resolveOnboardingProviderLoginCommand(
   provider: ServerProvider,
   settings: ServerSettings,
   platform: ExecutionEnvironmentPlatformOs,
-): string {
+): string | null {
   const instance = settings.providerInstances[provider.instanceId];
 
   if (provider.driver === "claudeAgent") {
@@ -90,5 +94,5 @@ export function resolveOnboardingProviderLoginCommand(
     return `${quoteProviderBinary(binaryPath, "codex", platform)} login`;
   }
 
-  return provider.driver;
+  return null;
 }

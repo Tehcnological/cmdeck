@@ -28,10 +28,11 @@ import { Input } from "../ui/input";
 import {
   type DiskChange,
   diskChange,
+  isSaveChord,
   staleAfterSave,
   workflowNames,
 } from "./WorkflowDefinitionEditor.logic";
-import { WorkflowsEmpty } from "./WorkflowRunsView";
+import { WorkflowsEmpty } from "./WorkflowsEmpty";
 
 type DefinitionEditor = Editor<"file", undefined, undefined>;
 const createEditor: EditorFactory<undefined, undefined> = (editorType, options, editStateKey) =>
@@ -206,10 +207,10 @@ function Surface({
     setSavedOnce(true);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const mac = isMacPlatform(navigator.platform);
-    if (event.key.toLowerCase() !== "s" || !(mac ? event.metaKey : event.ctrlKey)) return;
+    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (!isSaveChord(event, isMacPlatform(navigator.platform))) return;
     event.preventDefault();
-    void saveNow();
+    if (!event.repeat) void saveNow();
   };
   const deleteNow = async () => {
     if (onDelete === undefined || deleting || saving) return;

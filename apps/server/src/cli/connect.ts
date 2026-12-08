@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   AuthRelayReadScope,
   AuthRelayWriteScope,
@@ -31,6 +32,8 @@ import * as ServerSecretStore from "../fork/secrets/EncryptedSecretStore.ts";
 import * as BootService from "../cloud/bootService.ts";
 import * as CliState from "../cloud/CliState.ts";
 import * as CliTokenManager from "../cloud/CliTokenManager.ts";
+import * as EnvironmentKeys from "../cloud/environmentKeys.ts";
+import * as HostEnrollment from "../cloud/HostEnrollment.ts";
 import { formatReachabilityFailure } from "../cloud/ConnectReachability.ts";
 import { filterRelayResponse } from "../cloud/relayResponse.ts";
 import {
@@ -274,26 +277,25 @@ const reportRelayClientInstallProgress = (event: RelayClientInstallProgressEvent
     ? Console.log(`Relay client: ${relayClientInstallProgressMessage(event.stage)}...`)
     : Effect.void;
 
-const acquireRelayClientForLink = Effect.fn("cloud.cli.acquire_relay_client_for_link")(function* <
-  ConfirmError,
-  ConfirmContext,
->(
-  relayClient: RelayClient.RelayClient["Service"],
-  confirmInstall: (version: string) => Effect.Effect<boolean, ConfirmError, ConfirmContext>,
-  reportProgress: (event: RelayClientInstallProgressEvent) => Effect.Effect<void>,
-) {
-  const executable = yield* relayClient.resolve;
-  if (executable.status === "available") {
-    return Option.some(executable);
-  }
-  if (executable.status === "unsupported") {
+export const acquireRelayClientForLink = Effect.fn("cloud.cli.acquire_relay_client_for_link")(
+  function* <ConfirmError, ConfirmContext>(
+    relayClient: RelayClient.RelayClient["Service"],
+    confirmInstall: (version: string) => Effect.Effect<boolean, ConfirmError, ConfirmContext>,
+    reportProgress: (event: RelayClientInstallProgressEvent) => Effect.Effect<void>,
+  ) {
+    const executable = yield* relayClient.resolve;
+    if (executable.status === "available") {
+      return Option.some(executable);
+    }
+    if (executable.status === "unsupported") {
+      return Option.some(yield* relayClient.installWithProgress(reportProgress));
+    }
+    if (!(yield* confirmInstall(executable.version))) {
+      return Option.none();
+    }
     return Option.some(yield* relayClient.installWithProgress(reportProgress));
-  }
-  if (!(yield* confirmInstall(executable.version))) {
-    return Option.none();
-  }
-  return Option.some(yield* relayClient.installWithProgress(reportProgress));
-});
+  },
+);
 
 type LiveCloudActionResult =
   | { readonly status: "not-running" }
@@ -485,6 +487,18 @@ export const disconnectCloud = Effect.fn("cloud.cli.disconnect")(function* (opti
   readonly clearAuthorization: boolean;
 }) {
   yield* CliState.setCliDesiredCloudLink(false);
+  // Drop any open host request first, under its lock, so the server cannot
+  // activate it after the live unlink below.
+  const hostRequest = yield* HostEnrollment.withHostRequestLock(
+    HostEnrollment.removeLocalHostRequestUnlocked(),
+  );
+  if (hostRequest !== null && HostEnrollment.isActiveHostRequestStatus(hostRequest.status)) {
+    yield* HostEnrollment.cancelHostRequest(hostRequest).pipe(
+      Effect.provide(EnvironmentKeys.layer.pipe(Layer.provide(NodeCrypto.layer))),
+      Effect.timeout("5 seconds"),
+      Effect.ignore,
+    );
+  }
   const liveResult = yield* runLiveCloudUnlink();
   const relayResult = yield* Effect.exit(unlinkRelayEnvironment());
   yield* CliState.clearPersistedCloudLink;
