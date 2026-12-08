@@ -4,7 +4,7 @@ CMDeck runs Google's official Antigravity CLI (`agy acp`) unchanged on your sele
 
 ## Set up Antigravity
 
-Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, T3 Code downloads its managed runtime instead.
+Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, CMDeck downloads its managed runtime instead.
 
 To set it up from Settings:
 
