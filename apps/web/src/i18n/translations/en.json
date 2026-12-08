@@ -12329,7 +12329,7 @@
   "8b883c038d6b98a6": "Could not reject machine",
   "d87189f4efe88d9a": "Try again in a moment.",
   "cd54512f1e4f9f95": "Machines waiting to join",
-  "423307c1c5fee365": [
+  "5feed5b7318a9d93": [
     "Reported: ",
     {
       "i": 1,
@@ -12340,8 +12340,7 @@
       "i": 2,
       "v": "v"
     },
-    ", CMDeck",
-    " ",
+    ", CMDeck ",
     {
       "i": 3,
       "v": "v"

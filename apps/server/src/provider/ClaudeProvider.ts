@@ -244,7 +244,7 @@ const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
  * mount that stops answering freezes the server. The server's spawner launches the CLI from the
  * process launcher and enters the cwd in the child.
  */
-export function spawnClaudeProbeThroughLauncher(
+function spawnClaudeProbeThroughLauncher(
   launch: LaunchedChild.Spawn,
   onStderr: (data: string) => void = () => {},
 ) {

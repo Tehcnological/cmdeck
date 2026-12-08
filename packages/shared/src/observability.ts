@@ -18,21 +18,6 @@ import { keepRoutineSample, ROUTINE_ATTRIBUTE, SLOW_ROUTINE_SPAN_NANOS } from ".
 
 // CMDeck: OTLP export removed (A1).
 
-let generatedServiceInstanceId: string | undefined;
-
-/**
- * `service.instance.id` shared by every resource this process exports. Effect lets code
- * attributes beat `OTEL_RESOURCE_ATTRIBUTES`, so callers pass the operator's in to keep it winning.
- */
-export const processServiceInstanceId = (
-  operatorAttributes: Readonly<Record<string, string>> = {},
-): string => {
-  if (operatorAttributes["service.instance.id"]) return operatorAttributes["service.instance.id"];
-  // @effect-diagnostics-next-line cryptoRandomUUID:off -- Resources are built synchronously, outside any Effect.
-  generatedServiceInstanceId ??= crypto.randomUUID();
-  return generatedServiceInstanceId;
-};
-
 // CMDeck: OTLP export removed (A1).
 
 const FLUSH_BUFFER_THRESHOLD = 256;
@@ -121,14 +106,6 @@ export function errorTag(error: unknown): string {
     return "UnknownError";
   }
   return typeof error;
-}
-
-export function causeErrorTag(cause: Cause.Cause<unknown>): string {
-  const failure = Cause.findErrorOption(cause);
-  if (Option.isSome(failure)) {
-    return errorTag(failure.value);
-  }
-  return cause.reasons[0]?._tag ?? "Empty";
 }
 
 export interface TraceSinkOptions {
@@ -577,19 +554,6 @@ export const withoutRoutineSpans = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     const { [ROUTINE_ATTRIBUTE]: _, ...rest } = annotations;
     return rest;
   });
-
-/** The local file tracer's routine sampling, for client spans that reach the trace file over OTLP. */
-export function isDroppableRoutineOtlpRecord(record: OtlpTraceRecord): boolean {
-  return (
-    record.attributes[ROUTINE_ATTRIBUTE] === true &&
-    // Effect's OTLP exporter sends success and interruption as Unset; interruption also sets this.
-    record.status?.code === "0" &&
-    record.attributes["effect.fiber.interrupted"] !== true &&
-    record.events.length === 0 &&
-    record.durationMs < Number(SLOW_ROUTINE_SPAN_NANOS) / 1_000_000 &&
-    !keepRoutineSample(record.spanId)
-  );
-}
 
 class LocalFileSpan implements Tracer.Span {
   readonly _tag = "Span";
