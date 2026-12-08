@@ -1,5 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
+  type DraftSubagentCap,
   isLiveSubagentStatus,
   type ScopedThreadRef,
   SUBAGENT_CAP_TAG_PREFIX,
@@ -7,7 +9,9 @@ import {
   subagentCapTags,
   threadReviewRounds,
   threadSubagentCap,
+  withDraftSubagentCap,
 } from "@t3tools/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import { BotIcon, MessageSquareCodeIcon } from "lucide-react";
 
@@ -25,16 +29,29 @@ import { useEnvironmentSettings } from "../hooks/useSettings";
 import { useQuietThreadProjection } from "../state/entities";
 import { useEnvironmentScope } from "../state/session";
 import { threadEnvironment } from "../state/threads";
+import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useCanWriteAccessGatedSettings } from "./accessGatedSettings";
+import {
+  draftSubagentCapQuery,
+  noteDraftSubagentCapChanged,
+  setDraftSubagentCap,
+} from "./agentDiscipline";
 
 const CAP_CHOICES = ["0", "1", "2", "3", "4", "6", "8"] as const;
 
 /**
  * Header counts for CMDeck's agent budget: subagents running against the cap and PR review bot
- * rounds against theirs. The menu sets this thread's own subagent cap through a thread tag.
+ * rounds against theirs. The menu sets this thread's own subagent cap through a thread tag; a
+ * new-thread draft has no thread yet, so the server holds its pick until the thread exists.
  */
-export function AgentBudgetIndicator({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+export function AgentBudgetIndicator({
+  threadRef,
+  draft = false,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly draft?: boolean;
+}) {
   const gt = useGT();
   const discipline = useEnvironmentSettings(
     threadRef.environmentId,
@@ -45,29 +62,53 @@ export function AgentBudgetIndicator({ threadRef }: { readonly threadRef: Scoped
   // The server asks for the agentDiscipline setting's scopes to change a cap tag.
   const canSetCap = useCanWriteAccessGatedSettings(threadRef.environmentId) && canOperate;
   const setTag = useOrchestrationCommand(threadEnvironment.setTag, { label: "set subagent cap" });
-  if (projection === undefined || !discipline.enabled) return null;
+  const setDraftCap = useAtomCommand(setDraftSubagentCap);
+  const draftCap = AsyncResult.getOrElse(
+    useAtomValue(
+      draftSubagentCapQuery({
+        environmentId: threadRef.environmentId,
+        input: { threadId: threadRef.threadId },
+      }),
+    ),
+    () => ({ cap: null }),
+  ).cap;
+  if ((!draft && projection === undefined) || !discipline.enabled) return null;
 
-  const tags = projection.thread.tags ?? [];
+  const threadTags = projection?.thread.tags ?? [];
+  const tags = withDraftSubagentCap(threadTags, draftCap);
   const cap = threadSubagentCap(discipline, tags);
-  const running = projection.subagents.filter((subagent) =>
+  const running = (projection?.subagents ?? []).filter((subagent) =>
     isLiveSubagentStatus(subagent.status),
   ).length;
-  const rounds = threadReviewRounds(projection.thread.pullRequests);
+  const rounds = threadReviewRounds(projection?.thread.pullRequests);
   const reviewCap = discipline.reviewRoundCap;
   const override = subagentCapTags(tags).at(-1)?.slice(SUBAGENT_CAP_TAG_PREFIX.length);
 
+  const saveDraftCap = async (next: DraftSubagentCap) => {
+    await setDraftCap({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, cap: next },
+    });
+    noteDraftSubagentCapChanged(threadRef.environmentId, threadRef.threadId);
+  };
+
   const chooseCap = async (value: string) => {
-    const next =
-      value === "default" ? null : subagentCapTag(value === "off" ? "off" : Number(value));
+    const pick: DraftSubagentCap =
+      value === "default" ? null : value === "off" ? "off" : Number(value);
+    // Before its thread exists, the server keeps the pick so the first turn runs under it.
+    if (draft) return saveDraftCap(pick);
+    // A draft's pick would come back once the thread's own tags are cleared.
+    if (draftCap !== null) await saveDraftCap(null);
+    const next = pick === null ? null : subagentCapTag(pick);
     const input = { threadId: threadRef.threadId };
-    for (const tag of subagentCapTags(tags)) {
+    for (const tag of subagentCapTags(threadTags)) {
       if (tag === next) continue;
       await setTag({
         environmentId: threadRef.environmentId,
         input: { ...input, tag, tagged: false },
       });
     }
-    if (next !== null && !tags.includes(next)) {
+    if (next !== null && !threadTags.includes(next)) {
       await setTag({
         environmentId: threadRef.environmentId,
         input: { ...input, tag: next, tagged: true },

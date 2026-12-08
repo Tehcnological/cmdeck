@@ -1,4 +1,5 @@
 import {
+  CMDECK_WS_METHODS,
   DEFAULT_AGENT_DISCIPLINE,
   type PullRequestComment,
   threadSubagentCap,
@@ -10,6 +11,7 @@ import type { PullRequestWatchReport } from "../../orchestration-v2/pullRequestW
 import {
   applyReviewRoundCap,
   budgetRefusal,
+  changesSubagentCapTag,
   guidanceEntries,
   withReviewRoundNote,
 } from "./logic.ts";
@@ -209,4 +211,15 @@ describe("applyReviewRoundCap", () => {
     expect(text).not.toContain("Call watch again.");
     expect(text.endsWith(past.note!)).toBe(true);
   });
+});
+
+// A draft's cap loosens the same limit a cap tag does, so it needs the same scopes.
+it("asks a draft's cap for the scopes a cap tag needs", () => {
+  expect(
+    changesSubagentCapTag(CMDECK_WS_METHODS.agentDisciplineSetDraftCap, {
+      threadId: "thread",
+      cap: 8,
+    }),
+  ).toBe(true);
+  expect(changesSubagentCapTag(CMDECK_WS_METHODS.agentDisciplineDraftCap, {})).toBe(false);
 });

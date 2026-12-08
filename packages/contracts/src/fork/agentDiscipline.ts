@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { ThreadId } from "../baseSchemas.ts";
 import type { PullRequestComment } from "../pullRequest.ts";
 import type { ThreadPullRequestLink } from "../threadPullRequest.ts";
 
@@ -72,6 +73,38 @@ export function threadSubagentCap(
   if (override !== undefined && /^\d{1,2}$/u.test(override)) return Number(override);
   return settings.subagentCap;
 }
+
+/**
+ * A new-thread draft's cap, held by thread id until the thread exists so its first turn already
+ * runs under it. The thread's own cap tag wins once it has one; null is the default cap.
+ */
+export const DraftSubagentCap = Schema.NullOr(Schema.Union([Schema.Literal("off"), Count(32)]));
+export type DraftSubagentCap = typeof DraftSubagentCap.Type;
+
+export const DraftSubagentCapInput = Schema.Struct({ threadId: ThreadId });
+export const SetDraftSubagentCapInput = Schema.Struct({
+  threadId: ThreadId,
+  cap: DraftSubagentCap,
+});
+export const DraftSubagentCapResult = Schema.Struct({ cap: DraftSubagentCap });
+
+export class AgentDisciplineError extends Schema.TaggedError<AgentDisciplineError>()(
+  "AgentDisciplineError",
+  { reason: Schema.String },
+) {
+  override get message(): string {
+    return this.reason;
+  }
+}
+
+/** The thread's tags with a draft's cap as its cap tag, unless the thread already carries one. */
+export const withDraftSubagentCap = (
+  tags: ReadonlyArray<string> | undefined,
+  draft: DraftSubagentCap,
+): ReadonlyArray<string> =>
+  draft === null || subagentCapTags(tags).length > 0
+    ? (tags ?? [])
+    : [...(tags ?? []), subagentCapTag(draft)];
 
 /** A subagent prompt that starts with this may run past the cap. */
 export const BUDGET_JUSTIFICATION_PREFIX = "Budget justification:";

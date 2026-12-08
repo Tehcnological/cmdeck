@@ -1,5 +1,6 @@
 // One line per fork module, sorted. `.gitattributes` merges this file with merge=union.
 export { ensureAgentBrakesSchema } from "./agentBrakes/schema.ts";
+export { ensureAgentDisciplineSchema } from "./agentDiscipline/schema.ts";
 export { ensureAgentRoomsSchema } from "./agentRooms/schema.ts";
 export { ensureAuditSchema } from "./audit/schema.ts";
 export { ensureBotsSchema } from "./bots/schema.ts";

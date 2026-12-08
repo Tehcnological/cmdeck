@@ -1,17 +1,21 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent } from "@anthropic-ai/claude-agent-sdk";
 import {
+  AgentDisciplineError,
   type AgentDisciplineSettings,
   DEFAULT_AGENT_DISCIPLINE,
+  type DraftSubagentCap,
   isLiveSubagentStatus,
   type ProviderDriverKind,
   type ThreadId,
   threadReviewRounds,
   threadSubagentCap,
+  withDraftSubagentCap,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -48,6 +52,12 @@ export class AgentDiscipline extends Context.Service<
       readonly threadId: ThreadId;
       readonly driver: ProviderDriverKind | undefined;
     }) => Effect.Effect<ReadonlyArray<string>>;
+    /** The cap a new-thread draft picked before its thread existed; null is the default. */
+    readonly draftCap: (threadId: ThreadId) => Effect.Effect<DraftSubagentCap>;
+    readonly setDraftCap: (
+      threadId: ThreadId,
+      cap: DraftSubagentCap,
+    ) => Effect.Effect<void, AgentDisciplineError>;
   }
 >()("t3/fork/agentDiscipline/AgentDiscipline") {}
 
@@ -56,12 +66,40 @@ const CLAUDE_SUBAGENT_TOOLS = "^(Agent|Task)$";
 const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const sql = yield* SqlClient.SqlClient;
   const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
 
   const settingsNow = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.cmdeck.agentDiscipline),
     Effect.orElseSucceed((): AgentDisciplineSettings => DEFAULT_AGENT_DISCIPLINE),
   );
+
+  const draftCap = Effect.fn("AgentDiscipline.draftCap")(function* (threadId: ThreadId) {
+    const rows = yield* sql<{
+      readonly cap: string;
+    }>`SELECT cap FROM draft_subagent_caps WHERE thread_id = ${threadId}`.pipe(
+      Effect.orElseSucceed(() => []),
+    );
+    const cap = rows[0]?.cap;
+    if (cap === undefined) return null;
+    return cap === "off" ? "off" : Number(cap);
+  });
+
+  const setDraftCap = Effect.fn("AgentDiscipline.setDraftCap")(function* (
+    threadId: ThreadId,
+    cap: DraftSubagentCap,
+  ) {
+    yield* (
+      cap === null
+        ? sql`DELETE FROM draft_subagent_caps WHERE thread_id = ${threadId}`
+        : sql`INSERT INTO draft_subagent_caps (thread_id, cap) VALUES (${threadId}, ${String(cap)})
+            ON CONFLICT (thread_id) DO UPDATE SET cap = excluded.cap`
+    ).pipe(
+      Effect.mapError(
+        () => new AgentDisciplineError({ reason: "Could not save the subagent cap." }),
+      ),
+    );
+  });
 
   const threadBudget = Effect.fn("AgentDiscipline.threadBudget")(function* (threadId: ThreadId) {
     const settings = yield* settingsNow;
@@ -73,7 +111,10 @@ const make = Effect.gen(function* () {
     );
     return {
       settings,
-      cap: threadSubagentCap(settings, records?.thread.tags),
+      cap: threadSubagentCap(
+        settings,
+        withDraftSubagentCap(records?.thread.tags, yield* draftCap(threadId)),
+      ),
       native: live.filter((subagent) => subagent.origin === "provider_native").length,
       delegated: live.filter((subagent) => subagent.origin === "app_owned").length,
       reviewRounds: threadReviewRounds(records?.thread.pullRequests),
@@ -179,6 +220,8 @@ const make = Effect.gen(function* () {
       Effect.map((settings) => (settings.enabled ? settings.reviewRoundCap : null)),
     ),
     guidance,
+    draftCap,
+    setDraftCap,
   });
 });
 
