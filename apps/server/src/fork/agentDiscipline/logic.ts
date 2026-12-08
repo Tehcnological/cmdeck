@@ -4,6 +4,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   BUDGET_JUSTIFICATION_PREFIX,
+  CMDECK_WS_METHODS,
   hasBudgetJustification,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
@@ -143,6 +144,7 @@ export const SUBAGENT_CAP_TAG_SCOPES = [
 
 /** A thread's cap tag loosens an agent limit, which operate alone must not do. */
 export function changesSubagentCapTag(method: string, payload: unknown): boolean {
+  if (method === CMDECK_WS_METHODS.agentDisciplineSetDraftCap) return true;
   if (method !== ORCHESTRATION_V2_WS_METHODS.dispatchCommand) return false;
   const command = payload as OrchestrationV2Command;
   return command.type === "thread.tag.set" && command.tag.startsWith(SUBAGENT_CAP_TAG_PREFIX);

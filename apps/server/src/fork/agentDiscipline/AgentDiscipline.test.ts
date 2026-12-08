@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as AgentDiscipline from "./AgentDiscipline.ts";
 
@@ -14,6 +15,7 @@ const signal = new AbortController().signal;
 const layer = (tags: ReadonlyArray<string> = []) =>
   AgentDiscipline.layer.pipe(
     Layer.provide(ServerSettings.layerTest({})),
+    Layer.provide(SqlitePersistence.layerMemory),
     Layer.provide(
       Layer.mock(ProjectionStore.ProjectionStoreV2)({
         getThreadRecords: () =>
@@ -148,5 +150,27 @@ describe("AgentDiscipline.guidance", () => {
       });
       expect(antigravity).toEqual([]);
     }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("gives a new thread's first turn the cap its draft picked", () =>
+    Effect.gen(function* () {
+      const discipline = yield* AgentDiscipline.AgentDiscipline;
+      const claude = ProviderDriverKind.make("claudeAgent");
+      yield* discipline.setDraftCap(threadId, 6);
+      expect(yield* discipline.draftCap(threadId)).toBe(6);
+      expect((yield* discipline.guidance({ threadId, driver: claude })).join("\n")).toContain(
+        "Subagent budget: at most 6",
+      );
+      yield* discipline.setDraftCap(threadId, null);
+      expect((yield* discipline.threadBudget(threadId)).cap).toBe(2);
+    }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("lets a thread's own cap tag win over its draft's", () =>
+    Effect.gen(function* () {
+      const discipline = yield* AgentDiscipline.AgentDiscipline;
+      yield* discipline.setDraftCap(threadId, "off");
+      expect((yield* discipline.threadBudget(threadId)).cap).toBe(0);
+    }).pipe(Effect.provide(layer(["subagent-cap:0"]))),
   );
 });

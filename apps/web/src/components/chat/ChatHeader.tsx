@@ -430,7 +430,7 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
-      {isServerThread ? <AgentBudgetIndicator threadRef={activeThreadRef} /> : null}
+      <AgentBudgetIndicator threadRef={activeThreadRef} draft={!isServerThread} />
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );
