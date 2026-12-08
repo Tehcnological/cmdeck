@@ -11,7 +11,7 @@ import {
 import { BearerConnectionTarget } from "./model.ts";
 import {
   connectionRouteId,
-  connectionRouteLabel,
+  connectionRouteLabelText,
   connectionRoutes,
   isPinnedLanRoute,
   mergeLearnedRoutes,
@@ -82,7 +82,7 @@ describe("pinned LAN routes", () => {
     const pinned = routes[1]!;
     expect(isPinnedLanRoute(pinned)).toBe(true);
     expect(pinOf(pinned)).toBe(PIN);
-    expect(connectionRouteLabel(pinned)).toBe("LAN fallback");
+    expect(connectionRouteLabelText(pinned)).toBe("LAN fallback");
     expect(sendsTokenInClear(routes, pinned)).toBe(false);
     expect(usableRoutes(entryWithRoutes(PAIRED, routes))).toContain(pinned);
   });

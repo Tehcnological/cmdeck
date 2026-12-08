@@ -25,3 +25,13 @@ export const staleAfterSave = (now: DiskChange | null, overwrote: DiskChange | n
 /** A file's workflow names for the list: `name@version` tags without versions, each name once. */
 export const workflowNames = (tags: ReadonlyArray<string>) =>
   [...new Set(tags.map((tag) => tag.replace(/@\d+$/, "")))].join(", ");
+
+/** Plain Cmd+S on macOS or Ctrl+S elsewhere; another modifier makes it a different shortcut. */
+export const isSaveChord = (
+  event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">,
+  mac: boolean,
+) =>
+  (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+  !event.shiftKey &&
+  !event.altKey &&
+  event.key.toLowerCase() === "s";

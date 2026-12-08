@@ -43,7 +43,7 @@ const environment = (prefix: string) => {
     AssetSigner.layer.pipe(Layer.provideMerge(ServerSecretStore.layer.pipe(Layer.provide(config)))),
     WorkspacePreviewRevisions.layer,
     DocumentText.layer,
-    Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
+    Layer.succeed(BuiltInDrivers.SourceControlDrivers, BuiltInDrivers.fromInstances([])),
   ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 };
 
@@ -199,7 +199,9 @@ describe("plain HTTP transfer routes under e2eeMode", () => {
             Layer.provideMerge(ServerSettings.layerTest({ e2eeMode })),
             Layer.provideMerge(layerHost),
             Layer.provideMerge(NodeHttpPlatform.layer),
-            Layer.provideMerge(Layer.succeed(BuiltInDrivers.SourceControlDrivers, [])),
+            Layer.provideMerge(
+              Layer.succeed(BuiltInDrivers.SourceControlDrivers, BuiltInDrivers.fromInstances([])),
+            ),
             Layer.provideMerge(
               Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
                 resolve: () => Effect.succeed(null),

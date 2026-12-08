@@ -4,7 +4,7 @@ packages/provider-core/src/server/driver.ts:readonly clearUsage\?: \(instanceId:
 apps/server/src/provider/ProviderInstanceRegistry.ts:import \{ clearRevokedUsage \} from "\.\./fork/usageAccess/revokedUsage\.ts";
 apps/server/src/provider/ProviderInstanceRegistry.ts:if \(entry\.usageAccess !== "allowed"\) +yield\* existing\.instance\.clearUsage \?\? Effect\.void;
 apps/server/src/provider/ProviderInstanceRegistry.ts:Ref\.getAndSet\(configMapRef, configMap\)\.pipe\( +Effect\.tap\(\(\) => reconcileWithR\(configMap\)\), +Effect\.flatMap\(\(previous\) => clearRevokedUsage\(driversById, previous, configMap\)\),
-apps/server/src/provider/AntigravityProvider.ts:clearUsage: resetUsage\.pipe\( +Effect\.andThen\(needsUsageAccessLimits\),
+apps/server/src/provider/AntigravityProvider.ts:clearUsage: +options\.probeUsage && settings\.enabled && !usesCredentials +\? denyUsage
 apps/server/src/provider/Drivers/AntigravityDriver.ts:import \{ clearAntigravityUsageHome \} from "\.\./\.\./fork/usageAccess/revokedUsage\.ts";
 apps/server/src/provider/Drivers/AntigravityDriver.ts:clearUsage: clearAntigravityUsageHome,
 apps/server/src/provider/Drivers/AntigravityDriver.ts:clearUsage: provider\.clearUsage,

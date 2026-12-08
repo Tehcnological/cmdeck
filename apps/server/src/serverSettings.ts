@@ -498,15 +498,19 @@ const decodeLegacyProviderSettingsJsonExit = Schema.decodeUnknownExit(LegacyProv
 
 /**
  * An MCP server written the way other agents' configs and server docs write one, as
- * `{command, args, env}` or `{url, headers, oauth}`, read as T3's shape. Its env, headers and
- * OAuth client secret count as secrets, so the load moves them to the secret store and rewrites
- * the entry.
+ * `{command, args, env}` or `{url, headers, oauth}`, read as T3's shape. Headers (often a login)
+ * and the OAuth client secret read as sensitive: clients see them redacted, and saving the
+ * redacted entry moves the value to the secret store.
  */
 function readMcpServerSnippet(entry: unknown): unknown {
   if (!Predicate.isObject(entry) || "transport" in entry) return entry;
-  const variables = (values: unknown) =>
+  const variables = (values: unknown, sensitive?: true) =>
     Predicate.isObject(values)
-      ? Object.entries(values).map(([name, value]) => ({ name, value }))
+      ? Object.entries(values).map(([name, value]) => ({
+          name,
+          value,
+          ...(sensitive && { sensitive }),
+        }))
       : values;
   const enabled = "enabled" in entry ? { enabled: entry.enabled } : {};
   if (typeof entry.command === "string") {
@@ -521,10 +525,10 @@ function readMcpServerSnippet(entry: unknown): unknown {
     const transport = {
       type: "http",
       url,
-      headers: variables(entry.headers),
+      headers: variables(entry.headers, true),
       oauth:
         Predicate.isObject(oauth) && typeof oauth.clientSecret === "string"
-          ? { ...oauth, clientSecret: { value: oauth.clientSecret } }
+          ? { ...oauth, clientSecret: { value: oauth.clientSecret, sensitive: true } }
           : oauth,
     };
     return { ...enabled, transport: withoutUndefined(transport) };
@@ -1074,7 +1078,7 @@ const make = Effect.gen(function* () {
 
     // A file that failed to decode must stay on disk for the user to repair.
     const settingsFileTrusted = Option.isNone(parseFailure);
-    const providerHistory = yield* sql<{
+    const readProviderHistory = sql<{
       readonly providerName: string;
       readonly providerInstanceId: string | null;
     }>`
@@ -1129,7 +1133,7 @@ const make = Effect.gen(function* () {
       normalizeProviderInstances(
         legacyProviders === undefined
           ? settings
-          : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory),
+          : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory),
       ),
     );
     const folded = settingsFileTrusted

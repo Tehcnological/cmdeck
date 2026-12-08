@@ -1,6 +1,5 @@
 # #243: "Use a local model" installs its agent through full setup's terminal, and setup lists an agent awaiting install once.
 # #254: the terminal, the setup row, Pi's install command and the one-row filter live in apps/web/src/fork/.
-apps/web/src/components/onboarding/WelcomePage.tsx:from "\.\./\.\./fork/AgentInstallTerminal"
 apps/web/src/components/onboarding/WelcomePage.tsx:<LocalModelSetupRow environmentId=
 apps/web/src/onboarding/providerReadiness.logic.ts:\.\.\.FORK_AGENT_INSTALL_COMMANDS,
 apps/web/src/onboarding/welcomePage.logic.ts:oneRowPerAgentAwaitingInstall\(

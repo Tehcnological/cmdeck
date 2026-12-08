@@ -295,6 +295,7 @@ it.effect("a changed LAN advertisement reaches a subscribed client as a new snap
       },
       { resolveTargets: () => Effect.succeed([]) },
       direct,
+      Effect.succeed("Test machine"),
     ).pipe(
       Stream.filter((event) => event.type === "snapshot"),
       Stream.runHead,

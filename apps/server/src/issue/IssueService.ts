@@ -245,31 +245,26 @@ const make = Effect.gen(function* () {
   const invalidateDetail = (project: ProjectTrackerBinding, key: string) =>
     Cache.invalidate(details, new DetailRead(detailCacheKey(project, key), Effect.never));
 
-  const resolveStandaloneBindings = (
+  const resolveStandaloneBindings = Effect.fn("IssueService.resolveStandaloneBindings")(function* (
     binding: IssueTrackerProjectBinding | undefined,
-  ): Effect.Effect<ReadonlyArray<ProjectTrackerBinding>> => {
-    if (binding === undefined) return Effect.succeed([]);
-    const api = registry.get(binding.tracker);
-    if (api === null || !isStandaloneIssueTracker(api)) return Effect.succeed([]);
+  ) {
+    if (binding === undefined) return [];
+    const api = yield* registry.get(binding.tracker);
+    if (api === null || !isStandaloneIssueTracker(api)) return [];
     const accountId = binding.accountId ?? null;
-    return (
-      api.resolveHost
-        ? api.resolveHost().pipe(
-            Effect.provideService(IssueTrackerAccount, accountId),
-            Effect.orElseSucceed(() => api.standalone.host),
-          )
-        : Effect.succeed(api.standalone.host)
-    ).pipe(
-      Effect.map((host) =>
-        issueTrackerBindingScopes(binding).map((scope) => ({
-          tracker: binding.tracker,
-          host,
-          scope,
-          accountId,
-        })),
-      ),
-    );
-  };
+    const host = api.resolveHost
+      ? yield* api.resolveHost().pipe(
+          Effect.provideService(IssueTrackerAccount, accountId),
+          Effect.orElseSucceed(() => api.standalone.host),
+        )
+      : api.standalone.host;
+    return issueTrackerBindingScopes(binding).map((scope) => ({
+      tracker: binding.tracker,
+      host,
+      scope,
+      accountId,
+    }));
+  });
 
   /**
    * Where a project's issues live: its bound standalone tracker, its git host's, or both. The
@@ -279,17 +274,18 @@ const make = Effect.gen(function* () {
     project: OrchestrationProjectShell,
     binding: IssueTrackerProjectBinding | undefined,
   ) =>
-    Effect.all({
-      standalone: resolveStandaloneBindings(binding),
-      repositoryIdentity:
-        project.repositoryIdentity != null
-          ? Effect.succeed(project.repositoryIdentity)
-          : repositoryIdentities.resolve(project.workspaceRoot),
-    }).pipe(
-      Effect.map(({ standalone, repositoryIdentity }) => {
-        const gitHost = resolveGitHostBindings({ ...project, repositoryIdentity });
-        return [...standalone, ...gitHost];
-      }),
+    (project.repositoryIdentity != null
+      ? Effect.succeed(project.repositoryIdentity)
+      : repositoryIdentities.resolve(project.workspaceRoot)
+    ).pipe(
+      Effect.flatMap((repositoryIdentity) =>
+        resolveStandaloneBindings(binding).pipe(
+          Effect.map((standalone) => [
+            ...standalone,
+            ...resolveGitHostBindings({ ...project, repositoryIdentity }),
+          ]),
+        ),
+      ),
     );
 
   const listProjects = (filter: {
@@ -341,31 +337,37 @@ const make = Effect.gen(function* () {
           );
         }),
       ),
-      Effect.map((bound) => {
-        const host = filter.host?.trim().toLowerCase();
-        const supported: SupportedProject[] = [];
-        const unimplemented = new Map<
-          string,
-          { tracker: IssueTrackerKind; projectIds: Set<ProjectId> }
-        >();
-        for (const candidate of bound.flat()) {
-          if (host !== undefined && candidate.host !== host && candidate.host !== filter.authority)
-            continue;
-          const api = registry.get(candidate.tracker);
-          if (api === null) {
-            const counted = unimplemented.get(candidate.host);
-            if (counted === undefined)
-              unimplemented.set(candidate.host, {
-                tracker: candidate.tracker,
-                projectIds: new Set([candidate.project.id]),
-              });
-            else counted.projectIds.add(candidate.project.id);
-            continue;
+      Effect.flatMap(
+        Effect.fnUntraced(function* (bound) {
+          const host = filter.host?.trim().toLowerCase();
+          const supported: SupportedProject[] = [];
+          const unimplemented = new Map<
+            string,
+            { tracker: IssueTrackerKind; projectIds: Set<ProjectId> }
+          >();
+          for (const candidate of bound.flat()) {
+            if (
+              host !== undefined &&
+              candidate.host !== host &&
+              candidate.host !== filter.authority
+            )
+              continue;
+            const api = yield* registry.get(candidate.tracker);
+            if (api === null) {
+              const counted = unimplemented.get(candidate.host);
+              if (counted === undefined)
+                unimplemented.set(candidate.host, {
+                  tracker: candidate.tracker,
+                  projectIds: new Set([candidate.project.id]),
+                });
+              else counted.projectIds.add(candidate.project.id);
+              continue;
+            }
+            supported.push({ ...candidate, api: asIssueTrackerAccount(api, candidate.accountId) });
           }
-          supported.push({ ...candidate, api: asIssueTrackerAccount(api, candidate.accountId) });
-        }
-        return { supported, unimplemented };
-      }),
+          return { supported, unimplemented };
+        }),
+      ),
     );
 
   /**
@@ -418,26 +420,28 @@ const make = Effect.gen(function* () {
     ref: IssueScopeRef,
   ): Effect.Effect<SupportedProject & { readonly writable: boolean }, IssueError> =>
     listProjects({ projectId: ref.projectId }).pipe(
-      Effect.flatMap(({ supported }) => {
-        const host = ref.host?.trim().toLowerCase();
-        const onTracker = supported.filter((candidate) => candidate.tracker === ref.tracker);
-        const api = registry.get(ref.tracker);
-        if (onTracker.length === 0 && api !== null && isStandaloneIssueTracker(api)) {
-          return requireStandaloneProject(ref, api);
-        }
-        const onHost = onTracker.filter(
-          (candidate) => host === undefined || candidate.host === host,
-        );
-        const scope = ref.scope.trim();
-        const own = onHost.find(
-          (candidate) => candidate.scope.toLowerCase() === scope.toLowerCase(),
-        );
-        const served = own ?? onHost[0];
-        if (served === undefined) {
-          return Effect.fail(new IssueUnavailableError({ reason: "tracker-unsupported" }));
-        }
-        return Effect.succeed({ ...served, scope, writable: own !== undefined });
-      }),
+      Effect.flatMap(
+        Effect.fnUntraced(function* ({ supported }) {
+          const host = ref.host?.trim().toLowerCase();
+          const onTracker = supported.filter((candidate) => candidate.tracker === ref.tracker);
+          const api = yield* registry.get(ref.tracker);
+          if (onTracker.length === 0 && api !== null && isStandaloneIssueTracker(api)) {
+            return yield* requireStandaloneProject(ref, api);
+          }
+          const onHost = onTracker.filter(
+            (candidate) => host === undefined || candidate.host === host,
+          );
+          const scope = ref.scope.trim();
+          const own = onHost.find(
+            (candidate) => candidate.scope.toLowerCase() === scope.toLowerCase(),
+          );
+          const served = own ?? onHost[0];
+          if (served === undefined) {
+            return yield* new IssueUnavailableError({ reason: "tracker-unsupported" });
+          }
+          return { ...served, scope, writable: own !== undefined };
+        }),
+      ),
     );
 
   const requireWritable = (ref: IssueScopeRef, operation: string) =>
@@ -905,7 +909,7 @@ const make = Effect.gen(function* () {
       readonly tracker: IssueTrackerKind;
       readonly accountId: IssueTrackerAccountId;
     }> | null = null;
-    for (const api of registry.standalone) {
+    for (const api of yield* registry.standalone) {
       if (api.resolveBaseUrl === undefined) {
         const link = api.parseIssueUrl(url);
         if (link !== null) return { api, tracker: api.kind, link, baseUrl: undefined };

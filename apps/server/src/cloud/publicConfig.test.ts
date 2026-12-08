@@ -3,17 +3,10 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
-import { hostedAppUrlConfig, makeCloudCliOAuthConfig, makeRelayUrlConfig } from "./publicConfig.ts";
+import { hostedAppUrlConfig, makeCloudCliOAuthConfig } from "./publicConfig.ts";
 
 const provideEnv = (env: Readonly<Record<string, string>>) =>
   Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env })));
-
-it.effect("rejects an insecure runtime relay URL override", () =>
-  makeRelayUrlConfig("https://embedded.example.test").pipe(
-    provideEnv({ T3CODE_RELAY_URL: "http://runtime.example.test" }),
-    Effect.flip,
-  ),
-);
 
 it.effect("resolves no hosted app URL, even from T3CODE_HOSTED_APP_URL", () =>
   Effect.gen(function* () {

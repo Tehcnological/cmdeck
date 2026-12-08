@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { useEncryptedAssetSrc } from "~/assets/encryptedAssetSrc";
+import { localFileUrl } from "~/components/files/archiveImageUrl";
 import { documentChipKindForFileName } from "~/pierre-icons";
 
 import { PULL_REQUEST_STATE_PRESENTATION } from "~/components/pullRequest/pullRequestIcons";
@@ -22,6 +23,7 @@ import { ContextChip, ContextChipLabel, type ContextChipKind } from "./ContextCh
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
+import { preloadPullRequestDetailPanel } from "./chat/rightPanelSurfacePreload";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export const PULL_REQUEST_CHIP_KINDS = {
@@ -64,6 +66,7 @@ export function ContextChipPopover(props: {
   accessibleLabel: string;
   /** Overrides the kind's accent color. */
   accent?: string | undefined;
+  onPreload?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const gt = useGT();
@@ -81,6 +84,8 @@ export function ContextChipPopover(props: {
             render={<button type="button" />}
             aria-label={gt`${{ label: props.accessibleLabel }}. Show details`}
             data-markdown-copy={props.copyMarkdown}
+            onPointerEnter={props.onPreload}
+            onFocus={props.onPreload}
           />
         }
       >
@@ -115,6 +120,8 @@ export function PullRequestChip(props: {
       render={<button type="button" />}
       aria-label={gt`Open ${{ kind: props.kindLabel }} ${{ label: props.label }}: ${{ title: props.metadata.title }}`}
       data-markdown-copy={props.copyMarkdown}
+      onPointerEnter={preloadPullRequestDetailPanel}
+      onFocus={preloadPullRequestDetailPanel}
       onClick={(event) => props.onOpen(event, props.metadata.url)}
       onAuxClick={(event) => props.onOpen(event, props.metadata.url)}
     >
@@ -251,7 +258,7 @@ export function FileChip(props: {
 
 function SvgFileChip(props: ComponentProps<typeof FileChip>) {
   const preview = props.svgPreview;
-  const [local, setLocal] = useState<{ file: Blob; url: string }>();
+  const [local, setLocal] = useState<{ file: Blob; url: string | null }>();
   const [failedPreviewUrl, setFailedPreviewUrl] = useState<string>();
   const asset = useAssetUrlState(
     preview?.file ? null : (preview?.environmentId ?? null),
@@ -265,26 +272,31 @@ function SvgFileChip(props: ComponentProps<typeof FileChip>) {
         }
       : null,
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- creates an object URL for the local SVG file and revokes it on cleanup
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the local SVG file into a data URL and ignores the result after cleanup
   useEffect(() => {
     const file = preview?.file;
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    // oxlint-disable-next-line react/set-state-in-effect -- Publish a Blob URL with its cleanup registered.
-    setLocal({ file, url });
-    return () => URL.revokeObjectURL(url);
-  }, [preview?.file]);
+    let disposed = false;
+    void localFileUrl(new Blob([file], { type: "image/svg+xml" }), props.name).then(
+      ({ url }) => {
+        if (!disposed) setLocal({ file, url });
+      },
+      () => {
+        if (!disposed) setLocal({ file, url: null });
+      },
+    );
+    return () => {
+      disposed = true;
+    };
+  }, [preview?.file, props.name]);
+  const read = preview?.file && local?.file === preview.file ? local : undefined;
   const encrypted = useEncryptedAssetSrc(
     preview?.file ? null : (preview?.environmentId ?? null),
     `attachment:${preview?.attachmentId}`,
     asset._tag === "Success" ? asset.url : null,
   );
-  const url = preview?.file
-    ? local?.file === preview.file
-      ? local.url
-      : undefined
-    : (encrypted.src ?? undefined);
-  if (url !== undefined && failedPreviewUrl === url) {
+  const url = preview?.file ? (read?.url ?? undefined) : (encrypted.src ?? undefined);
+  if (read?.url === null || (url !== undefined && failedPreviewUrl === url)) {
     return <FileChip {...props} svgPreview={undefined} />;
   }
   return (

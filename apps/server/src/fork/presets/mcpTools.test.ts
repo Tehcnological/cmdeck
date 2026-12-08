@@ -97,7 +97,7 @@ const layer = PresetTools.register(McpHttpServer.toolkitRegistration).pipe(
           started.push({ workflow, input, key: options.idempotencyKey });
           return { runId: "run-1" };
         }),
-      get: () => Effect.succeed({ run, steps: [], references: [] }),
+      get: () => Effect.succeed({ run, steps: [], references: [], questions: [] }),
     }),
   ),
 );

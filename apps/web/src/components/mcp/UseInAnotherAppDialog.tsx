@@ -18,7 +18,6 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
 import * as Result from "effect/Result";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m } from "~/i18n/messages";
@@ -39,7 +38,6 @@ import {
 } from "~/hooks/useCopyToClipboard";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { readLocalApi } from "~/localApi";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   type EnvironmentPresentation,
   useEnvironmentHttpBaseUrl,
@@ -65,33 +63,20 @@ import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { afterFailedCheck, resolveMcpGate } from "./mcpGate";
 import { MCP_APPS, type McpApp, mcpHandoffAction, OTHER_MCP_APP_STEPS } from "./mcpApps";
+import { closeUseInAnotherApp } from "./useInAnotherAppDialogStore";
 
-const requestAtom = Atom.make<{ readonly environmentId: EnvironmentId | null } | null>(null).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("mcp:use-in-another-app"),
-);
-
-/** Opens the wizard for `environmentId`, or for the one Sharing & access picks when null. */
-export function openUseInAnotherApp(environmentId: EnvironmentId | null): void {
-  appAtomRegistry.set(requestAtom, { environmentId });
-}
-
-const close = () => appAtomRegistry.set(requestAtom, null);
-
-/** Hosted once at the root, so Cmd-K and Settings can open it from anywhere. */
-export function UseInAnotherAppDialogHost() {
-  const request = useAtomValue(requestAtom);
+export function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   // Its gate calls Clerk, which is only mounted when this build has T3 Connect.
   if (!hasCloudPublicConfig()) return null;
-  return request === null ? null : <UseInAnotherAppDialog requested={request.environmentId} />;
+  return <UseInAnotherAppDialogContent requested={requested} />;
 }
 
-function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
+function UseInAnotherAppDialogContent({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
   const gt = useGT();
   const title = `${gt`Use CMDeck in another app (MCP)`} · ${label ?? "CMDeck"}`;
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
+    <Dialog open onOpenChange={(open) => (open ? undefined : closeUseInAnotherApp())}>
       <WizardPopup>
         {environment !== null ? (
           <Wizard key={environment.environmentId} environment={environment} title={title} />
@@ -196,7 +181,7 @@ function Wizard({
             </Button>
           ) : null}
           {step === 2 ? (
-            <Button onClick={close}>
+            <Button onClick={closeUseInAnotherApp}>
               <T>Done</T>
             </Button>
           ) : (
@@ -418,7 +403,7 @@ function GateScreen({
           {/* Clerk's sign-in is its own modal, so this dialog closes first. */}
           <Button
             onClick={() => {
-              close();
+              closeUseInAnotherApp();
               openAuthPrompt();
             }}
           >
@@ -890,7 +875,7 @@ function ManageAccessButton({
     <Button
       variant="ghost"
       onClick={() => {
-        close();
+        closeUseInAnotherApp();
         void navigate({ to: "/settings/access", search: { machine: environment.environmentId } });
       }}
     >
