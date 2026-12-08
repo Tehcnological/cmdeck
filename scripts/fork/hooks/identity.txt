@@ -26,3 +26,5 @@ apps/web/src/legalLinks.ts:PRIVACY_POLICY_URL = "https://github\.com/Tehcnologic
 packages/contracts/src/t3ProjectFile.ts:raw\.githubusercontent\.com/Tehcnological/cmdeck/main/schemas/t3\.json
 packages/contracts/src/t3ProjectFile.ts:github\.com/Tehcnological/cmdeck/blob/main/docs/user/t3-json\.md
 apps/server/src/project/ManagedProjectFolders.ts:Created in \[CMDeck\]\(https://github\.com/Tehcnological/cmdeck\)
+apps/server/src/cliVersion.ts:\$\{APP_CLI_NAME\} v\$\{version\}
+packages/ssh/src/tunnel.ts:"cmdeck v\$T3_ARCHIVE_VERSION"
