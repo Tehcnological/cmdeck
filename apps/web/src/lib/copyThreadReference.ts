@@ -334,7 +334,7 @@ export function resolveActiveReferenceCopyTarget(
       ...(input.thread.linkedPullRequestUrl === undefined
         ? {}
         : { linkedPullRequestUrl: input.thread.linkedPullRequestUrl }),
-      ...(input.hostedAppUrl === undefined ? {} : { hostedAppUrl: input.hostedAppUrl }),
+      ...(input.hostedAppUrl === undefined ? {} : { origin: input.hostedAppUrl }),
     },
     resolve,
   );

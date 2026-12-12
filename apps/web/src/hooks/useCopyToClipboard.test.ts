@@ -107,10 +107,11 @@ describe("resolveActiveReferenceCopyTarget", () => {
         activeSurface: { id: "browser:new", kind: "preview", resourceId: null },
         browserUrl: null,
         thread,
+        hostedAppUrl: "https://cmdeck.example",
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "https://app.t3.codes/threads/env-1/thread-1",
+      value: "https://cmdeck.example/threads/env-1/thread-1",
       paletteTitle: "Copy thread",
       successTitle: "Thread copied",
     });
@@ -278,10 +279,11 @@ describe("resolveActiveReferenceCopyTarget", () => {
         panelEnvironmentId: envId,
         sideThreadTitle: "Side investigation",
         thread,
+        hostedAppUrl: "https://cmdeck.example",
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "https://app.t3.codes/threads/env-1/side-1",
+      value: "https://cmdeck.example/threads/env-1/side-1",
       description: "Side investigation",
       successTitle: "Thread copied",
     });
@@ -298,10 +300,11 @@ describe("resolveActiveReferenceCopyTarget", () => {
           title: "Remote thread",
         },
         thread,
+        hostedAppUrl: "https://cmdeck.example",
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "https://app.t3.codes/threads/env-2/remote-1",
+      value: "https://cmdeck.example/threads/env-2/remote-1",
       description: "Remote thread",
       successTitle: "Thread copied",
     });
@@ -312,10 +315,21 @@ describe("resolveActiveReferenceCopyTarget", () => {
       resolveActiveReferenceCopyTarget({
         activeSurface: null,
         thread,
+        hostedAppUrl: "https://cmdeck.example",
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "https://app.t3.codes/threads/env-1/thread-1",
+      value: "https://cmdeck.example/threads/env-1/thread-1",
+    });
+
+    expect(
+      resolveActiveReferenceCopyTarget({
+        activeSurface: null,
+        thread,
+      }),
+    ).toMatchObject({
+      kind: "thread",
+      value: expect.stringMatching(/^<t3-thread:\/\/v2\//),
     });
 
     expect(
