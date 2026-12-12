@@ -24,7 +24,10 @@ function sessionState(scopes: ReadonlyArray<string>): AuthSessionState {
   } as unknown as AuthSessionState;
 }
 
-function serverConfig(options: { readonly guestSharingEnabled?: boolean }): ServerConfig {
+function serverConfig(options: {
+  readonly guestSharingEnabled?: boolean;
+  readonly linkedEnvironmentsEnabled?: boolean;
+}): ServerConfig {
   return {
     environment: {
       capabilities: {
@@ -33,6 +36,7 @@ function serverConfig(options: { readonly guestSharingEnabled?: boolean }): Serv
     },
     settings: {
       guestSharingEnabled: options.guestSharingEnabled ?? false,
+      linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled ?? false,
     },
   } as unknown as ServerConfig;
 }
@@ -75,6 +79,15 @@ describe("createThreadRowPermissionsAtom", () => {
     registry.set(guestShareA, true);
     registry.set(configs, new Map([[ENV_A, serverConfig({ guestSharingEnabled: true })]]));
     registry.set(moveA, true);
+
+    // CMDeck keeps Linked environments opt-in: with the setting off, moving stays denied.
+    expect(registry.get(permissionsAtom).get(ENV_A)?.canMoveThreads).toBe(false);
+    registry.set(
+      configs,
+      new Map([
+        [ENV_A, serverConfig({ guestSharingEnabled: true, linkedEnvironmentsEnabled: true })],
+      ]),
+    );
 
     const granted = registry.get(permissionsAtom);
     expect(granted).not.toBe(initial);
