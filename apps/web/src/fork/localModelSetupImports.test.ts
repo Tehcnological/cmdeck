@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a plain test that follows source imports.
+// oxlint-disable effecttsgo/node-builtin-import -- a plain test that follows source imports.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

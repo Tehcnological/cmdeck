@@ -1,5 +1,5 @@
-// @effect-diagnostics globalFetchInEffect:off -- the test calls the gateway as an outside HTTP client.
-// @effect-diagnostics abortControllerInEffect:off -- aborting fetch is how that client disconnects.
+// oxlint-disable effecttsgo/global-fetch-in-effect -- the test calls the gateway as an outside HTTP client.
+// oxlint-disable effecttsgo/abort-controller-in-effect -- aborting fetch is how that client disconnects.
 import * as NodeNet from "node:net";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - A git merge driver; synchronous Node APIs keep it small.
+// oxlint-disable effecttsgo/node-builtin-import -- A git merge driver; synchronous Node APIs keep it small.
 // Merges flat `key -> value` JSON catalogs (the GT translation files) entry by entry, so two
 // branches that each add strings merge cleanly. A key both sides changed differently, or a file
 // not in the formatted one-entry-per-key layout, falls back to git's own text merge and conflicts.

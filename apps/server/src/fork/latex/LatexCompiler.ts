@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the symlink walk and the no-follow PDF write need lstat and O_NOFOLLOW.
+// oxlint-disable effecttsgo/node-builtin-import -- the symlink walk and the no-follow PDF write need lstat and O_NOFOLLOW.
 // Fork-only. Compiles a `.tex` file in a workspace to a PDF beside it (WI-3.08).
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

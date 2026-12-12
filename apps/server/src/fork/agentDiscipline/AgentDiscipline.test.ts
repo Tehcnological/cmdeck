@@ -61,10 +61,11 @@ describe("AgentDiscipline.claudeHooks", () => {
       const subagentStart = hooks.SubagentStart![0]!.hooks[0]!;
       const subagentStop = hooks.SubagentStop![0]!.hooks[0]!;
 
-      const burst = yield* Effect.promise(() =>
-        Promise.all(
-          [1, 2, 3].map((index) => preToolUse(agentCall(`task ${index}`), undefined, { signal })),
-        ),
+      const burst = yield* Effect.forEach(
+        [1, 2, 3],
+        (index) =>
+          Effect.promise(() => preToolUse(agentCall(`task ${index}`), undefined, { signal })),
+        { concurrency: "unbounded" },
       );
       expect(burst.map(denied)).toEqual([false, false, true]);
 

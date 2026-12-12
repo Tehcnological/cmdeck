@@ -1,5 +1,6 @@
 import {
   ASSET_TRANSFER_CHUNK_BYTES,
+  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   WS_METHODS,
   type AttachmentCreateUploadUrlInput,
@@ -247,6 +248,19 @@ export const uploadAttachmentOverRpc = Effect.fn("Attachments.uploadOverRpc")(fu
  */
 export function clampFileAttachmentUploadBytes(advertisedMaxUploadBytes: number): number {
   return Math.min(advertisedMaxUploadBytes, PROVIDER_SEND_TURN_MAX_FILE_BYTES);
+}
+
+/**
+ * A server offers more than the usual cap to a client on a direct route. A client takes the
+ * offer only when it can stream the file and its own route is direct.
+ */
+export function directFileAttachmentUploadBytes(
+  advertisedMaxUploadBytes: number,
+  directRoute: boolean,
+): number {
+  return directRoute
+    ? Math.min(advertisedMaxUploadBytes, PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES)
+    : clampFileAttachmentUploadBytes(advertisedMaxUploadBytes);
 }
 
 const megabyteFormats = new Map<string | undefined, Intl.NumberFormat>();

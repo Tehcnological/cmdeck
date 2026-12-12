@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - builds a fake home on disk for the planner.
+// oxlint-disable effecttsgo/node-builtin-import -- builds a fake home on disk for the planner.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,11 +1,16 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Spawns a real process that holds the ownership lock.
+import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -68,6 +73,174 @@ describe("DesktopHomeOwner.awaitHomeOwnershipRelease", () => {
         assert.isFalse(yield* Fiber.join(owned));
         held.close();
       }),
+    ),
+  );
+});
+
+// A process holding the ownership lock with the given command-line arguments.
+const spawnLockOwner = (userdata: string, args: ReadonlyArray<string>) =>
+  Effect.acquireRelease(
+    Effect.promise(async () => {
+      const child = NodeChildProcess.spawn(
+        process.execPath,
+        [
+          "-e",
+          `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(`${userdata}/server-owner.sqlite`)}); db.exec("BEGIN EXCLUSIVE"); console.log("held"); setInterval(() => {}, 1000);`,
+          ...args,
+        ],
+        { stdio: ["ignore", "pipe", "inherit"] },
+      );
+      await new Promise((resolve) => child.stdout.once("data", resolve));
+      return child;
+    }),
+    // Waits for exit: Windows cannot remove the temp home while the child still holds the lock file.
+    (child) =>
+      Effect.promise(
+        () =>
+          new Promise<void>((resolve) => {
+            if (child.exitCode !== null || child.signalCode !== null) return resolve();
+            child.once("exit", () => resolve());
+            child.kill("SIGKILL");
+          }),
+      ),
+  );
+
+// The command line the SSH launch script starts.
+const spawnSshLaunchedOwner = (userdata: string) =>
+  spawnLockOwner(userdata, ["serve", "--host", "127.0.0.1", "--port", "3999"]);
+
+describe("DesktopHomeOwner.reclaimHomeFromSshServer without proof of SSH origin", () => {
+  // Runs on every host: Windows has no ps to read the command line, and elsewhere it does not match.
+  it.live(
+    "leaves a live owner recorded as SSH-managed alone when its command line is not the SSH serve",
+    () =>
+      withTempHome((userdata) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const home = userdata.slice(0, -"/userdata".length);
+          const owner = yield* spawnLockOwner(userdata, []);
+          yield* fs.writeFileString(
+            `${userdata}/server-runtime.json`,
+            JSON.stringify({ version: 1, pid: owner.pid, port: 3999, serverVersion: "0.0.0" }),
+          );
+          yield* fs.makeDirectory(`${home}/ssh-launch/key`, { recursive: true });
+          yield* fs.writeFileString(`${home}/ssh-launch/key/managed`, "managed\n");
+          yield* fs.writeFileString(`${home}/ssh-launch/key/pid`, `${owner.pid}\n`);
+          // The owner really holds the lock, so only the command-line check can refuse the reclaim.
+          const probe = new NodeSqlite.DatabaseSync(`${userdata}/server-owner.sqlite`, {
+            readOnly: true,
+          });
+          assert.throws(() => probe.prepare("SELECT count(*) FROM sqlite_master").get(), /locked/u);
+          probe.close();
+
+          assert.isFalse(yield* DesktopHomeOwner.reclaimHomeFromSshServer());
+          assert.isNull(owner.exitCode ?? owner.signalCode);
+          assert.isFalse(yield* fs.exists(`${home}/ssh-launch/.launch.lock`));
+          assert.strictEqual(
+            Option.getOrUndefined(yield* DesktopHomeOwner.readLiveHomeOwner())?.pid,
+            owner.pid,
+          );
+        }).pipe(Effect.scoped),
+      ),
+  );
+});
+
+// The SSH launch script runs on POSIX hosts only, and the reclaim reads the owner's command line with ps.
+const isWindowsHost = HostProcess.Platform.defaultValue() === "win32";
+
+describe.skipIf(isWindowsHost)("DesktopHomeOwner.reclaimHomeFromSshServer", () => {
+  it.live("stops only a same-or-older server launched over SSH and holds the launch lock", () =>
+    withTempHome((userdata) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const home = userdata.slice(0, -"/userdata".length);
+        const owner = yield* spawnSshLaunchedOwner(userdata);
+        const writeRuntime = (serverVersion: string) =>
+          fs.writeFileString(
+            `${userdata}/server-runtime.json`,
+            JSON.stringify({ version: 1, pid: owner.pid, port: 3999, serverVersion }),
+          );
+        yield* writeRuntime("0.0.0");
+        assert.isFalse(yield* DesktopHomeOwner.reclaimHomeFromSshServer());
+
+        yield* fs.makeDirectory(`${home}/ssh-launch/key`, { recursive: true });
+        yield* fs.writeFileString(`${home}/ssh-launch/key/managed`, "managed\n");
+        yield* fs.writeFileString(`${home}/ssh-launch/key/pid`, `${owner.pid}\n`);
+        yield* writeRuntime("0.0.1");
+        assert.isFalse(yield* DesktopHomeOwner.reclaimHomeFromSshServer());
+        assert.isNull(owner.exitCode ?? owner.signalCode);
+
+        yield* writeRuntime("0.0.0");
+        const launchLock = `${home}/ssh-launch/.launch.lock`;
+        const lockRemoved = yield* Deferred.make<void>();
+        const reclaimed = yield* DesktopHomeOwner.reclaimHomeFromSshServer().pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            remove: (path, options) =>
+              fs
+                .remove(path, options)
+                .pipe(
+                  Effect.tap(() =>
+                    path === launchLock ? Deferred.succeed(lockRemoved, undefined) : Effect.void,
+                  ),
+                ),
+          }),
+        );
+        assert.isTrue(reclaimed);
+        if (owner.signalCode === null) {
+          yield* Effect.promise(() => new Promise((resolve) => owner.once("exit", resolve)));
+        }
+        assert.strictEqual(owner.signalCode, "SIGTERM");
+        assert.strictEqual(yield* fs.readFileString(launchLock), `${process.pid}\n`);
+
+        const backend = new NodeSqlite.DatabaseSync(`${userdata}/server-owner.sqlite`);
+        backend.exec("BEGIN EXCLUSIVE;");
+        yield* Deferred.await(lockRemoved);
+        assert.isFalse(yield* fs.exists(launchLock));
+        backend.close();
+      }).pipe(Effect.scoped),
+    ),
+  );
+});
+
+describe.skipIf(isWindowsHost)("DesktopHomeOwner.awaitHomeAvailable", () => {
+  it.live("reclaims a server launched over SSH that records itself while startup waits", () =>
+    withTempHome((userdata) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const home = userdata.slice(0, -"/userdata".length);
+        const runtimePath = `${userdata}/server-runtime.json`;
+        const owner = yield* spawnSshLaunchedOwner(userdata);
+        yield* fs.makeDirectory(`${home}/ssh-launch/key`, { recursive: true });
+        yield* fs.writeFileString(`${home}/ssh-launch/key/managed`, "managed\n");
+        yield* fs.writeFileString(`${home}/ssh-launch/key/pid`, `${owner.pid}\n`);
+        const runtime = JSON.stringify({
+          version: 1,
+          pid: owner.pid,
+          port: 3999,
+          serverVersion: "0.0.0",
+        });
+
+        // The server writes its runtime metadata only after the first reclaim attempt found none.
+        const available = yield* DesktopHomeOwner.awaitHomeAvailable().pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            readFileString: (file, encoding) =>
+              fs
+                .readFileString(file, encoding)
+                .pipe(
+                  Effect.tapError(() =>
+                    file === runtimePath ? fs.writeFileString(runtimePath, runtime) : Effect.void,
+                  ),
+                ),
+          }),
+        );
+        assert.isTrue(available);
+        if (owner.signalCode === null) {
+          yield* Effect.promise(() => new Promise((resolve) => owner.once("exit", resolve)));
+        }
+        assert.strictEqual(owner.signalCode, "SIGTERM");
+      }).pipe(Effect.scoped),
     ),
   );
 });

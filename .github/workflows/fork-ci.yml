@@ -57,6 +57,8 @@ jobs:
       - name: Fork guard
         run: bash scripts/fork/guard.sh upstream/main
 
+  # Job names stay as before so required status checks keep matching: `vp run check` (format, lint
+  # and types) runs here, once; the lint job keeps the checks it does not cover.
   check:
     name: Typecheck
     runs-on: ubuntu-latest
@@ -77,39 +79,21 @@ jobs:
           install: "false"
 
       - name: Install dependencies
-        id: install
         run: vp install --frozen-lockfile
 
-      - name: Typecheck
+      # Upstream's one static check: format, lint, type errors (evals included) and the Effect
+      # rules, in one pass. Plain `vp check` fails: only this script loads the Effect plugin.
+      - name: Check format, lint and types
         run: |
-          code=0
-          vp run --filter './apps/*' --filter './packages/*' --filter './scripts' --filter './infra/*' --concurrency-limit 1 typecheck > typecheck.log 2>&1 || code=$?
-          tail -5 typecheck.log
-          grep -E 'error TS|: error|✗|exit code' typecheck.log | grep -v 'suggestion TS' | head -200 || true
-          if [ "$code" -ne 0 ]; then
-            # vp truncates per-package output; list every error in the app packages.
-            for dir in apps/server apps/web apps/desktop apps/mobile packages/client-runtime; do
-              echo "::group::$dir"
-              (cd "$dir" && { vp exec effect-tsgo tsrs --noEmit > ../../tsc-direct.log 2>&1; echo "tsgo exit: $?"; } ; grep -vE 'suggestion TS|^\s*$|^ *~+ *$|^[0-9]+ ' ../../tsc-direct.log | tail -40) || true
-              echo "::endgroup::"
-            done
-          fi
-          exit $code
+          set -o pipefail
+          vp run check 2>&1 | tee check.log
 
-      - name: Upload typecheck log
+      - name: Upload check log
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: typecheck-log
-          path: typecheck.log
-
-      - name: Typecheck evals
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        working-directory: evals
-        run: |
-          code=0; vp exec effect-tsgo tsrs --noEmit > tsc.log 2>&1 || code=$?
-          grep -v 'suggestion TS' tsc.log | grep -v '^\s*$' | tail -80 || true
-          exit $code
+          name: check-log
+          path: check.log
 
   lint:
     name: Lint, unused code, i18n, format
@@ -143,10 +127,6 @@ jobs:
       - name: Check i18n catalogs
         if: ${{ !cancelled() }}
         run: vp run i18n:check
-
-      - name: Check format and lint
-        if: ${{ !cancelled() }}
-        run: vp check
 
   test-packages:
     name: Package and desktop tests

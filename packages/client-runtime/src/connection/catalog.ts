@@ -36,6 +36,11 @@ export class BearerConnectionProfile extends Schema.TaggedClass<BearerConnection
     serverIdentityKey: Schema.optionalKey(Schema.String),
     /** Fork: LAN fallback. SHA-256 of the only certificate the desktop accepts at this address. */
     certificateSha256: Schema.optionalKey(Schema.String),
+    /**
+     * Paired with a code minted over T3 Connect. The session is the host's own, but this device
+     * holds it for the signed-in account, so signing out or switching accounts removes it.
+     */
+    pairedOver: Schema.optionalKey(Schema.Literal("t3-connect")),
   },
 ) {}
 

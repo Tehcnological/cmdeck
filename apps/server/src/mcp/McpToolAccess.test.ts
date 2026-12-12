@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -181,7 +182,7 @@ export const refusedAtCompileTime = () => {
   new McpToolAccess.Declaration(unchecked); // oxlint-disable-line eslint/no-new -- This type-contract test checks direct construction.
   // @ts-expect-error a handlers layer built outside McpToolAccess
   McpToolAccess.HandlersLayer.make(Layer.empty);
-  // @effect-diagnostics-next-line anyUnknownInErrorContext:off
+  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- never-called compile-time probe; the registration's inferred error type is irrelevant
   McpHttpServer.toolkitRegistration(
     ProbeToolkit,
     // @ts-expect-error a handlers layer that skipped `McpToolAccess.toLayer`
@@ -432,6 +433,33 @@ it.effect.each([
   call(tool, scope, args).pipe(
     Effect.map((outcome) => expect(outcome).toBe(expected)),
     Effect.provide(linkedProbeServer),
+  ),
+);
+
+// Links off for this request: a call there names why (the Labs switch or a policy); one here runs.
+it.effect.each([
+  ["Labs off", box, PeerForwarding.linkedEnvironmentsLabsOff.message, undefined],
+  [
+    "a policy veto",
+    box,
+    PeerForwarding.linkedEnvironmentsOff.message,
+    { organization: "Example Corp", lockedSettings: [], limits: { linkedEnvironments: false } },
+  ],
+  ["Labs off", here, "here", undefined],
+] as const)("a linked call with %s, to %s: %s", ([, environmentId, expected, policy]) =>
+  McpServer.McpServer.pipe(
+    Effect.flatMap((server) => server.callTool({ name: "reads", arguments: { environmentId } })),
+    Effect.map(({ content }) =>
+      expect(content.map((part) => (part.type === "text" ? part.text : "")).join("")).toContain(
+        expected,
+      ),
+    ),
+    Effect.provideService(McpInvocationContext.McpInvocationContext, {
+      ...supervised,
+      linkedEnvironments: false,
+    }),
+    Effect.provideService(McpSchema.McpServerClient, mcpClient),
+    Effect.provide(linkedProbeServer.pipe(Layer.provide(ServerSettings.layerTest({}, policy)))),
   ),
 );
 

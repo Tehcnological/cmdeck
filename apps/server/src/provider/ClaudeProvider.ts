@@ -21,6 +21,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { redactSecrets } from "@t3tools/shared/redaction";
+import { parseCliArgs } from "@t3tools/shared/cliArgs";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -53,10 +55,12 @@ import {
   makeClaudeEnvironment,
 } from "./Drivers/ClaudeHome.ts";
 import {
+  claudeLaunchArgParseOptions,
   customClaudeApiEndpointHost,
   discoverClaudeSkills,
   readClaudeSettingsEnv,
 } from "./Drivers/ClaudeSkills.ts";
+import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/driver";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 import {
@@ -267,6 +271,8 @@ function spawnClaudeProbeOffThread(
   return child;
 }
 
+const CLAUDE_CAPABILITIES_PROBE_SETTINGS = { disableAllHooks: true };
+
 export function buildClaudeCapabilitiesProbeQueryOptions(input: {
   readonly executablePath: string;
   readonly abortController: AbortController;
@@ -278,6 +284,7 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
   readonly spawnVia: LaunchedChild.Spawn | "launcher-thread" | undefined;
   /** Receives Claude Code's error-level debug log, which says why `get_usage` came back empty. */
   readonly onStderr?: ((data: string) => void) | undefined;
+  readonly settingsFile?: string | undefined;
 }): ClaudeQueryOptions {
   const { spawnVia, onStderr } = input;
   const stderr = onStderr ?? (() => {});
@@ -294,7 +301,7 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
     abortController: input.abortController,
     settingSources: [...CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES],
     // Keep settings for slash-command discovery, but disable hooks so health checks do not run SessionStart repeatedly.
-    settings: { disableAllHooks: true },
+    settings: input.settingsFile ?? CLAUDE_CAPABILITIES_PROBE_SETTINGS,
     allowedTools: [],
     // Exclude filesystem MCP servers; omit strict mode when managed-mcp.json already excludes them and forbids the flag.
     mcpServers: {},
@@ -342,7 +349,21 @@ export type ClaudeCapabilitiesProbe = {
   readonly usageFetchError?: string;
   /** Each settings source's `maxEffortLevel` caps; Claude Code clamps every higher effort. */
   readonly effortCapSources?: ReadonlyArray<ClaudeEffortCapSource>;
+  /** `ANTHROPIC_BASE_URL` in Claude Code's merged settings (or the launch --settings one when unavailable), so launch and managed settings rank as the CLI ranks them. */
+  readonly settingsBaseUrl?: string;
 };
+
+function claudeEffectiveBaseUrl(settings: { readonly effective?: unknown } | undefined) {
+  const env =
+    settings?.effective && typeof settings.effective === "object" && "env" in settings.effective
+      ? settings.effective.env
+      : undefined;
+  return env && typeof env === "object" && "ANTHROPIC_BASE_URL" in env
+    ? typeof env.ANTHROPIC_BASE_URL === "string"
+      ? env.ANTHROPIC_BASE_URL
+      : undefined
+    : undefined;
+}
 
 // `getSettings` exists at runtime but is missing from the SDK's `Query` type, and older CLIs
 // reject the control request.
@@ -555,8 +576,54 @@ function claudeUsageFailure(error: unknown): ClaudeUsageFailure {
     : { code: "claude.usageError", message: "Claude Code could not report usage." };
 }
 
+const CLAUDE_LAUNCH_ARG_AUTH_ENV = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_BASE_URL",
+] as const;
+
+/**
+ * The API key, token, and endpoint of an inline, absolute, or `~/` --settings launch argument,
+ * which chat applies. Nothing else is taken: hooks, helpers, and PATH-like env could run code or
+ * change what the probe launches. A project-relative file is not machine-wide.
+ */
+const readClaudeLaunchArgAuthEnv = Effect.fn("readClaudeLaunchArgAuthEnv")(function* (
+  claudeSettings: ClaudeSettings,
+): Effect.fn.Return<Record<string, string>, never, FileSystem.FileSystem | Path.Path> {
+  const path = yield* Path.Path;
+  const value =
+    parseCliArgs(claudeSettings.launchArgs, claudeLaunchArgParseOptions).flags.settings?.trim() ??
+    "";
+  const machineWide =
+    value.startsWith("{") ||
+    (value.length > 0 && path.isAbsolute(expandHomePath(value, yield* HostProcess.HomeDirectory)));
+  if (!machineWide) return {};
+  const settings = yield* readClaudeLaunchArgSettings({
+    settings: claudeSettings,
+    cwd: null,
+    fileSystem: yield* FileSystem.FileSystem,
+    path,
+  }).pipe(Effect.orElseSucceed(() => undefined));
+  const env: Partial<Record<string, unknown>> = settings?.env ?? {};
+  return Object.fromEntries(
+    CLAUDE_LAUNCH_ARG_AUTH_ENV.flatMap((name) => {
+      const entry = env[name];
+      return typeof entry === "string" ? [[name, entry]] : [];
+    }),
+  );
+});
+
+const encodeClaudeProbeSettingsFile = Schema.encodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      disableAllHooks: Schema.Boolean,
+      env: Schema.Record(Schema.String, Schema.String),
+    }),
+  ),
+);
+
 /** A never-yielding prompt allows local initialization IPC without sending an Anthropic request. */
-// @effect-diagnostics-next-line effectFnOpportunity:off -- the stderr tail must live outside the traced effect so a retry sees it.
+// oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- the stderr tail must live outside the traced effect so a retry sees it.
 const probeClaudeCapabilities = (
   claudeSettings: ClaudeSettings,
   environment?: NodeJS.ProcessEnv,
@@ -578,6 +645,7 @@ const probeClaudeCapabilities = (
     : undefined;
   return Effect.gen(function* () {
     const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
+    const launchAuthEnv = yield* readClaudeLaunchArgAuthEnv(claudeSettings);
     const executablePath = yield* resolveClaudeSdkExecutablePath(
       claudeSettings.binaryPath,
       claudeEnvironment,
@@ -588,8 +656,27 @@ const probeClaudeCapabilities = (
       ? claudeGatewayDiscoveryGraceMs({
           ...claudeEnvironment,
           ...(yield* readClaudeSettingsEnv(claudeSettings, cwd, claudeEnvironment)),
+          ...launchAuthEnv,
         })
       : 0;
+    // A private file keeps launch credentials off argv and at --settings precedence, as in chat.
+    let settingsFile: string | undefined;
+    if (Object.keys(launchAuthEnv).length > 0) {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      settingsFile = path.join(
+        yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-probe-" }),
+        "settings.json",
+      );
+      yield* fileSystem.writeFileString(
+        settingsFile,
+        yield* encodeClaudeProbeSettingsFile({
+          ...CLAUDE_CAPABILITIES_PROBE_SETTINGS,
+          env: launchAuthEnv,
+        }),
+        { mode: 0o600 },
+      );
+    }
     const platform = yield* HostProcess.Platform;
     const spawnVia =
       platform === "win32"
@@ -614,6 +701,7 @@ const probeClaudeCapabilities = (
               managedMcpConfig,
               spawnVia,
               onStderr: readUsageErrors ? onStderr : undefined,
+              settingsFile,
             }),
           });
           return { q, init: await q.initializationResult() };
@@ -623,7 +711,7 @@ const probeClaudeCapabilities = (
           if (!onStderr || !stderrTail.includes("unknown option '--debug-to-stderr'")) throw cause;
           return start(false);
         });
-        return { ...started, graceMs };
+        return { ...started, graceMs, launchBaseUrl: launchAuthEnv.ANTHROPIC_BASE_URL };
       },
       catch: (cause) => new ClaudeCapabilitiesProbeSdkError({ operation: "initialize", cause }),
     });
@@ -631,7 +719,7 @@ const probeClaudeCapabilities = (
     Effect.timeout(
       resolveProviderProbeTimeoutMs("claude", CAPABILITIES_PROBE_TIMEOUT_MS, environment),
     ),
-    Effect.flatMap(({ q, init, graceMs }) =>
+    Effect.flatMap(({ q, init, graceMs, launchBaseUrl }) =>
       Effect.gen(function* () {
         // Usage has its own deadline so a slow optional request cannot discard initialization.
         // Only the rate limits are read, so skip the local transcript scan that fills
@@ -678,9 +766,11 @@ const probeClaudeCapabilities = (
           yield* Effect.sleep(USAGE_LOG_GRACE_MS);
         }
         const usageFetchError = fetchFailed ? claudeUsageFetchError(stderrTail) : undefined;
-        const effortCapSources = parseClaudeEffortCapSources(
-          settingsResult && Result.isSuccess(settingsResult) ? settingsResult.success : undefined,
-        );
+        const settings =
+          settingsResult && Result.isSuccess(settingsResult) ? settingsResult.success : undefined;
+        const effortCapSources = parseClaudeEffortCapSources(settings);
+        // Without the CLI's merged settings, the launch endpoint still outranks user files and env.
+        const settingsBaseUrl = settings ? claudeEffectiveBaseUrl(settings) : launchBaseUrl;
         const account = init.account as
           | {
               readonly email?: string;
@@ -702,6 +792,7 @@ const probeClaudeCapabilities = (
           ...(usageFailure ? { usageFailure } : {}),
           ...(usageFetchError ? { usageFetchError } : {}),
           ...(effortCapSources ? { effortCapSources } : {}),
+          ...(settingsBaseUrl === undefined ? {} : { settingsBaseUrl }),
         } satisfies ClaudeCapabilitiesProbe;
       }).pipe(
         Effect.tap(() =>
@@ -715,6 +806,7 @@ const probeClaudeCapabilities = (
     Effect.tapError((error) =>
       Effect.logWarning("Claude capability probe failed.", { errorTag: error._tag }),
     ),
+    Effect.scoped,
   );
 };
 
@@ -949,6 +1041,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
 
   // First-party account fields cannot verify custom endpoint credentials.
   const baseUrl =
+    capabilities.settingsBaseUrl ??
     (yield* readClaudeSettingsEnv(claudeSettings, cwd, resolvedEnvironment)).ANTHROPIC_BASE_URL ??
     resolvedEnvironment.ANTHROPIC_BASE_URL;
   const customApiEndpoint = customClaudeApiEndpointHost(baseUrl) !== undefined;

@@ -1,6 +1,6 @@
 // Fork-only (WI-3.11). Web Push message encryption (RFC 8291, aes128gcm per RFC 8188) and VAPID
 // (RFC 8292) on node:crypto; small enough that the `web-push` package is not worth a dependency.
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect has no ECDH, HKDF or AES-GCM.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect has no ECDH, HKDF or AES-GCM.
 import * as NodeCrypto from "node:crypto";
 
 /** A VAPID key pair as a P-256 JWK; `publicKey` is the uncompressed point browsers subscribe with. */

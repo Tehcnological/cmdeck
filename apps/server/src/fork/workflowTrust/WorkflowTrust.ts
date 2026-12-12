@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- module hooks run synchronously, outside Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- module hooks run synchronously, outside Effect.
 // Fork-only. A workflow file runs in the server with its rights, so it is imported only once a
 // person approved its exact bytes (WI-1.06). Approved code is not sandboxed: approval is the boundary.
 import * as NodeCrypto from "node:crypto";

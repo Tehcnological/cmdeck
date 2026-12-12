@@ -16,3 +16,6 @@ apps/web/src/components/settings/ScheduledTasksSettings.tsx:<ScheduledTaskCheckC
 # WI-2.11: an agent changes a task's check only within the limits that editing the task needs.
 apps/server/src/mcp/OrchestratorMcpService.ts:readonly authorizeScheduledTaskChange: \( +scope: McpInvocationScope, +scheduledTaskId: ScheduledTask\["id"\], +\) => Effect\.Effect<ScheduledTask, OrchestratorMcpFailure>;
 apps/server/src/mcp/OrchestratorMcpService.ts:authorizeScheduledTaskChange: Effect\.fn\("OrchestratorMcpService\.authorizeScheduledTaskChange"\)\( +function\* \(scope, scheduledTaskId\) \{ +const \{ parent, limits \} = yield\* loadCaller\(scope, \["runs"\]\); +const existing = yield\* loadScheduledTask\(scheduledTaskId, limits\); +yield\* assertLiveCallerForOtherProject\(scope, parent, existing\.projectId\);
+# WI-2.11: upstream's inline gate script would run shell an agent can set; CMDeck never saves or runs one.
+apps/server/src/scheduledTasks/ScheduledTaskService.ts:if \(input\.gateScript != null && input\.gateScript !== existingTask\?\.gateScript\) \{ +return yield\* taskError\(UNSUPPORTED_GATE_SCRIPT_SAVE
+apps/server/src/scheduledTasks/ScheduledTaskService.ts:if \(trigger === "scheduled" && active\.gateScript !== undefined\) \{ +yield\* rescheduleMissedRun\(

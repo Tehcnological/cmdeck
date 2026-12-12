@@ -17,12 +17,13 @@ REF="${1:-upstream/main}"
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
-# The guard cannot see a clean merge that imports a module the fork deleted; only a typecheck can.
+# The guard cannot see a clean merge that imports a module the fork deleted; only a type check can.
+# `vp run check` is upstream's one static check (format, lint, types, Effect rules); plain `vp check` lacks the Effect plugin.
 verify() {
   scripts/fork/guard.sh "$REF"
-  if ! vp run typecheck; then
+  if ! vp run check; then
     echo >&2
-    echo "Typecheck failed on the merged tree. Fix it, commit, then: scripts/fork/sync-upstream.sh --verify $REF" >&2
+    echo "vp run check (format, lint, types) failed on the merged tree. Fix it, commit, then: scripts/fork/sync-upstream.sh --verify $REF" >&2
     exit 3
   fi
 }
@@ -46,7 +47,7 @@ resolve_version_only() {
 
 if [ "$VERIFY_ONLY" = 1 ]; then
   verify
-  echo "Fork guard and typecheck passed."
+  echo "Fork guard and vp run check passed."
   exit 0
 fi
 
@@ -102,7 +103,7 @@ fi
 verify
 cat <<MSG
 
-Merged, and the fork guard and typecheck passed.
+Merged, and the fork guard and vp run check passed.
 Next: git push -u origin $branch, then open a pull request into main and review it.
 MSG
 exit 0

@@ -75,11 +75,23 @@ export function deniedBy(
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }
 
+/**
+ * CMDeck keeps `linkedEnvironmentsEnabled` as a user setting; a policy that locks it off also sets
+ * upstream's `linkedEnvironments: false` limit, so every upstream check sees the veto.
+ */
+const withLockedOffLinksSetting = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+  const setting = document.settings?.linkedEnvironmentsEnabled;
+  return setting?.locked === true && setting.value === false
+    ? { ...document, limits: { linkedEnvironments: false, ...document.limits } }
+    : document;
+};
+
 /** Build the service from a decoded document; fails when the document cannot be enforced. */
 export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
-  document: ManagedPolicyDocument | undefined,
+  input: ManagedPolicyDocument | undefined,
 ) {
+  const document = input === undefined ? undefined : withLockedOffLinksSetting(input);
   if (document === undefined) {
     return ManagedPolicy.of({
       path,
@@ -137,6 +149,7 @@ function summarizeLimits(
     previewTunnel,
     worktreeLayoutCommands,
     claudeProjectHooks,
+    linkedEnvironments,
     providers,
     updates,
   } = document.limits ?? {};
@@ -150,6 +163,7 @@ function summarizeLimits(
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
     ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
     ...(claudeProjectHooks === undefined ? {} : { claudeProjectHooks }),
+    ...(linkedEnvironments === undefined ? {} : { linkedEnvironments }),
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}
       : {

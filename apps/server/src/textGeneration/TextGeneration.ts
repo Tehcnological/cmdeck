@@ -79,9 +79,6 @@ const resolveInstance = (
     ),
   );
 
-// Review guides investigate the checkout read-only; the other drivers reject that request.
-const INVESTIGATING_DRIVERS = new Set(["codex", "claudeAgent"]);
-
 /** @public */
 export const make = Effect.gen(function* () {
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -104,19 +101,20 @@ export const make = Effect.gen(function* () {
       textGenerators,
       requested.instanceId,
     );
-    // A review guide reaches a text generator only through a fallback; it needs an agent instead.
+    // A text generator that is off, or asked for a review guide, falls back like any unusable selection.
     const textGeneratorId = requested.instanceId;
     const textGeneratorCannotRun =
       textGenerator !== undefined &&
       (operation === "generateReviewGuide" ||
         (yield* BackgroundModels.textGeneratorIsOff(serverSettings, textGeneratorId)));
+    const instances = yield* registry.listInstances;
     const snapshots = orderProviderSnapshots(
-      yield* registry.listInstances.pipe(
-        Effect.flatMap((instances) =>
-          Effect.forEach(instances, (instance) => instance.snapshot.getSnapshot),
-        ),
-      ),
+      yield* Effect.forEach(instances, (instance) => instance.snapshot.getSnapshot),
     );
+    const investigates = (instanceId: string) =>
+      instances.some(
+        (instance) => instance.instanceId === instanceId && instance.investigatesCheckout === true,
+      );
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(
         (cause) =>
@@ -143,7 +141,7 @@ export const make = Effect.gen(function* () {
       provider.status !== "error" &&
       isProviderAvailable(provider) &&
       isProviderTextGenerationCapable(provider) &&
-      (operation !== "generateReviewGuide" || INVESTIGATING_DRIVERS.has(provider.driver)) &&
+      (operation !== "generateReviewGuide" || investigates(provider.instanceId)) &&
       !exhaustedUsageWindow(provider, now, model);
     const fallbackPolicy = effectiveTextGenerationFallback(settings);
     // "Local models only" holds even before any instance is marked local.
@@ -166,11 +164,18 @@ export const make = Effect.gen(function* () {
       } else if (localPolicy) return yield* noLocalModel;
     }
 
+    const rejectedId = selection.instanceId;
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
     const selectedDisabled = selected?.enabled === false;
+    // A review guide reaches a text generator or non-investigating agent only through a fallback.
+    const cannotInvestigate =
+      operation === "generateReviewGuide" &&
+      (textGenerator !== undefined ||
+        (selected !== undefined && !investigates(selected.instanceId)));
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       textGeneratorCannotRun ||
+      cannotInvestigate ||
       BackgroundModels.localModelsOff(settings, selected) ||
       selectedDisabled ||
       (selected?.enabled === true &&
@@ -178,10 +183,7 @@ export const make = Effect.gen(function* () {
           selected.models.find((model) => model.slug === selection.model)
             ?.supportsTextGeneration === false ||
           (selected.status === "error" &&
-            (!selected.installed || selected.auth.status === "unauthenticated")))) ||
-      (operation === "generateReviewGuide" &&
-        selected !== undefined &&
-        !INVESTIGATING_DRIVERS.has(selected.driver));
+            (!selected.installed || selected.auth.status === "unauthenticated"))));
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
       const rejected = selection;
       const usable = (provider: ServerProvider, model: string, sameInstance: boolean) =>
@@ -225,7 +227,7 @@ export const make = Effect.gen(function* () {
       operation !== "generateReviewGuide"
     )
       return yield* BackgroundModels.offError(operation);
-    if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
+    if (cannotInvestigate && selection.instanceId === rejectedId) {
       return yield* new TextGenerationError({
         operation,
         detail:

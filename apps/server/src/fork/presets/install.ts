@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- a plain synchronous sha256 of text; no Digest service here.
+// oxlint-disable effecttsgo/node-builtin-import -- a plain synchronous sha256 of text; no Digest service here.
 import * as NodeCrypto from "node:crypto";
 
 import {

@@ -1,6 +1,7 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- fixtures make links, junctions and Git repos synchronously.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -33,6 +34,11 @@ const layerTrust = (policy?: ManagedPolicyDocument) =>
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-claude-trust-" })),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    // The skills search of parent folders stops at home: pinned to the temp root, it never reaches
+    // the user's own `.claude` when the temp folder sits in their profile.
+    Layer.provideMerge(
+      Layer.succeed(HostProcess.HomeDirectory, NodeFS.realpathSync(NodeOS.tmpdir())),
+    ),
   );
 
 const command = (text: string) => [{ hooks: [{ type: "command", command: text }] }];

@@ -1,5 +1,4 @@
 // Eval-only: runs a preset's own workflow text so cases see its current briefs and schemas.
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeVM from "node:vm";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

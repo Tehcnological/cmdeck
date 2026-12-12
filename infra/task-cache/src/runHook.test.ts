@@ -1,10 +1,24 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercises the real native runner and local HTTP collector.
+// oxlint-disable effecttsgo/node-builtin-import -- exercises the real native runner and local HTTP collector.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
 import { expect, it } from "vite-plus/test";
+
+// Windows os.homedir() reads USERPROFILE, not HOME: point every per-user root at the fixture.
+const isolatedHome = (home: string) => ({
+  HOME: home,
+  USERPROFILE: home,
+  APPDATA: NodePath.join(home, "AppData", "Roaming"),
+  LOCALAPPDATA: NodePath.join(home, "AppData", "Local"),
+  XDG_CONFIG_HOME: NodePath.join(home, ".config"),
+  XDG_DATA_HOME: NodePath.join(home, ".local", "share"),
+  XDG_CACHE_HOME: NodePath.join(home, ".cache"),
+  XDG_STATE_HOME: NodePath.join(home, ".local", "state"),
+  VITE_PLUS_HOME: "",
+});
 
 it("rejects invalid setup credentials before installing anything and never prints the token", async () => {
   const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "task-cache-setup-"));
@@ -21,7 +35,7 @@ it("rejects invalid setup credentials before installing anything and never print
         {
           env: {
             ...process.env,
-            HOME: home,
+            ...isolatedHome(home),
             T3_CACHE_SETUP_URL: `http://127.0.0.1:${address.port}/projects/test`,
             T3_CACHE_SETUP_NAME: "maria",
             T3_CACHE_SETUP_TOKEN: token,
@@ -69,7 +83,7 @@ it("does not start or create local state without cache credentials", async () =>
         ],
         {
           cwd: root,
-          env: { ...process.env, HOME: root, VP_REMOTE_CACHE_URL: "" },
+          env: { ...process.env, ...isolatedHome(root), VP_REMOTE_CACHE_URL: "" },
           stdio: ["ignore", "pipe", "pipe"],
         },
       );
@@ -98,7 +112,7 @@ it("installs without masking .profile and configures CI through bash", async () 
   const run = (args: string[], env: NodeJS.ProcessEnv) =>
     new Promise<string>((resolve, reject) => {
       const child = NodeChildProcess.spawn(args[0]!, args.slice(1), {
-        env: { ...process.env, ...env, HOME: home, NODE_OPTIONS: "" },
+        env: { ...process.env, ...env, ...isolatedHome(home), NODE_OPTIONS: "" },
         stdio: ["ignore", "pipe", "pipe"],
       });
       let output = "";
@@ -186,7 +200,7 @@ it("installs without masking .profile and configures CI through bash", async () 
       [
         process.execPath,
         "--import",
-        NodePath.join(home, ".local/share/t3-task-cache/preload.mjs"),
+        NodeURL.pathToFileURL(NodePath.join(home, ".local/share/t3-task-cache/preload.mjs")).href,
         "-e",
         'console.log("node survives uninstall")',
       ],

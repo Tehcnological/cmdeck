@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- directory junctions need node:fs symlink types.
+// oxlint-disable effecttsgo/node-builtin-import -- directory junctions need node:fs symlink types.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";

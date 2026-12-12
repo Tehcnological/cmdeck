@@ -22,8 +22,6 @@ export class NpmRelease extends Context.Service<
 export const layer = Layer.succeed(
   NpmRelease,
   NpmRelease.of({
-    get: Effect.fn("NpmRelease.get")(function* () {
-      return null;
-    }),
+    get: Effect.fn("NpmRelease.get")(() => Effect.succeed(null)),
   }),
 );

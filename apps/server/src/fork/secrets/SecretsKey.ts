@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - systemd-creds needs stdin and stdout, and the runner must not add a layer requirement.
+// oxlint-disable effecttsgo/node-builtin-import -- systemd-creds needs stdin and stdout, and the runner must not add a layer requirement.
 import * as NodeChildProcess from "node:child_process";
 import { lock } from "proper-lockfile";
 

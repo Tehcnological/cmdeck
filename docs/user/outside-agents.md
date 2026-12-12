@@ -10,6 +10,7 @@ In the app, add a remote MCP server with OAuth and paste the environment's MCP U
 - Cloud assistants (like ChatGPT, Poke, or Claude) can only use it if that address is reachable from the internet, for example through a [Cloudflare Tunnel](./cloudflare-tunnel.md) you run. A Tailscale address only works from your own tailnet.
 - When the app opens the sign-in page, [approve it](#approve-access-and-permissions).
 - Clients without OAuth support can use a [remote MCP token](./remote-mcp.md) from **Settings → Sharing & access** or `cmdeck auth mcp-token create` instead.
+- To also reach other machines through the same connection, [link them](./remote-access.md#link-another-environment).
 - To copy the raw MCP endpoint (`https://<environment-address>/mcp`), open an environment's menu in **Settings → Environments → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses such as `http://100.x.y.z:3783` cannot complete OAuth).
 
 The official T3 Code app also has a **Use T3 Code in another app (MCP)** wizard. It needs T3 Connect, so CMDeck does not show it.
@@ -57,3 +58,4 @@ t3 thread list
 
 - Pass `--worktree <base-branch>`, `--title` / `--generate-title`, `--provider <id> --model <slug>`, `--option id=value` (e.g. `reasoningEffort=high` for Codex, `effort=high` for Claude), or `-` to read the prompt from stdin.
 - `--wait` prints the reply and exits `1` on failure/stop or `2` when waiting for user input. Add `--json` for structured output including the thread ID.
+- `t3 thread list` shows a thread that asked a question as `needs input`. `t3 thread send` answers that question instead of queuing a new turn.

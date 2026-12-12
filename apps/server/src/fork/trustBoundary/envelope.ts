@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - prompt builders are pure functions; a nonce needs no service.
+// oxlint-disable effecttsgo/node-builtin-import -- prompt builders are pure functions; a nonce needs no service.
 // Ported from KiroCrew@b75544f0 src/kiro_crew/apps/builtins/auto_research/campaign/untrusted.py and
 // src/kiro_crew/knowledge/extractor.py (Apache-2.0). Changes: the content cannot carry the nonce or a
 // look-alike marker, provider mentions are broken, the marker names its source, and the whole block

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - resolves paths the way the entrypoints do.
+// oxlint-disable effecttsgo/node-builtin-import -- resolves paths the way the entrypoints do.
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- verifies against node's own ECDSA.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- verifies against node's own ECDSA.
 import * as NodeCrypto from "node:crypto";
 
 import { describe, expect, it } from "@effect/vitest";

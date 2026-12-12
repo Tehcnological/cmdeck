@@ -43,13 +43,16 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           settings: {
             "storageCleanup.logsAfterDays": { value: 30, locked: true },
             defaultRuntimeMode: { value: "approval-required", locked: false },
+            // A CMDeck setting still; locked off, it also sets the limit.
+            linkedEnvironmentsEnabled: { value: false, locked: true },
           },
         }),
       );
       assert.deepEqual(policy.summary, {
         organization: "Example Corp",
         supportUrl: "https://it.example/t3",
-        lockedSettings: ["storageCleanup.logsAfterDays"],
+        lockedSettings: ["storageCleanup.logsAfterDays", "linkedEnvironmentsEnabled"],
+        limits: { linkedEnvironments: false },
       });
     }),
   );

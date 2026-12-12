@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - AES-256-GCM is synchronous Node crypto with no Effect wrapper.
+// oxlint-disable effecttsgo/node-builtin-import -- AES-256-GCM is synchronous Node crypto with no Effect wrapper.
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/secrets/vault.py (Apache-2.0).
 // Changes: one binary envelope per secret file instead of a JSON map of entries; the AAD scope is
 // "cmdeck" and has no item type; errors carry no ciphertext, plaintext or name.

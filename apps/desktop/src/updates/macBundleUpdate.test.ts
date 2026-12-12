@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Runs the real install script against a temp folder.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the real install script against a temp folder.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

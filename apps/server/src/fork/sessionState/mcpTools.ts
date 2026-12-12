@@ -9,6 +9,7 @@ import {
   type SessionStateError,
   ThreadId,
 } from "@t3tools/contracts";
+import { errorTag } from "@t3tools/shared/errorTag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -97,6 +98,9 @@ const targetThread = Effect.fn("SessionState.targetThread")(function* (
   }
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const shell = yield* threads.getThreadShell(ThreadId.make(threadId)).pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning("session-state.thread-shell-failed", { errorTag: errorTag(cause) }),
+    ),
     Effect.mapError(
       () =>
         new OrchestratorMcpFailure({

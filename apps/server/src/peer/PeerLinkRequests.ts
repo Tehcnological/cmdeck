@@ -201,11 +201,9 @@ const make = Effect.gen(function* () {
         "t3_environment_link",
       );
       const threadId = threadScope.thread.threadId;
-      if (!(yield* peerLinks.enabled)) {
-        return yield* new OrchestratorMcpFailure({
-          code: "capability_denied",
-          message: PeerLinks.LINKED_ENVIRONMENTS_OFF,
-        });
+      const denied = yield* peerLinks.denial;
+      if (denied !== undefined) {
+        return yield* new OrchestratorMcpFailure({ code: "capability_denied", message: denied });
       }
       const unreadable = (error: unknown) =>
         new OrchestratorMcpFailure({

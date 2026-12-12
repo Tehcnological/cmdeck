@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- lstat, typed readdir and no-follow opens need node:fs.
+// oxlint-disable effecttsgo/node-builtin-import -- lstat, typed readdir and no-follow opens need node:fs.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

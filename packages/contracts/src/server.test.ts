@@ -819,6 +819,26 @@ describe("sparse ServerSettings wire encoding", () => {
     expect(sparseBytes).toBeLessThan(legacyBytes * 0.1);
   });
 
+  it("keeps prompt suggestions off for full settings from servers that predate them", () => {
+    const { promptSuggestionsEnabled: _, ...oldServerWire } = encodeServerSettingsJson(
+      DEFAULT_SERVER_SETTINGS,
+    ) as Record<string, unknown>;
+    expect(decodeServerSettingsUpdateResult(oldServerWire).promptSuggestionsEnabled).toBe(false);
+    // CMDeck keeps prompt suggestions off by default; a stored `true` still wins.
+    expect(
+      decodeServerSettingsUpdateResult({ _tag: "SparseServerSettings", settings: {} })
+        .promptSuggestionsEnabled,
+    ).toBe(false);
+    expect(decodeSparseServerSettings({}).promptSuggestionsEnabled).toBe(false);
+    expect(
+      decodeSparseServerSettings({ promptSuggestionsEnabled: true }).promptSuggestionsEnabled,
+    ).toBe(true);
+    expect(DEFAULT_SERVER_SETTINGS.promptSuggestionsEnabled).toBe(false);
+    expect(DEFAULT_SERVER_SETTINGS.linkedEnvironmentsEnabled).toBe(false);
+    expect(DEFAULT_SERVER_SETTINGS.requireConnectDeviceApproval).toBe(true);
+    expect(DEFAULT_SERVER_SETTINGS.remoteMcpEnabled).toBe(false);
+  });
+
   it("expands CompactServerConfig with sparseSettings and modelCapabilityProfiles", () => {
     const compact = expandCompactServerConfig({
       environment: {

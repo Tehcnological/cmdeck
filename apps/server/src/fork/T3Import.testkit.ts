@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Builds T3 Code data folders with node:sqlite.
+// oxlint-disable effecttsgo/node-builtin-import -- Builds T3 Code data folders with node:sqlite.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";

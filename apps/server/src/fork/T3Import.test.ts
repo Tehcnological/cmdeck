@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Reads data folders with node:sqlite and hashes them with node:crypto.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads data folders with node:sqlite and hashes them with node:crypto.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

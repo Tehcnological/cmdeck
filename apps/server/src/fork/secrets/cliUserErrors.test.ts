@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Reads the real CLI's stderr through a subprocess and stands in for the running server over HTTP.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads the real CLI's stderr through a subprocess and stands in for the running server over HTTP.
 import * as NodeHttp from "node:http";
 import * as NodeURL from "node:url";
 

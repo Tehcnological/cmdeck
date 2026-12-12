@@ -219,6 +219,22 @@ describe("ContainerSandbox", () => {
       }),
     ),
   );
+
+  it.effect("hold leaves a container unit to its container and passes a host unit on", () =>
+    withSandbox({}, ({ host }) =>
+      Effect.gen(function* () {
+        yield* (yield* ContainerSandbox).configure(
+          { thread: { threadId: THREAD, mode: "on" } },
+          "user",
+        );
+        const agent = yield* wrapAs("claude", {}, THREAD);
+        const scope = yield* AgentScope;
+        yield* scope.hold(agent.unit ?? "", 1);
+        yield* scope.hold("host-unit", 2);
+        expect(host.innerHolds).toEqual(["host-unit"]);
+      }),
+    ),
+  );
 });
 
 describe("unreadable projection", () => {

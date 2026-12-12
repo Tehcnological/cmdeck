@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- a synchronous digest keeps account keys pure; Effect's Digest is a service.
+// oxlint-disable effecttsgo/node-builtin-import -- a synchronous digest keeps account keys pure; Effect's Digest is a service.
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/dashboard/handlers/plan_credit_alerts.py (Apache-2.0).
 // Changes: one reading per limit window instead of one plan-credit reading; a window period ends
 // when its stored reset time passes, not whenever the reset string changes; accounts come from

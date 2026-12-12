@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Checks the temp data folders the import reads and writes.
+// oxlint-disable effecttsgo/node-builtin-import -- Checks the temp data folders the import reads and writes.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -9,6 +9,7 @@ import * as NetService from "@t3tools/shared/Net";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as HttpClient from "effect/http/HttpClient";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
@@ -31,7 +32,17 @@ const runCli = (args: ReadonlyArray<string>) =>
 
 it.layer(
   Layer.mergeAll(Importer.layer, T3Import.layer).pipe(
-    Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer)),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("import tests make no HTTP request")),
+        ),
+      ),
+    ),
   ),
 )("Importer", (it) => {
   it.effect("names the available sources when asked for an unknown one", () =>

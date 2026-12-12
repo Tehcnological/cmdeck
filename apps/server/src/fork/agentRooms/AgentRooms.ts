@@ -20,6 +20,7 @@ import {
   type RunId,
   ThreadId,
 } from "@t3tools/contracts";
+import { errorTag } from "@t3tools/shared/errorTag";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -265,6 +266,9 @@ const make = Effect.gen(function* () {
             creationSource: "server",
           })
           .pipe(
+            Effect.tapError((cause) =>
+              Effect.logWarning("agent-rooms.forward-failed", { errorTag: errorTag(cause) }),
+            ),
             Effect.mapError(
               () =>
                 new OrchestratorMcpFailure({

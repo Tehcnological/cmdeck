@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalTimers:off - Runs inside the server browser's Playwright callbacks, outside the Effect runtime.
+// oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- Runs inside the server browser's Playwright callbacks, outside the Effect runtime.
 import {
   type ServerElementPickResult,
   ServerElementPickResultSchema,

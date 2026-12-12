@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- fixtures write fake compilers and hear a grandchild exit.
+// oxlint-disable effecttsgo/node-builtin-import -- fixtures write fake compilers and hear a grandchild exit.
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -146,7 +146,7 @@ describe("compile", () => {
   const workspace = () => {
     const root = NodeFS.realpathSync(tempDir());
     NodeFS.mkdirSync(NodePath.join(root, "paper"));
-    NodeFS.writeFileSync(NodePath.join(root, "paper", "main.tex"), "\documentclass{article}");
+    NodeFS.writeFileSync(NodePath.join(root, "paper", "main.tex"), "\\documentclass{article}");
     const bin = tempDir();
     fakeCompiler(bin, "tectonic");
     return { root, bin };

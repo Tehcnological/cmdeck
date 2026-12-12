@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Inspects the key files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- Inspects the key files on disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

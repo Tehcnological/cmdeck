@@ -87,6 +87,8 @@ export const ManagedPolicyLimits = Schema.Struct({
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   /** `false` lets no project's Claude Code settings be trusted: what they run is left out in every mode. */
   claudeProjectHooks: Schema.optionalKey(Schema.Boolean),
+  /** `false` turns links to other environments off, existing ones included; they can still be unlinked. */
+  linkedEnvironments: Schema.optionalKey(Schema.Boolean),
   providers: Schema.optionalKey(ManagedProviderLimits),
   updates: Schema.optionalKey(ManagedUpdatesPolicy),
 });
@@ -104,6 +106,7 @@ export const ManagedPolicySummaryLimits = Schema.Struct({
   previewTunnel: Schema.optionalKey(Schema.Boolean),
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   claudeProjectHooks: Schema.optionalKey(Schema.Boolean),
+  linkedEnvironments: Schema.optionalKey(Schema.Boolean),
   providers: Schema.optionalKey(
     Schema.Struct({
       /** Absent means every driver is allowed. */
@@ -221,6 +224,7 @@ const CAPABILITY_LABELS = {
   previewTunnel: "opening this machine's local servers on other devices",
   worktreeLayoutCommands: "project worktree layout commands",
   claudeProjectHooks: "trusting a project's Claude Code settings",
+  linkedEnvironments: "linked environments",
 } as const;
 
 /** Why a capability is unavailable on an environment with `summary`, or undefined when allowed. */

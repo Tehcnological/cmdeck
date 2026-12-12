@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- directory junctions need node:fs symlink types.
+// oxlint-disable effecttsgo/node-builtin-import -- directory junctions need node:fs symlink types.
 import * as NodeFS from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

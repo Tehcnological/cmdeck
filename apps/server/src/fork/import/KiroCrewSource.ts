@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:fs and node:sqlite read Kiro's files and its database copy, never in place.
+// oxlint-disable effecttsgo/node-builtin-import -- node:fs and node:sqlite read Kiro's files and its database copy, never in place.
 // Fork-only. `cmdeck import kiro`: Kiro Crew's memory, lessons, bots, schedules, skills, MCP servers
 // and chats. Everything that can reach a prompt arrives inactive until a person reviews it.
 // Formats from kirodotdev/KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd (Apache-2.0); no code copied.
