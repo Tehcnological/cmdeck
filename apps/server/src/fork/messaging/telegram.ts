@@ -45,7 +45,9 @@ export const httpCall =
           Effect.map(response.text, (body) => ({ status: response.status, body })),
         ),
         Effect.timeout(CALL_TIMEOUT),
-        Effect.mapError(() => new MessagingTransportError({ reason: "Telegram is unreachable" })),
+        Effect.mapError(
+          (cause) => new MessagingTransportError({ reason: "Telegram is unreachable", cause }),
+        ),
         Effect.flatMap(({ status, body }) => {
           const reply = decodeReply(body);
           if (Option.isSome(reply) && reply.value.ok) return Effect.succeed(reply.value.result);

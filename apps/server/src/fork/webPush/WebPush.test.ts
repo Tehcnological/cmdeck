@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- decrypts what the server sent, as a browser would.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- decrypts what the server sent, as a browser would.
 import * as NodeCrypto from "node:crypto";
 
 import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";

@@ -138,11 +138,11 @@ const fromLinkError = (error: PeerLinkError) =>
         message: error.message,
       });
 
-/** Not final, so a task already running there resumes once the beta is on there again. */
+/** A peer whose links are off, by policy or an older one's Labs beta. Not final: a task there resumes once they are on. */
 const linkedEnvironmentsOffThere = new OrchestratorMcpFailure({
   code: "orchestration_error",
   message:
-    "The linked environment has Linked environments turned off. Turn it on in its Settings → Labs.",
+    "The linked environment has Linked environments turned off: turn it on in its Settings → Labs, unless its organization's policy keeps it off.",
 });
 
 /** The body of an MCP response: JSON, or a single server-sent event carrying JSON. */
@@ -332,6 +332,7 @@ const make = Effect.gen(function* () {
       ).pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
               message: "The linked environment answered in an unexpected shape.",
@@ -370,6 +371,7 @@ const make = Effect.gen(function* () {
         Effect.map(Result.succeed),
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
               message:

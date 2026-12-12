@@ -106,6 +106,7 @@ function layerCheck(
   options: {
     readonly host?: string;
     readonly linked?: boolean | SubscriptionRef.SubscriptionRef<boolean>;
+    readonly policy?: Parameters<typeof ManagedPolicy.layerTest>[0];
   } = {},
 ) {
   const settingsWith = (linkedEnvironmentsEnabled: boolean) =>
@@ -139,7 +140,7 @@ function layerCheck(
           tailscaleServePort: 443,
         } as never),
         layerSettings,
-        ManagedPolicy.layerTest(),
+        ManagedPolicy.layerTest(options.policy),
       ),
     ),
     Layer.provideMerge(Sqlite.layerMemory),
@@ -179,6 +180,31 @@ describe("TailscaleServeCheck", () => {
       ),
     );
   });
+
+  it.effect(
+    "stays quiet when a policy switches links off, even with Linked environments on",
+    () => {
+      const fake = fakeTailscale({ serve: "{}" });
+      return Effect.gen(function* () {
+        expect(yield* (yield* TailscaleServeCheck).status()).toEqual({
+          missing: false,
+          port: 3773,
+        });
+        expect(fake.changes).toEqual([]);
+      }).pipe(
+        Effect.provide(
+          layerCheck(fake, {
+            linked: true,
+            policy: {
+              schemaVersion: 1,
+              organization: "Example Corp",
+              limits: { linkedEnvironments: false },
+            },
+          }),
+        ),
+      );
+    },
+  );
 
   it.effect("adds the persistent route only when asked, with exactly the serve command", () => {
     const fake = fakeTailscale({ serve: "{}" });

@@ -3,6 +3,7 @@ import {
   LocalModelsSetResult,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
+import { errorTag } from "@t3tools/shared/errorTag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Tool, Toolkit } from "effect/ai";
@@ -33,13 +34,19 @@ const SetTool = Tool.make("local_models_set", {
 
 export const toolkit = Toolkit.make(SetTool);
 
-const asFailure = Effect.mapError(
-  () =>
-    new OrchestratorMcpFailure({
-      code: "invalid_request",
-      message: "Could not save the local models setting.",
-    }),
-);
+const asFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning("local-models.set-failed", { errorTag: errorTag(cause) }),
+    ),
+    Effect.mapError(
+      () =>
+        new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Could not save the local models setting.",
+        }),
+    ),
+  );
 
 export const layer = McpToolAccess.toLayer(
   toolkit,

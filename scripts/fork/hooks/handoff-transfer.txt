@@ -11,14 +11,14 @@ apps/server/src/auth/McpOAuth.ts:privateTransport: isPrivateTransport\(classifyR
 # before packing again; the startup sweep replays turn ends from its snapshot; an import refuses
 # a provider instance the destination lacks.
 apps/server/src/orchestration-v2/ThreadImportService.ts:export const importedThreadIdOf =
-apps/server/src/peer/handoff/ThreadHandoff.ts:ThreadImportService\.importedThreadIdOf\(importInput\.source\)
-apps/server/src/peer/handoff/ThreadHandoff.ts:afterSequence: snapshot\.snapshotSequence,
+apps/server/src/peer/handoff/ThreadHandoff.ts:if \(handoff\.confirmingImport === true\) \{ +const source = [^;]*; +const importedId = yield\* ThreadImportService\.importedThreadIdOf\(source\)
+apps/server/src/peer/handoff/ThreadHandoff.ts:\.streamDomainEventsFrom\(snapshotSequence\)
 apps/server/src/mcp/toolkits/project/handlers.ts:has no provider instance
 # #371: recovery sends the continuation, a refused plain upload is remembered per link, a failed
 # startup replay falls back to the live stream, and a landed import skips the provider check.
-apps/server/src/peer/handoff/ThreadHandoff.ts:continuationPrompt: continuationPrompt\(cwd !== undefined\),
+apps/server/src/peer/handoff/ThreadHandoff.ts:continuationPrompt: +handoff\.continuationPrompt \?\? +\(cwd === undefined
 apps/server/src/peer/handoff/ThreadHandoff.ts:const plainUploadRefused = new Set<EnvironmentId>\(\);
 apps/server/src/peer/handoff/ThreadHandoff.ts:if \(plainUploadRefused\.has\(environmentId\)\) return yield\* overLink;
-apps/server/src/peer/handoff/ThreadHandoff.ts:Stream\.catch\(\(\) => threads\.streamDomainEvents\),
+apps/server/src/peer/handoff/ThreadHandoff.ts:streamDomainEventsFrom\(snapshotSequence\)[^;]*Stream\.catch\(\(\) => threads\.streamDomainEvents\)
 apps/server/src/orchestration-v2/ThreadImportService.ts:readonly landed: \(source: OrchestratorMcpThreadImportInput\["source"\]\) => Effect\.Effect<boolean>;
 apps/server/src/mcp/toolkits/project/handlers.ts:if \(provider === undefined && !\(yield\* imports\.landed\(input\.source\)\)\)

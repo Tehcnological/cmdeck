@@ -3,7 +3,7 @@
 // pinned address accepts only its pins on every port and refuses any other certificate, publicly
 // trusted ones too. Preview browsers use their own sessions; the main process's own Node TLS
 // connections (preview tunnels) take the same pins through `pinnedWsOptions`.
-// @effect-diagnostics nodeBuiltinImport:off -- hashes certificates and opens the pinned Node TLS socket.
+// oxlint-disable effecttsgo/node-builtin-import -- hashes certificates and opens the pinned Node TLS socket.
 import * as NodeCrypto from "node:crypto";
 import type * as NodeNet from "node:net";
 import * as NodeTls from "node:tls";

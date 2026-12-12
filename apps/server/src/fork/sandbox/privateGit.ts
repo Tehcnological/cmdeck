@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- lstat and a link-refusing copy need node:fs.
+// oxlint-disable effecttsgo/node-builtin-import -- lstat and a link-refusing copy need node:fs.
 // Fork-only. Each container commits into a private git dir CMDeck makes; the host's .git never
 // enters the container, and the host imports the agent's commits back through a clean copy.
 import * as NodeFS from "node:fs";

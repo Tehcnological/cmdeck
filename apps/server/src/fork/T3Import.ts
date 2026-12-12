@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:sqlite snapshots the source read-only, and lstat keeps links unresolved while copying.
+// oxlint-disable effecttsgo/node-builtin-import -- node:sqlite snapshots the source read-only, and lstat keeps links unresolved while copying.
 // Fork-only. Imports an official T3 Code data folder into this build's own, never writing to the source.
 import * as NodeFS from "node:fs";
 import * as NodeSqlite from "node:sqlite";

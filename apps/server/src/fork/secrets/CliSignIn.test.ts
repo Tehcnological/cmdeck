@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - stands in for the running server over real HTTP.
+// oxlint-disable effecttsgo/node-builtin-import -- stands in for the running server over real HTTP.
 import * as NodeHttp from "node:http";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -15,6 +15,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { HttpServer } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as NetAddress from "effect/net/NetAddress";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -366,6 +367,7 @@ it.effect("cmdeck pair mints its link through the running desktop server", () =>
   }).pipe(
     Effect.scoped,
     Effect.provideService(HostProcess.Environment, {}),
-    Effect.provide(Layer.merge(platform, TestConsole.layer)),
+    // Real HTTP, but only to the two loopback servers above.
+    Effect.provide(Layer.mergeAll(platform, TestConsole.layer, FetchHttpClient.layer)),
   ),
 );

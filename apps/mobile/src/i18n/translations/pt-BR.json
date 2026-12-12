@@ -56,6 +56,12 @@
     ["organization"],
     " não permite confiar nas configurações do Claude Code de um projeto."
   ],
+  "8c98e3bc48894bde": ["A política de ", ["organization"], " não permite ambientes vinculados."],
+  "7f077a6f7a5a8548": [
+    "Prepara o contexto enquanto o agente trabalha com ",
+    ["providers"],
+    ". Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
+  ],
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
   "6df173423afc9e8e": "Antes de o cache expirar (beta)",
@@ -290,6 +296,14 @@
   "0127d42a4267b052": [["label"], " precisa de uma atualização"],
   "f1db5aba0c2017ff": [["label"], " não está respondendo a ", ["via"]],
   "778771cda9fabf61": "uma máquina",
+  "0f383e3376d7de0b": ["Verificando o acesso em ", ["target"], "…"],
+  "375a5129f8602c27": [["target"], " está desativado neste app."],
+  "99cddd640ca89e9f": "Ative-o para vincular sem um código de pareamento.",
+  "36f90da0385c22bf": ["Conectando a ", ["target"], "…"],
+  "a225a064cdcfc41a": [["target"], " ainda não aprovou este dispositivo."],
+  "9a0dec0467a9d35e": ["Não foi possível conectar a ", ["target"], "."],
+  "fce69fd0f67c6d98": [["target"], " não está online no CMDeck."],
+  "61d4196ae8fae36d": "Inicie o CMDeck lá e reconecte para vincular sem um código de pareamento.",
   "3286abe604774ebb": "Aguardando uma resposta na thread original",
   "c2214771bde36125": "Máquina vinculada",
   "2cf067643b7be5e5": [["target"], " vinculado"],
@@ -2728,6 +2742,11 @@
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
   "956cbfb60263e1d1": [["host"], " usa uma versão antiga do CMDeck"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
+  "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
+  "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
+  "55fa1a65aca470bc": ["O CMDeck em ", ["host"], " não recebeu o login deste dispositivo"],
+  "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
+  "de4fba7846a9b82b": ["O CMDeck em ", ["host"], " rejeitou a prova de login deste dispositivo"],
   "7f1fbbeca06af652": [["host"], " não está vinculado à sua conta do T3 Connect"],
   "a74cb03733de05dd": "O T3 Connect retornou um erro",
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
@@ -2744,6 +2763,7 @@
   "c987a6d0235cc6c4": "Este dispositivo não consegue acessar o T3 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo não consegue acessar o túnel de ", ["host"]],
   "5ec39810fe974f5c": ["O T3 Connect não conseguiu acessar o túnel de ", ["host"]],
+  "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "207d09ce457258f2": ["O CMDeck em ", ["host"], " não aceitou este dispositivo"],
   "a7a4940924c40da8": ["O CMDeck em ", ["host"], " não respondeu"],
   "bb54c41bcdcd711b": [
@@ -2779,6 +2799,45 @@
     ["host"],
     " e tente novamente."
   ],
+  "f121312ffb55e385": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
+  "296de0abdaad2844": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Tente novamente ou aprove este dispositivo novamente em ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "2e7dc4607c528a79": "Tente novamente. Se continuar falhando, saia do T3 Connect e faça login novamente.",
+  "16c7db717f07a9cc": [
+    "Verifique se um proxy reverso na frente de ",
+    ["host"],
+    " está removendo o cabeçalho Authorization ou pareie este dispositivo novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Tente novamente. Se continuar falhando, verifique qualquer proxy entre este dispositivo e ",
+    ["host"],
+    " ou pareie este dispositivo novamente."
+  ],
   "959db46811a67482": "Verifique se este dispositivo está conectado à mesma conta do T3 Connect que o host.",
   "08623649139481e8": [
     "Em ",
@@ -2807,6 +2866,23 @@
   "886730f4461ac81a": "Uma VPN, um firewall ou um bloqueador de anúncios neste dispositivo pode bloquear o T3 Connect.",
   "78e71c35396e1200": "Uma VPN, um firewall ou um filtro de DNS neste dispositivo pode bloquear o túnel.",
   "1a91e028fcc66d25": "Tente outra rede ou adicione uma rota direta, como um endereço do Tailscale.",
+  "cfce15ec99663778": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
+  "be9c037310085460": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Pareie-o novamente com um link de pareamento de ",
+    ["host"],
+    " que conceda as permissões necessárias."
+  ],
+  "49b48cb2f4798cc9": [
+    "O CMDeck em ",
+    ["host"],
+    " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
   "a13e24621d73dee1": [
     "O login deste dispositivo em ",
     ["host"],
@@ -2839,6 +2915,9 @@
     ["expected"],
     "). Remova esta conexão e adicione-a novamente."
   ],
+  "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
+  "4e35f20768655e8d": "A sessão do ambiente expirou.",
+  "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
   "b554ce38015db36b": "O ambiente rejeitou a solicitação de autenticação.",
@@ -2868,6 +2947,14 @@
     ["host"],
     ", outra máquina. Adicione-a como um ambiente próprio."
   ],
+  "a00650204a67f954": "Só é possível parear diretamente um endereço encontrado pelo T3 Connect.",
+  "3706b4712aa54731": "Conecte-se a este ambiente antes de parear diretamente.",
+  "4d46008614db6682": "Conecte-se a este ambiente pelo T3 Connect antes de parear diretamente.",
+  "66da87ec69504885": "Atualize o CMDeck neste ambiente para parear diretamente.",
+  "2f27f3ecb9bf8c15": ["O ambiente não conseguiu emitir um código de pareamento: ", ["cause"]],
+  "fdf05ae83a79abfe": "Este ambiente não está mais salvo.",
+  "515cd49a93147b17": "Este dispositivo não conseguiu assinar a solicitação de pareamento.",
+  "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
   "9e0bfb0117e752dd": "A URL do ambiente é inválida.",
   "78b74c9039fcde9a": "Só é possível editar ambientes bearer salvos.",
   "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
@@ -2901,6 +2988,7 @@
     ["host"],
     ", que já está salvo. Adicione-o como uma rota nas configurações desse ambiente."
   ],
+  "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
   "dbd54874f8c4c135": "A ordem das rotas precisa listar cada rota salva uma vez.",
   "35ae3cbd471897be": ["O perfil de conexão ", ["connectionId"], " não é uma conexão bearer."],
   "da5aa1c1c5cb3638": ["O perfil de conexão ", ["connectionId"], " não é uma conexão SSH."],
@@ -2919,6 +3007,7 @@
   "52b4d993806cfd39": ["Este navegador não consegue decodificar ", ["codec"], "."],
   "76db937530aeb1a3": ["Decodificador de vídeo: ", ["message"]],
   "9689a1f05388dacc": "Este navegador não consegue reproduzir o stream WebRTC deste dispositivo.",
+  "fb333d76045b519b": "Este dispositivo não está mais disponível. Abra-o novamente para continuar.",
   "a39d28427152ff07": "Este Device Hub não fornece feeds fixos das telas do Duo.",
   "f87190afbed03e8a": "O stream do dispositivo parou de receber vídeo. Reconectando…",
   "734a300760368b8c": [
@@ -3465,6 +3554,8 @@
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
+  "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
+  "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
   "38e9c0849a21cf59": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o CMDeck.",
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
@@ -3690,8 +3781,9 @@
   "be0b1613de92e6ea": [["count"], "min"],
   "2623428ac6566efa": [["count"], "h"],
   "0494da6b334ce1dc": [["count"], "d"],
+  "41c31c6ea26aba37": "Organizar",
+  "cdba86ce40c29852": "Transferir",
   "99176868269d7231": "Mais",
-  "d45dc451f6f567a2": "Organizar",
   "768276567a03861e": "Concluir",
   "9d8419ae066f8832": "Reordenar",
   "a0e3354bdf2fe7d5": "Fixar",
@@ -3942,6 +4034,7 @@
   "66b784f787acf8c1": "Outra gravação de voz já está ativa.",
   "8863b8ff85b21afd": "A transcrição de voz não está disponível.",
   "2f7255bb3a8f19cc": "É necessário acesso ao microfone para a entrada de voz.",
+  "a5f87c8cf33a6fcb": "Nenhum microfone encontrado.",
   "9f7fb2408b2b8d4c": "Não foi possível iniciar a gravação de voz.",
   "1772cf06f647b1bf": "A gravação de voz foi interrompida.",
   "5b8c82da953a2290": "A entrada de voz parou quando o app foi para segundo plano.",
@@ -3955,7 +4048,6 @@
   "8596c2ed86e11334": "Resposta inválida do stream de fala.",
   "f821e2d5a7b9f13b": "A conexão de voz foi encerrada. Grave novamente.",
   "08a665e9d68c0120": "Não foi possível conectar à transcrição ao vivo.",
-  "83d4b58f3b272668": "As gravações de voz são limitadas a cinco minutos.",
   "e5dd1bc7e06d05c5": "Não foi possível enviar o áudio do microfone.",
   "2aa7bc5b038bc9b2": "Não foi possível concluir a transcrição ao vivo.",
   "35bce3e0c031e2f9": "Falha ao compactar o contexto",
@@ -5788,6 +5880,7 @@
   "69643c4709fff61e": [["hours"], "h ", ["minutes"], "min ", ["seconds"], "s"],
   "49be54dbb30869ff": [["hours"], "h ", ["seconds"], "s"],
   "a0617ef433010e57": "PR",
+  "c58b93a7d1fc5b54": "Issue",
   "419f0d628cf40808": "Branch",
   "ade9e61c4ba82bd0": "Projeto",
   "bbb46141e6b2842e": "ID ou link",
@@ -6094,6 +6187,7 @@
   "ecba5df38e97ffdd": "Projetos",
   "fabf341453338782": "Teclado",
   "c9fdb65e43b1029c": "Voz",
+  "caba0d2991f8a230": "Avançado",
   "16da8b4d8924a6a2": "Chat",
   "c1d65ff684515b18": "Tarefas agendadas",
   "323911d52a848a99": "Nova tarefa agendada",
@@ -6126,7 +6220,7 @@
   "67f96a9db7400aa3": "Remover do rascunho",
   "cf063d4a1ffd5c6e": "Este comentário deixa a mensagem longa demais para enviar. Encurte-o para salvar e fechar.",
   "359a378d204fef31": "Dev",
-  "5d4dcc8a1fbee6bf": "Preview",
+  "5d4dcc8a1fbee6bf": "Prévia",
   "72204cfcf2944f48": "Controle móvel dos seus ambientes de programação ativos",
   "a59d12bfb3897f10": "CMDeck, Threads",
   "fef8fba3d31d6e90": ["Tentar enviar ", ["name"], " novamente"],
@@ -6381,7 +6475,6 @@
   "53f8c86c48b6c357": "Citação do assistente",
   "6c2de1d96da46394": "Abrir citação",
   "08423c29da470aa7": "Enviar mensagem",
-  "0bb229440fb631b5": "Nova tarefa",
   "876f4159bfb0513b": "Ocultar teclado",
   "a0fc44bac27fef26": "Pesquisar",
   "350ec8605ea56527": "A transcrição de voz no dispositivo não está disponível para o idioma deste dispositivo.",
@@ -8185,6 +8278,7 @@
   "c994fd04f92ed6ed": "Nesta máquina",
   "abd95723403df0ca": ["Nova thread em ", ["project"]],
   "8253bf01dd74b3f5": "Ir para arquivo",
+  "ee4d104c54e60bd3": "Agentes",
   "b0fa7077d63b1b71": "Abrir terminal",
   "e5303c69b96c06dc": "Revisar alterações",
   "d06b4f34bb41ab30": "Copiar link do PR ou thread",
@@ -8603,7 +8697,7 @@
   "25aabb11cf5057a7": "Testes",
   "5adf6b20efd9050f": "Mocks",
   "a797a614624e676b": "Gerados",
-  "287c3a4af473530e": "Docs",
+  "287c3a4af473530e": "Documentação",
   "9813ea2974604fdf": [
     [
       "count",
@@ -8862,6 +8956,23 @@
   "a47b852425d1385a": "Mesclado",
   "bcdbd67c1aa33eca": "Fechado",
   "5fff69737b24d87d": "Rascunho",
+  "1957ad8996a70911": [
+    "Na fila (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "bloqueada",
+        "mergeable": "pronta para mesclar",
+        "other": "aguardando verificações",
+        "queued": "aguardando",
+        "unmergeable": "não é possível mesclar"
+      }
+    ],
+    ")"
+  ],
   "bcd1d2e96d012db8": "Resolva os conflitos para mesclar",
   "3a7df0ca9bdb9d71": [
     "Merge automático pendente (",
@@ -8880,6 +8991,7 @@
   ],
   "4ab721c333742f36": "Merge automático pendente",
   "67fec35412208cff": "Verificando a pilha…",
+  "c868b348e6b2f4b0": "Remover da fila",
   "1979bbf40d54e473": [
     [
       "term",
@@ -8917,6 +9029,7 @@
     "?"
   ],
   "bea462493b01cdc4": "Ativar o merge automático?",
+  "a8edc9a3b31cf829": "Remover da fila?",
   "9fa1f2b28f48c18f": "Desativar o merge automático?",
   "1f0bc13704e0a537": [
     "Mesclar ",
@@ -9778,6 +9891,7 @@
   "200b118f02777c45": "Adicionar",
   "7fd64dbb5d3ef423": "Provedor na nuvem",
   "bd9f90b23eb90dc2": "Usar sua própria chave de API",
+  "f48e45a740513248": ["O áudio é enviado por ", ["environment"], " usando a chave de API dele."],
   "c64ab020a8d1c210": "Modelo",
   "9eb02ae37e08e478": [
     "O ",
@@ -9805,7 +9919,6 @@
   "6584426816280685": "Ambiente não conectado",
   "70db8b135e278033": "Não foi possível carregar as chaves · Tentar novamente",
   "6c91097864a2f81e": "Verificando chaves de API…",
-  "f48e45a740513248": ["O áudio é enviado por ", ["environment"], " usando a chave de API dele."],
   "e4b437458f47d6e7": "Atualize o ambiente para usar este provedor",
   "eda17bb5374ff774": "Toque para gerenciar a chave",
   "820c3ac983ea2d1f": "Chave de API salva",
@@ -9846,6 +9959,7 @@
     "). Tente novamente."
   ],
   "fc230b458d2e6847": ["Nenhuma versão ", ["channel"], " foi encontrada."],
+  "d26940b4c84bc412": "Não foi possível parear diretamente",
   "13ae98076a9970ef": ["Remover ", ["route"], "?"],
   "7f209eb6bb209579": "Rotas",
   "78901263cee625c0": "Suas permissões",
@@ -9855,10 +9969,15 @@
   "9baafd679777cbfd": "O host recusou o login deste dispositivo. Pareie este endereço novamente com Adicionar rota.",
   "7b7075fbefa09a51": ["Remover a rota ", ["route"]],
   "8b2c656056276495": "Encontrada automaticamente",
+  "e5b172ccc7d67441": "Pareado diretamente",
+  "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
   "d6d44db75e57322b": "Em uso",
   "40f2237f3d34185f": "Login recusado",
   "3d4be11b053efa4a": ["Rota ", ["position"], " de ", ["count"]],
   "ebecc712208e02ad": [["address"], " · encontrada automaticamente"],
+  "5a6ecd53c23f1ef1": [["address"], " · pareado diretamente"],
+  "ef47854ab3206640": "Pareando…",
+  "38d7dab5d4d934bd": "Parear diretamente",
   "369d06ab8037283f": "Vale para a rota marcada como Em uso. As outras rotas podem ter permissões diferentes e não foram verificadas.",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
   "caa740edef55246a": "A verificação de atualizações demorou demais. Tente novamente.",
@@ -10004,7 +10123,7 @@
   ],
   "172bd168010e1783": "Nenhum modelo de voz corresponde.",
   "15cf1e5f6faf65ee": "Nenhuma voz corresponde.",
-  "e0aa6fd386bfdbbc": "Nova thread a cada execução",
+  "9d1b5fc49478c312": "Iniciada pela primeira execução",
   "8ff45796457632f4": ["Thread ", ["id"]],
   "e11ff5af2803aa84": "Pesquisar threads, incluindo as mais antigas",
   "7fb67bd2033ffe8f": "Tarefa agendada",
@@ -10128,10 +10247,20 @@
   "9689e15f797be904": "parear",
   "e1bd85c4f298dc02": "adicionar ambiente",
   "b7fb5519c4fee282": "remoto",
+  "90e1ef609e516583": "ambientes vinculados",
+  "a9030c9eba6d00fd": "vincular máquina",
   "5de16c52eebfced6": "push",
   "5cd5f0f321150acb": "alertas",
   "c72e241accfe5c70": "atividade ao vivo",
   "804a644038174687": "atividade dos agentes",
+  "1eeeba74738311e6": "mostrar uso consumido",
+  "c574c9ec59fa6145": "limites de uso",
+  "772245fdd12318ab": "barras de uso",
+  "71c594e13438765f": "direção da barra",
+  "24c14f913d529100": "usado",
+  "5850f79d2878dffd": "restante",
+  "60c30249e2f08911": "cota",
+  "d3763974939986f2": "porcentagem",
   "188778c40233720d": "tema",
   "43d902dbe42420e5": "modo escuro",
   "5f26aef235acd5f7": "modo claro",
@@ -10186,6 +10315,9 @@
   "5e1c8b8b6c8dc95c": "microfone preferido",
   "344f18b7e0c9de55": "ordem dos microfones",
   "854d61dc6458ad00": "bluetooth",
+  "4caa6ffee1092bb4": "ler em voz alta",
+  "546215171deda60b": "texto para fala",
+  "2146c98fa97a90de": "provedor de voz",
   "e3e59889b55da4b1": "automações",
   "d1b6ae22b856c2b1": "agendamento",
   "2a2660f4ff5ab85f": "recorrente",
@@ -10215,7 +10347,6 @@
   "9ee8326c8132871d": "concluir automaticamente",
   "04999b7c7a17727c": "concluir",
   "fdd539ba2fe4dd04": "adiar",
-  "c574c9ec59fa6145": "limites de uso",
   "0fd8b9a4441ca901": "retomada automática",
   "4fa5f8de74277060": "comportamento das threads",
   "4089d455429d86eb": "mensagens de acompanhamento",
@@ -10246,10 +10377,9 @@
   "d8869422c5aa73ba": "barra lateral sem graça",
   "389e6062b31e2e28": "agrupar por projeto",
   "d9de4536f5f3e2f0": "pastas de projeto",
-  "90e1ef609e516583": "ambientes vinculados",
-  "a9030c9eba6d00fd": "vincular máquina",
   "ff10e831e3611536": "checkout rápido de worktree",
   "1760c55a7a195c2c": "cache de clones",
+  "356b52cd742988fa": "compactação em segundo plano",
   "fcac476519a8afec": "feedback dos agentes",
   "d4f8c09b90b099fd": "atualizações",
   "d35062d3bf8aee3b": "atualizações de provedores",
@@ -10270,6 +10400,8 @@
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "2db0c95613f59c24": "App",
   "18040c4f55f3b533": "Versão",
+  "c3a48b9bbe9004ae": "Mostrar uso consumido",
+  "9fb5b0ab2b41bf4d": "Preencher as barras de limite de 0% a 100% usado em vez de esvaziar a cota restante.",
   "89607fc089432360": ["Limpar o cache de ", ["environment"], "?"],
   "439396cf73bd66d6": "Isso remove as threads offline, os metadados do servidor e os branches em cache deste ambiente. A conexão salva e as credenciais permanecem intactas.",
   "8c213eeb0e2cd68e": "Limpar cache",
@@ -10440,6 +10572,7 @@
     ["product"],
     "."
   ],
+  "d54834c9ff78cc32": "Não foi possível desativar as atualizações de atividade dos agentes.",
   "dfcfe85561376db5": "Alguns ambientes foram atualizados",
   "7b645ac406ceafe3": [
     "A configuração do dispositivo não foi salva. A nova configuração foi aplicada a: ",
@@ -10578,9 +10711,9 @@
   "b35682794f0edef1": "Conexões",
   "a2e7c3bdcb180f43": ["Nenhuma configuração encontrada para “", ["query"], "”."],
   "3a062e698b951ddc": "Projeto indisponível",
-  "ee4d104c54e60bd3": "Agentes",
   "6eefc4a4a2fea182": "Código",
   "3da73251e71a30f9": "Arquivar",
+  "e0aa6fd386bfdbbc": "Nova thread a cada execução",
   "2c4a1f91841daf05": "Uma thread, mesma conversa",
   "f6073c3a3b8a7b7a": "Uma thread, sessão nova",
   "34eb59d0956c8bd9": "Por webhook",
@@ -10597,6 +10730,7 @@
   "10f5f1cd2604f6b7": "Teste",
   "0b1a5063ffd91314": "Valores, separados por vírgula",
   "3bcdb4aa83c99ebf": "Valor",
+  "0bb229440fb631b5": "Nova tarefa",
   "ef53234e7822c472": "Conecte um ambiente para ver e criar tarefas agendadas.",
   "88811154ed734369": "Nenhum ambiente corresponde a estes filtros. Altere o filtro acima.",
   "a4a6198c6841fb28": "Salvando tarefa",
@@ -10637,7 +10771,6 @@
   "5e40373706a2f8cd": "As execuções compartilham uma thread, cada uma em uma sessão nova sem o contexto das execuções anteriores. Excluí-la também exclui esta tarefa.",
   "77a5ed2fca169850": "As execuções vão para",
   "cdb305d7c5065a39": "Thread",
-  "9d1b5fc49478c312": "Iniciada pela primeira execução",
   "d4b2f7ee5a355f8b": "Workspace",
   "a7b5526677a20ae6": "Executar em",
   "688481c7d3782a33": "Novo worktree",
@@ -10662,6 +10795,7 @@
   "098016eeb5240d42": "Template da chave de agrupamento",
   "5984e018661f9cab": "Janela de agrupamento (segundos, 10–3600)",
   "c5e83111413c49b7": "Minutos entre execuções",
+  "c582e63ceef6b938": "Script de verificação (opcional)",
   "c1f15438a2629bc7": "Ativada",
   "6fd2a4b4beb6fdc4": "Tarefa ativada",
   "bfea440b9c1f4c9d": "Salvar alterações",
@@ -10717,6 +10851,7 @@
   "a70558dbbda312f4": "Altere um agendamento cron na web ou no desktop.",
   "0e2233fb297f7c07": "Os intervalos devem ser de pelo menos 1 minuto. Atualize este intervalo antes de salvar.",
   "5910fee0e62286fd": "Esta tarefa já foi executada mais de uma vez por minuto. Para salvar, é necessário um intervalo de pelo menos 1 minuto.",
+  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "831c6136a8c83755": "O horário usa o fuso horário do ambiente, que pode ser diferente do seu celular.",
   "377aa4ea24aa0c3b": "Salve a tarefa para obter a URL do webhook.",
   "b10990191d5d5b76": "Verificação de assinatura configurada no desktop/web.",
@@ -10831,6 +10966,8 @@
   "8fad9df87dfc16db": "Pesquisar modelos ou idiomas",
   "840f960ceb691cbb": "Fechar modelos de transcrição",
   "0a70d902051d79b2": "Limpar pesquisa de modelos",
+  "45ec8af7ad5160ba": "Não foi possível carregar os modelos de transcrição",
+  "7ee572efc5170f66": [["environment"], " não retornou a lista de modelos."],
   "e72fc91d7b66d8a9": "Nenhum modelo corresponde",
   "855412abbed9880e": "Nenhum modelo de transcrição",
   "bdd86981622f76e5": "Tente outro nome ou idioma.",
@@ -10867,20 +11004,25 @@
     " para transcrição. Você pode voltar para Este dispositivo a qualquer momento."
   ],
   "1409add0e5c69e07": "Usar ambiente",
-  "4c038f36c3acf7ca": ["Método em ", ["environment"]],
+  "245c4473a9c5c88f": "Modelos",
+  "bc80ec6e30170e5f": "Transcrição no dispositivo",
+  "b4239818d2052662": "Indisponível neste dispositivo",
+  "5d91deb6e6c5cb88": "Pronto",
   "f524249a7d244eac": "Transcrever em",
   "b9ae8ebd3b9b0fa2": "O áudio fica neste dispositivo e é transcrito aqui.",
   "c632156df451dfc8": "Ambiente selecionado anteriormente",
   "cf7b299d62d7e728": "Não está mais pareado",
   "52b49895273b823e": "Acesso ao microfone",
-  "71ed2e273170fb9a": "Permitir acesso ao microfone",
   "73e8f5b4ef64f915": "Permita o acesso ao microfone para gravar e ver seus microfones.",
   "1af77ca9175754fc": [
     "Ative o acesso ao microfone para o ",
     ["product"],
     " nos Ajustes para usar a entrada de voz."
   ],
-  "8826d571202a4a94": "Ordem de preferência",
+  "71ed2e273170fb9a": "Permitir acesso ao microfone",
+  "19263db00cd9f2e1": "Modelos, provedores na nuvem, microfones e leitura em voz alta",
+  "514df1d43762b1f4": "Escolha um ambiente em Transcrever em para gerenciar os modelos e o provedor na nuvem dele.",
+  "5e35e364facce359": "Microfones",
   "e24e7413a7f190ff": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo. O Android ainda pode usar outro microfone se o preferido não puder ser roteado.",
   "a8d3f1c412a28aa6": "A entrada de voz usa o primeiro microfone conectado desta lista. Um microfone com fio ou Bluetooth é adicionado pelo nome na primeira vez que você dita com ele conectado; até lá, ele fica em Outros. Deslize para a esquerda em um microfone com nome para esquecê-lo.",
   "149b7764c5cbf7b3": [["title"], ", ", ["kind"], ", ", ["position"], " de ", ["count"]],
@@ -10900,10 +11042,11 @@
   "6274c9c302ffafc6": "Barra lateral",
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
-  "1c1929d5704758d3": "Ambientes vinculados",
-  "c7bf5f50c9f01bd4": "Permite que os agentes de uma máquina trabalhem nas suas outras máquinas, e os delas nela. Ative em cada máquina. Enquanto desativado, nada novo começa por um vínculo; as tarefas em execução terminam.",
+  "2f50aa20dc2b1bf0": "Grupos de threads",
+  "af6b4f3907152a1f": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Crie e edite grupos na web ou no desktop.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
   "03f91928a1c08c4f": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta de dados do CMDeck em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
+  "bfe8496c33b2169d": "Compactação em segundo plano",
   "053874d81eaeaa89": "Limites de uso",
   "0b9bf3c26e587da8": "Retomar após limites de uso",
   "537b13fd9a0e132a": "Retoma as threads automaticamente quando os limites de uso delas forem redefinidos. Você pode cancelar a retomada automática em cada thread.",
@@ -10958,6 +11101,9 @@
     " em ",
     ["environment"]
   ],
+  "9915f362476c5c3d": ["Pronto em ", ["environment"]],
+  "488fc9e2bd5323f0": ["Baixar ", ["model"]],
+  "44393bcb4395f090": ["Recomendado para ", ["language"], " · ", ["size"]],
   "9a31254219130c6a": [
     {
       "i": 1,
@@ -11312,8 +11458,11 @@
   "3aea27773d2ebc38": "Outro endereço…",
   "299defa04a3b0fa0": "Vincule uma máquina que este app não conhece pelo endereço https ou Tailscale dela.",
   "d2a1bf41151c3ed6": "Cole o código",
+  "ed38905fcb789a13": ["Sua sessão em ", ["targetName"], " não pode criar códigos de pareamento."],
   "27c5912abdd81aef": "Usar este vínculo",
   "b99a1372e730f8ce": "Vincular",
+  "3736b4f57bef5d72": "Ativar",
+  "1ea17acfdb86b419": "Usar um código de pareamento em vez disso",
   "f5416717675d12c3": "Vinculado",
   "481373fbd4042755": "Só uma sessão que gerencia o acesso aqui pode responder a isto.",
   "a5df4321e1820773": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquela máquina, onde pode ser revogado.",
@@ -11407,6 +11556,9 @@
   "247271111f0b1553": ["Entrar em ", ["server"]],
   "22061afc7cad5f74": "Endereço da página que o navegador abriu",
   "08ace06c89b1257e": "Concluir login",
+  "688280f8a1e75025": "Desativar",
+  "6a8ce5846e51d3bd": ["Desativar ", ["server"], " para os agentes no T3 Code"],
+  "702686f194689cec": "Não perguntar novamente",
   "8aecbd38f1facf71": "Aprove o acesso no navegador. Depois ele abre uma página que pode não carregar: copie o endereço dessa página e cole aqui.",
   "84b2622c626d0b01": "Trabalho de subagentes",
   "91d4bb5c268624f3": "Atualizar",
@@ -11656,17 +11808,6 @@
   "7a107d22578ec4fd": ["Referência de ", ["label"], " em ", ["source"]],
   "22aa380db6f12f31": "Salvar com segurança",
   "11635de46626cc0f": "Recusar",
-  "82da957e7e4f0b27": "Não foi possível parar o workflow",
-  "00dc6c25d399e444": "Não foi possível parar o agente",
-  "6de8e51516a62beb": ["Parando o workflow ", ["label"]],
-  "008cfd4cecc13fd4": ["Parar o workflow ", ["label"]],
-  "c601a451642efad7": ["Parando o agente ", ["label"]],
-  "30fce0881e60f363": ["Parar o agente ", ["label"]],
-  "2cbc00fbd0a5f4eb": "Parar o workflow?",
-  "db2eeccf47a34fa3": "Parar o agente?",
-  "70bba14fec24ad1c": ["Todos os agentes em execução em ", ["label"], " param."],
-  "fac83bd7643624dd": ["Parar ", ["label"], "?"],
-  "dbdf2bf688ab29ef": "Parar",
   "346e42415ac6d374": "Saída anterior não mostrada",
   "ff8499f923b0d7d6": "Thread movida de",
   "f58539dda26ef3a3": "Thread movida",
@@ -11770,8 +11911,8 @@
   "662e3aee2fab6995": "Comportamento da conclusão automática",
   "b342eb56e62beedd": "Seguir as configurações",
   "14d96e3d6fdce978": "Nunca",
-  "675a7f43fe2f3eea": "Renomear",
   "9d28d58651b90271": "Marcar como não lida",
+  "675a7f43fe2f3eea": "Renomear",
   "be9c6f9e4e9bd781": "Transformar em projeto",
   "646a8bc95b317f8c": "Copiar thread",
   "90b4f7b247511d54": "Copiar ID da thread",
@@ -11826,6 +11967,7 @@
   "8657b4fbc05cc08e": "Verificar conta Google",
   "5bc8a1e94c73fec7": [["preview"], ", a chamada de ferramenta falhou"],
   "8c619cae0c6c6a08": [["preview"], ", conectado"],
+  "a10f79215faceff5": [["preview"], ", desativado"],
   "366f45c9a43941f7": "Abre a thread deste agente. Mantenha pressionado para copiar.",
   "ab6c733017464571": "Abre o login. Mantenha pressionado para copiar.",
   "27846e85774afe71": "Toque duas vezes para ocultar os detalhes completos. Mantenha pressionado para copiar.",
@@ -11852,6 +11994,7 @@
   ],
   "e7588632064e0364": "Copiado",
   "83be7aade7ff6360": "Conectado",
+  "2f534072153fe558": "Desativado",
   "ec21b232e0eacd4a": "Entrar",
   "fb0dd04bced1d557": "Mostrar menos",
   "44ac2acedecb3119": "Mostrar script completo",
@@ -11864,8 +12007,18 @@
   "9740d4ee4eb5763d": "Cancelado",
   "efb476970bebe324": "Interrompido",
   "9e54267112d61252": "Outros",
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " em execução"],
+        "other": [["count"], " em execução"]
+      }
+    ]
+  ],
   "721cb639ea5ceb9c": "Agente gerenciado pelo provedor. O trabalho dele aparece na transcrição.",
-  "4c0433f2ec281a32": "Nenhum agente neste turno.",
+  "2a61b633ec5035a5": "Nenhum agente ainda",
   "f633934087f0e639": "Fixadas",
   "ea787f86d6102a07": "Ativas",
   "9f8dd2a1ed8088ef": ["Reordenar ", ["title"]],
@@ -11899,6 +12052,7 @@
   "fe3bfcfb45f5b2b3": "Escolha como enviar esta mensagem",
   "67fcf7c0cfe9aba4": "Limites de uso indisponíveis",
   "0d005f86cce397b6": "Este provedor não informa limites no momento.",
+  "771962ef67527f6f": "Espaço para usar",
   "a4e5eb542d6e1711": "Anexando texto colado",
   "84f52e0e6608a31c": ["O próximo envio mantém todos os ", ["tokens"], " tokens do histórico"],
   "1c9e3260a1638d53": ["O próximo envio compacta ", ["tokens"], " tokens do histórico primeiro"],
@@ -12268,7 +12422,6 @@
   "59663bc2895bd020": "Thread não encontrada",
   "25d88defe97b83fd": "Ative-o para abrir esta thread.",
   "c7e754bdace59255": ["Ela pode ter sido excluída ou não estar em ", ["environment"], "."],
-  "3736b4f57bef5d72": "Ativar",
   "867fcf71df86d4e0": ["Conectando a ", ["environment"]],
   "004a7c346792b455": ["Não foi possível alcançar ", ["environment"]],
   "b0ef7fe4b1bf4c1d": "A thread abre quando a conexão for feita.",
@@ -12277,6 +12430,9 @@
   "6dc6e15aee107fc5": ["De ", ["origin"]],
   "41205c2f80ac7c09": "Não foi possível retomar a thread",
   "d775066d1e25943a": "Não foi possível restaurar o rascunho",
+  "db2eeccf47a34fa3": "Parar o agente?",
+  "fac83bd7643624dd": ["Parar ", ["label"], "?"],
+  "dbdf2bf688ab29ef": "Parar",
   "aaefb2f83f151149": "Padrão",
   "0487e070e5500e83": "Legado",
   "d034ec1ac1e1d7ae": "Oculto",
@@ -12365,7 +12521,6 @@
     ]
   ],
   "ad759f5617a56aad": "A thread dele ainda não está disponível",
-  "2a61b633ec5035a5": "Nenhum agente ainda",
   "16b4c53c12aac779": "Escolher pasta",
   "73ec94623d406aa9": "Continuar sem projeto",
   "82bae19370780d87": "Verificar novamente",
@@ -12474,6 +12629,14 @@
   "e83195b8efce45d6": "O chat paralelo não está mais disponível.",
   "9f2c6d51d49ab51c": "Não foi possível definir o modo de permissão do chat paralelo.",
   "ca4a81232e0343af": "Não foi possível enviar a mensagem do chat paralelo.",
+  "82da957e7e4f0b27": "Não foi possível parar o workflow",
+  "00dc6c25d399e444": "Não foi possível parar o agente",
+  "6de8e51516a62beb": ["Parando o workflow ", ["label"]],
+  "008cfd4cecc13fd4": ["Parar o workflow ", ["label"]],
+  "c601a451642efad7": ["Parando o agente ", ["label"]],
+  "30fce0881e60f363": ["Parar o agente ", ["label"]],
+  "2cbc00fbd0a5f4eb": "Parar o workflow?",
+  "70bba14fec24ad1c": ["Todos os agentes em execução em ", ["label"], " param."],
   "60ba55c0bc79472b": "pendente",
   "b2f422561edac144": "em execução",
   "9c33342ba974af10": "concluída",
@@ -12535,6 +12698,18 @@
   "552e139c0166cffe": "No ritmo",
   "e9a32d3bc6c4b17d": "Abaixo do ritmo",
   "b6ce3d3b43671157": "Conta",
+  "38d68ba0b865e92e": ["Segmento ", ["index"], ", ", ["account"], ", ", ["used"], "% usado"],
+  "97ae0f5d60afd341": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% usado, ",
+    ["timeLeft"],
+    "% da janela restante"
+  ],
   "ab1e5c251a7e98be": [
     "Segmento ",
     ["index"],
@@ -12556,6 +12731,52 @@
     "% da janela restante"
   ],
   "94cdb67e3a37baf6": "Mostrar detalhes da conta",
+  "9bf9b364249a5911": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% usado, ",
+    ["resetsIn"],
+    ", ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " crédito de redefinição guardado"],
+        "other": [["credits"], " créditos de redefinição guardados"]
+      }
+    ]
+  ],
+  "de9f2cc636afcbcc": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% usado, ",
+    ["resetsIn"]
+  ],
+  "e5335fa1b7001d1d": [
+    "Segmento ",
+    ["index"],
+    ", ",
+    ["account"],
+    ", ",
+    ["used"],
+    "% usado, ",
+    [
+      "credits",
+      "plural",
+      {
+        "one": [["credits"], " crédito de redefinição guardado"],
+        "other": [["credits"], " créditos de redefinição guardados"]
+      }
+    ]
+  ],
   "4dc2eff55b627972": [
     "Segmento ",
     ["index"],
@@ -12604,11 +12825,27 @@
   ],
   "748868c96e771b99": "Selecione um ambiente para ver os limites.",
   "51aa0219340d940c": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
+  "0f31682a17c49180": [["used"], "% usado"],
   "1d27750e85c2b8dc": "Conta",
   "d0fa717d49d42313": "Ocultar e-mail da conta",
   "9028c87074e02483": "Mostrar e-mail da conta",
   "fb2fe827fc0ce688": "Conectado",
   "689e6589f69aad05": "Origem",
+  "5b846858b8f65524": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": [
+        {
+          "i": 2,
+          "v": "v"
+        },
+        "%"
+      ]
+    },
+    " ",
+    "usado"
+  ],
   "15e5138588b1ae1d": [
     {
       "t": "Text",
@@ -12632,6 +12869,13 @@
     " não conseguiu atualizar os limites. Mostrando os últimos valores conhecidos."
   ],
   "726ece0c7139ce8a": "Esta conta não está mais informando limites nos ambientes selecionados.",
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% usado"
+  ],
   "3ef5c308620f2dd2": [
     {
       "i": 1,
@@ -12646,6 +12890,14 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "e38451cf750023a4": [
+    "Ritmo uniforme: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% usado até agora"
   ],
   "d0c561575b60fb4c": [
     "Ritmo uniforme: ",
@@ -12818,6 +13070,7 @@
   "e530f384a0d19632": "Cancelar ditado",
   "f03e8cc5b9869a42": "Concluir ditado",
   "27462e1470f4846e": "Preparando a entrada de voz",
+  "af3f008d527296eb": "Parar a entrada de voz",
   "90a904efa41ed1d8": "Abrir configurações do microfone",
   "7b24d6356be51736": "Iniciar ditado",
   "048e5d07e2ae001e": "Sua escolha de transcrição mudou.",

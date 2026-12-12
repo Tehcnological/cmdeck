@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - plans and removes real files; tests run it on temp folders.
+// oxlint-disable effecttsgo/node-builtin-import -- plans and removes real files; tests run it on temp folders.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

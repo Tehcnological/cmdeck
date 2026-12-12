@@ -374,10 +374,11 @@ const make = Effect.gen(function* () {
         Effect.mapError((error) => invalid(error.message)),
       );
       if (write.action === "create") {
-        const [{ open = 0 } = {}] = yield* sql<{
+        const open = yield* sql<{
           readonly open: number;
         }>`SELECT COUNT(*) AS open FROM work_items
         WHERE conductor_thread_id = ${conductorThreadId} AND state = 'open'`.pipe(
+          Effect.map((rows) => rows[0]?.open ?? 0),
           failsTo("count open items"),
         );
         if (open >= WORK_OPEN_ITEM_LIMIT) {

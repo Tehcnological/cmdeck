@@ -17,6 +17,7 @@ import {
   type LocalEnginesList,
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import { errorTag } from "@t3tools/shared/errorTag";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import {
@@ -895,6 +896,9 @@ const make = Effect.gen(function* () {
         ON CONFLICT (kind) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at`,
       )
       .pipe(
+        Effect.tapError((cause) =>
+          Effect.logWarning("local-engines.save-config-failed", { errorTag: errorTag(cause) }),
+        ),
         Effect.mapError(() => new LocalEngineError({ detail: "Could not save the settings." })),
       );
     return yield* statusOf(adapterFor(input.kind));

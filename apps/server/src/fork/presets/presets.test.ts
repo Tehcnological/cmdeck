@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the code review test builds a repository with the git CLI.
+// oxlint-disable effecttsgo/node-builtin-import -- the code review test builds a repository with the git CLI.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";

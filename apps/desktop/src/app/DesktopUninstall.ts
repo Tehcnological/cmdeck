@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Spawns the detached uninstall helper.
 // The helper must outlive this process: the Electron profile and Windows install stay locked until it exits.
 import * as NodeChildProcess from "node:child_process";
 

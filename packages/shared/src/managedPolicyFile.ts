@@ -117,6 +117,7 @@ export const WINDOWS_POLICY_VALUES = {
   PreviewTunnel: { type: "boolean", path: ["limits", "previewTunnel"] },
   WorktreeLayoutCommands: { type: "boolean", path: ["limits", "worktreeLayoutCommands"] },
   ClaudeProjectHooks: { type: "boolean", path: ["limits", "claudeProjectHooks"] },
+  LinkedEnvironments: { type: "boolean", path: ["limits", "linkedEnvironments"] },
   ProviderInstances: { type: "json", path: ["limits", "providers", "instances"] },
   UpdatesMode: { type: "string", path: ["limits", "updates", "mode"] },
   UpdatesFeedUrl: { type: "string", path: ["limits", "updates", "feedUrl"] },

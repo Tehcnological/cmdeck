@@ -114,6 +114,7 @@ function makeFakeBrowserWindow() {
   const window = {
     close: vi.fn(),
     focus: vi.fn(),
+    getBackgroundColor: vi.fn(() => "#000000"),
     getBounds: vi.fn(() => ({ x: 0, y: 0, width: 1100, height: 780 })),
     getNormalBounds: vi.fn(() => ({ x: 0, y: 0, width: 1100, height: 780 })),
     isDestroyed: vi.fn(() => false),
@@ -289,6 +290,7 @@ function layerTest(input: {
     setWslOnly: () => Effect.die("unexpected WSL-only toggle"),
     setUpdateAutoCheck: () => Effect.die("unexpected update auto-check toggle"),
     setLinuxSpellcheck: () => Effect.die("unexpected spellcheck toggle"),
+    setCustomFrontend: () => Effect.die("unexpected custom frontend change"),
     setLocalEnvironmentEnabled: () => Effect.die("unexpected local environment toggle"),
     setTraySettings: () => Effect.die("unexpected tray settings change"),
     applyWslWindowsFallback: Effect.die("unexpected WSL Windows fallback"),
@@ -359,6 +361,7 @@ function layerTest(input: {
             }),
           openSystemSettings: () => Effect.succeed(true),
           copyText: input.onCopyText ?? (() => Effect.void),
+          showItemInFolder: () => Effect.void,
         } satisfies ElectronShell.ElectronShell["Service"]),
         layerElectronTheme,
         layerElectronWindow,
@@ -839,8 +842,9 @@ describe("DesktopWindow", () => {
           assert.deepEqual(webPreferences.additionalArguments, expected);
           assert.isTrue(webPreferences.contextIsolation);
           assert.equal(webPreferences.zoomMode, "isolated");
+          // The preload path is built with the host's separator.
           assert.equal(
-            webPreferences.preload,
+            webPreferences.preload?.replaceAll("\\", "/"),
             "/repo/apps/desktop/dist-electron/preview-pick-preload.cjs",
           );
         }).pipe(Effect.provide(layer));
@@ -933,6 +937,17 @@ describe("DesktopWindow", () => {
         yield* Effect.promise(() => Promise.resolve());
 
         assert.deepEqual(openedExternalUrls, ["https://example.com/docs"]);
+
+        // A thread pop-out needs a ticket for its exact name, and a ticket buys one window.
+        const popout = {
+          url: "about:blank",
+          frameName: "t3-thread-popout:1",
+        } as Electron.HandlerDetails;
+        assert.deepEqual(openHandler(popout), { action: "deny" });
+        yield* desktopWindow.allowThreadPopout("t3-thread-popout:1");
+        assert.deepEqual(openHandler({ ...popout, frameName: "other" }), { action: "deny" });
+        assert.strictEqual(openHandler(popout).action, "allow");
+        assert.deepEqual(openHandler(popout), { action: "deny" });
 
         const answerPermission = vi.mocked(
           fakeWindow.window.webContents.session.setPermissionRequestHandler,

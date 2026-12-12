@@ -10,6 +10,7 @@ import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageInt
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { isThreadManagementError, threadManagementFailure } from "../../OrchestratorMcpService.ts";
 import {
+  assertSendableThread,
   dispatchFailure,
   newCommandId,
   readThread,
@@ -94,6 +95,7 @@ export const layer = McpToolAccess.toLayer(
                 ? { messageIds: [] }
                 : undefined,
             );
+            yield* assertSendableThread(projection.thread, caller?.id);
             if (projection.thread.archivedAt !== null)
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",

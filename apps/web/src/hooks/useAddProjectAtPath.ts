@@ -49,6 +49,8 @@ export interface AddProjectOpeners {
   /** Opens a project that already has the folder; false falls back to the default. */
   readonly existing: (project: EnvironmentProject) => Promise<boolean>;
   readonly created: (projectRef: ScopedProjectRef, created: Project) => Promise<void>;
+  /** Starts the new thread in a project that already has the folder, such as in a draft's group. */
+  readonly newThread?: (projectRef: ScopedProjectRef) => Promise<unknown>;
 }
 
 export type AddProjectPathResolution =
@@ -145,7 +147,9 @@ export function useAddProjectAtPath() {
         return true;
       }
       const navigationResult = await settlePromise(() =>
-        handleNewThread(scopeProjectRef(existing.environmentId, existing.id)),
+        (openers?.newThread ?? handleNewThread)(
+          scopeProjectRef(existing.environmentId, existing.id),
+        ),
       );
       if (navigationResult._tag === "Failure") {
         toastError(

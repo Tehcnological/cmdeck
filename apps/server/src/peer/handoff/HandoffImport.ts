@@ -1,4 +1,8 @@
-import { OrchestratorMcpFailure, type ProjectId } from "@t3tools/contracts";
+import {
+  OrchestratorMcpFailure,
+  type OrchestratorMcpThreadImportInput,
+  type ProjectId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
@@ -33,12 +37,8 @@ export class HandoffImport extends Context.Service<
       readonly handoffId: string;
       readonly uploadOwner: string;
       readonly fenced: boolean;
-      readonly bundle: {
-        readonly attachmentId: string;
-        readonly branch: string | null;
-        readonly tip: string;
-        readonly snapshot: string;
-      };
+      readonly bundle: NonNullable<OrchestratorMcpThreadImportInput["bundle"]>;
+      readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
   }
 >()("t3/peer/handoff/HandoffImport") {}
@@ -50,6 +50,8 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const git = yield* HandoffGit.HandoffGit;
   const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
+  // Checkout paths of imports still being applied.
+  const claimed = new Set<string>();
 
   const applyBundle: HandoffImport["Service"]["applyBundle"] = Effect.fn(
     "HandoffImport.applyBundle",
@@ -86,6 +88,7 @@ const make = Effect.gen(function* () {
       const currentSettings = yield* settings.getSettings.pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the settings read error is not shown to the agent
             new OrchestratorMcpFailure({
               // Known pre-import failure: let the source thread fail cleanly instead of retrying forever.
               code: "invalid_request",
@@ -114,12 +117,14 @@ const make = Effect.gen(function* () {
       const trimmed = (input.bundle.branch ?? "").replace(/\//g, "-").trim();
       const name = trimmed === "" || trimmed === "." ? `handoff-${input.handoffId}` : trimmed;
       const preferred = path.join(parent, path.basename(input.repoRoot), name);
-      // An earlier move of the same branch may still have its checkout there.
-      const worktreePath = (yield* fileSystem
-        .exists(preferred)
-        .pipe(Effect.orElseSucceed(() => true)))
-        ? `${preferred}-${input.handoffId.slice(0, 8)}`
-        : preferred;
+      // An earlier move of the same branch may still have its checkout there, or one
+      // importing right now may not have made it yet.
+      const worktreePath =
+        (yield* fileSystem.exists(preferred).pipe(Effect.orElseSucceed(() => true))) ||
+        claimed.has(preferred)
+          ? `${preferred}-${input.handoffId.slice(0, 8)}`
+          : preferred;
+      claimed.add(worktreePath);
       const applied = yield* git
         .apply({
           repoRoot: input.repoRoot,
@@ -131,6 +136,7 @@ const make = Effect.gen(function* () {
           snapshot: input.bundle.snapshot,
           submodules,
           fenced: input.fenced,
+          extras: input.subagentBranches,
         })
         .pipe(
           Effect.mapError(
@@ -141,6 +147,8 @@ const make = Effect.gen(function* () {
                 message: error.message,
               }),
           ),
+          // Once applied the checkout is on disk, and a failed apply has removed it.
+          Effect.ensuring(Effect.sync(() => claimed.delete(worktreePath))),
         );
       return {
         worktreePath,

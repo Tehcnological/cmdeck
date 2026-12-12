@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - fingerprints turn items synchronously in a pure mapper.
+// oxlint-disable effecttsgo/node-builtin-import -- fingerprints turn items synchronously in a pure mapper.
 // Fork-only. Stuck-loop detector (WI-4.08): follows each autonomous run's turn items as they finish
 // (scheduled tasks, monitor loops, bots, workflow and agent-sent turns; never a turn the user
 // started) and pauses a run that loops: interrupts it, pauses its scheduled task, records why and

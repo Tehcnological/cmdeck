@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- real certificates from Node's bundled root store.
+// oxlint-disable effecttsgo/node-builtin-import -- real certificates from Node's bundled root store.
 import {
   BearerConnectionProfile,
   BearerConnectionTarget,

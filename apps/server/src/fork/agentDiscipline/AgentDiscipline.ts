@@ -11,6 +11,7 @@ import {
   threadSubagentCap,
   withDraftSubagentCap,
 } from "@t3tools/contracts";
+import { errorTag } from "@t3tools/shared/errorTag";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -95,6 +96,9 @@ const make = Effect.gen(function* () {
         : sql`INSERT INTO draft_subagent_caps (thread_id, cap) VALUES (${threadId}, ${String(cap)})
             ON CONFLICT (thread_id) DO UPDATE SET cap = excluded.cap`
     ).pipe(
+      Effect.tapError((cause) =>
+        Effect.logWarning("agent-discipline.save-cap-failed", { errorTag: errorTag(cause) }),
+      ),
       Effect.mapError(
         () => new AgentDisciplineError({ reason: "Could not save the subagent cap." }),
       ),

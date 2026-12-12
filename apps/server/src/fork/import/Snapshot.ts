@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:sqlite copies and scrubs the database file; node:fs writes the bundle.
+// oxlint-disable effecttsgo/node-builtin-import -- node:sqlite copies and scrubs the database file; node:fs writes the bundle.
 // Fork-only. `cmdeck export snapshot` writes a folder that `cmdeck import snapshot --source` restores.
 import * as NodeFS from "node:fs";
 import * as NodeSqlite from "node:sqlite";

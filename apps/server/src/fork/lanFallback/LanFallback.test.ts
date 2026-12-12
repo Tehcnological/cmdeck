@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- drives real TLS sockets against the listener.
+// oxlint-disable effecttsgo/node-builtin-import -- drives real TLS sockets against the listener.
 import { assert, describe, it } from "@effect/vitest";
 import type { ServerConfig, ServerDirectEndpoint } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -296,6 +296,7 @@ it.effect("a changed LAN advertisement reaches a subscribed client as a new snap
       { resolveTargets: () => Effect.succeed([]) },
       direct,
       Effect.succeed("Test machine"),
+      Effect.succeedNone,
     ).pipe(
       Stream.filter((event) => event.type === "snapshot"),
       Stream.runHead,

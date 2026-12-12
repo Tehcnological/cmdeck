@@ -98,7 +98,9 @@ const openSocket: SlackTransport["open"] = Effect.fn("Slack.openSocket")(
         Effect.map((frames) =>
           frames.map((frame) => (typeof frame === "string" ? frame : decoder.decode(frame))),
         ),
-        Effect.mapError(() => new MessagingTransportError({ reason: "Slack socket closed" })),
+        Effect.mapError(
+          (cause) => new MessagingTransportError({ reason: "Slack socket closed", cause }),
+        ),
       ),
       send: (frame: string) => writer.write(frame).pipe(Effect.mapError(unreachable)),
     } satisfies SlackSocket;

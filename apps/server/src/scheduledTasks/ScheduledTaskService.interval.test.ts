@@ -1,15 +1,20 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import { ScheduledTaskUpsertInput } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -159,6 +164,101 @@ it.effect("runs a one-time schedule once and rejects past times", () =>
         .pipe(Effect.flip);
       expect(past.message).toBe("The run time has passed. Pick a time in the future.");
     }).pipe(Effect.provide(slowLaunchLayer));
+  }).pipe(
+    Effect.provideService(ServerActivation, Effect.never),
+    Effect.provide(SqlitePersistence.layerMemory),
+  ),
+);
+
+// CMDeck gates runs only with approved check scripts; an inline gate script is kept, never run.
+it.effect(
+  "skips timed runs of an imported gate script without running it until it is removed",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-11-01T08:00:00.000Z"));
+      const launched = yield* Deferred.make<void>();
+      const gatedLayer = ScheduledTaskService.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            dependencies,
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              launch: () =>
+                Deferred.succeed(launched, undefined).pipe(Effect.andThen(Effect.die("synthetic"))),
+              isNonGitProject: () => Effect.succeed(false),
+            }),
+            Layer.mock(ProcessRunner.ProcessRunner)({
+              run: () => Effect.die("an inline gate script was executed"),
+            }),
+          ),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const schedule = { type: "interval", everyMs: 60_000 };
+        const { task } = yield* service.upsert(yield* decodeInput({ ...input, schedule }));
+        // As a database imported from T3 Code holds it.
+        yield* sql`UPDATE scheduled_tasks SET gate_script = 'test -f ready'`;
+        const skipped = yield* Effect.forkChild(
+          service.subscribeList().pipe(
+            Stream.filter(({ tasks }) => tasks[0]?.nextRunAt !== task.nextRunAt),
+            Stream.runHead,
+          ),
+        );
+        yield* Effect.yieldNow;
+        yield* TestClock.adjust("66 seconds");
+        yield* Fiber.join(skipped);
+        expect(yield* Deferred.isDone(launched)).toBe(false);
+        expect((yield* service.list()).tasks[0]).toMatchObject({
+          enabled: true,
+          gateScript: "test -f ready",
+          lastRunStatus: "failed",
+          lastRunError: ScheduledTaskService.UNSUPPORTED_GATE_SCRIPT_ERROR,
+        });
+
+        // A save that leaves the gate out keeps it; only an explicit null removes it.
+        yield* service.upsert(yield* decodeInput({ ...input, id: task.id, schedule }));
+        expect((yield* service.list()).tasks[0]?.gateScript).toBe("test -f ready");
+        yield* service.upsert(
+          yield* decodeInput({ ...input, id: task.id, gateScript: null, schedule }),
+        );
+        expect((yield* service.list()).tasks[0]?.gateScript).toBeUndefined();
+        yield* TestClock.adjust("60 seconds");
+        yield* Deferred.await(launched);
+      }).pipe(Effect.provide(gatedLayer));
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("refuses a new inline gate script but keeps a stored one and Run now", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-11-01T08:00:00.000Z"));
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const schedule = { type: "interval", everyMs: 60_000 };
+      const refused = yield* service
+        .upsert(yield* decodeInput({ ...input, gateScript: "true", schedule }))
+        .pipe(Effect.flip);
+      expect(refused.message).toContain("approved check script");
+      expect((yield* service.list()).tasks).toHaveLength(0);
+
+      const { task } = yield* service.upsert(yield* decodeInput({ ...input, schedule }));
+      yield* sql`UPDATE scheduled_tasks SET gate_script = 'test -f ready'`;
+      // Resending the stored command, as an older client's round trip does, is not a new gate.
+      yield* service.upsert(
+        yield* decodeInput({ ...input, id: task.id, gateScript: "test -f ready", schedule }),
+      );
+      const changed = yield* service
+        .upsert(yield* decodeInput({ ...input, id: task.id, gateScript: "true", schedule }))
+        .pipe(Effect.flip);
+      expect(changed.message).toContain("approved check script");
+      expect((yield* service.list()).tasks[0]?.gateScript).toBe("test -f ready");
+
+      // Run now is an explicit request and dispatches without the gate, as upstream does.
+      const ran = yield* service.runNow({ id: task.id });
+      expect(ran.task.runCount).toBe(1);
+      expect(ran.task.lastRunError).not.toBe(ScheduledTaskService.UNSUPPORTED_GATE_SCRIPT_ERROR);
+    }).pipe(Effect.provide(serviceLayer));
   }).pipe(
     Effect.provideService(ServerActivation, Effect.never),
     Effect.provide(SqlitePersistence.layerMemory),

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- test repositories are made with the git CLI.
+// oxlint-disable effecttsgo/node-builtin-import -- test repositories are made with the git CLI.
 import * as NodeChildProcess from "node:child_process";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -58,6 +58,7 @@ const notFound = (command: string) =>
 export interface Host {
   readonly calls: Array<ReadonlyArray<string>>;
   readonly innerWraps: Array<string>;
+  readonly innerHolds: Array<string>;
   readonly removed: Deferred.Deferred<ReadonlyArray<string>>;
   /** "rm" when a container is removed, "workspace" when a launch looks up the thread's workspace. */
   readonly order: Array<string>;
@@ -140,6 +141,7 @@ export const layerSandbox = (options: {
         options.host.innerWraps.push(input.name);
         return { command: input.command, args: input.args };
       }),
+    hold: (unit) => Effect.sync(() => void options.host.innerHolds.push(unit)),
   };
   return layerCore.pipe(
     Layer.provideMerge(
@@ -216,6 +218,7 @@ export const makeHost = Effect.gen(function* () {
   return {
     calls: [],
     innerWraps: [],
+    innerHolds: [],
     removed: yield* Deferred.make<ReadonlyArray<string>>(),
     order: [],
     threadRead: yield* Deferred.make<void>(),

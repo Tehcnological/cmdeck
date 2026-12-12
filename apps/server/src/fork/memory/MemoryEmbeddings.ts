@@ -145,6 +145,7 @@ interface Health {
 
 class EmbedFailure extends Schema.TaggedError<EmbedFailure>()("EmbedFailure", {
   message: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
 }) {}
 
 const make = Effect.gen(function* () {
@@ -174,7 +175,11 @@ const make = Effect.gen(function* () {
     const apiKey = yield* requireSettingsSecret(secrets, embedder.apiKey).pipe(
       Effect.map((value) => value.trim()),
       Effect.mapError(
-        () => new EmbedFailure({ message: "Could not read the API key from its secret provider." }),
+        (cause) =>
+          new EmbedFailure({
+            message: "Could not read the API key from its secret provider.",
+            cause,
+          }),
       ),
     );
     const request = HttpClientRequest.post(embedder.url).pipe(
@@ -186,7 +191,9 @@ const make = Effect.gen(function* () {
         Effect.map(response.text, (body) => ({ status: response.status, body })),
       ),
       Effect.timeoutOption(REQUEST_TIMEOUT),
-      Effect.mapError(() => new EmbedFailure({ message: "The inference server is unreachable." })),
+      Effect.mapError(
+        (cause) => new EmbedFailure({ message: "The inference server is unreachable.", cause }),
+      ),
       Effect.flatMap(
         Option.match({
           onNone: () =>

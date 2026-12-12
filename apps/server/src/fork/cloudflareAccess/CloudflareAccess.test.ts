@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Signs test tokens with real RSA keys.
+// oxlint-disable effecttsgo/node-builtin-import -- Signs test tokens with real RSA keys.
 import * as NodeCrypto from "node:crypto";
 
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";

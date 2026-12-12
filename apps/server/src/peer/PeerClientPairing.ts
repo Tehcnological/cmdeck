@@ -88,19 +88,14 @@ const makeIssuer = Effect.gen(function* () {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const maxRuntimeMode = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
-  const enabled = serverSettings.getSettings.pipe(
-    Effect.map((settings) => settings.linkedEnvironmentsEnabled),
-    Effect.orElseSucceed(() => false),
-  );
+  const denial = PeerLinks.linkedEnvironmentsDenial(serverSettings);
 
   const issue: PeerClientPairingIssuer["Service"]["issue"] = Effect.fn(
     "PeerClientPairingIssuer.issue",
   )(function* (caller, request) {
-    if (!(yield* enabled)) {
-      return yield* new PeerClientPairingRefused({
-        reason: "disabled",
-        message: PeerLinks.LINKED_ENVIRONMENTS_OFF,
-      });
+    const denied = yield* denial;
+    if (denied !== undefined) {
+      return yield* new PeerClientPairingRefused({ reason: "disabled", message: denied });
     }
     // A full-access link's agents already run as this machine's user and could run
     // `t3 auth pairing create` themselves, so minting here adds no power. Any lower link would
@@ -178,11 +173,9 @@ const make = Effect.gen(function* () {
     sessionId: AuthSessionId,
     payload: (clientLabel: string) => PeerLinkClientPairingRequest,
   ) {
-    if (!(yield* links.enabled)) {
-      return yield* new PeerLinkError({
-        reason: "disabled",
-        message: PeerLinks.LINKED_ENVIRONMENTS_OFF,
-      });
+    const denied = yield* links.denial;
+    if (denied !== undefined) {
+      return yield* new PeerLinkError({ reason: "disabled", message: denied });
     }
     const stored = yield* links.get(input.environmentId);
     if (Option.isNone(stored)) {

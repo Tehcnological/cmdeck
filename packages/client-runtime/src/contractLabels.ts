@@ -153,7 +153,8 @@ export type ManagedCapability =
   | "browserCookieImport"
   | "previewTunnel"
   | "worktreeLayoutCommands"
-  | "claudeProjectHooks";
+  | "claudeProjectHooks"
+  | "linkedEnvironments";
 
 function managedCapabilityDeniedMessage(
   organization: string,
@@ -183,6 +184,8 @@ function managedCapabilityDeniedMessage(
       return resolve(
         msg`${{ organization }}'s policy does not allow trusting a project's Claude Code settings.`,
       );
+    case "linkedEnvironments":
+      return resolve(msg`${{ organization }}'s policy does not allow linked environments.`);
   }
 }
 
@@ -197,6 +200,8 @@ export function managedCapabilityDenial(
     ? managedCapabilityDeniedMessage(summary.organization, capability, resolve)
     : undefined;
 }
+
+export const backgroundCompactionDescription = msg`Prepare context while the agent works with ${{ providers: "Codex, Claude" }}. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn.`;
 
 const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode | "default", string | Msg> = {
   default: msg("Use default"),

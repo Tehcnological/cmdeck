@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- container names and the owner label hash with Node crypto.
+// oxlint-disable effecttsgo/node-builtin-import -- container names and the owner label hash with Node crypto.
 // Fork-only. Runs a sandboxed thread's provider and terminals in containers (WI-2.18).
 import * as NodeCrypto from "node:crypto";
 
@@ -562,6 +562,8 @@ const make = Effect.gen(function* () {
     wrap,
     oomKilled: inner.oomKilled,
     controlGroups: inner.controlGroups,
+    // A container already holds what runs in it, and stop removes it without inner.stop.
+    hold: (unit, pid) => (unit.startsWith(CONTAINER_PREFIX) ? Effect.void : inner.hold(unit, pid)),
     stop: Effect.fn("ContainerSandbox.stop")(function* (unit) {
       if (!unit.startsWith(CONTAINER_PREFIX)) return yield* inner.stop(unit);
       for (const runtime of yield* cleanupRuntimes) yield* remove(runtime, [unit]);

@@ -639,7 +639,14 @@ describe("DesktopBackendConfiguration", () => {
         Layer.provideMerge(layerServerExposure),
         Layer.provideMerge(DesktopAppSettings.layerTest()),
         Layer.provideMerge(DesktopWslServerTree.layerTest()),
-        Layer.provideMerge(DesktopWslEnvironment.layer),
+        Layer.provideMerge(
+          // A WINDIR without wsl.exe keeps a Windows host with WSL from reaching the service probe.
+          DesktopWslEnvironment.layer.pipe(
+            Layer.provide(
+              Layer.succeed(HostProcess.Environment, { WINDIR: "/tmp/t3-wsl-isavailable/windows" }),
+            ),
+          ),
+        ),
         Layer.provideMerge(DesktopManagedPolicy.layerTest()),
         Layer.provideMerge(
           Layer.succeed(

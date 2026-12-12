@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the agent's commit is made with the git CLI.
+// oxlint-disable effecttsgo/node-builtin-import -- the agent's commit is made with the git CLI.
 import * as NodeChildProcess from "node:child_process";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

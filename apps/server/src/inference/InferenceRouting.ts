@@ -50,6 +50,7 @@ export class InferenceRoutingError extends Schema.TaggedError<InferenceRoutingEr
   {
     reason: Schema.Literals(["not_registered", "affinity_unavailable", "secret_unreadable"]),
     message: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect()),
   },
 ) {}
 
@@ -130,10 +131,11 @@ const make = Effect.gen(function* () {
       const apiKey = yield* requireSettingsSecret(secrets, config.apiKey).pipe(
         Effect.map((value) => value.trim()),
         Effect.mapError(
-          () =>
+          (cause) =>
             new InferenceRoutingError({
               reason: "secret_unreadable",
               message: "Could not read the server's API key.",
+              cause,
             }),
         ),
       );

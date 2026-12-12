@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- X.509 needs node:crypto.
-// @effect-diagnostics globalDate:off -- certificate validity fields are plain dates.
+// oxlint-disable effecttsgo/node-builtin-import -- X.509 needs node:crypto.
+// oxlint-disable effecttsgo/global-date -- certificate validity fields are plain dates.
 import * as NodeCrypto from "node:crypto";
 
 export interface LanCertificate {

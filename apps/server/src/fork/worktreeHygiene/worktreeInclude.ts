@@ -1,7 +1,7 @@
 // Ported from getpaseo/paseo@74c33b03d34f plugins/worktree-include/server/copy.ts (MIT, Carlos Precioso).
 // CMDeck adds: no symlinks, nothing under .git, nothing that resolves outside either checkout,
 // no overwrites, and a size cap per file.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- lstat, realpath and an exclusive clone copy need node:fs; git lists the ignored files.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

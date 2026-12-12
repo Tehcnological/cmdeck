@@ -11,6 +11,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { piUsageReader } from "./usage.ts";
+import { PiMaintenanceResolver } from "./maintenance.ts";
 import { makePiTextGeneration } from "./textGeneration.ts";
 import { makePiGatewaySource } from "./gateway.ts";
 import { createPiAdapterV2Driver, type PiAdapterV2DriverEnv } from "./adapter.ts";
@@ -75,12 +76,16 @@ export function createPiDriver(options: {
   readonly defaultConfig: () => PiSettings;
 }): ProviderDriver<PiSettings, PiDriverEnv, Path.Path> {
   const { flavor, configSchema, defaultConfig } = options;
-  const updateResolver = makePackageManagedProviderMaintenanceResolver({
-    provider: flavor.driverKind,
-    npmPackageName: flavor.npmPackageName,
-    ...(flavor.miseTool ? { mise: { tool: flavor.miseTool } } : {}),
-    nativeUpdate: { args: ["update", "--self"] },
-  });
+  // Pi's resolver also handles its bun-binary release and configured self-update command.
+  const updateResolver =
+    flavor.driverKind === PI_FLAVOR.driverKind
+      ? PiMaintenanceResolver
+      : makePackageManagedProviderMaintenanceResolver({
+          provider: flavor.driverKind,
+          npmPackageName: flavor.npmPackageName,
+          ...(flavor.miseTool ? { mise: { tool: flavor.miseTool } } : {}),
+          nativeUpdate: { args: ["update", "--self"] },
+        });
   const adapterDriver = createPiAdapterV2Driver({
     flavor,
     configSchema,

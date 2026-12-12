@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - seeds a database the official build migrated further.
 import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";

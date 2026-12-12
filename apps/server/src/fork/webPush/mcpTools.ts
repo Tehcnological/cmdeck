@@ -1,4 +1,5 @@
 import { OrchestratorMcpFailure, type WebPushError } from "@t3tools/contracts";
+import { errorTag } from "@t3tools/shared/errorTag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -60,6 +61,9 @@ export const layer = McpToolAccess.toLayer(
                 ? "Web Push is on. Devices subscribe in Settings > General > Web Push."
                 : "Web Push is off.",
             })),
+            Effect.tapError((cause) =>
+              Effect.logWarning("web-push.toggle-failed", { errorTag: errorTag(cause) }),
+            ),
             Effect.mapError(
               () =>
                 new OrchestratorMcpFailure({

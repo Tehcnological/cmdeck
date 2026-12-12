@@ -3,6 +3,7 @@
 // person asks, adds a persistent one. CMDeck records each route it adds, so Settings can show and
 // remove it, and takes it back when Linked environments is turned off.
 import { TailscaleServeCheckError, type TailscaleServeCheckStatus } from "@t3tools/contracts";
+import { errorTag } from "@t3tools/shared/errorTag";
 import { formatHostForUrl } from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
@@ -108,8 +109,10 @@ export const make = Effect.gen(function* () {
       Effect.provideService(NetService.NetService, net),
       Effect.provideService(HostProcess.Platform, platform),
     );
+  // Links need the user's opt-in, and a managed policy that switches them off vetoes it.
+  const linksVetoed = policy.document?.limits?.linkedEnvironments === false;
   const linkedNow = settings.getSettings.pipe(
-    Effect.map((current) => current.linkedEnvironmentsEnabled),
+    Effect.map((current) => current.linkedEnvironmentsEnabled && !linksVetoed),
     Effect.orElseSucceed(() => false),
   );
   const listAdded = sql<AddedRoute>`SELECT serve_port AS "servePort", local_host AS "localHost",
@@ -160,12 +163,19 @@ export const make = Effect.gen(function* () {
     (cause: Parameters<typeof describeTailscaleFailure>[0]) =>
       new TailscaleServeCheckError({ detail: describeTailscaleFailure(cause) }),
   );
-  const recordFailure = Effect.mapError(
-    () =>
-      new TailscaleServeCheckError({
-        detail: "CMDeck could not read or save its record of the Tailscale Serve routes it added.",
-      }),
-  );
+  const recordFailure = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.tapError((cause) =>
+        Effect.logWarning("tailscale-serve-check.record-failed", { errorTag: errorTag(cause) }),
+      ),
+      Effect.mapError(
+        () =>
+          new TailscaleServeCheckError({
+            detail:
+              "CMDeck could not read or save its record of the Tailscale Serve routes it added.",
+          }),
+      ),
+    );
   const forget = (servePort: number) =>
     sql`DELETE FROM tailscale_serve_added_routes WHERE serve_port = ${servePort}`.pipe(
       recordFailure,
@@ -272,7 +282,7 @@ export const make = Effect.gen(function* () {
     const changes = yield* settings.subscribeChanges;
     yield* Stream.concat(
       Stream.fromEffect(linkedNow),
-      changes.pipe(Stream.map((current) => current.linkedEnvironmentsEnabled)),
+      changes.pipe(Stream.map((current) => current.linkedEnvironmentsEnabled && !linksVetoed)),
     ).pipe(
       Stream.changes,
       Stream.filter((linked) => !linked),

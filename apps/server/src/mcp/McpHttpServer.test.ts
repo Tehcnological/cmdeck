@@ -1493,7 +1493,8 @@ it.effect("gives outside clients an upload URL on the origin their request reach
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("hides tools for links and refuses another environment while the beta is off", () =>
+// Links need the Labs setting (off by default) and no managed policy veto.
+const probeLinkGates = (managedPolicy?: Parameters<typeof ServerSettings.layerTest>[1]) =>
   Effect.scoped(
     Effect.gen(function* () {
       const token = "linksToken";
@@ -1524,7 +1525,7 @@ it.effect("hides tools for links and refuses another environment while the beta 
           failureMode: "return",
         }),
       );
-      const settingsContext = yield* Layer.build(ServerSettings.layerTest());
+      const settingsContext = yield* Layer.build(ServerSettings.layerTest({}, managedPolicy));
       const settings = Context.get(settingsContext, ServerSettings.ServerSettingsService);
       const serverLayer = McpHttpServer.layerMcpTransport(
         McpHttpServer.toolkitRegistration(
@@ -1600,11 +1601,18 @@ it.effect("hides tools for links and refuses another environment while the beta 
       expect(yield* listed()).toEqual(["where"]);
       expect(yield* ranIn(elsewhere)).toMatchObject({
         isError: true,
-        content: [{ text: expect.stringContaining("Linked environments is off on this machine") }],
+        content: [{ text: expect.stringContaining("Linked environments is") }],
       });
       expect((yield* ranIn(environmentId)).structuredContent).toEqual({ ranIn: "here" });
 
       yield* settings.updateSettings({ linkedEnvironmentsEnabled: true });
+      if (managedPolicy !== undefined) {
+        // The policy is a veto: turning the setting on changes nothing.
+        expect(yield* listed()).toEqual(["where"]);
+        expect(yield* ranIn(elsewhere)).toMatchObject({ isError: true });
+        expect((yield* ranIn(elsewhere)).content[0]?.text).not.toContain("cannot reach");
+        return;
+      }
       expect(yield* listed()).toEqual(["links", "where"]);
       // On, the call goes on to the forwarding, which this server lacks.
       expect(yield* ranIn(elsewhere)).toMatchObject({
@@ -1612,7 +1620,18 @@ it.effect("hides tools for links and refuses another environment while the beta 
         content: [{ text: expect.stringContaining("cannot reach linked environments") }],
       });
     }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest));
+
+it.effect("hides tools for links and refuses another environment while the beta is off", () =>
+  probeLinkGates(),
+);
+
+it.effect("keeps links off under a managed policy veto even with the setting on", () =>
+  probeLinkGates({
+    organization: "Example Corp",
+    lockedSettings: [],
+    limits: { linkedEnvironments: false },
+  }),
 );
 
 it.effect("offers agent feedback tools only while the setting is on, to every client", () =>

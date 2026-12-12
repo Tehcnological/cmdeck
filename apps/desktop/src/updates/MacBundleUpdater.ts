@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Hashes the download as it streams, runs ditto and plutil, and spawns the detached install helper that outlives the app.
+// oxlint-disable effecttsgo/node-builtin-import -- Hashes the download as it streams, runs ditto and plutil, and spawns the detached install helper that outlives the app.
 /**
  * MacBundleUpdater - the macOS ElectronUpdater. electron-updater still checks the feed, but the
  * download and install are CMDeck's own (see macBundleUpdate.ts), reported through the same

@@ -1,6 +1,6 @@
 // Cases ported from getpaseo/paseo@74c33b03d34f plugins/worktree-include/server/copy.test.ts (MIT,
 // Carlos Precioso); the symlink, .git, outside-repo, overwrite and size cases are CMDeck's.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- fixtures build temp checkouts, files and symlinks with the git CLI and node:fs.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

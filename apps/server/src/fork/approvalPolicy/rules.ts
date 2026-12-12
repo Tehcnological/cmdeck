@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - pure rule checks resolve paths for a platform given as data.
+// oxlint-disable effecttsgo/node-builtin-import -- pure rule checks resolve paths for a platform given as data.
 import * as NodePath from "node:path";
 
 import type { ApprovalPolicyRules } from "@t3tools/contracts";

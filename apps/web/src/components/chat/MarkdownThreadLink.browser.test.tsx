@@ -28,6 +28,7 @@ vi.mock(import("../../state/entities"), () => ({
       : ref?.environmentId === "saved-vm"
         ? state.cached
         : null) as never,
+  // oxlint-disable-next-line typescript/no-useless-default-assignment -- mirrors the real useThreadRefs(enabled = true), which callers may call with no argument
   useThreadRefs: (enabled = true) =>
     enabled
       ? [{ environmentId: EnvironmentId.make("remote"), threadId: ThreadId.make("older-thread") }]
@@ -130,6 +131,10 @@ it.each([{ legacy: false, encoded: false }])(
     const link = screen.getByRole("link", { name: "Thread, Older essay" });
     await expect.element(link).toBeVisible();
     await expect.element(screen.getByRole("img", { name: "Essays project icon" })).toBeVisible();
+    // Copied links point at this page's own origin (shareableAppOrigin), not a hosted app.
+    expect(link.element().getAttribute("data-markdown-copy")).toContain(
+      `(${window.location.origin}/`,
+    );
     await link.click();
     await vi.waitFor(() =>
       expect(screen.router?.state.location.pathname).toBe(

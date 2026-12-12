@@ -77,13 +77,17 @@ describe("createThreadRowPermissionsAtom", () => {
     const previousB = initial.get(ENV_B);
     registry.set(sessionA, AsyncResult.success(sessionState([AuthOrchestrationOperateScope])));
     registry.set(guestShareA, true);
+    registry.set(configs, new Map([[ENV_A, serverConfig({ guestSharingEnabled: true })]]));
+    registry.set(moveA, true);
+
+    // CMDeck keeps Linked environments opt-in: with the setting off, moving stays denied.
+    expect(registry.get(permissionsAtom).get(ENV_A)?.canMoveThreads).toBe(false);
     registry.set(
       configs,
       new Map([
         [ENV_A, serverConfig({ guestSharingEnabled: true, linkedEnvironmentsEnabled: true })],
       ]),
     );
-    registry.set(moveA, true);
 
     const granted = registry.get(permissionsAtom);
     expect(granted).not.toBe(initial);

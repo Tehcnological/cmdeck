@@ -138,6 +138,12 @@ const policies = (): ReadonlyArray<Policy> => [
     toggle: "ClaudeProjectHooks",
   },
   {
+    id: "LinkedEnvironments",
+    title: "Allow linked environments",
+    help: "Disabled stops this machine from linking to other environments and from accepting links. Existing links stop working but can still be unlinked. Enabled still needs a user to turn linked environments on.",
+    toggle: "LinkedEnvironments",
+  },
+  {
     id: "AllowedDrivers",
     title: "Allowed providers",
     help: "Only the checked providers may run. Threads on other providers stay, marked unavailable.\n\nDisabled or Not Configured: no restriction.",

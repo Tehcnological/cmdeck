@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // An eval script, not server code: it writes the preset's brief to a temporary module.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

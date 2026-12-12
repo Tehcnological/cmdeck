@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- A real redirecting HTTP server proves the embedder refuses redirects.
+// oxlint-disable effecttsgo/node-builtin-import -- A real redirecting HTTP server proves the embedder refuses redirects.
 import * as NodeHttp from "node:http";
 
 import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
