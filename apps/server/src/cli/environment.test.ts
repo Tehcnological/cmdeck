@@ -16,6 +16,7 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
 import { cli } from "../binCli.ts";
+import { LINKED_ENVIRONMENTS_OFF } from "../peer/PeerLinks.ts";
 import { descriptorOf, servePeer } from "../peer/PeerLinks.testkit.ts";
 
 const layerCliRuntime = Layer.mergeAll(
@@ -82,6 +83,17 @@ it.effect("links a file of environments, reports each line, and fails when one d
         _tag: "EnvironmentLinkUsageError",
         detail: "--from takes its addresses and pairing codes from the file.",
       });
+
+      // CMDeck keeps Linked environments opt-in: with the setting off, nothing links.
+      const off = yield* link(file).pipe(Effect.flip);
+      expect(off).toMatchObject({ _tag: "EnvironmentLinkBatchError", failed: 3, total: 3 });
+      expect((yield* reports).at(-1)).toContain(LINKED_ENVIRONMENTS_OFF);
+      expect(yield* one.linkedSessions).toEqual([]);
+      yield* fs.makeDirectory(NodePath.join(baseDir, "userdata"), { recursive: true });
+      yield* fs.writeFileString(
+        NodePath.join(baseDir, "userdata", "settings.json"),
+        JSON.stringify({ linkedEnvironmentsEnabled: true }),
+      );
 
       const failed = yield* link(file).pipe(Effect.flip);
       expect(failed).toMatchObject({ _tag: "EnvironmentLinkBatchError", failed: 1, total: 3 });
