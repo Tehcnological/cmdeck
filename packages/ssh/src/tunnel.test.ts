@@ -1004,6 +1004,17 @@ describe("ssh tunnel scripts", () => {
   );
 });
 
+// An OS-assigned port, to seed a launcher's remembered port off the default range.
+const freeLoopbackPort = Effect.callback<number>((resume) => {
+  const server = NodeNet.createServer();
+  server.listen(0, "127.0.0.1", () => {
+    const address = server.address();
+    server.close(() =>
+      resume(Effect.succeed(typeof address === "object" && address ? address.port : 0)),
+    );
+  });
+});
+
 // On Linux kill -0 accepts a thread ID and kill <tid> signals its whole process,
 // but ps lists only thread-group leaders. After a reboot the managed pid file can
 // name a thread or a whole process that is not our server.
@@ -1089,6 +1100,25 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
         ),
       );
       assert.isTrue(Number.isInteger(tid));
+      const stateDir = `${home}/.cmdeck/ssh-launch/${yield* remoteStateKey(target)}`;
+      // Without a remembered port the launcher scans up from DEFAULT_SERVER_PORT, which a live
+      // CMDeck may own (and WSL forwards loopback listeners to Windows).
+      yield* fs.makeDirectory(stateDir, { recursive: true });
+      yield* fs.writeFileString(`${stateDir}/port`, `${yield* freeLoopbackPort}\n`);
+      // Launched servers outlive the launch script, so stop any still on record even when a
+      // test fails before registering its own finalizer. Only our fake server is signalled.
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          for (const file of [`${stateDir}/pid`, `${home}/.cmdeck/userdata/server-runtime.json`]) {
+            try {
+              const raw = NodeFS.readFileSync(file, "utf8");
+              const pid = Number(file.endsWith(".json") ? JSON.parse(raw).pid : raw.trim());
+              const cmdline = NodeFS.readFileSync(`/proc/${pid}/cmdline`, "utf8");
+              if (cmdline.includes(fakeServer)) process.kill(pid, "SIGKILL");
+            } catch {}
+          }
+        }),
+      );
       return {
         fs,
         home,
@@ -1097,7 +1127,7 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
         holderPort,
         sshAsLocalShell,
         staleId: staleId === "an unrelated process" ? holder.pid : tid,
-        stateDir: `${home}/.cmdeck/ssh-launch/${yield* remoteStateKey(target)}`,
+        stateDir,
       };
     });
 
@@ -1353,16 +1383,6 @@ const canBind = (port) =>
       return false;
     }
   };
-
-  const freeLoopbackPort = Effect.callback<number>((resume) => {
-    const server = NodeNet.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        resume(Effect.succeed(typeof address === "object" && address ? address.port : 0)),
-      );
-    });
-  });
 
   const runScript = (home: string, args: ReadonlyArray<string>) =>
     Effect.gen(function* () {
@@ -1640,6 +1660,14 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop sc
         Option.getOrThrow(
           yield* parent.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runHead),
         ),
+      );
+      // The orphaned server outlives its parent if the stop below fails.
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          try {
+            process.kill(serverPid, "SIGKILL");
+          } catch {}
+        }),
       );
       yield* fs.writeFileString(`${stateDir}/pid`, `${serverPid}\n`);
       yield* fs.writeFileString(`${stateDir}/port`, "5999\n");
