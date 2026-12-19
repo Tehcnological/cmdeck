@@ -17,7 +17,6 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
 import {
-  HttpBody,
   HttpClient,
   HttpClientRequest,
   HttpPlatform,

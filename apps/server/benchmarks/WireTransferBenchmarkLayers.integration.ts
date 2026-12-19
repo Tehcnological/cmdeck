@@ -55,6 +55,7 @@ import * as RemoteOpenTargets from "../src/environment/RemoteOpenTargets.ts";
 import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
 import * as EnvironmentTheme from "../src/environmentTheme.ts";
 import * as HomeWidgets from "../src/homeWidgets.ts";
+import * as InferenceServerRegistry from "../src/inference/InferenceServerRegistry.ts";
 import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
 import * as Keybindings from "../src/keybindings.ts";
 import * as EventLoopMonitor from "../src/observability/EventLoopMonitor.ts";
@@ -104,7 +105,6 @@ import * as ServerSettings from "../src/serverSettings.ts";
 import * as SourceControlBuiltInDrivers from "../src/sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "../src/sourceControl/SourceControlProviderRegistry.ts";
 import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
-import * as AnalyticsService from "../src/telemetry/AnalyticsService.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGeneration from "../src/textGeneration/TextGeneration.ts";
 import * as UsageLimitSources from "../src/usage/UsageLimitSources.ts";
@@ -274,12 +274,16 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       readHistory: () => Effect.succeed(input.telemetrySnapshots),
     }),
     ResourceAttribution.layer,
+    // Fork: local inference servers are out of scope for wire budgets.
     Layer.succeed(
-      AnalyticsService.AnalyticsService,
-      AnalyticsService.AnalyticsService.of({
-        record: Effect.fn("wireBench.AnalyticsService.record")(() => Effect.succeed(false)),
-        flush: Effect.void,
-        recordOwners: Effect.fn("wireBench.AnalyticsService.recordOwners")(() => Effect.void),
+      InferenceServerRegistry.InferenceServerRegistry,
+      InferenceServerRegistry.InferenceServerRegistry.of({
+        current: Effect.succeed([]),
+        streamChanges: Stream.make([]),
+        refresh: Effect.fn("wireBench.InferenceServerRegistry.refresh")(() => Effect.succeed([])),
+        publishGatewayQueue: Effect.fn("wireBench.InferenceServerRegistry.publishGatewayQueue")(
+          () => Effect.void,
+        ),
       }),
     ),
     Layer.effect(

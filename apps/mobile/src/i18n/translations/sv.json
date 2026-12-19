@@ -55,6 +55,13 @@
     "s policy tillåter inte att lita på ett projekts Claude Code-inställningar."
   ],
   "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
+  "ecad684803356fec": [
+    "Förbered kontexten medan agenten arbetar med ",
+    ["providers"],
+    ". För ",
+    ["openCode"],
+    " börjar ändringarna gälla nästa gång CMDeck startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
+  ],
   "5d32a2f2dc3fa825": "Använd standard",
   "9166fb07e13f1ba7": "När du kommer tillbaka",
   "6df173423afc9e8e": "Innan cachen går ut (beta)",
@@ -3580,6 +3587,7 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
+  "3fb1add652397254": "CMDeck-verktyg",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -9732,7 +9740,6 @@
     " kan inte listas."
   ],
   "f9e124abc0696b12": "Den inbyggda diff-vyn är inte tillgänglig. Visar den råa patchen.",
-  "4638e55382990dda": ["Kommentera ", ["range"]],
   "1a81ba3d88b688b6": "Välj intervallets slut",
   "c48d0a86cc82958b": "Filförhandsvisningen överskrider storleksgränsen. Antalen inkluderar alla ändringar.",
   "71ad2e0105adec60": "Kunde inte visa filförhandsvisningen.",
@@ -10806,6 +10813,7 @@
   "6422aaf10e826a7a": "Hindra datorn från att gå i viloläge medan agenter arbetar. Att stänga locket på en bärbar dator försätter den ändå i viloläge.",
   "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
   "2e07ac73a545eb58": "Valda miljöer använder olika värden",
+  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "3c65f5fcf5915911": "Blandat",
   "373a91e6afc23b7b": [
     "Vissa inställningar hanteras av ",
@@ -10950,15 +10958,14 @@
   "79f104850584367f": "Starta nya trådar i det senaste projekt du använde på den här enheten.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "30744965b7824336": "Av",
-  "56b8ca3e316060d8": "Agenter skriver inga återkopplingsrapporter.",
+  "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "67b629d0f2dcabdb": "När jag ber om det",
   "0c642bfe7530bfda": "När du ber om det visas en kort rapport som du kan godkänna och skicka.",
   "7649181bd2173f19": "Automatisk",
-  "30475eb53018e34d": "Agenter rapporterar även problem med CMDeck som de själva stöter på.",
+  "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
-  "4816c818efde2418": "Rapporter sparas bara på datorn som kör agenten. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Kunde inte spara inställningarna",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
@@ -11616,6 +11623,16 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Fäll ihop användarindata",
   "3e6dabf84db3ba18": "Skicka svar",
   "fab1b6c87b210073": "Stäng utan att svara",
@@ -12246,6 +12263,7 @@
   "62180f6d3648fd2f": "Inga meddelanden väntar i kön.",
   "d506b798402041ab": "Skicka nu",
   "2dc9aa6d357cd5bd": "Ta bort köat meddelande",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Öppnar tråden…",
   "9950fe1527269349": "Miljön är inte tillagd",
   "1ff116090cdf42cb": "Lägg till den för att öppna tråden.",
@@ -12287,6 +12305,8 @@
   "3affeaee1763fbcb": "Favoriter",
   "9102cb0042528fe0": "Körläge",
   "645c4ef157beeaf7": "Kunde inte uppdatera modeller",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "7aad45683a1c4096": "Inga favoritmodeller",
   "64f1aeaf473ec492": "Inga matchande modeller",
   "d6fc8b1c41dc890e": "Inga tillgängliga modeller",
@@ -12799,8 +12819,23 @@
   "bf5e43f087544217": "estimated API spend",
   "0ec020d4217b7a36": "local",
   "cc4731c4fbb019bb": "no known rates",
+  "537e46319d96bb6d": [["share"], " of tokens · ", ["cost"]],
   "9a5b323c964958a9": [["share"], " of tokens · ", ["rates"]],
   "809e459ea220faf1": [["rates"], " · ", ["tokens"], " token"],
+  "a9f93d88f46da966": [
+    ["share"],
+    " of cost · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
   "6ae2efb2b48d3ff6": [
     "Räknas en gång för miljöer som delar en transkriptkatalog:",
     " ",
@@ -13478,7 +13513,12 @@
   "7a223883fd320bba": ["Väntan på disk-I/O på ", ["name"]],
   "a2ef71d438eccb33": "Vissa uppgifter väntar på en ledig processor.",
   "17fa2f20e4ca5c3f": "Vissa uppgifter väntar på att läsning eller skrivning till disken ska bli klar.",
-  "0f5b427987aa98b9": "Utkast",
+  "89135249b831b073": "macOS kan räkna in lokala agenter och deras verktyg i minnesanvändningen för CMDeck.",
+  "0ba0c1194880a622": [
+    "Lokala agenter och deras verktyg använder cirka ",
+    ["usage"],
+    ". macOS kan räkna in detta i minnesanvändningen för CMDeck."
+  ],
   "21143872c444ccc5": "Det gick inte att läsa in artefakterna",
   "3a72b1fe5eb40903": "Inga artefakter för den här versionen",
   "bbb056dfb2f5537f": "Artefakter",
@@ -13498,34 +13538,8 @@
   "fffe0c4762768026": "Återställ alla",
   "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
   "3d73d849ff490318": "Aktivera diktering",
-  "bb69bfede12c1c8b": "Ta bort",
-  "52326d7a70b668ee": ["Ta bort ", ["model"], "?"],
-  "601c3677eaed3bf5": [
-    "Modellen tas bort från ",
-    ["environment"],
-    ". Om den är länkad finns originalfilen kvar på disken."
-  ],
-  "2d3af88fb4399ee0": [
-    ["environment"],
-    " slutar använda ",
-    ["path"],
-    ". Filen finns kvar på disken."
-  ],
-  "17fa7b92208c0ff6": [
-    "Det frigörs ",
-    ["size"],
-    " på ",
-    ["environment"],
-    ". Modellen måste hämtas igen för att kunna användas."
-  ],
-  "3a77f85dc1edd82f": ["Ta bort ", ["model"]],
   "d6515e16e908a762": "Ta foto eller spela in video",
   "18617c48ad63b6fb": "Forka från det senaste svaret",
-  "80495e728ff94d05": [
-    ["statusLabel"],
-    ". Den körs på egen hand och kan inte ta emot meddelanden."
-  ],
-  "65ad422d24f5314e": "Välj alla som stämmer",
   "f583165987358d39": "Väntar på ett nytt försök.",
   "248c22f54b1a8665": "Användningsgränsen har nåtts. Väntar på ett nytt försök.",
   "d168aa43f84324d6": "Kontrollera projekt och basgren",
@@ -13546,19 +13560,6 @@
   "95937b8d260b6a03": [["timeLeft"], " % av fönstret kvar"],
   "df402692553d8fd4": "Övriga utdata",
   "b40f317a248dc666": "Spelar in",
-  "b13dfb8a465528df": [
-    "Förbered kontexten medan agenten arbetar med ",
-    ["providers"],
-    ". För ",
-    ["openCode"],
-    " börjar ändringarna gälla nästa gång T3 Code startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
-  ],
-  "127f416f5b8ac336": "macOS kan räkna in lokala agenter och deras verktyg i minnesanvändningen för T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Lokala agenter och deras verktyg använder cirka ",
-    ["usage"],
-    ". macOS kan räkna in detta i minnesanvändningen för T3 Code."
-  ],
   "ae5217891f33d8de": "Agentåtkomst i 24 h",
   "e2e8254c030c566c": "Dolt för agenten",
   "9f218771174cc38d": "Monogram",
@@ -13591,10 +13592,8 @@
     ]
   ],
   "b4761d662bed1fc9": "Det går inte att forka från det senaste svaret.",
-  "806f44c2bf6a1aa6": "T3 Code-verktyg",
   "4794fd5ae2302a97": ["Alltid tillåtna: ", ["count"]],
   "cb0cedce492117a7": "Cachad",
-  "5caab9cd43475707": ["Väntar på dig · ", ["kind"]],
   "ece450a743ee54dc": [
     "Väntar på dig · ",
     {
@@ -13726,6 +13725,7 @@
   "2cec26b48868bb17": "Skapa",
   "24f4b84c739c460f": ["Dela upp ", ["name"], "?"],
   "3399ff8d8652ca56": "Trådarna stannar i sina nuvarande listor.",
+  "b647f53a6b1b9128": "Icon",
   "9f93cd2411723c4a": "Tryck länge på en tråd. Välj ”Mer” → ”Lägg till i grupp” eller ”Mer” → ”Grupp” om tråden redan ingår i en grupp. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "3842b7c563d94e76": "Tryck länge på en tråd. Öppna ”Mer” och sedan ”Organisera” om det visas. Välj ”Lägg till i grupp” eller ”Flytta till grupp”. Förgreningar och trådar som agenten startar läggs till automatiskt. Subagenter hålls åtskilda.",
   "47cd1f3aafc890ef": [
@@ -13787,7 +13787,6 @@
   "a244ed9424fae977": "Återställ svepåtgärder",
   "2e7e31ce49484ffa": ["Öppnar tråden. Svep åt vänster för att visa ", ["actions"], "."],
   "21b356f469c39669": "Oläst",
-  "32f0cde520fa2f89": "Öppna automatisering",
   "280f5129804c69ed": [["label"], " (valfritt)"],
   "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
   "3b2d9ef9d4799c03": "Öppna trådar",
@@ -13861,18 +13860,6 @@
       }
     ]
   ],
-  "5743338afcf5b9ca": "Be en agent i T3 Code att skapa en widget",
-  "16c8e9fab922a117": "Den här widgeten har tagits bort",
-  "78ec8705c8d14b46": "Uppdaterad {time}",
-  "90edb9eecfedfd91": "Widgetar på hemskärmen",
-  "ae51556a21bc11d2": "Be en agent om en widget, till exempel ”en widget med mina öppna PR:er”. Lägg sedan till T3 Code-widgeten på hemskärmen och välj den.",
-  "c543325e531ea56f": "Anslutningen bröts innan widgetarna lästes in.",
-  "4d7489f5c0d58939": "Servern i den här miljön har inte stöd för widgetar på hemskärmen än.",
-  "1a6d5148c6afc7b2": "Läser in widgetar…",
-  "ddec2a75ea2105f3": "Inga widgetar än.",
-  "872dfeaefa15511e": "Ta bort widgeten?",
-  "d0851f9b44862d3e": "Det gick inte att ta bort widgeten",
-  "e4d992a3791defa9": "widget",
   "b4ed5e8267765416": [
     [
       "count",
@@ -13933,38 +13920,8 @@
       }
     ]
   ],
-  "c2b9464a71145c2c": "Välj en widget",
-  "25bccb6a4e3571f5": "Tråden lästes inte in. Kontrollera att dess miljö är ansluten.",
-  "159da61a487ae4d0": ["Skickat till ", ["title"], "."],
-  "200b4b8a0e780bff": "Projektet lästes inte in. Kontrollera att dess miljö är ansluten.",
-  "bde35a67a94a3e42": ["Chatt sparad i ", ["project"], ". Den startar när miljön ansluter."],
-  "6310de4b0aa9e385": ["Chatt startad i ", ["project"], "."],
-  "af14d98ea14638ce": ["Startade ", ["title"], "."],
-  "96443cf98fb8d972": "T3 Code kunde inte göra det.",
-  "d1ff4e050cceab22": "Det tog för lång tid, så T3 Code gjorde det inte. Försök igen.",
-  "62fbb03140bb2a52": "T3 Code kunde inte läsa projektets brancher. Försök igen.",
-  "f4b11cba3f95acdb": "Hemskärmswidget",
-  "3de27c47288a73e8": "Läser in widget…",
-  "79660b93d914e497": "Den här widgeten har tagits bort.",
   "c9dfe145a351c5d0": "Hemskärmswidget",
   "2c8c9a369371dbc7": "Hemskärmswidgetar stöds inte i den här appen.",
-  "6759f4c70136add9": "Lägg till på hemskärmen",
-  "24efeff49e81ac53": [
-    "Håll fingret på en tom plats på hemskärmen, tryck på Redigera och sedan Lägg till widget. Sök efter T3 Code och lägg till Custom Widget. Håll sedan fingret på den, tryck på Redigera widget och välj ”",
-    ["title"],
-    "”."
-  ],
-  "4db0f99622091c2c": "Den här widgeten kunde inte läsas in. Kontrollera att dess miljö är ansluten.",
-  "443675ffe9650859": [
-    "Håll fingret på en tom plats på hemskärmen, tryck på Widgetar och lägg till Custom Widget från T3 Code. Välj sedan ”",
-    ["title"],
-    "”."
-  ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
-  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet.",
-  "0a0aefcbfebac904": [["hop"], " · Misslyckades"],
-  "1200e62a6d540c14": [["hop"], " · Inte kontrollerad"],
-  "35191466396e93e0": ["+", ["percent"], " % nu"],
-  "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
-  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]]
+  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet."
 }

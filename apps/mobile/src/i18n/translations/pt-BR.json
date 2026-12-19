@@ -57,6 +57,13 @@
     " não permite confiar nas configurações do Claude Code de um projeto."
   ],
   "8c98e3bc48894bde": ["A política de ", ["organization"], " não permite ambientes vinculados."],
+  "ecad684803356fec": [
+    "Prepara o contexto enquanto o agente trabalha com ",
+    ["providers"],
+    ". No ",
+    ["openCode"],
+    ", as alterações entram em vigor na próxima vez que o CMDeck iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
+  ],
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
   "6df173423afc9e8e": "Antes de o cache expirar (beta)",
@@ -3612,6 +3619,7 @@
     "."
   ],
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
+  "3fb1add652397254": "Ferramentas do CMDeck",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
@@ -9820,7 +9828,6 @@
     "."
   ],
   "f9e124abc0696b12": "Visualização nativa do diff indisponível. Mostrando o patch bruto.",
-  "4638e55382990dda": ["Comentar em ", ["range"]],
   "1a81ba3d88b688b6": "Selecione o fim do intervalo",
   "c48d0a86cc82958b": "A pré-visualização do arquivo excede o limite de tamanho. As contagens incluem todas as alterações.",
   "71ad2e0105adec60": "Não foi possível exibir a pré-visualização do arquivo.",
@@ -10900,6 +10907,7 @@
   "6422aaf10e826a7a": "Impede que o computador entre em repouso enquanto os agentes trabalham. Fechar a tampa do notebook ainda o coloca em repouso.",
   "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
   "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
+  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "3c65f5fcf5915911": "Misto",
   "373a91e6afc23b7b": [
     "Algumas configurações são gerenciadas por ",
@@ -11044,15 +11052,14 @@
   "79f104850584367f": "Inicia novas threads no último projeto que você usou neste dispositivo.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "30744965b7824336": "Desativado",
-  "56b8ca3e316060d8": "Os agentes não escrevem relatórios de feedback.",
+  "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "67b629d0f2dcabdb": "Quando eu pedir",
   "0c642bfe7530bfda": "Quando você pede, vê um breve relatório e o envia se aprovar.",
   "7649181bd2173f19": "Automático",
-  "30475eb53018e34d": "Os agentes também relatam por conta própria os problemas que encontram no CMDeck.",
+  "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
-  "4816c818efde2418": "Os relatórios são salvos apenas na máquina que executa o agente. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Não foi possível salvar as configurações",
   "dd96626316161779": ["Baixar ", ["model"], "?"],
@@ -11713,6 +11720,16 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Recolher entrada do usuário",
   "3e6dabf84db3ba18": "Enviar respostas",
   "fab1b6c87b210073": "Dispensar sem responder",
@@ -12354,6 +12371,7 @@
   "62180f6d3648fd2f": "Nenhuma mensagem aguardando nesta fila.",
   "d506b798402041ab": "Enviar agora",
   "2dc9aa6d357cd5bd": "Remover mensagem da fila",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Abrindo thread…",
   "9950fe1527269349": "Ambiente não adicionado",
   "1ff116090cdf42cb": "Adicione-o para abrir esta thread.",
@@ -12395,6 +12413,8 @@
   "3affeaee1763fbcb": "Favoritos",
   "9102cb0042528fe0": "Runtime",
   "645c4ef157beeaf7": "Não foi possível atualizar os modelos",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "7aad45683a1c4096": "Nenhum modelo favorito",
   "64f1aeaf473ec492": "Nenhum modelo correspondente",
   "d6fc8b1c41dc890e": "Nenhum modelo disponível",
@@ -12910,10 +12930,25 @@
   "bf5e43f087544217": "estimated API spend",
   "0ec020d4217b7a36": "local",
   "cc4731c4fbb019bb": "no known rates",
+  "537e46319d96bb6d": [["share"], " of tokens · ", ["cost"]],
   "9a5b323c964958a9": [["share"], " of tokens · ", ["rates"]],
   "809e459ea220faf1": [
     ["rates"],
     " · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    ["share"],
+    " of cost · ",
     ["tokens"],
     " ",
     [
@@ -13602,7 +13637,12 @@
   "7a223883fd320bba": ["Espera por E/S de disco em ", ["name"]],
   "a2ef71d438eccb33": "Algumas tarefas aguardam uma CPU livre.",
   "17fa2f20e4ca5c3f": "Algumas tarefas aguardam a conclusão de leituras ou gravações em disco.",
-  "0f5b427987aa98b9": "Rascunho",
+  "89135249b831b073": "O macOS pode incluir os agentes locais e suas ferramentas no uso de memória do CMDeck.",
+  "0ba0c1194880a622": [
+    "Os agentes locais e suas ferramentas usam cerca de ",
+    ["usage"],
+    ". O macOS pode incluir essa memória no total do CMDeck."
+  ],
   "21143872c444ccc5": "Não foi possível carregar os artefatos",
   "3a72b1fe5eb40903": "Nenhum artefato para esta revisão",
   "bbb056dfb2f5537f": "Artefatos",
@@ -13626,31 +13666,8 @@
   "fffe0c4762768026": "Redefinir tudo",
   "87fb3f6be3f8e816": ["Revogar a aprovação de ", ["tool"]],
   "3d73d849ff490318": "Ativar ditado",
-  "bb69bfede12c1c8b": "Excluir",
-  "52326d7a70b668ee": ["Excluir ", ["model"], "?"],
-  "601c3677eaed3bf5": [
-    "O modelo será removido de ",
-    ["environment"],
-    ". Se estiver vinculado, o arquivo original permanecerá no disco."
-  ],
-  "2d3af88fb4399ee0": [
-    ["environment"],
-    " deixará de usar ",
-    ["path"],
-    ". O arquivo permanecerá no disco."
-  ],
-  "17fa7b92208c0ff6": [
-    "A exclusão liberará ",
-    ["size"],
-    " em ",
-    ["environment"],
-    ". Para usar o modelo novamente, será preciso baixá-lo de novo."
-  ],
-  "3a77f85dc1edd82f": ["Excluir ", ["model"]],
   "d6515e16e908a762": "Tirar foto ou gravar vídeo",
   "18617c48ad63b6fb": "Criar fork a partir da última resposta",
-  "80495e728ff94d05": [["statusLabel"], ". Ele roda por conta própria e não aceita mensagens."],
-  "65ad422d24f5314e": "Selecione todas as opções aplicáveis",
   "f583165987358d39": "Aguardando nova tentativa.",
   "248c22f54b1a8665": "Limite de uso atingido. Aguardando nova tentativa.",
   "d168aa43f84324d6": "Verificar o projeto e a branch base",
@@ -13680,19 +13697,6 @@
   "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
   "df402692553d8fd4": "Outras saídas",
   "b40f317a248dc666": "Gravando",
-  "b13dfb8a465528df": [
-    "Prepara o contexto enquanto o agente trabalha com ",
-    ["providers"],
-    ". No ",
-    ["openCode"],
-    ", as alterações entram em vigor na próxima vez que o T3 Code iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
-  ],
-  "127f416f5b8ac336": "O macOS pode incluir os agentes locais e suas ferramentas no uso de memória do T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Os agentes locais e suas ferramentas usam cerca de ",
-    ["usage"],
-    ". O macOS pode incluir essa memória no total do T3 Code."
-  ],
   "ae5217891f33d8de": "Acesso do agente 24 h",
   "e2e8254c030c566c": "Oculto para o agente",
   "9f218771174cc38d": "Monograma",
@@ -13725,10 +13729,8 @@
     ]
   ],
   "b4761d662bed1fc9": "Não é possível criar um fork a partir da última resposta.",
-  "806f44c2bf6a1aa6": "Ferramentas do T3 Code",
   "4794fd5ae2302a97": ["Sempre permitidas: ", ["count"]],
   "cb0cedce492117a7": "Em cache",
-  "5caab9cd43475707": ["Aguardando você · ", ["kind"]],
   "ece450a743ee54dc": [
     "Aguardando você · ",
     {
@@ -13864,6 +13866,7 @@
   "2cec26b48868bb17": "Criar",
   "24f4b84c739c460f": ["Desagrupar ", ["name"], "?"],
   "3399ff8d8652ca56": "As threads continuam nas listas atuais.",
+  "b647f53a6b1b9128": "Icon",
   "9f93cd2411723c4a": "Toque e segure uma thread. Escolha “Mais” → “Adicionar ao grupo” ou, se já estiver em um grupo, “Mais” → “Grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "3842b7c563d94e76": "Toque e segure uma thread. Em “Mais” e depois “Organizar”, se aparecer, escolha “Adicionar ao grupo” ou “Mover para o grupo”. Forks e threads iniciadas pelo agente entram automaticamente. Os subagentes ficam separados.",
   "47cd1f3aafc890ef": [
@@ -13929,7 +13932,6 @@
     "."
   ],
   "21b356f469c39669": "Não lida",
-  "32f0cde520fa2f89": "Abrir automação",
   "280f5129804c69ed": [["label"], " (opcional)"],
   "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
   "3b2d9ef9d4799c03": "Abrir conversas",
@@ -14003,18 +14005,6 @@
       }
     ]
   ],
-  "5743338afcf5b9ca": "Peça a um agente no T3 Code para criar um widget",
-  "16c8e9fab922a117": "Este widget foi excluído",
-  "78ec8705c8d14b46": "Atualizado {time}",
-  "90edb9eecfedfd91": "Widgets da Tela de Início",
-  "ae51556a21bc11d2": "Peça um widget a um agente, como “um widget com meus PRs abertos”. Depois, adicione o widget do T3 Code à sua Tela de Início e selecione-o.",
-  "c543325e531ea56f": "A conexão caiu antes de os widgets carregarem.",
-  "4d7489f5c0d58939": "O servidor deste ambiente ainda não oferece suporte a widgets da Tela de Início.",
-  "1a6d5148c6afc7b2": "Carregando widgets…",
-  "ddec2a75ea2105f3": "Nenhum widget ainda.",
-  "872dfeaefa15511e": "Excluir widget?",
-  "d0851f9b44862d3e": "Não foi possível excluir o widget",
-  "e4d992a3791defa9": "widget",
   "b4ed5e8267765416": [
     [
       "count",
@@ -14075,42 +14065,8 @@
       }
     ]
   ],
-  "c2b9464a71145c2c": "Escolha um widget",
-  "25bccb6a4e3571f5": "Essa conversa não carregou. Verifique se o ambiente dela está conectado.",
-  "159da61a487ae4d0": ["Enviado para ", ["title"], "."],
-  "200b4b8a0e780bff": "Esse projeto não carregou. Verifique se o ambiente dele está conectado.",
-  "bde35a67a94a3e42": [
-    "Chat salvo em ",
-    ["project"],
-    ". Ele começa quando o ambiente se conectar."
-  ],
-  "6310de4b0aa9e385": ["Chat iniciado em ", ["project"], "."],
-  "af14d98ea14638ce": [["title"], " iniciado."],
-  "96443cf98fb8d972": "O T3 Code não conseguiu fazer isso.",
-  "d1ff4e050cceab22": "Demorou demais, então o T3 Code não fez isso. Tente de novo.",
-  "62fbb03140bb2a52": "O T3 Code não conseguiu ler as branches do projeto. Tente de novo.",
-  "f4b11cba3f95acdb": "Widget da Tela de Início",
-  "3de27c47288a73e8": "Carregando widget…",
-  "79660b93d914e497": "Este widget foi excluído.",
   "c9dfe145a351c5d0": "Widget da Tela de Início",
   "2c8c9a369371dbc7": "Widgets da Tela de Início não são compatíveis com este app.",
-  "6759f4c70136add9": "Adicionar à Tela de Início",
-  "24efeff49e81ac53": [
-    "Toque e segure um espaço vazio da Tela de Início, toque em Editar e depois em Adicionar Widget. Busque T3 Code e adicione Custom Widget. Depois, toque e segure o widget, toque em Editar Widget e escolha “",
-    ["title"],
-    "”."
-  ],
-  "4db0f99622091c2c": "Não foi possível carregar este widget. Verifique se o ambiente dele está conectado.",
-  "443675ffe9650859": [
-    "Toque e segure um espaço vazio da tela inicial, toque em Widgets e adicione o Custom Widget do T3 Code. Depois, escolha “",
-    ["title"],
-    "”."
-  ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
-  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta.",
-  "0a0aefcbfebac904": [["hop"], " · Falhou"],
-  "1200e62a6d540c14": [["hop"], " · Não verificado"],
-  "35191466396e93e0": ["+", ["percent"], "% agora"],
-  "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
-  "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]]
+  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta."
 }

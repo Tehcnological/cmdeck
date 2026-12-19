@@ -8,7 +8,6 @@ import {
   type ThreadId,
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
-import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   type LimitPace,
@@ -44,7 +43,6 @@ import {
   lastRequestObservations,
 } from "@t3tools/client-runtime/state/inference-presentation";
 import { hasInferenceServersAtom, threadInferenceRequestAtom } from "../../state/inference";
-import { serverEnvironment } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { providerClients } from "../settings/providerDriverMeta";
@@ -53,7 +51,11 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
-import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
+import {
+  readUsagePagePreferences,
+  resolveUsagePagePreferences,
+  saveUsagePagePreferences,
+} from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -95,7 +97,10 @@ function limitTone(left: number, ahead: boolean): UsageTone {
 }
 
 function openUsageLimits() {
-  saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" });
+  saveUsagePagePreferences({
+    ...resolveUsagePagePreferences(readUsagePagePreferences(), false),
+    metric: "limits",
+  });
 }
 
 export function ThreadDetailsUsage({

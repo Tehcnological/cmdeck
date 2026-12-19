@@ -620,21 +620,9 @@ it.effect(
 
 it.effect("moves a task-relative event filter with a promoted thread's tasks", () =>
   Effect.gen(function* () {
-    const layerDependencies = Layer.mergeAll(
-      NodeCrypto.layer,
-      Scheduler.layer,
-      ManagedPolicy.layerTest(),
-      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
-      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-        namedProjectsRoot: "/projects",
-        isScratchProject: () => Effect.succeed(false),
-      }),
-      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
-      Layer.mock(SecretRequests.SecretRequests)({}),
-    );
+    const sql = yield* SqlClient.SqlClient;
     yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
-      const sql = yield* SqlClient.SqlClient;
       const upsert = (id: string, projectIds: ReadonlyArray<string>) =>
         decodeUpsertInput({
           id,
@@ -664,7 +652,17 @@ it.effect("moves a task-relative event filter with a promoted thread's tasks", (
       expect(schedules["scheduled-task:chosen"]).toMatchObject({
         projectIds: ["project-scratch", "project-other"],
       });
-    }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
+    }).pipe(
+      Effect.provide(
+        makeScheduledTaskServiceLayer({
+          sql,
+          decorateManagedFolders: (real) => ({
+            ...real,
+            isScratchProject: () => Effect.succeed(false),
+          }),
+        }),
+      ),
+    );
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 

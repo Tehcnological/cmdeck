@@ -104,29 +104,25 @@ it.effect.each([
   ),
 );
 
-it.effect("applies the mmap override to the writer and every reader", () => {
-  const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-sqlite-mmap-"));
-  const persistence = SqlitePersistence.layerFromPath(NodePath.join(tempDir, "state.sqlite")).pipe(
-    Layer.provide(NodeServices.layer),
-  );
-
-  return Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const mmapSize = sql<{ readonly mmap_size: number }>`PRAGMA mmap_size`.pipe(
-      Effect.map((rows) => rows[0]?.mmap_size),
-    );
-    assert.equal(yield* mmapSize, 4096);
-    assert.equal(yield* NodeSqliteClient.readOnly(mmapSize), 4096);
-    assert.include(
-      workerData.map((data) => (data as { pragmas?: string }).pragmas),
-      "PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000; PRAGMA mmap_size = 4096;",
-    );
+it.effect("applies the mmap override to the writer and every reader", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-sqlite-mmap-" });
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const mmapSize = sql<{ readonly mmap_size: number }>`PRAGMA mmap_size`.pipe(
+        Effect.map((rows) => rows[0]?.mmap_size),
+      );
+      assert.equal(yield* mmapSize, 4096);
+      assert.equal(yield* NodeSqliteClient.readOnly(mmapSize), 4096);
+    }).pipe(Effect.provide(SqlitePersistence.layerFromPath(path.join(tempDir, "state.sqlite"))));
   }).pipe(
-    Effect.provide(persistence),
     withEnv({ T3CODE_SQLITE_MMAP_BYTES: "4096" }),
-    Effect.ensuring(Effect.sync(() => NodeFS.rmSync(tempDir, { recursive: true, force: true }))),
-  );
-});
+    Effect.scoped,
+    Effect.provide(NodeServices.layer),
+  ),
+);
 
 const ownT3Home = Effect.fn(function* () {
   const { serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;

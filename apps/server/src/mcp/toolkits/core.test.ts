@@ -462,7 +462,7 @@ const historyReads = (
   const projection = McpToolAccessTestkit.idleThreadProjection(
     McpToolAccessTestkit.liveThreadShell(threadId),
   );
-  return Layer.mock(ThreadManagement.ThreadManagementService)({
+  return {
     getThreadShell: (id) => Effect.succeed(McpToolAccessTestkit.liveThreadShell(id)),
     getProjectThreadRecords: (_target, fields, filter) =>
       Effect.sync(() => record(fields, filter)).pipe(Effect.as(projection as never)),
@@ -481,7 +481,7 @@ const historyReads = (
     hasReceipt: () => Effect.succeed(false),
     dispatch: (command) =>
       Effect.sync(() => queued?.dispatched.push(command)).pipe(Effect.as({ sequence: 1 } as never)),
-  });
+  } satisfies Partial<ThreadManagement.ThreadManagementService["Service"]>;
 };
 
 it.effect("queue edits keep the queued run's attachments", () => {
@@ -515,11 +515,10 @@ it.effect("queue edits keep the queued run's attachments", () => {
     expect(dispatched[0]).not.toHaveProperty("attachments");
   }).pipe(
     Effect.provide(
-      layerThreadToolkit.pipe(
-        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(NodeCrypto.layer),
-        Layer.provide(historyReads(reads, { attachments, dispatched })),
-      ),
+      layerThreadServer({
+        seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId)],
+        wrapThreads: () => historyReads(reads, { attachments, dispatched }),
+      }),
     ),
   );
 });

@@ -57,6 +57,13 @@
     " não permite confiar nas configurações do Claude Code de um projeto."
   ],
   "8c98e3bc48894bde": ["A política de ", ["organization"], " não permite ambientes vinculados."],
+  "ecad684803356fec": [
+    "Prepara o contexto enquanto o agente trabalha com ",
+    ["providers"],
+    ". No ",
+    ["openCode"],
+    ", as alterações entram em vigor na próxima vez que o CMDeck iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
+  ],
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
   "6df173423afc9e8e": "Antes de o cache expirar (beta)",
@@ -3612,6 +3619,7 @@
     "."
   ],
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
+  "3fb1add652397254": "Ferramentas do CMDeck",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
@@ -6930,6 +6938,7 @@
   "61baf378ec5ec79b": "Desafixar projeto",
   "518bcedca1107e81": "Fixar projeto",
   "48ac658eee08010e": "Configurações do projeto",
+  "7bb1f03cc97c271a": "Failed to add project",
   "fcd156036dc2d6e9": "Não foi possível alterar o espaço de trabalho.",
   "a4c53bf5d0a7ed47": "Pasta do projeto atualizada",
   "89b07083f1587c13": "Espaço de trabalho da conversa atualizado",
@@ -10943,8 +10952,8 @@
       "v": "v"
     }
   ],
+  "584ced55fef6e12a": ["Desativar ", ["server"], " para os agentes no CMDeck"],
   "247271111f0b1553": ["Entrar em ", ["server"]],
-  "6a8ce5846e51d3bd": ["Desativar ", ["server"], " para os agentes no T3 Code"],
   "44217ed844aab32e": ["Não pedir novamente para entrar em ", ["server"]],
   "83be7aade7ff6360": "Conectado",
   "f43fa890850a3e27": "Desativado",
@@ -13933,7 +13942,7 @@
   "02b46c0369b573ca": "Entrar com uma chave de acesso",
   "271368293f28803c": "Boas-vindas",
   "47707c446d5d4f6b": "Pular por enquanto",
-  "edf393ff951b533a": "Boas-vindas ao T3 Code",
+  "8f11ffbf3ade61d1": "Boas-vindas ao CMDeck",
   "f932a5c20cca3fa7": "Entre abaixo para ter a melhor experiência",
   "4c55f95d7bf70897": "Não foi possível ler as configurações",
   "a88b5d1676f9a308": "Ainda conectando",
@@ -17041,6 +17050,11 @@
     ["path"],
     " roda primeiro em um novo terminal. Remova-o para usar o do CMDeck."
   ],
+  "984ea46038c30d1f": [
+    "Execute o CLI do CMDeck como `t3` em qualquer terminal no WSL (",
+    ["distro"],
+    ")."
+  ],
   "02d561c8a1a5d72c": "Execute o CLI do CMDeck como `cmdeck` em qualquer terminal.",
   "497204e7b2dfae2d": ["Instalado em ", ["path"], ". Abra um novo terminal para usá-lo."],
   "08a21c563e58a6e1": [
@@ -18205,6 +18219,7 @@
   "946c3ae71e9a9ee1": ["Use it from ", ["target"], " at ", ["url"], "."],
   "8a1642d4321c4add": ["Use ", ["name"]],
   "cd7934cdd7ff6ad4": "Find servers",
+  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
   "7d950f10a1a83856": "Find local models",
   "b8748b7091d641c5": "Add here",
   "1c1ddbbd4567f2ab": "Desativado",
@@ -20281,6 +20296,7 @@
   "12036a935185b94f": "Conecte um ambiente para salvar esta configuração.",
   "a13bf104e9658b64": "Conecte os checkouts selecionados ou atualize os ambientes deles para redefinir esta substituição.",
   "ccbf9b85953438d9": "Conecte os ambientes para redefinir estas substituições.",
+  "92b7b1ee34e3ab78": "Esta configuração não existe mais na versão do CMDeck que este ambiente executa.",
   "defe064067aaf23a": "Segredo armazenado, informe um novo valor para substituir",
   "baae238d32303934": "Não definido",
   "7b421fa00833aeca": "Informe um nome.",
@@ -22307,6 +22323,7 @@
   "7f29049c25857579": ["Você saiu de ", ["server"]],
   "50c4ca8304c74866": ["Não foi possível remover ", ["server"]],
   "e63d54d19bfab6c5": [["server"], " removido"],
+  "de8542227c0f61b9": ["Remover ", ["server"], " do CMDeck"],
   "3945df5ce3096fc9": ["Sair de ", ["server"]],
   "ca1bdac0c5379462": ["Verificar ", ["server"], " de novo"],
   "68175de4e6df4d1d": ["Remover ", ["server"], "?"],
@@ -22344,8 +22361,9 @@
   "1513719fec2eab1c": "Conectado",
   "09699211838572a5": "Precisa de login",
   "4cfc9c05b5b568d7": "Outros servidores",
+  "77c420f2cf7ebca9": "Os agentes no CMDeck deixarão de carregar este servidor. A configuração original será mantida. Você pode reativá-lo em “Encontrados nos seus agentes”.",
+  "7d19e3b58781cf4f": "O CMDeck encerra a sessão, a menos que outra configuração a utilize.",
   "ce3e67b64d87bb9c": "Saindo…",
-  "e1503c71ab47e674": "Os agentes deixam de recebê-lo do CMDeck, e o CMDeck sai da conta nele.",
   "db7e26b19023004c": "Os agentes deixam de recebê-lo do CMDeck.",
   "6e033e6754f40bdd": "Ativar",
   "ce57974e5d2a34ae": "Servidores das configurações dos seus agentes. Adicionar um copia para o CMDeck sem alterar os arquivos deles.",
@@ -22927,6 +22945,11 @@
   "f2b9f0ec0a0cdd88": "Não foi possível iniciar o download da atualização",
   "090e7070ddac5217": "Verificando atualizações…",
   "8c7ca771b5379228": "Não foi possível atualizar tudo",
+  "51f7c3b7aa8bc63b": [
+    "Atualize o CMDeck manualmente para a versão ",
+    ["version"],
+    " nesta máquina."
+  ],
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Notas da versão da atualização",
   "9dd53d8800e2c835": "Build Intel no Apple Silicon",
@@ -24792,19 +24815,6 @@
   "e5b62c3f63ffccc9": "Anexe a gravação sem transcrevê-la quando o modelo aceitar áudio.",
   "50b334d6f70f8d11": "Áudio original",
   "d168aa43f84324d6": "Verificar o projeto e a branch base",
-  "b13dfb8a465528df": [
-    "Prepara o contexto enquanto o agente trabalha com ",
-    ["providers"],
-    ". No ",
-    ["openCode"],
-    ", as alterações entram em vigor na próxima vez que o T3 Code iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
-  ],
-  "127f416f5b8ac336": "O macOS pode incluir os agentes locais e suas ferramentas no uso de memória do T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Os agentes locais e suas ferramentas usam cerca de ",
-    ["usage"],
-    ". O macOS pode incluir essa memória no total do T3 Code."
-  ],
   "ae5217891f33d8de": "Acesso do agente 24 h",
   "e2e8254c030c566c": "Oculto para o agente",
   "9be4e622660e62f6": [
@@ -24818,7 +24828,6 @@
     ]
   ],
   "b4761d662bed1fc9": "Não é possível criar um fork a partir da última resposta.",
-  "806f44c2bf6a1aa6": "Ferramentas do T3 Code",
   "4794fd5ae2302a97": ["Sempre permitidas: ", ["count"]],
   "cb0cedce492117a7": "Em cache",
   "4b4347a583a51a97": "Precisa de você",
@@ -24850,7 +24859,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitação de alteração", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitação de alteração",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -24859,7 +24872,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitações de alteração", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitações de alteração",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -24937,7 +24954,17 @@
   "fd0322cdd77dacec": "Preparando o download do arquivo…",
   "04251538afa1eaf4": "Proprietário",
   "3ea437f214bc0c1d": "Voltar",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quer mesclar em ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quer mesclar em ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "8ee720af9d54a762": "Prévia indisponível",
   "21143872c444ccc5": "Não foi possível carregar os artefatos",
   "8a1f9bbe21d7c3c8": "Anterior",
@@ -24947,12 +24974,33 @@
   "fbbc0fcfaa7c13a2": "Artefatos",
   "f398801cdffd7c63": "Você aprovou",
   "7a05b13179a956f4": "Sem acesso de escrita, sua aprovação fica visível, mas não conta para as revisões obrigatórias.",
-  "a3d03da7c8b9912e": ["vinculado", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculado",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculado"], "other": [["count"], " vinculados"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculado"],
+        "other": [["count"], " vinculados"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " aberto"], "other": [["count"], " abertos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aberto"],
+        "other": [["count"], " abertos"]
+      }
+    ]
   ],
   "dbffeb94bb6f66bb": "Copiar outros",
   "414c9ade40857df8": "Número",
@@ -24970,11 +25018,6 @@
   "45b09710cf223ed7": "Oculta na tela os e-mails, endereços IP e chaves de API detectados. Alguns detalhes podem continuar visíveis. O texto enviado e copiado permanece inalterado.",
   "a81738c75c1f0847": "Modo de transmissão",
   "2b918a120ee107fa": "streaming compartilhamento de tela privacidade segredos",
-  "fa6555b0b7d0ae5c": [
-    "Execute o CLI do T3 Code como `t3` em qualquer terminal no WSL (",
-    ["distro"],
-    ")."
-  ],
   "985671631c3dd1db": [
     "Instalado no WSL (",
     ["distro"],
@@ -25005,7 +25048,6 @@
   "8c876bf61f962449": "Mostra uma próxima mensagem prevista no editor vazio após um turno, nos provedores que oferecem suporte. Tab a usa na web e no desktop, Espaço no celular. Cada uma é uma requisição extra em cache no seu plano. Threads abertas podem precisar ser reiniciadas para aplicar uma mudança.",
   "6a1b4100eb1d93cb": "Acessa todos os repositórios que sua conta Atlassian acessa.",
   "f747f15315fb3022": "Criar um token de API",
-  "16cd2351d95d9dbc": "Esta configuração não existe mais na versão do T3 Code que este ambiente executa.",
   "613ad09677b05c45": "Configuração do ambiente inteiro. Selecione Todos os projetos para alterá-la.",
   "43ce31475247915b": "Atualizar CLIs de provedores automaticamente",
   "f1dda22dd1fee9bf": "Instale CLIs de provedores mais recentes quando nenhum agente estiver trabalhando. Requer verificações de atualização de provedores; CLIs fixadas ou instaladas manualmente não são alteradas.",
@@ -25025,17 +25067,20 @@
   ],
   "7acaee18e3a7470e": ["É preciso entrar em ", ["provider"]],
   "30a9a76e5bc07697": ["Falha ao iniciar em ", ["provider"]],
-  "961326a902d7b9df": ["Remover ", ["server"], " do T3 Code"],
-  "84f36e855a325b37": "Os agentes no T3 Code deixarão de carregar este servidor. A configuração original será mantida. Você pode reativá-lo em “Encontrados nos seus agentes”.",
   "2c61b7165fa9c4bb": "Usa os cabeçalhos definidos aqui. Todo agente deste projeto o recebe.",
   "c81395b5770debd2": "Não precisa de login. Todo agente deste projeto o recebe.",
-  "1982fcdabf3508e7": "O T3 Code encerra a sessão, a menos que outra configuração a utilize.",
   "929573e3cfc82ae9": "Só é possível baixar ou alterar um modelo por vez. Aguarde a conclusão do atual e tente novamente.",
   "5941295d99a5750d": ["Espera por E/S de disco em ", ["count"], " máquinas"],
   "761dcc4ab9495a43": "Espera por E/S de disco",
   "7a223883fd320bba": ["Espera por E/S de disco em ", ["name"]],
   "a2ef71d438eccb33": "Algumas tarefas aguardam uma CPU livre.",
   "17fa2f20e4ca5c3f": "Algumas tarefas aguardam a conclusão de leituras ou gravações em disco.",
+  "89135249b831b073": "O macOS pode incluir os agentes locais e suas ferramentas no uso de memória do CMDeck.",
+  "0ba0c1194880a622": [
+    "Os agentes locais e suas ferramentas usam cerca de ",
+    ["usage"],
+    ". O macOS pode incluir essa memória no total do CMDeck."
+  ],
   "44f4b38d4af447bd": [
     "Atualizar ",
     [
@@ -25098,11 +25143,6 @@
   "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
   "c38ec1ad5100c82e": "Atualização manual necessária",
   "bfd4ecb7c3b3287e": "Abrir página de downloads",
-  "f463760dbdf1e4fa": [
-    "Atualize o T3 Code manualmente para a versão ",
-    ["version"],
-    " nesta máquina."
-  ],
   "280f5129804c69ed": [["label"], " (opcional)"],
   "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
   "3b2d9ef9d4799c03": "Abrir conversas",
@@ -25259,8 +25299,21 @@
   "a0a40e4f3b7652dd": ["Entradas do ", ["label"]],
   "6bfbb7478e35f0f6": "dicionário",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
   "c626556267b04869": "O ditado não foi enviado. Proteja ou remova as chaves do rascunho original e envie novamente.",
@@ -25284,11 +25337,21 @@
     " nas configurações de Controle de versão."
   ],
   "a21254b9f28477f8": ["Conta do ", ["label"], " para ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Padrão (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Padrão (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Padrão",
   "9074ac3bf0bf490a": [
     "Este login não está mais conectado, então ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " usa a conta padrão."
   ],
   "4e1b110c75783939": "Remover substituição",

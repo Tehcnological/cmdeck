@@ -41,7 +41,11 @@ export function isAppearanceOptionActive(
   );
 }
 
-export function appearanceLabel(mode: AppearanceOption["mode"], darkStyle: DarkStyle): string {
+export function appearanceLabel(
+  mode: AppearanceOption["mode"],
+  darkStyle: DarkStyle,
+  m: MessageResolver,
+): string {
   const option = APPEARANCE_OPTIONS.find((candidate) =>
     isAppearanceOptionActive(candidate, mode, darkStyle),
   );

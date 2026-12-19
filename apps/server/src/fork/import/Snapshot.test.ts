@@ -15,7 +15,7 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
 import { makeCli } from "../../binCli.ts";
-import { BUILD_MIGRATION_HEAD } from "../../persistence/databaseMigrationHead.ts";
+import { BUILD_MIGRATION_HEAD } from "../../persistence/Migrations.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import { write } from "../T3Import.testkit.ts";
 import * as Snapshot from "./Snapshot.ts";
@@ -31,7 +31,7 @@ const tempRoot = Effect.gen(function* () {
 const runCli = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const before = (yield* TestConsole.logLines).length;
-    yield* Command.runWith(makeCli(), { version: "0.0.0" })(args);
+    yield* Command.runWith(yield* makeCli({ args }), { version: "0.0.0" })(args);
     return (yield* TestConsole.logLines).slice(before).join("\n");
   });
 

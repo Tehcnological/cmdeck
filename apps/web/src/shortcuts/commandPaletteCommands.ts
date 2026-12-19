@@ -1,5 +1,5 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import { msg, mSource, select, type M } from "gt-react";
+import { msg, mSource, type M } from "gt-react";
 
 import {
   dispatchCommandPalette,
@@ -94,7 +94,7 @@ export function installCommandPaletteCommands(
         }
         toastManager.add({
           id: "appearance-cycle",
-          title: m(msg`Appearance: ${{ appearance: appearanceLabel(nextMode, darkStyle) }}`),
+          title: m(msg`Appearance: ${{ appearance: appearanceLabel(nextMode, darkStyle, m) }}`),
           timeout: 1500,
         });
       },

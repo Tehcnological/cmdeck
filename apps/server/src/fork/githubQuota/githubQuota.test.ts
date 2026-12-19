@@ -134,6 +134,7 @@ it.effect("workflow reads stay background polls in a run an agent started; write
           list: () =>
             record("pullRequests.list").pipe(Effect.as({ entries: [], errors: [] } as never)),
           detail: () => record("pullRequests.read").pipe(Effect.as({} as never)),
+          pollsChecks: () => false,
         }),
         Layer.mock(ProjectService.ProjectService)({
           getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),

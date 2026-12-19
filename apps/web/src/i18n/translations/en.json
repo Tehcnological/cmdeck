@@ -46,6 +46,13 @@
     "'s policy does not allow trusting a project's Claude Code settings."
   ],
   "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
+  "ecad684803356fec": [
+    "Prepare context while the agent works with ",
+    ["providers"],
+    ". For ",
+    ["openCode"],
+    ", changes apply the next time CMDeck starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+  ],
   "5d32a2f2dc3fa825": "Use default",
   "9166fb07e13f1ba7": "When you return",
   "6df173423afc9e8e": "Before the cache expires (beta)",
@@ -3524,6 +3531,7 @@
     "."
   ],
   "bea831d808c58a30": "Server update failed:",
+  "3fb1add652397254": "CMDeck tools",
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "1f18ce565b54190e": [
     [
@@ -6793,6 +6801,7 @@
   "61baf378ec5ec79b": "Unpin project",
   "518bcedca1107e81": "Pin project",
   "48ac658eee08010e": "Project settings",
+  "7bb1f03cc97c271a": "Failed to add project",
   "fcd156036dc2d6e9": "Could not change the workspace.",
   "a4c53bf5d0a7ed47": "Project folder updated",
   "89b07083f1587c13": "Thread workspace updated",
@@ -10736,8 +10745,8 @@
     },
     " app"
   ],
+  "584ced55fef6e12a": ["Turn off ", ["server"], " for agents in CMDeck"],
   "247271111f0b1553": ["Sign in to ", ["server"]],
-  "6a8ce5846e51d3bd": ["Turn off ", ["server"], " for agents in T3 Code"],
   "44217ed844aab32e": ["Don't ask to sign in to ", ["server"], " again"],
   "83be7aade7ff6360": "Signed in",
   "f43fa890850a3e27": "Turned off",
@@ -13674,7 +13683,7 @@
   "02b46c0369b573ca": "Sign in with a passkey",
   "271368293f28803c": "Welcome",
   "47707c446d5d4f6b": "Skip for now",
-  "edf393ff951b533a": "Welcome to T3 Code",
+  "8f11ffbf3ade61d1": "Welcome to CMDeck",
   "f932a5c20cca3fa7": "Sign in below for the best experience",
   "4c55f95d7bf70897": "Could not read settings",
   "a88b5d1676f9a308": "Still connecting",
@@ -16798,6 +16807,7 @@
     ["path"],
     " runs first in a new terminal. Remove it to use CMDeck's."
   ],
+  "984ea46038c30d1f": ["Run CMDeck's CLI as `t3` from any terminal in WSL (", ["distro"], ")."],
   "02d561c8a1a5d72c": "Run CMDeck's CLI as `cmdeck` from any terminal.",
   "497204e7b2dfae2d": ["Installed at ", ["path"], ". Open a new terminal to use it."],
   "08a21c563e58a6e1": [
@@ -17941,6 +17951,7 @@
   "946c3ae71e9a9ee1": ["Use it from ", ["target"], " at ", ["url"], "."],
   "8a1642d4321c4add": ["Use ", ["name"]],
   "cd7934cdd7ff6ad4": "Find servers",
+  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
   "7d950f10a1a83856": "Find local models",
   "b8748b7091d641c5": "Add here",
   "1c1ddbbd4567f2ab": "Disabled",
@@ -20010,6 +20021,7 @@
   "12036a935185b94f": "Connect an environment to save this setting.",
   "a13bf104e9658b64": "Connect the selected checkouts, or update their environments, to reset this override.",
   "ccbf9b85953438d9": "Connect the environments to reset these overrides.",
+  "92b7b1ee34e3ab78": "This setting no longer exists in the CMDeck version this environment runs.",
   "defe064067aaf23a": "Stored secret, enter a new value to replace",
   "baae238d32303934": "Not set",
   "7b421fa00833aeca": "Enter a name.",
@@ -22023,6 +22035,7 @@
   "7f29049c25857579": ["Signed out of ", ["server"]],
   "50c4ca8304c74866": ["Couldn't remove ", ["server"]],
   "e63d54d19bfab6c5": ["Removed ", ["server"]],
+  "de8542227c0f61b9": ["Remove ", ["server"], " from CMDeck"],
   "3945df5ce3096fc9": ["Sign out of ", ["server"]],
   "ca1bdac0c5379462": ["Check ", ["server"], " again"],
   "68175de4e6df4d1d": ["Remove ", ["server"], "?"],
@@ -22060,8 +22073,9 @@
   "1513719fec2eab1c": "Signed in",
   "09699211838572a5": "Needs sign-in",
   "4cfc9c05b5b568d7": "Other servers",
+  "77c420f2cf7ebca9": "Agents in CMDeck will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
+  "7d19e3b58781cf4f": "CMDeck signs out unless another configuration uses this sign-in.",
   "ce3e67b64d87bb9c": "Signing out…",
-  "e1503c71ab47e674": "Agents stop getting it from CMDeck, and CMDeck signs out of it.",
   "db7e26b19023004c": "Agents stop getting it from CMDeck.",
   "6e033e6754f40bdd": "Turn on",
   "ce57974e5d2a34ae": "Servers from your agents' own configs. Adding one copies it to CMDeck without changing their files.",
@@ -22629,6 +22643,7 @@
   "f2b9f0ec0a0cdd88": "Could not start update download",
   "090e7070ddac5217": "Checking for updates…",
   "8c7ca771b5379228": "Could not update everything",
+  "51f7c3b7aa8bc63b": ["Update CMDeck to ", ["version"], " manually on this machine."],
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Update release notes",
   "9dd53d8800e2c835": "Intel build on Apple Silicon",
@@ -24469,19 +24484,6 @@
   "e5b62c3f63ffccc9": "Attach a recording instead of transcribing it when the model supports audio.",
   "50b334d6f70f8d11": "Raw audio",
   "d168aa43f84324d6": "Check project and base branch",
-  "b13dfb8a465528df": [
-    "Prepare context while the agent works with ",
-    ["providers"],
-    ". For ",
-    ["openCode"],
-    ", changes apply the next time T3 Code starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
-  ],
-  "127f416f5b8ac336": "macOS can include local agents and their tools in T3 Code’s memory total.",
-  "0720c6a62e83b5b4": [
-    "Local agents and their tools use about ",
-    ["usage"],
-    ". macOS can include this in T3 Code’s memory total."
-  ],
   "ae5217891f33d8de": "Agent access for 24h",
   "e2e8254c030c566c": "Hidden from agent",
   "9be4e622660e62f6": [
@@ -24495,7 +24497,6 @@
     ]
   ],
   "b4761d662bed1fc9": "Cannot fork from the last response.",
-  "806f44c2bf6a1aa6": "T3 Code tools",
   "4794fd5ae2302a97": [["count"], " always allowed"],
   "cb0cedce492117a7": "Cached",
   "4b4347a583a51a97": "Needs you",
@@ -24527,7 +24528,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -24536,7 +24541,11 @@
           [
             "term",
             "select",
-            { "cr": "change requests", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "change requests",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -24614,7 +24623,17 @@
   "fd0322cdd77dacec": "Preparing file download…",
   "04251538afa1eaf4": "Owner",
   "3ea437f214bc0c1d": "Back",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " wants to merge into ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to merge into ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "8ee720af9d54a762": "Preview unavailable",
   "21143872c444ccc5": "Could not load artifacts",
   "8a1f9bbe21d7c3c8": "Previous",
@@ -24624,12 +24643,33 @@
   "fbbc0fcfaa7c13a2": "Artifacts",
   "f398801cdffd7c63": "You approved",
   "7a05b13179a956f4": "Without write access, your approval is visible but doesn't count toward required reviews.",
-  "a3d03da7c8b9912e": ["linked", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "linked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " linked"], "other": [["count"], " linked"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked"],
+        "other": [["count"], " linked"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " open"], "other": [["count"], " open"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open"],
+        "other": [["count"], " open"]
+      }
+    ]
   ],
   "dbffeb94bb6f66bb": "Copy other",
   "414c9ade40857df8": "Number",
@@ -24647,7 +24687,6 @@
   "45b09710cf223ed7": "Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.",
   "a81738c75c1f0847": "Broadcast mode",
   "2b918a120ee107fa": "streaming screen sharing privacy secrets",
-  "fa6555b0b7d0ae5c": ["Run T3 Code's CLI as `t3` from any terminal in WSL (", ["distro"], ")."],
   "985671631c3dd1db": [
     "Installed in WSL (",
     ["distro"],
@@ -24678,7 +24717,6 @@
   "8c876bf61f962449": "Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open threads may need a restart to pick up a change.",
   "6a1b4100eb1d93cb": "Reaches every repository your Atlassian account can.",
   "f747f15315fb3022": "Create an API token",
-  "16cd2351d95d9dbc": "This setting no longer exists in the T3 Code version this environment runs.",
   "613ad09677b05c45": "Environment-wide setting. Select All projects to change it.",
   "43ce31475247915b": "Automatically update provider CLIs",
   "f1dda22dd1fee9bf": "Install newer provider CLIs when no agent is working. Needs provider update checks; pinned or manually installed CLIs are left alone.",
@@ -24698,17 +24736,20 @@
   ],
   "7acaee18e3a7470e": [["provider"], " needs a sign-in"],
   "30a9a76e5bc07697": ["Failed to start in ", ["provider"]],
-  "961326a902d7b9df": ["Remove ", ["server"], " from T3 Code"],
-  "84f36e855a325b37": "Agents in T3 Code will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
   "2c61b7165fa9c4bb": "Uses the headers set here. Every agent in this project gets it.",
   "c81395b5770debd2": "Needs no sign-in. Every agent in this project gets it.",
-  "1982fcdabf3508e7": "T3 Code signs out unless another configuration uses this sign-in.",
   "929573e3cfc82ae9": "Only one model can be downloaded or changed at a time. Wait for the current one to finish, then try again.",
   "5941295d99a5750d": [["count"], " machines have disk I/O waits"],
   "761dcc4ab9495a43": "Disk I/O waits",
   "7a223883fd320bba": ["Disk I/O waits on ", ["name"]],
   "a2ef71d438eccb33": "Some tasks are waiting for a free CPU.",
   "17fa2f20e4ca5c3f": "Some tasks are waiting for disk reads or writes.",
+  "89135249b831b073": "macOS can include local agents and their tools in CMDeck’s memory total.",
+  "0ba0c1194880a622": [
+    "Local agents and their tools use about ",
+    ["usage"],
+    ". macOS can include this in CMDeck’s memory total."
+  ],
   "44f4b38d4af447bd": [
     "Update ",
     [
@@ -24771,7 +24812,6 @@
   "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
   "c38ec1ad5100c82e": "Manual update required",
   "bfd4ecb7c3b3287e": "Open downloads",
-  "f463760dbdf1e4fa": ["Update T3 Code to ", ["version"], " manually on this machine."],
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Open threads at your last message",
   "3b2d9ef9d4799c03": "Opening threads",
@@ -24928,8 +24968,23 @@
   "a0a40e4f3b7652dd": [["label"], " entries"],
   "6bfbb7478e35f0f6": "dictionary",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " ",
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "c626556267b04869": "Dictation wasn’t sent. Secure or remove the keys in the original draft, then send again.",
@@ -24953,11 +25008,21 @@
     " owner in Source control settings."
   ],
   "a21254b9f28477f8": [["label"], " account for ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Default (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Default (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Default",
   "9074ac3bf0bf490a": [
     "This login is no longer signed in, so ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " uses the default account."
   ],
   "4e1b110c75783939": "Clear override",

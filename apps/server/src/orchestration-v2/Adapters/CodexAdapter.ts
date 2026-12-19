@@ -171,11 +171,7 @@ import {
 } from "../../provider/EventNdjsonLogger.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
-import {
-  type CodexGatewayLaunch,
-  type CodexGatewaySource,
-  makeCodexGatewaySource,
-} from "../../provider/codexGateway.ts";
+import { type CodexGatewaySource, makeCodexGatewaySource } from "../../provider/codexGateway.ts";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
@@ -7471,7 +7467,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                         context,
                         `mcp-approval-save-failed:${artifacts.request.id}`,
                         "Tool approval not saved",
-                        `Approved ${projectApproval.tool} for this call only. T3 Code couldn't save the project approval and will ask again next time.`,
+                        `Approved ${projectApproval.tool} for this call only. CMDeck couldn't save the project approval and will ask again next time.`,
                         "warning",
                       ),
                   }),

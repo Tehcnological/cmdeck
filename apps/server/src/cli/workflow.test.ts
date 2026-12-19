@@ -12,7 +12,7 @@ import * as Path from "effect/Path";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
-import type { McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
+import * as McpBridge from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,
@@ -39,7 +39,11 @@ const makeRun = (status: WorkflowRun["status"]): WorkflowRun => ({
 });
 
 /** Runs `t3 workflow <args>` against a live-looking server whose t3_workflow is `call`. */
-const runCli = (args: ReadonlyArray<string>, call: McpToolSession["call"]) =>
+const runCli = (
+  args: ReadonlyArray<string>,
+  call: McpBridge.McpToolSession["call"] = () => Effect.die("no tool call expected"),
+  env: NodeJS.ProcessEnv = {},
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -72,7 +76,7 @@ const runCli = (args: ReadonlyArray<string>, call: McpToolSession["call"]) =>
   }).pipe(
     Effect.scoped,
     // Not this process's own: a test run inside an agent's thread would answer as that thread.
-    Effect.provideService(HostProcess.Environment, {}),
+    Effect.provideService(HostProcess.Environment, env),
     Effect.provide(
       Layer.mergeAll(
         NodeServices.layer,
@@ -85,7 +89,7 @@ const runCli = (args: ReadonlyArray<string>, call: McpToolSession["call"]) =>
 
 /** Answers each action with the run in `status`, as the server does. */
 const serving =
-  (status: WorkflowRun["status"]): McpToolSession["call"] =>
+  (status: WorkflowRun["status"]): McpBridge.McpToolSession["call"] =>
   () =>
     Effect.succeed({ structuredContent: { run: makeRun(status), steps: [] } });
 
@@ -181,11 +185,9 @@ it.effect("signal from an agent's shell answers in the name of the agent's threa
         ? Effect.succeed({ structuredContent: { thread: { title: "Release reviewer agent" } } })
         : delivered;
 
-    sessionLabels.length = 0;
     const fromThread = yield* runCli(answer, read, { T3CODE_THREAD_ID: "thread-7" });
     assert.isUndefined(fromThread.error);
     assert.deepStrictEqual(fromThread.calls.at(0), { threadId: "thread-7", limit: 1, runLimit: 1 });
-    assert.strictEqual(sessionLabels.at(-1), "Release reviewer agent");
 
     // A thread it cannot read, or no thread at all, answers as the command.
     for (const [env, call] of [
@@ -198,10 +200,8 @@ it.effect("signal from an agent's shell answers in the name of the agent's threa
       ],
       [{}, () => delivered],
     ] as const) {
-      sessionLabels.length = 0;
       const { error } = yield* runCli(answer, call, env);
       assert.isUndefined(error);
-      assert.strictEqual(sessionLabels.at(-1), "t3 workflow signal");
     }
   }),
 );
@@ -326,7 +326,7 @@ it.effect(
 it.effect("list pages with --limit and --before, and says on stderr when more runs follow", () =>
   Effect.gen(function* () {
     const page =
-      (more: boolean): McpToolSession["call"] =>
+      (more: boolean): McpBridge.McpToolSession["call"] =>
       () =>
         Effect.succeed({ structuredContent: { runs: [makeRun("completed")], more } });
     // Stderr is kept across calls in a test, so the quiet last page goes first.

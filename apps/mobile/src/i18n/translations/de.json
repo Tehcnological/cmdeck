@@ -64,6 +64,13 @@
     ["organization"],
     " erlaubt keine verknüpften Umgebungen."
   ],
+  "ecad684803356fec": [
+    "Kontext vorbereiten, während der Agent mit ",
+    ["providers"],
+    " arbeitet. Für ",
+    ["openCode"],
+    " werden Änderungen beim nächsten Start des Servers durch CMDeck wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
+  ],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
   "6df173423afc9e8e": "Bevor der Cache abläuft (Beta)",
@@ -3648,6 +3655,7 @@
     " erneut zu versuchen."
   ],
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
+  "3fb1add652397254": "CMDeck-Tools",
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "1f18ce565b54190e": [
     [
@@ -9842,7 +9850,6 @@
     " können nicht aufgelistet werden."
   ],
   "f9e124abc0696b12": "Native Diff-Ansicht nicht verfügbar. Der rohe Patch wird angezeigt.",
-  "4638e55382990dda": ["Kommentar zu ", ["range"]],
   "1a81ba3d88b688b6": "Ende des Bereichs auswählen",
   "c48d0a86cc82958b": "Die Dateivorschau überschreitet die Größenbegrenzung. Die Zahlen umfassen alle Änderungen.",
   "71ad2e0105adec60": "Die Dateivorschau konnte nicht angezeigt werden.",
@@ -10929,6 +10936,7 @@
   "6422aaf10e826a7a": "Verhindern, dass der Computer in den Ruhezustand wechselt, während Agenten arbeiten. Das Zuklappen eines Laptops versetzt ihn trotzdem in den Ruhezustand.",
   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
   "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
+  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "3c65f5fcf5915911": "Gemischt",
   "373a91e6afc23b7b": [
     "Einige Einstellungen werden von ",
@@ -11073,15 +11081,14 @@
   "79f104850584367f": "Neue Threads im zuletzt auf diesem Gerät verwendeten Projekt starten.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "30744965b7824336": "Aus",
-  "56b8ca3e316060d8": "Agenten schreiben keine Feedback-Berichte.",
+  "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "0c642bfe7530bfda": "Wenn du darum bittest, siehst du einen kurzen Bericht und sendest ihn, wenn du zustimmst.",
   "7649181bd2173f19": "Automatisch",
-  "30475eb53018e34d": "Agenten melden auch selbstständig Probleme mit CMDeck, auf die sie stoßen.",
+  "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
-  "4816c818efde2418": "Berichte werden nur auf dem Rechner gespeichert, auf dem der Agent läuft. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "2766377be360c044": "Einstellungen konnten nicht gespeichert werden",
   "dd96626316161779": [["model"], " herunterladen?"],
@@ -11757,6 +11764,16 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Benutzereingabe einklappen",
   "3e6dabf84db3ba18": "Antworten senden",
   "fab1b6c87b210073": "Ohne Antwort schließen",
@@ -12405,6 +12422,7 @@
   "62180f6d3648fd2f": "Keine wartenden Nachrichten in dieser Warteschlange.",
   "d506b798402041ab": "Jetzt senden",
   "2dc9aa6d357cd5bd": "Eingereihte Nachricht entfernen",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Thread wird geöffnet…",
   "9950fe1527269349": "Umgebung nicht hinzugefügt",
   "1ff116090cdf42cb": "Füge sie hinzu, um diesen Thread zu öffnen.",
@@ -12446,6 +12464,8 @@
   "3affeaee1763fbcb": "Favoriten",
   "9102cb0042528fe0": "Laufzeit",
   "645c4ef157beeaf7": "Modelle konnten nicht aktualisiert werden",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "7aad45683a1c4096": "Keine Lieblingsmodelle",
   "64f1aeaf473ec492": "Keine passenden Modelle",
   "d6fc8b1c41dc890e": "Keine verfügbaren Modelle",
@@ -12958,6 +12978,7 @@
   "bf5e43f087544217": "estimated API spend",
   "0ec020d4217b7a36": "local",
   "cc4731c4fbb019bb": "no known rates",
+  "537e46319d96bb6d": [["share"], " of tokens · ", ["cost"]],
   "9a5b323c964958a9": [["share"], " of tokens · ", ["rates"]],
   "809e459ea220faf1": [
     ["rates"],
@@ -12970,6 +12991,20 @@
       {
         "one": "Token",
         "other": "Tokens"
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    ["share"],
+    " of cost · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
       }
     ]
   ],
@@ -13657,7 +13692,12 @@
   "7a223883fd320bba": ["Wartezeiten bei Datenträgerzugriffen auf ", ["name"]],
   "a2ef71d438eccb33": "Einige Aufgaben warten auf eine freie CPU.",
   "17fa2f20e4ca5c3f": "Einige Aufgaben warten auf Lese- oder Schreibvorgänge.",
-  "0f5b427987aa98b9": "Entwurf",
+  "89135249b831b073": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von CMDeck zählen.",
+  "0ba0c1194880a622": [
+    "Lokale Agenten und ihre Tools nutzen etwa ",
+    ["usage"],
+    ". macOS kann diesen Speicher zu CMDeck zählen."
+  ],
   "21143872c444ccc5": "Artefakte konnten nicht geladen werden",
   "3a72b1fe5eb40903": "Keine Artefakte für diese Version",
   "bbb056dfb2f5537f": "Artefakte",
@@ -13677,34 +13717,8 @@
   "fffe0c4762768026": "Alle zurücksetzen",
   "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
   "3d73d849ff490318": "Diktierfunktion aktivieren",
-  "bb69bfede12c1c8b": "Löschen",
-  "52326d7a70b668ee": [["model"], " löschen?"],
-  "601c3677eaed3bf5": [
-    "Das Modell wird aus ",
-    ["environment"],
-    " entfernt. Ist es verknüpft, bleibt die Originaldatei auf dem Datenträger."
-  ],
-  "2d3af88fb4399ee0": [
-    ["environment"],
-    " verwendet ",
-    ["path"],
-    " nicht mehr. Die Datei bleibt auf der Festplatte."
-  ],
-  "17fa7b92208c0ff6": [
-    "Auf ",
-    ["environment"],
-    " werden ",
-    ["size"],
-    " frei. Um das Modell wieder zu verwenden, muss es erneut heruntergeladen werden."
-  ],
-  "3a77f85dc1edd82f": [["model"], " löschen"],
   "d6515e16e908a762": "Foto oder Video aufnehmen",
   "18617c48ad63b6fb": "Ab der letzten Antwort forken",
-  "80495e728ff94d05": [
-    ["statusLabel"],
-    ". Er läuft eigenständig und kann keine Nachrichten empfangen."
-  ],
-  "65ad422d24f5314e": "Wähle alle zutreffenden Optionen aus",
   "f583165987358d39": "Warten auf den nächsten Versuch.",
   "248c22f54b1a8665": "Nutzungslimit erreicht. Warten auf den nächsten Versuch.",
   "d168aa43f84324d6": "Projekt und Basisbranch prüfen",
@@ -13734,19 +13748,6 @@
   "95937b8d260b6a03": [["timeLeft"], " % des Zeitfensters übrig"],
   "df402692553d8fd4": "Sonstige Ausgabe",
   "b40f317a248dc666": "Aufnahme",
-  "b13dfb8a465528df": [
-    "Kontext vorbereiten, während der Agent mit ",
-    ["providers"],
-    " arbeitet. Für ",
-    ["openCode"],
-    " werden Änderungen beim nächsten Start des Servers durch T3 Code wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
-  ],
-  "127f416f5b8ac336": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von T3 Code zählen.",
-  "0720c6a62e83b5b4": [
-    "Lokale Agenten und ihre Tools nutzen etwa ",
-    ["usage"],
-    ". macOS kann diesen Speicher zu T3 Code zählen."
-  ],
   "ae5217891f33d8de": "24 Std. Agentenzugriff",
   "e2e8254c030c566c": "Vor Agent verborgen",
   "9f218771174cc38d": "Monogramm",
@@ -13779,10 +13780,8 @@
     ]
   ],
   "b4761d662bed1fc9": "Ab der letzten Antwort kann kein Fork erstellt werden.",
-  "806f44c2bf6a1aa6": "T3 Code-Tools",
   "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "cb0cedce492117a7": "Aus dem Cache",
-  "5caab9cd43475707": ["Wartet auf dich · ", ["kind"]],
   "ece450a743ee54dc": [
     "Wartet auf dich · ",
     {
@@ -13918,6 +13917,7 @@
   "2cec26b48868bb17": "Erstellen",
   "24f4b84c739c460f": ["Gruppierung von ", ["name"], " aufheben?"],
   "3399ff8d8652ca56": "Die Threads bleiben in ihren aktuellen Listen.",
+  "b647f53a6b1b9128": "Icon",
   "9f93cd2411723c4a": "Halte einen Thread gedrückt. Wähle „Mehr“ → „Zu Gruppe hinzufügen“ oder bei gruppierten Threads „Mehr“ → „Gruppe“. Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",
   "3842b7c563d94e76": "Halte einen Thread gedrückt. Wähle unter „Mehr“ (ggf. „Organisieren“) „Zu Gruppe hinzufügen“ oder „In Gruppe verschieben“. Forks und vom Agenten gestartete Threads kommen automatisch dazu. Subagenten bleiben getrennt.",
   "47cd1f3aafc890ef": [
@@ -13979,7 +13979,6 @@
   "a244ed9424fae977": "Wischaktionen zurücksetzen",
   "2e7e31ce49484ffa": ["Öffnet den Thread. Nach links wischen für ", ["actions"], "."],
   "21b356f469c39669": "Ungelesen",
-  "32f0cde520fa2f89": "Automatisierung öffnen",
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
   "3b2d9ef9d4799c03": "Threads öffnen",
@@ -14053,18 +14052,6 @@
       }
     ]
   ],
-  "5743338afcf5b9ca": "Bitte einen Agenten in T3 Code, ein Widget zu erstellen",
-  "16c8e9fab922a117": "Dieses Widget wurde gelöscht",
-  "78ec8705c8d14b46": "Aktualisiert {time}",
-  "90edb9eecfedfd91": "Home-Bildschirm-Widgets",
-  "ae51556a21bc11d2": "Bitte einen Agenten um ein Widget, etwa „ein Widget mit meinen offenen PRs“. Füge dann das T3 Code-Widget zu deinem Home-Bildschirm hinzu und wähle es aus.",
-  "c543325e531ea56f": "Die Verbindung wurde getrennt, bevor die Widgets geladen wurden.",
-  "4d7489f5c0d58939": "Der Server dieser Umgebung unterstützt noch keine Home-Bildschirm-Widgets.",
-  "1a6d5148c6afc7b2": "Widgets werden geladen…",
-  "ddec2a75ea2105f3": "Noch keine Widgets.",
-  "872dfeaefa15511e": "Widget löschen?",
-  "d0851f9b44862d3e": "Widget konnte nicht gelöscht werden",
-  "e4d992a3791defa9": "widget",
   "b4ed5e8267765416": [
     [
       "count",
@@ -14125,42 +14112,8 @@
       }
     ]
   ],
-  "c2b9464a71145c2c": "Widget auswählen",
-  "25bccb6a4e3571f5": "Dieser Thread wurde nicht geladen. Prüfe, ob seine Umgebung verbunden ist.",
-  "159da61a487ae4d0": ["An ", ["title"], " gesendet."],
-  "200b4b8a0e780bff": "Dieses Projekt wurde nicht geladen. Prüfe, ob seine Umgebung verbunden ist.",
-  "bde35a67a94a3e42": [
-    "Chat in ",
-    ["project"],
-    " gespeichert. Er startet, sobald die Umgebung verbunden ist."
-  ],
-  "6310de4b0aa9e385": ["Chat in ", ["project"], " gestartet."],
-  "af14d98ea14638ce": [["title"], " gestartet."],
-  "96443cf98fb8d972": "T3 Code konnte das nicht ausführen.",
-  "d1ff4e050cceab22": "Das hat zu lange gedauert, daher hat T3 Code es nicht ausgeführt. Versuch es noch einmal.",
-  "62fbb03140bb2a52": "T3 Code konnte die Branches des Projekts nicht lesen. Versuch es noch einmal.",
-  "f4b11cba3f95acdb": "Home-Bildschirm-Widget",
-  "3de27c47288a73e8": "Widget wird geladen…",
-  "79660b93d914e497": "Dieses Widget wurde gelöscht.",
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
   "2c8c9a369371dbc7": "Home-Bildschirm-Widgets werden in dieser App nicht unterstützt.",
-  "6759f4c70136add9": "Zum Home-Bildschirm",
-  "24efeff49e81ac53": [
-    "Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“. Suche nach T3 Code und füge „Custom Widget“ hinzu. Halte es dann gedrückt, tippe auf „Widget bearbeiten“ und wähle „",
-    ["title"],
-    "“."
-  ],
-  "4db0f99622091c2c": "Dieses Widget konnte nicht geladen werden. Prüfe, ob seine Umgebung verbunden ist.",
-  "443675ffe9650859": [
-    "Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von T3 Code hinzu. Wähle dann „",
-    ["title"],
-    "“."
-  ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
-  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
-  "0a0aefcbfebac904": [["hop"], " · Fehlgeschlagen"],
-  "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
-  "35191466396e93e0": ["+", ["percent"], " % jetzt"],
-  "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
-  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]]
+  "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill."
 }

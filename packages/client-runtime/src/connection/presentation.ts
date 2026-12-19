@@ -122,7 +122,7 @@ export function pinnedServerIdentityFingerprint(entry: ConnectionCatalogEntry): 
 
 export function connectionSecurityBadgeText(
   badge: ConnectionSecurityBadge,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   switch (badge.kind) {
     case "local":

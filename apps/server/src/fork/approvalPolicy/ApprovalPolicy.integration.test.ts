@@ -28,13 +28,13 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "../../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { makeManagedSettings } from "../../policy/managedSettings.ts";
@@ -62,16 +62,16 @@ interface Response {
  */
 const approvalAdapter = (
   responses: Ref.Ref<ReadonlyArray<Response>>,
-): ProviderAdapter.ProviderAdapterV2["Service"] => ({
+): ProviderAdapter.ProviderAdapter["Service"] => ({
   instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" } as const),
   openSession: (sessionInput) =>
     Effect.gen(function* () {
-      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
       const turns = yield* Ref.make<
-        ReadonlyArray<{ readonly input: ProviderAdapter.ProviderAdapterV2TurnInput }>
+        ReadonlyArray<{ readonly input: ProviderAdapter.ProviderAdapterTurnInput }>
       >([]);
       const now = yield* DateTime.now;
       const providerSession: OrchestrationV2ProviderSession = {
@@ -81,12 +81,12 @@ const approvalAdapter = (
         status: "ready",
         cwd: sessionInput.runtimePolicy.cwd ?? "/fallback",
         model: sessionInput.modelSelection.model,
-        capabilities: CodexProviderCapabilitiesV2,
+        capabilities: CodexProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,
       };
-      const finish = (input: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+      const finish = (input: ProviderAdapter.ProviderAdapterTurnInput) =>
         Effect.gen(function* () {
           const providerTurnId = ProviderTurnId.make(`provider-turn:${input.attemptId}`);
           const occurredAt = yield* DateTime.now;

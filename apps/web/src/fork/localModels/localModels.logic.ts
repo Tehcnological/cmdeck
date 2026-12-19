@@ -1,7 +1,7 @@
 import type { ModelSelection, ServerProvider } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 type Provider = Pick<ServerProvider, "inference"> | null | undefined;
 
@@ -23,7 +23,7 @@ export function localModelsSendBlockReason(
   provider: Provider,
   multipleModelSelections: ReadonlyArray<Pick<ModelSelection, "instanceId">> | null,
   providers: ReadonlyArray<Pick<ServerProvider, "inference" | "instanceId">>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const off = isLocalModelsOff(settings);
   const blocked =

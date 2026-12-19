@@ -4,20 +4,13 @@
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
-  "1039a1b8ca4be056": ["Downloading ", ["version"], ". CMDeck restarts when the download is done."],
-  "390cc653e06b134a": [
-    "Downloading ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). CMDeck restarts when the download is done."
-  ],
   "c53bda742e62e95f": "Open releases",
   "8e47c25ed0574332": "Your organization's managed policy stopped CMDeck from starting. Send the details below to your IT administrator.",
   "e2beaca057d8c310": "CMDeck could not start",
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",
   "8ac85f6f6b935f15": "The server wrote no output.",
+  "b6ba4fda9e92e172": "This version of CMDeck does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "03e316b97a77a101": [
     "Version ",
     ["version"],
@@ -29,21 +22,30 @@
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "2a5cdc76ddac1a41": "Falling back to the Windows backend so CMDeck can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
   "e41a5f6c783a430f": "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `--base-dir` with the service's CMDeck data folder to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "39a9244720f1015a": [
+  "173dfe5ba4b587cc": [
+    "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "6d8dcd089113de56": [
     "The CMDeck background service is using this CMDeck data folder (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this CMDeck data folder, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "bea780aa05200a3d": [
+  "b540284b23f055a3": [
     "The CMDeck background service is using this CMDeck data folder (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this CMDeck data folder, and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "9c4b4e0f3e2ea99e": [
     "Another CMDeck server (for example `t3 serve`, or one started over SSH) is using this CMDeck data folder (PID ",
@@ -235,33 +237,7 @@
   "6c20f0e321c37953": ["Downloading ", ["version"], "."],
   "c94fd55a1205c79a": ["Downloading ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Check the releases page for updates.",
-  "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]],
-  "f0c0472d40ded9c8": [
-    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
-    ["flag"],
-    "` to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "da633553704329ef": [
-    "The T3 Code background service is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stop it with `",
-    ["command"],
-    "` and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "8d2a42527fff502b": [
-    "The T3 Code background service is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stop it with `",
-    ["command"],
-    "` and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
   "1cf3eda3c00343a1": "If you extracted an AppImage, point your shortcut to the original AppImage or install the .deb on Ubuntu or Debian. If you used a package manager, update through it.",
   "c38ec1ad5100c82e": "Manual update required",
   "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",

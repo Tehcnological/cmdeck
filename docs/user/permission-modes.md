@@ -15,11 +15,11 @@ To decline some requests before they reach you, whatever the agent says, set an 
 
 Permission modes never stop an agent from asking clarifying questions. Subagent approval requests appear in the parent conversation with the subagent's name so you can approve without switching threads.
 
-## Remembering T3 Code tool approvals
+## Remembering CMDeck tool approvals
 
-When Codex asks to run a built-in T3 Code tool, such as starting a delegate, choose **Always allow in this project** to remember your approval for that tool and Codex instance. New threads in the same project use the saved approval.
+When Codex asks to run a built-in CMDeck tool, such as starting a delegate, choose **Always allow in this project** to remember your approval for that tool and Codex instance. New threads in the same project use the saved approval.
 
-Open **Settings → Tools → T3 Code tools** to revoke an approval. On mobile, open **Settings → Threads → T3 Code tools**. **Reset all** clears the approvals shown by your current filters.
+Open **Settings → Tools → CMDeck tools** to revoke an approval. On mobile, open **Settings → Threads → CMDeck tools**. **Reset all** clears the approvals shown by your current filters.
 
 ## Git push hooks below Full access
 

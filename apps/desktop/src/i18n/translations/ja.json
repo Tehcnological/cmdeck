@@ -8,22 +8,13 @@
     " を利用できます。修正が含まれている可能性があります。"
   ],
   "72dea87608e4858d": [["version"], " に更新"],
-  "1039a1b8ca4be056": [
-    ["version"],
-    " をダウンロードしています。ダウンロードが完了すると CMDeck が再起動します。"
-  ],
-  "390cc653e06b134a": [
-    ["version"],
-    " をダウンロードしています (",
-    ["percent"],
-    "%)。ダウンロードが完了すると CMDeck が再起動します。"
-  ],
   "c53bda742e62e95f": "リリースを開く",
   "8e47c25ed0574332": "組織の管理ポリシーにより CMDeck の起動が停止されました。以下の詳細を IT 管理者に送ってください。",
   "e2beaca057d8c310": "CMDeck を起動できませんでした",
   "2a1bb6d6e945a5e9": "詳細をコピー",
   "36376190a4b2e0fa": "終了",
   "8ac85f6f6b935f15": "サーバーは何も出力しませんでした。",
+  "b6ba4fda9e92e172": "このバージョンの CMDeck は、データベースのマイグレーション履歴に対応していません。最後にデータベースに書き込んだビルドを使用するか、互換性のある更新版をインストールしてください。",
   "03e316b97a77a101": [
     "バージョン ",
     ["version"],
@@ -35,21 +26,30 @@
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "2a5cdc76ddac1a41": "CMDeck を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
   "e41a5f6c783a430f": "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `--base-dir` with the service's CMDeck data folder to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "39a9244720f1015a": [
-    "CMDeck のバックグラウンドサービスがこの CMDeck データフォルダーを使用しています (PID ",
-    ["pid"],
-    "、ポート ",
-    ["port"],
-    "、バージョン ",
-    ["version"],
-    ")。この CMDeck データフォルダーを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、CMDeck を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+  "173dfe5ba4b587cc": [
+    "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "bea780aa05200a3d": [
-    "CMDeck のバックグラウンドサービスがこの CMDeck データフォルダーを使用しています (PID ",
+  "6d8dcd089113de56": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
     ["pid"],
-    "、ポート ",
+    ", port ",
     ["port"],
-    ")。この CMDeck データフォルダーを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、CMDeck を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "b540284b23f055a3": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "9c4b4e0f3e2ea99e": [
     "別の CMDeck サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの CMDeck データフォルダーを使用しています (PID ",
@@ -79,9 +79,9 @@
   "b5c3a0e2519a5be0": [["origin"], " がカメラとマイクの使用を求めています"],
   "b1ae3d5ae4066f18": [["origin"], " がマイクの使用を求めています"],
   "fae6dfa023d0a4a4": [["origin"], " がカメラの使用を求めています"],
-  "ffaa8646e34c7572": "macOS blocked CMDeck from using your camera and microphone",
-  "411f20fe1fa944d5": "macOS blocked CMDeck from using your microphone",
-  "290b673f5495fab0": "macOS blocked CMDeck from using your camera",
+  "ffaa8646e34c7572": "macOS により CMDeck のカメラとマイクの使用がブロックされました",
+  "411f20fe1fa944d5": "macOS により CMDeck のマイクの使用がブロックされました",
+  "290b673f5495fab0": "macOS により CMDeck のカメラの使用がブロックされました",
   "c345d00924a92be1": "開く",
   "744985ab3a0d1e4e": "キャンセル",
   "7fbe6d61df6b59b8": ["この ", ["protocol"], " リンクを開きますか？"],
@@ -106,7 +106,7 @@
     " がクリップボードにコピーされたテキストと画像の表示を求めています"
   ],
   "e65bbe9fcd576a10": "OK",
-  "1ed7f17835e6355f": "Allow CMDeck in System Settings › Privacy & Security, then restart CMDeck.",
+  "1ed7f17835e6355f": "システム設定 › プライバシーとセキュリティで CMDeck を許可してから、CMDeck を再起動してください。",
   "2605288cfd106cc8": ["プレビュー · ", ["title"]],
   "5fc83e63e028cfed": "ブラウザープレビュー",
   "9a977b37cce7d9ea": "名前のないパスキー",
@@ -248,33 +248,7 @@
   "6c20f0e321c37953": [["version"], " をダウンロードしています。"],
   "c94fd55a1205c79a": [["version"], " をダウンロードしています (", ["percent"], "%)。"],
   "542df728e6d87def": "リリースページで更新を確認してください。",
-  "1b72f23fba113a64": "このバージョンの T3 Code は、データベースのマイグレーション履歴に対応していません。最後にデータベースに書き込んだビルドを使用するか、互換性のある更新版をインストールしてください。",
   "4b99117c06a10209": ["バージョン ", ["version"], "。ログ: ", ["logDir"]],
-  "f0c0472d40ded9c8": [
-    "バックグラウンドサービスなどの別の T3 Code サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスがこのディレクトリ用に設定されています。そのサーバーを停止するか、`t3 update` を試してください。古いランチャーが更新できない場合は、`t3 service uninstall` を実行し、必要に応じて最新の CLI から `t3 service install` で再インストールしてください。`t3` がない、または古い場合は `npx t3@latest` を使い、各コマンドに `",
-    ["flag"],
-    "` を渡してください。その後、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
-  ],
-  "da633553704329ef": [
-    "T3 Code のバックグラウンドサービスがこの T3 ホームを使用しています (PID ",
-    ["pid"],
-    "、ポート ",
-    ["port"],
-    "、バージョン ",
-    ["version"],
-    ")。`",
-    ["command"],
-    "` で停止し、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
-  ],
-  "8d2a42527fff502b": [
-    "T3 Code のバックグラウンドサービスがこの T3 ホームを使用しています (PID ",
-    ["pid"],
-    "、ポート ",
-    ["port"],
-    ")。`",
-    ["command"],
-    "` で停止し、T3 Code を開き直してください。別の T3CODE_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
-  ],
   "1cf3eda3c00343a1": "AppImage を展開した場合は、ショートカットのリンク先を元の AppImage に変更するか、Ubuntu または Debian で .deb パッケージをインストールしてください。パッケージマネージャーでインストールした場合は、そちらで更新してください。",
   "c38ec1ad5100c82e": "手動更新が必要です",
   "50423d47fe8e463f": "このコピーでは更新をインストールできません。AppImage を直接実行するか、Ubuntu または Debian で .deb パッケージをインストールしてください。",

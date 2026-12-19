@@ -61,6 +61,7 @@ const clientLaunchHarness = (input: {
   readonly isScratchProject?: (projectId: ProjectId) => boolean;
   readonly onDeleteProject?: (projectId: ProjectId) => void;
   readonly importThread?: ThreadImportService.ThreadImportService["Service"]["importThread"];
+  readonly landed?: ThreadImportService.ThreadImportService["Service"]["landed"];
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -225,14 +226,15 @@ const clientLaunchHarness = (input: {
   ).pipe(Layer.provide(layerSupport));
 
   const layerWrappedImport =
-    input.importThread === undefined
+    input.importThread === undefined && input.landed === undefined
       ? Layer.empty
       : Layer.effect(
           ThreadImportService.ThreadImportService,
           Effect.map(ThreadImportService.ThreadImportService, (real) =>
             ThreadImportService.ThreadImportService.of({
               ...real,
-              importThread: input.importThread!,
+              ...(input.importThread === undefined ? {} : { importThread: input.importThread }),
+              ...(input.landed === undefined ? {} : { landed: input.landed }),
             }),
           ),
         ).pipe(Layer.provide(layerSupport));
@@ -1016,20 +1018,23 @@ it.effect("a client that is not a linked environment cannot import a thread", ()
 
 it.effect("a retried import that landed is confirmed after its provider instance is gone", () =>
   Effect.gen(function* () {
-    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
-      runtimeModeCeiling: "full-access",
-      launched: [],
-      linked: true,
-      providers: [],
-    });
-    const toolkit = yield* ProjectToolkit.pipe(
-      Effect.provide(
-        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
-      ),
-    );
     const retry = (landed: boolean) =>
-      toolkit
-        .handle("t3_thread_import", {
+      Effect.gen(function* () {
+        const { projectId, modelSelection, call } = yield* clientLaunchHarness({
+          runtimeModeCeiling: "full-access",
+          launched: [],
+          linked: true,
+          providers: [],
+          landed: () => Effect.succeed(landed),
+          importThread: () =>
+            Effect.succeed({
+              threadId: ThreadId.make("thread:import:landed"),
+              projectId: ProjectId.make("project:client-target"),
+              created: false,
+              runId: null,
+            }),
+        });
+        return yield* call("t3_thread_import", {
           source: {
             environmentId: EnvironmentId.make("elsewhere"),
             threadId: ThreadId.make("thread-there"),
@@ -1039,27 +1044,8 @@ it.effect("a retried import that landed is confirmed after its provider instance
           title: "Moved",
           modelSelection,
           messages: [],
-        })
-        .pipe(
-          Stream.unwrap,
-          Stream.runCollect,
-          Effect.provide(
-            Layer.mergeAll(
-              dependencies,
-              Layer.mock(ThreadImportService.ThreadImportService)({
-                landed: () => Effect.succeed(landed),
-                importThread: () =>
-                  Effect.succeed({
-                    threadId: ThreadId.make("thread:import:landed"),
-                    projectId,
-                    created: false,
-                    runId: null,
-                  }),
-              }),
-              Layer.mock(HandoffImport.HandoffImport)({}),
-            ),
-          ),
-        );
+        });
+      }).pipe(Effect.scoped);
     expect((yield* retry(true)).at(-1)?.result).toMatchObject({ created: false });
     expect((yield* retry(false)).at(-1)?.result).toMatchObject({ code: "model_unavailable" });
   }),

@@ -1,4 +1,4 @@
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { ScanEyeIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../components/CommandPalette.logic";
@@ -6,7 +6,6 @@ import { ITEM_ICON_CLASS } from "../components/CommandPalette.logic";
 import { toastManager } from "../components/ui/toast";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
-import { m } from "../i18n/messages";
 import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { designCritiqueTarget, withDesignCritiquePrompt } from "./designCritique.logic";
 
@@ -15,6 +14,7 @@ export const commandOrder = 30;
 /** "Critique this preview": shown while the thread on screen shows its browser preview. */
 export function useCommandItems(): ReadonlyArray<CommandPaletteActionItem> {
   const gt = useGT();
+  const m = useMessages();
   const route = useThreadRouteTarget();
   const draft = useComposerDraftStore((store) =>
     route?.kind === "draft" ? store.getDraftSession(route.draftId) : null,

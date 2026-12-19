@@ -705,7 +705,7 @@ const mcpUrlCommand = Command.make("url", {
       if (Option.isNone(running)) {
         return yield* new CliError.UserError({
           cause: "server-not-running",
-          userMessage: `No running T3 Code server uses ${config.baseDir}. Start T3 Code, then retry.`,
+          userMessage: `No running CMDeck server uses ${config.baseDir}. Start CMDeck, then retry.`,
         });
       }
       const { origin, connectTunnel } = running.value;
@@ -721,7 +721,7 @@ const mcpUrlCommand = Command.make("url", {
           (cause) =>
             new CliError.UserError({
               cause,
-              userMessage: "Could not reach the running T3 Code server.",
+              userMessage: "Could not reach the running CMDeck server.",
             }),
         ),
       );

@@ -4,24 +4,13 @@
   "0d4569fb5cff90e0": "Поиск новой версии…",
   "be924a534cb8ecc5": ["Доступна версия ", ["version"], ". В ней может быть исправление."],
   "72dea87608e4858d": ["Обновить до ", ["version"]],
-  "1039a1b8ca4be056": [
-    "Загрузка ",
-    ["version"],
-    ". CMDeck перезапустится после завершения загрузки."
-  ],
-  "390cc653e06b134a": [
-    "Загрузка ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). CMDeck перезапустится после завершения загрузки."
-  ],
   "c53bda742e62e95f": "Открыть релизы",
   "8e47c25ed0574332": "Управляемая политика вашей организации не дала запустить CMDeck. Отправьте сведения ниже вашему ИТ-администратору.",
   "e2beaca057d8c310": "CMDeck не удалось запустить",
   "2a1bb6d6e945a5e9": "Копировать подробности",
   "36376190a4b2e0fa": "Выйти",
   "8ac85f6f6b935f15": "Сервер ничего не вывел.",
+  "b6ba4fda9e92e172": "Эта версия CMDeck не поддерживает историю миграций базы данных. Используйте сборку, которая последней записывала данные в базу, или установите совместимое обновление.",
   "03e316b97a77a101": [
     "Версия ",
     ["version"],
@@ -33,21 +22,30 @@
   "1d2cdba7f33a334f": "Не удалось запустить бэкенд WSL",
   "2a5cdc76ddac1a41": "Переключение на бэкенд Windows, чтобы CMDeck мог открыться. Снова включите бэкенд WSL в Настройки > Общий доступ, когда дистрибутив WSL будет исправлен.",
   "e41a5f6c783a430f": "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `--base-dir` with the service's CMDeck data folder to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "39a9244720f1015a": [
-    "Эту папку данных CMDeck использует фоновая служба CMDeck (PID ",
-    ["pid"],
-    ", порт ",
-    ["port"],
-    ", версия ",
-    ["version"],
-    "). Остановите её командой `t3 service uninstall`, передав `--base-dir` с этой папкой данных CMDeck, и снова откройте CMDeck. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером."
+  "173dfe5ba4b587cc": [
+    "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "bea780aa05200a3d": [
-    "Эту папку данных CMDeck использует фоновая служба CMDeck (PID ",
+  "6d8dcd089113de56": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
     ["pid"],
-    ", порт ",
+    ", port ",
     ["port"],
-    "). Остановите её командой `t3 service uninstall`, передав `--base-dir` с этой папкой данных CMDeck, и снова откройте CMDeck. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером."
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "b540284b23f055a3": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "9c4b4e0f3e2ea99e": [
     "Эту папку данных CMDeck использует другой сервер CMDeck (например, `t3 serve` или запущенный через SSH) (PID ",
@@ -77,9 +75,9 @@
   "b5c3a0e2519a5be0": [["origin"], " хочет использовать камеру и микрофон"],
   "b1ae3d5ae4066f18": [["origin"], " хочет использовать микрофон"],
   "fae6dfa023d0a4a4": [["origin"], " хочет использовать камеру"],
-  "ffaa8646e34c7572": "macOS blocked CMDeck from using your camera and microphone",
-  "411f20fe1fa944d5": "macOS blocked CMDeck from using your microphone",
-  "290b673f5495fab0": "macOS blocked CMDeck from using your camera",
+  "ffaa8646e34c7572": "macOS запретила CMDeck использовать камеру и микрофон",
+  "411f20fe1fa944d5": "macOS запретила CMDeck использовать микрофон",
+  "290b673f5495fab0": "macOS запретила CMDeck использовать камеру",
   "c345d00924a92be1": "Открыть",
   "744985ab3a0d1e4e": "Отмена",
   "7fbe6d61df6b59b8": ["Открыть эту ссылку ", ["protocol"], "?"],
@@ -101,7 +99,7 @@
     " хочет видеть текст и изображения, скопированные в буфер обмена"
   ],
   "e65bbe9fcd576a10": "OK",
-  "1ed7f17835e6355f": "Allow CMDeck in System Settings › Privacy & Security, then restart CMDeck.",
+  "1ed7f17835e6355f": "Разрешите доступ для CMDeck в разделе Системные настройки › Конфиденциальность и безопасность, затем перезапустите CMDeck.",
   "2605288cfd106cc8": ["Предпросмотр · ", ["title"]],
   "5fc83e63e028cfed": "Предпросмотр в браузере",
   "9a977b37cce7d9ea": "Безымянный ключ доступа",
@@ -243,33 +241,7 @@
   "6c20f0e321c37953": ["Загрузка ", ["version"], "."],
   "c94fd55a1205c79a": ["Загрузка ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Проверьте наличие обновлений на странице релизов.",
-  "1b72f23fba113a64": "Эта версия T3 Code не поддерживает историю миграций базы данных. Используйте сборку, которая последней записывала данные в базу, или установите совместимое обновление.",
   "4b99117c06a10209": ["Версия ", ["version"], ". Логи: ", ["logDir"]],
-  "f0c0472d40ded9c8": [
-    "Этот каталог данных использует другой сервер T3 Code, например фоновая служба, или для него настроена старая фоновая служба. Остановите этот сервер или попробуйте `t3 update`. Если старый лаунчер не может обновиться, выполните `t3 service uninstall` и при необходимости переустановите командой `t3 service install` из актуального CLI. Используйте `npx t3@latest`, если `t3` отсутствует или устарел, и передавайте в каждую команду `",
-    ["flag"],
-    "`. Затем снова откройте T3 Code. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером."
-  ],
-  "da633553704329ef": [
-    "Этот домашний каталог T3 использует фоновая служба T3 Code (PID ",
-    ["pid"],
-    ", порт ",
-    ["port"],
-    ", версия ",
-    ["version"],
-    "). Остановите её командой `",
-    ["command"],
-    "` и снова откройте T3 Code. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером."
-  ],
-  "8d2a42527fff502b": [
-    "Этот домашний каталог T3 использует фоновая служба T3 Code (PID ",
-    ["pid"],
-    ", порт ",
-    ["port"],
-    "). Остановите её командой `",
-    ["command"],
-    "` и снова откройте T3 Code. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером."
-  ],
   "1cf3eda3c00343a1": "Если вы распаковали AppImage, укажите в ярлыке исходный файл AppImage или установите пакет .deb в Ubuntu или Debian. Если вы установили приложение через менеджер пакетов, обновляйте его там же.",
   "c38ec1ad5100c82e": "Требуется обновление вручную",
   "50423d47fe8e463f": "Эта копия не может устанавливать обновления. Запускайте AppImage напрямую или установите пакет .deb в Ubuntu или Debian.",

@@ -107,11 +107,15 @@ class PrimaryEnvironmentPairingApprovalPendingError extends Schema.TaggedError<P
   },
 ) {
   override get message(): string {
-    return m(
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [
       msg(
         "This device is waiting for approval. Ask someone already connected to approve it in Settings → Sharing & access, then try again.",
       ),
-    );
+    ];
   }
 }
 
@@ -122,11 +126,15 @@ export class PrimaryEnvironmentTransportNotAllowedError extends Schema.TaggedErr
   },
 ) {
   override get message(): string {
-    return m(
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [
       msg(
         "This host only accepts connections over Tailscale, SSH, or from the host itself. Connect over one of those, or turn off Private transports only in Settings → Sharing & access on the host.",
       ),
-    );
+    ];
   }
 }
 

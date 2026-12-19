@@ -1,5 +1,5 @@
 import type { InferenceServerId, InferenceServerSnapshot, ThreadId } from "@t3tools/contracts";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /** A thread's request held in T3's gateway queue for a busy inference server. */
@@ -42,10 +42,7 @@ export function sameThreadInferenceWait(
 }
 
 /** "Waiting for rtx · 2 ahead"; "next" once nothing is ahead. */
-export function formatThreadInferenceWait(
-  wait: ThreadInferenceWait,
-  resolve: M = mFallback,
-): string {
+export function formatThreadInferenceWait(wait: ThreadInferenceWait, resolve: M = mSource): string {
   return resolve(
     msg`Waiting for ${{ server: wait.serverName }} · ${plural({ ahead: wait.ahead }, { "=0": "next", other: part`${{ ahead: wait.ahead }} ahead` })}`,
   );

@@ -10,7 +10,7 @@ import * as NodeEvents from "node:events";
 import { beforeEach, vi } from "vite-plus/test";
 
 /** Electron fills a new session's dictionary list from the locale. */
-const { makeSpellchecker, defaultSession } = vi.hoisted(() => {
+const { makeSpellchecker, makeDefaultSession, defaultSession } = vi.hoisted(() => {
   const makeSpellchecker = () => {
     let languages: ReadonlyArray<string> = ["en-US"];
     return {
@@ -19,10 +19,22 @@ const { makeSpellchecker, defaultSession } = vi.hoisted(() => {
         languages = next;
       }),
       setSpellCheckerEnabled: vi.fn(),
-      setUserAgent: vi.fn(),
+      setUserAgent: vi.fn<(userAgent: string) => void>(),
     };
   };
-  return { makeSpellchecker, defaultSession: { current: makeSpellchecker() } };
+  const makeDefaultSession = () => {
+    const spellchecker = makeSpellchecker();
+    return {
+      ...spellchecker,
+      getUserAgent: () =>
+        spellchecker.setUserAgent.mock.lastCall?.[0] ?? electronApp.userAgentFallback,
+    };
+  };
+  return {
+    makeSpellchecker,
+    makeDefaultSession,
+    defaultSession: { current: makeDefaultSession() },
+  };
 });
 
 const { fromPartition, sessions } = vi.hoisted(() => ({
@@ -65,13 +77,6 @@ const electronApp = vi.hoisted(() => ({
   userAgentFallback: "",
   preferredSystemLanguages: [] as string[],
 }));
-const defaultSession = vi.hoisted(() => {
-  const setUserAgent = vi.fn<(userAgent: string) => void>();
-  return {
-    setUserAgent,
-    getUserAgent: () => setUserAgent.mock.lastCall?.[0] ?? electronApp.userAgentFallback,
-  };
-});
 
 vi.mock("electron", () => ({
   app: {
@@ -195,7 +200,7 @@ describe("BrowserSession", () => {
     appListeners.clear();
     storage.root = "";
     showErrorBox.mockReset();
-    defaultSession.current = makeSpellchecker();
+    defaultSession.current = makeDefaultSession();
     fromPartition.mockReset();
     fromPartition.mockImplementation((partition: string) => {
       const browserSession = {

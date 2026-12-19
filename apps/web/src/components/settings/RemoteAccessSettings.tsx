@@ -22,7 +22,7 @@ import { useId, useState } from "react";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
-import { m as resolveMessage } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -64,13 +64,12 @@ const CHECK_TONE_CLASSNAME = {
   error: "text-destructive",
 } as const;
 
-const failureToast = (title: string, error: unknown, fallback: string) =>
+const failureToast = (title: string, error: unknown, fallback: string, resolve: MessageResolver) =>
   toastManager.add(
     stackedThreadToast({
       type: "error",
       title,
-      description:
-        (error instanceof Error ? thrownErrorMessage(error, resolveMessage) : null) ?? fallback,
+      description: (error instanceof Error ? thrownErrorMessage(error, resolve) : null) ?? fallback,
     }),
   );
 
@@ -130,6 +129,7 @@ export function CloudflareTunnelSettings({
         gt`Could not check the address`,
         squashAtomCommandFailure(result),
         gt`Try again.`,
+        m,
       );
     }
   };
@@ -363,6 +363,7 @@ function RemoteMcpTokenRow({
         gt`Could not revoke the token`,
         squashAtomCommandFailure(result),
         gt`Try again.`,
+        m,
       );
     }
   };
@@ -468,6 +469,7 @@ export function RemoteMcpSettings({
         gt`Could not create the token`,
         squashAtomCommandFailure(result),
         gt`Try again.`,
+        m,
       );
     }
     return null;

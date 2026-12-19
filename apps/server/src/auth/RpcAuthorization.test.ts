@@ -22,7 +22,6 @@ import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
   CommandId,
-  mcpClientScopes,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
   RunId,

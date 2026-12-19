@@ -1,11 +1,10 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { MessageId, ScopedThreadRef } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { toastManager } from "../../components/ui/toast";
-import { m } from "../../i18n/messages";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { type JumpHistory, nextJumpStep } from "./pins.logic";
 
@@ -58,6 +57,7 @@ export function useMessagePinJump(input: {
   readonly listRef: RefObject<LegendListRef | null>;
   readonly navigate: () => void;
 }) {
+  const m = useMessages();
   const request = useSyncExternalStore(subscribe, () => pending);
   const paging = useRef<{
     readonly request: JumpRequest;
@@ -122,5 +122,5 @@ export function useMessagePinJump(input: {
         });
         return;
     }
-  }, [request, threadKey, rows, entries, history, listRef, navigate]);
+  }, [request, threadKey, rows, entries, history, listRef, navigate, m]);
 }

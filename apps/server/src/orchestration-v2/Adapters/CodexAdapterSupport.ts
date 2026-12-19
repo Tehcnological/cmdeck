@@ -25,6 +25,7 @@ import type * as Scope from "effect/Scope";
 import type * as ServerSettings from "../../serverSettings.ts";
 import type { ServerConfig } from "../../config.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
+import type { CodexGatewayLaunch } from "../../provider/codexGateway.ts";
 
 export const CODEX_DRIVER_KIND = ProviderDriverKind.make("codex");
 export const CODEX_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(CODEX_DRIVER_KIND);
@@ -138,6 +139,7 @@ export interface CodexAppServerClientOpenInput {
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   readonly settings: CodexSettings;
   readonly environment: NodeJS.ProcessEnv;
+  readonly gateway?: CodexGatewayLaunch | undefined;
 }
 
 export interface CodexAppServerClientFactoryShape {

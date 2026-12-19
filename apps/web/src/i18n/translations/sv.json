@@ -55,6 +55,13 @@
     "s policy tillåter inte att lita på ett projekts Claude Code-inställningar."
   ],
   "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
+  "ecad684803356fec": [
+    "Förbered kontexten medan agenten arbetar med ",
+    ["providers"],
+    ". För ",
+    ["openCode"],
+    " börjar ändringarna gälla nästa gång CMDeck startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
+  ],
   "5d32a2f2dc3fa825": "Använd standard",
   "9166fb07e13f1ba7": "När du kommer tillbaka",
   "6df173423afc9e8e": "Innan cachen går ut (beta)",
@@ -3580,6 +3587,7 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
+  "3fb1add652397254": "CMDeck-verktyg",
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "1f18ce565b54190e": [
     [
@@ -6866,6 +6874,7 @@
   "61baf378ec5ec79b": "Lossa projekt",
   "518bcedca1107e81": "Fäst projekt",
   "48ac658eee08010e": "Projektinställningar",
+  "7bb1f03cc97c271a": "Failed to add project",
   "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
   "a4c53bf5d0a7ed47": "Projektmappen uppdaterades",
   "89b07083f1587c13": "Trådens arbetsyta uppdaterades",
@@ -10858,8 +10867,8 @@
       "v": "v"
     }
   ],
+  "584ced55fef6e12a": ["Stäng av ", ["server"], " för agenter i CMDeck"],
   "247271111f0b1553": ["Logga in på ", ["server"]],
-  "6a8ce5846e51d3bd": ["Stäng av ", ["server"], " för agenter i T3 Code"],
   "44217ed844aab32e": ["Fråga inte igen om inloggning till ", ["server"]],
   "83be7aade7ff6360": "Inloggad",
   "f43fa890850a3e27": "Avstängd",
@@ -13833,7 +13842,7 @@
   "02b46c0369b573ca": "Logga in med en nyckel",
   "271368293f28803c": "Välkommen",
   "47707c446d5d4f6b": "Hoppa över nu",
-  "edf393ff951b533a": "Välkommen till T3 Code",
+  "8f11ffbf3ade61d1": "Välkommen till CMDeck",
   "f932a5c20cca3fa7": "Logga in nedan för bästa upplevelse",
   "4c55f95d7bf70897": "Kunde inte läsa inställningarna",
   "a88b5d1676f9a308": "Ansluter fortfarande",
@@ -16921,6 +16930,7 @@
     ["path"],
     " körs först i en ny terminal. Ta bort den för att använda CMDecks."
   ],
+  "984ea46038c30d1f": ["Kör CMDecks CLI som `t3` från valfri terminal i WSL (", ["distro"], ")."],
   "02d561c8a1a5d72c": "Kör CMDecks CLI som `cmdeck` från valfri terminal.",
   "497204e7b2dfae2d": ["Installerad i ", ["path"], ". Öppna en ny terminal för att använda den."],
   "08a21c563e58a6e1": [
@@ -18066,6 +18076,7 @@
   "946c3ae71e9a9ee1": ["Use it from ", ["target"], " at ", ["url"], "."],
   "8a1642d4321c4add": ["Use ", ["name"]],
   "cd7934cdd7ff6ad4": "Find servers",
+  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
   "7d950f10a1a83856": "Find local models",
   "b8748b7091d641c5": "Add here",
   "1c1ddbbd4567f2ab": "Inaktiverad",
@@ -20134,6 +20145,7 @@
   "12036a935185b94f": "Anslut en miljö för att spara inställningen.",
   "a13bf104e9658b64": "Anslut de valda utcheckningarna, eller uppdatera deras miljöer, för att återställa åsidosättningen.",
   "ccbf9b85953438d9": "Anslut miljöerna för att återställa åsidosättningarna.",
+  "92b7b1ee34e3ab78": "Den här inställningen finns inte längre i den CMDeck-version som den här miljön kör.",
   "defe064067aaf23a": "Sparad hemlighet, ange ett nytt värde för att ersätta den",
   "baae238d32303934": "Inte angiven",
   "7b421fa00833aeca": "Ange ett namn.",
@@ -22177,6 +22189,7 @@
   "7f29049c25857579": ["Utloggad från ", ["server"]],
   "50c4ca8304c74866": ["Det gick inte att ta bort ", ["server"]],
   "e63d54d19bfab6c5": [["server"], " togs bort"],
+  "de8542227c0f61b9": ["Ta bort ", ["server"], " från CMDeck"],
   "3945df5ce3096fc9": ["Logga ut från ", ["server"]],
   "ca1bdac0c5379462": ["Kontrollera ", ["server"], " igen"],
   "68175de4e6df4d1d": ["Ta bort ", ["server"], "?"],
@@ -22214,8 +22227,9 @@
   "1513719fec2eab1c": "Inloggad",
   "09699211838572a5": "Kräver inloggning",
   "4cfc9c05b5b568d7": "Andra servrar",
+  "77c420f2cf7ebca9": "Agenter i CMDeck slutar läsa in den här servern. Den ursprungliga konfigurationen finns kvar. Du kan aktivera servern igen under Hittade i dina agenter.",
+  "7d19e3b58781cf4f": "CMDeck loggar ut dig om ingen annan konfiguration använder inloggningen.",
   "ce3e67b64d87bb9c": "Loggar ut …",
-  "e1503c71ab47e674": "Agenterna slutar få den från CMDeck, och CMDeck loggar ut från den.",
   "db7e26b19023004c": "Agenterna slutar få den från CMDeck.",
   "6e033e6754f40bdd": "Slå på",
   "ce57974e5d2a34ae": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till CMDeck utan att ändra deras filer.",
@@ -22789,6 +22803,7 @@
   "f2b9f0ec0a0cdd88": "Kunde inte starta nedladdningen av uppdateringen",
   "090e7070ddac5217": "Söker efter uppdateringar…",
   "8c7ca771b5379228": "Kunde inte uppdatera allt",
+  "51f7c3b7aa8bc63b": ["Uppdatera CMDeck till ", ["version"], " manuellt på den här datorn."],
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Versionsinformation för uppdateringen",
   "9dd53d8800e2c835": "Intel-version på Apple Silicon",
@@ -24620,19 +24635,6 @@
   "e5b62c3f63ffccc9": "Bifoga inspelningen utan att transkribera den när modellen stöder ljud.",
   "50b334d6f70f8d11": "Originalljud",
   "d168aa43f84324d6": "Kontrollera projekt och basgren",
-  "b13dfb8a465528df": [
-    "Förbered kontexten medan agenten arbetar med ",
-    ["providers"],
-    ". För ",
-    ["openCode"],
-    " börjar ändringarna gälla nästa gång T3 Code startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
-  ],
-  "127f416f5b8ac336": "macOS kan räkna in lokala agenter och deras verktyg i minnesanvändningen för T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Lokala agenter och deras verktyg använder cirka ",
-    ["usage"],
-    ". macOS kan räkna in detta i minnesanvändningen för T3 Code."
-  ],
   "ae5217891f33d8de": "Agentåtkomst i 24 h",
   "e2e8254c030c566c": "Dolt för agenten",
   "9be4e622660e62f6": [
@@ -24646,7 +24648,6 @@
     ]
   ],
   "b4761d662bed1fc9": "Det går inte att forka från det senaste svaret.",
-  "806f44c2bf6a1aa6": "T3 Code-verktyg",
   "4794fd5ae2302a97": ["Alltid tillåtna: ", ["count"]],
   "cb0cedce492117a7": "Cachad",
   "4b4347a583a51a97": "Behöver dig",
@@ -24678,7 +24679,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -24687,7 +24692,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -24765,7 +24774,17 @@
   "fd0322cdd77dacec": "Förbereder filnedladdning…",
   "04251538afa1eaf4": "Ägare",
   "3ea437f214bc0c1d": "Tillbaka",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "8ee720af9d54a762": "Förhandsvisning saknas",
   "21143872c444ccc5": "Det gick inte att läsa in artefakterna",
   "8a1f9bbe21d7c3c8": "Föregående",
@@ -24775,12 +24794,33 @@
   "fbbc0fcfaa7c13a2": "Artefakter",
   "f398801cdffd7c63": "Du godkände",
   "7a05b13179a956f4": "Utan skrivbehörighet syns ditt godkännande, men det räknas inte till de obligatoriska granskningarna.",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "dbffeb94bb6f66bb": "Kopiera annat",
   "414c9ade40857df8": "Nummer",
@@ -24798,7 +24838,6 @@
   "45b09710cf223ed7": "Dölj identifierade e-postadresser, IP-adresser och API-nycklar på skärmen. Vissa uppgifter kan fortfarande synas. Text som skickas och kopieras förblir oförändrad.",
   "a81738c75c1f0847": "Sändningsläge",
   "2b918a120ee107fa": "strömning skärmdelning integritet hemligheter",
-  "fa6555b0b7d0ae5c": ["Kör T3 Codes CLI som `t3` från valfri terminal i WSL (", ["distro"], ")."],
   "985671631c3dd1db": [
     "Installerad i WSL (",
     ["distro"],
@@ -24829,7 +24868,6 @@
   "8c876bf61f962449": "Visa ett förutsagt nästa meddelande i det tomma inmatningsfältet efter en omgång, för leverantörer som stöder det. Tab använder det på webben och datorn, mellanslag i mobilen. Varje förslag är en extra cachad begäran i ditt abonnemang. Öppna trådar kan behöva startas om för att ta in en ändring.",
   "6a1b4100eb1d93cb": "Når alla repon som ditt Atlassian-konto kan nå.",
   "f747f15315fb3022": "Skapa en API-token",
-  "16cd2351d95d9dbc": "Den här inställningen finns inte längre i den T3 Code-version som den här miljön kör.",
   "613ad09677b05c45": "Inställning för hela miljön. Välj Alla projekt för att ändra den.",
   "43ce31475247915b": "Uppdatera leverantörs-CLI:er automatiskt",
   "f1dda22dd1fee9bf": "Installera nyare leverantörs-CLI:er när ingen agent arbetar. Kräver uppdateringskontroller för leverantörer; fästa eller manuellt installerade CLI:er lämnas orörda.",
@@ -24849,17 +24887,20 @@
   ],
   "7acaee18e3a7470e": ["Inloggning krävs för ", ["provider"]],
   "30a9a76e5bc07697": ["Kunde inte starta i ", ["provider"]],
-  "961326a902d7b9df": ["Ta bort ", ["server"], " från T3 Code"],
-  "84f36e855a325b37": "Agenter i T3 Code slutar läsa in den här servern. Den ursprungliga konfigurationen finns kvar. Du kan aktivera servern igen under Hittade i dina agenter.",
   "2c61b7165fa9c4bb": "Använder rubrikerna som anges här. Alla agenter i det här projektet får den.",
   "c81395b5770debd2": "Behöver ingen inloggning. Alla agenter i det här projektet får den.",
-  "1982fcdabf3508e7": "T3 Code loggar ut dig om ingen annan konfiguration använder inloggningen.",
   "929573e3cfc82ae9": "Endast en modell kan laddas ned eller ändras åt gången. Vänta tills den pågående åtgärden är klar och försök igen.",
   "5941295d99a5750d": ["Väntan på disk-I/O på ", ["count"], " datorer"],
   "761dcc4ab9495a43": "Väntan på disk-I/O",
   "7a223883fd320bba": ["Väntan på disk-I/O på ", ["name"]],
   "a2ef71d438eccb33": "Vissa uppgifter väntar på en ledig processor.",
   "17fa2f20e4ca5c3f": "Vissa uppgifter väntar på att läsning eller skrivning till disken ska bli klar.",
+  "89135249b831b073": "macOS kan räkna in lokala agenter och deras verktyg i minnesanvändningen för CMDeck.",
+  "0ba0c1194880a622": [
+    "Lokala agenter och deras verktyg använder cirka ",
+    ["usage"],
+    ". macOS kan räkna in detta i minnesanvändningen för CMDeck."
+  ],
   "44f4b38d4af447bd": [
     "Uppdatera ",
     [
@@ -24922,7 +24963,6 @@
   "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
   "c38ec1ad5100c82e": "Manuell uppdatering krävs",
   "bfd4ecb7c3b3287e": "Öppna nedladdningssidan",
-  "f463760dbdf1e4fa": ["Uppdatera T3 Code till ", ["version"], " manuellt på den här datorn."],
   "280f5129804c69ed": [["label"], " (valfritt)"],
   "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
   "3b2d9ef9d4799c03": "Öppna trådar",
@@ -25079,8 +25119,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
@@ -25104,11 +25157,21 @@
     " i inställningarna för versionshantering."
   ],
   "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Den här inloggningen är inte längre inloggad, så ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " använder standardkontot."
   ],
   "4e1b110c75783939": "Ta bort åsidosättning",

@@ -1644,8 +1644,10 @@ export const layer = Layer.effect(
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
         const lastRunError = runSucceeded ? null : dispatchErrorMessage(result.cause);
-        const threadId = runSucceeded ? result.value.threadId : null;
-        const lastRunQueued = runSucceeded && result.value.queued;
+        // A check script that ends the run "Done" succeeds with no dispatch (null).
+        const dispatched = runSucceeded ? result.value : null;
+        const threadId = dispatched?.threadId ?? null;
+        const lastRunQueued = dispatched?.queued ?? false;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
         // One transaction, so an edit cannot land between reading the schedule and
         // writing the next run computed from it. The origin is read first: it reads

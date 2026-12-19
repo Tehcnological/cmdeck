@@ -26,7 +26,6 @@ import { startForkSharedDataToasts } from "./components/ForkSharedDataToast";
 import { startForkAlertNotifications } from "./fork/forkAlertNotifications";
 import { startAccessGatePrompt } from "./fork/accessGate";
 import { startWebPushCleanup } from "./fork/webPush";
-import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
 import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
@@ -350,7 +349,6 @@ export function startAppServices(): AppRouter {
 
   startForkSharedDataToasts();
   startForkImportOfferToast();
-  startLegacyThreadMigrationToast();
   startForkAlertNotifications();
   startAccessGatePrompt();
   startWebPushCleanup();

@@ -26,7 +26,7 @@ import {
 } from "../../fork/AgentInstallTerminal";
 import { StartLmStudioServer } from "../../fork/localEngines/StartLmStudioServer";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import {
   isInstallableAgentDriver,
   resolveOnboardingProviderInstallCommand,
@@ -83,14 +83,20 @@ type Progress =
 
 type Selection = { readonly baseUrl: string; readonly modelId: string };
 
-const failureMessage = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+const failureMessage = (
+  result: Parameters<typeof squashAtomCommandFailure>[0],
+  resolve: MessageResolver,
+) => {
   const error = squashAtomCommandFailure(result);
-  return error instanceof Error ? error.message : m(msg("The request failed."));
+  return error instanceof Error ? error.message : resolve(msg("The request failed."));
 };
 
-const searchFromResult = (result: AtomCommandResult<InferenceDiscoveryResult, unknown>): Search =>
+const searchFromResult = (
+  result: AtomCommandResult<InferenceDiscoveryResult, unknown>,
+  resolve: MessageResolver,
+): Search =>
   result._tag === "Failure"
-    ? { status: "failed", message: failureMessage(result) }
+    ? { status: "failed", message: failureMessage(result, resolve) }
     : { status: "done", result: result.value };
 
 /** A server already in use comes first, so reopening the dialog does not suggest a switch. */
@@ -120,6 +126,7 @@ export function UseLocalModelDialog({
   readonly onAddWithKey?: (server: InferenceDiscoveredServer) => void;
 }) {
   const gt = useGT();
+  const resolveMessage = useMessages();
   const settings = useEnvironmentSettings(environmentId);
   const providers =
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? NO_PROVIDERS;
@@ -158,12 +165,12 @@ export function UseLocalModelDialog({
       { environmentId, input: {} },
       { label: "discover inference servers", reportFailure: false, reportDefect: true },
     ).then((result) => {
-      if (active) setSearch(searchFromResult(result));
+      if (active) setSearch(searchFromResult(result, resolveMessage));
     });
     return () => {
       active = false;
     };
-  }, [environmentId, registry]);
+  }, [environmentId, registry, resolveMessage]);
 
   const runSearch = async (baseUrl?: string) => {
     setSearch({ status: "searching" });
@@ -171,7 +178,7 @@ export function UseLocalModelDialog({
       environmentId,
       input: baseUrl === undefined ? {} : { baseUrl },
     });
-    setSearch(searchFromResult(result));
+    setSearch(searchFromResult(result, resolveMessage));
     const typed =
       result._tag === "Success" && baseUrl !== undefined
         ? result.value.servers.find((server) => server.baseUrl === baseUrl)
@@ -255,7 +262,7 @@ export function UseLocalModelDialog({
       setProgress({
         step: "incomplete",
         title: gt`The default model was not saved`,
-        message: failureMessage(saved),
+        message: failureMessage(saved, resolveMessage),
         canRetry: true,
       });
       return;
@@ -293,7 +300,7 @@ export function UseLocalModelDialog({
         setProgress({
           step: "incomplete",
           title: gt`Nothing was saved`,
-          message: failureMessage(saved),
+          message: failureMessage(saved, resolveMessage),
           canRetry: false,
         });
         return;

@@ -77,6 +77,7 @@ const makeWorld = Effect.fnUntraced(function* (
     projectId: input.projectId,
     threadId: input.threadId ?? null,
     threadMode: input.threadMode ?? "new_thread",
+    sendMode: input.sendMode ?? "queue",
     workspaceStrategy: input.workspaceStrategy,
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode,

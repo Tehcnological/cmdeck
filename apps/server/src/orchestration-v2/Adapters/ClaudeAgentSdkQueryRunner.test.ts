@@ -223,14 +223,16 @@ it.effect.each([true, false])(
   (sandboxed) =>
     Effect.gen(function* () {
       const wraps: Array<string> = [];
-      const querySpy = vi
-        .spyOn(ClaudeSdk, "query")
-        .mockImplementation(() => ({ close: vi.fn() }) as unknown as ClaudeSdk.Query);
-      yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
+      const queryCalls: Array<Parameters<typeof ClaudeSdk.query>[0]> = [];
       const cli = "/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js";
       const session = yield* openFakeCli(cli).pipe(
         Effect.provide(
-          realQueryRunner.pipe(
+          makeTestQueryRunner({
+            query: (input) => {
+              queryCalls.push(input);
+              return { close: () => {} } as unknown as ClaudeSdk.Query;
+            },
+          }).pipe(
             Layer.provide(
               Layer.mergeAll(
                 Layer.succeed(AgentScope, {
@@ -248,7 +250,7 @@ it.effect.each([true, false])(
         ),
       );
       yield* Effect.addFinalizer(() => session.close.pipe(Effect.orDie));
-      const launched = querySpy.mock.calls[0]?.[0].options?.pathToClaudeCodeExecutable;
+      const launched = queryCalls[0]?.options?.pathToClaudeCodeExecutable;
       assert.deepEqual(wraps, sandboxed ? [cli] : []);
       assert.equal(launched, sandboxed ? "docker" : cli);
     }),
@@ -258,37 +260,39 @@ it.effect.each([true, false])(
 // reach the server could start and steer threads that run on the host.
 it.effect.each([true, false])(
   "registers MCP servers only for a thread outside a container: sandboxed %s",
-  (sandboxed) =>
-    Effect.gen(function* () {
-      const registered: Array<unknown> = [];
-      const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-        () =>
-          ({
-            initializationResult: async () => ({}),
-            setMcpServers: async (servers: unknown) => {
-              registered.push(servers);
-              return { added: ["t3-code"], removed: [], errors: {} };
-            },
-            close: vi.fn(),
-          }) as unknown as ClaudeSdk.Query,
-      );
-      yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
+  (sandboxed) => {
+    const registered: Array<unknown> = [];
+    const queryCalls: Array<Parameters<typeof ClaudeSdk.query>[0]> = [];
+    return Effect.gen(function* () {
       const runner = yield* ClaudeAgentSdkQueryRunner;
       const session = yield* runner.open(resumedMcpQueryInput);
       yield* Effect.addFinalizer(() => session.close.pipe(Effect.orDie));
       assert.equal(registered.length, sandboxed ? 0 : 1);
-      assert.isUndefined(querySpy.mock.calls[0]?.[0].options?.mcpServers);
+      assert.isUndefined(queryCalls[0]?.options?.mcpServers);
       // Nor any from a repo .mcp.json or a mounted ~/.claude.
-      assert.equal(querySpy.mock.calls[0]?.[0].options?.strictMcpConfig, sandboxed || undefined);
+      assert.equal(queryCalls[0]?.options?.strictMcpConfig, sandboxed || undefined);
     }).pipe(
       Effect.provide(
-        realQueryRunner.pipe(
+        makeTestQueryRunner({
+          query: (input) => {
+            queryCalls.push(input);
+            return {
+              initializationResult: async () => ({}),
+              setMcpServers: async (servers: unknown) => {
+                registered.push(servers);
+                return { added: ["t3-code"], removed: [], errors: {} };
+              },
+              close: () => {},
+            } as unknown as ClaudeSdk.Query;
+          },
+        }).pipe(
           Layer.provide(
             Layer.mock(ContainerSandbox)({ isSandboxed: () => Effect.succeed(sandboxed) }),
           ),
         ),
       ),
-    ),
+    );
+  },
 );
 
 // Fork (WI-2.18): whether a launch is in a container is decided once, and the scope that ran it
@@ -301,18 +305,15 @@ it.effect.each([
     const registered: Array<unknown> = [];
     const wraps: Array<string> = [];
     let checks = 0;
-    const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-      () =>
-        ({
-          initializationResult: async () => ({}),
-          setMcpServers: async (servers: unknown) => {
-            registered.push(servers);
-            return { added: ["t3-code"], removed: [], errors: {} };
-          },
-          close: vi.fn(),
-        }) as unknown as ClaudeSdk.Query,
-    );
-    yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
+    const query: typeof ClaudeSdk.query = () =>
+      ({
+        initializationResult: async () => ({}),
+        setMcpServers: async (servers: unknown) => {
+          registered.push(servers);
+          return { added: ["t3-code"], removed: [], errors: {} };
+        },
+        close: () => {},
+      }) as unknown as ClaudeSdk.Query;
     const session = yield* Effect.gen(function* () {
       const runner = yield* ClaudeAgentSdkQueryRunner;
       return yield* runner.open({
@@ -321,7 +322,7 @@ it.effect.each([
       });
     }).pipe(
       Effect.provide(
-        realQueryRunner.pipe(
+        makeTestQueryRunner({ query }).pipe(
           Layer.provide(
             Layer.mergeAll(
               Layer.succeed(AgentScope, {
@@ -352,19 +353,18 @@ it.effect.each([
 it.live("removes a container the CLI ran in once the CLI exits on Windows", () =>
   Effect.gen(function* () {
     const stopped = yield* Deferred.make<string>();
-    const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ options }) => {
+    const query: typeof ClaudeSdk.query = ({ options }) => {
       options?.spawnClaudeCodeProcess?.({
         command: process.execPath,
         args: ["-e", ""],
         env: process.env,
         signal: new AbortController().signal,
       });
-      return { close: vi.fn() } as unknown as ClaudeSdk.Query;
-    });
-    yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
+      return { close: () => {} } as unknown as ClaudeSdk.Query;
+    };
     const session = yield* openFakeCli("/opt/claude/claude").pipe(
       Effect.provide(
-        realQueryRunner.pipe(
+        makeTestQueryRunner({ query }).pipe(
           Layer.provide(
             Layer.mergeAll(
               Layer.succeed(HostProcess.Platform, "win32"),

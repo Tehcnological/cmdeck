@@ -7,7 +7,7 @@ import {
   type ServerProviderUsageLimits,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
-import { mFallback, type M } from "gt-i18n";
+import { mSource, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -1326,7 +1326,7 @@ describe("sameUsageLimitCommandCoverage", () => {
 });
 
 describe("limitsNotice", () => {
-  const translated = ((message, variables) => `[fr] ${mFallback(message, variables)}`) as M;
+  const translated = ((message, variables) => `[fr] ${mSource(message, variables)}`) as M;
   const notice = (unavailable: NonNullable<ServerProviderUsageLimits["unavailable"]>) =>
     limitsNotice({ checkedAt: "2026-11-30T00:00:00.000Z", windows: [], unavailable }, translated);
 

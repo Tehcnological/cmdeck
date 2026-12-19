@@ -64,6 +64,13 @@
     ["organization"],
     " n’autorise pas les environnements associés."
   ],
+  "ecad684803356fec": [
+    "Prépare le contexte pendant que l’agent travaille avec ",
+    ["providers"],
+    ". Pour ",
+    ["openCode"],
+    ", les changements prennent effet au prochain démarrage du serveur par CMDeck. Lors des tests avec Codex, les pauses sont passées de 7 à 8 secondes à environ 20 ms. Codex nécessite la compaction à distance v2 et applique les changements au tour suivant."
+  ],
   "5d32a2f2dc3fa825": "Utiliser la valeur par défaut",
   "9166fb07e13f1ba7": "À votre retour",
   "6df173423afc9e8e": "Avant l’expiration du cache (bêta)",
@@ -3639,6 +3646,7 @@
     "."
   ],
   "bea831d808c58a30": "Échec de la mise à jour du serveur :",
+  "3fb1add652397254": "Outils CMDeck",
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
   "1f18ce565b54190e": [
     [
@@ -9868,7 +9876,6 @@
     "."
   ],
   "f9e124abc0696b12": "Vue native du diff indisponible. Affichage du patch brut.",
-  "4638e55382990dda": ["Commenter ", ["range"]],
   "1a81ba3d88b688b6": "Sélectionner la fin de la plage",
   "c48d0a86cc82958b": "L’aperçu du fichier dépasse la limite de taille. Les compteurs incluent toutes les modifications.",
   "71ad2e0105adec60": "Impossible d’afficher l’aperçu du fichier.",
@@ -10954,6 +10961,7 @@
   "6422aaf10e826a7a": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent. Fermer le capot d’un portable le met quand même en veille.",
   "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
   "2e07ac73a545eb58": "Les environnements sélectionnés utilisent des valeurs différentes",
+  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "3c65f5fcf5915911": "Mixte",
   "373a91e6afc23b7b": [
     "Certains paramètres sont gérés par ",
@@ -11098,15 +11106,14 @@
   "79f104850584367f": "Démarre les nouveaux fils dans le dernier projet utilisé sur cet appareil.",
   "7f4410b72f4ab572": ["Bêta : ", ["feature"]],
   "30744965b7824336": "Désactivé",
-  "56b8ca3e316060d8": "Les agents ne rédigent aucun rapport de retour.",
+  "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "67b629d0f2dcabdb": "À ma demande",
   "0c642bfe7530bfda": "À votre demande, un court rapport vous est présenté et vous l'envoyez si vous l'approuvez.",
   "7649181bd2173f19": "Automatique",
-  "30475eb53018e34d": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans CMDeck.",
+  "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
-  "4816c818efde2418": "Les rapports sont enregistrés uniquement sur la machine qui exécute l'agent. Un rapport demandé vous est d'abord présenté dans une carte, avec un résumé des derniers tours. Activez « Inclure la conversation » dans cette carte pour ajouter les messages des tours concernés par le rapport.",
   "451292eabe8e5d5a": [["environment"], " : ", ["error"]],
   "2766377be360c044": "Impossible d’enregistrer les paramètres",
   "dd96626316161779": ["Télécharger ", ["model"], " ?"],
@@ -11780,6 +11787,16 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Réduire la saisie demandée",
   "3e6dabf84db3ba18": "Envoyer les réponses",
   "fab1b6c87b210073": "Ignorer sans répondre",
@@ -12410,6 +12427,7 @@
   "62180f6d3648fd2f": "Aucun message en attente dans cette file.",
   "d506b798402041ab": "Envoyer maintenant",
   "2dc9aa6d357cd5bd": "Retirer le message de la file d’attente",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Ouverture du fil…",
   "9950fe1527269349": "Environnement non ajouté",
   "1ff116090cdf42cb": "Ajoutez-le pour ouvrir ce fil.",
@@ -12451,6 +12469,8 @@
   "3affeaee1763fbcb": "Favoris",
   "9102cb0042528fe0": "Exécution",
   "645c4ef157beeaf7": "Impossible d’actualiser les modèles",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "7aad45683a1c4096": "Aucun modèle favori",
   "64f1aeaf473ec492": "Aucun modèle correspondant",
   "d6fc8b1c41dc890e": "Aucun modèle disponible",
@@ -12963,10 +12983,25 @@
   "bf5e43f087544217": "estimated API spend",
   "0ec020d4217b7a36": "local",
   "cc4731c4fbb019bb": "no known rates",
+  "537e46319d96bb6d": [["share"], " of tokens · ", ["cost"]],
   "9a5b323c964958a9": [["share"], " of tokens · ", ["rates"]],
   "809e459ea220faf1": [
     ["rates"],
     " · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    ["share"],
+    " of cost · ",
     ["tokens"],
     " ",
     [
@@ -13663,7 +13698,12 @@
   "7a223883fd320bba": ["Attente des E/S disque sur ", ["name"]],
   "a2ef71d438eccb33": "Certaines tâches attendent qu’un processeur se libère.",
   "17fa2f20e4ca5c3f": "Certaines tâches attendent la fin des lectures ou écritures sur le disque.",
-  "0f5b427987aa98b9": "Brouillon",
+  "89135249b831b073": "macOS peut inclure la mémoire des agents locaux et de leurs outils dans le total de CMDeck.",
+  "0ba0c1194880a622": [
+    "Les agents locaux et leurs outils utilisent environ ",
+    ["usage"],
+    ". macOS peut inclure cette mémoire dans le total de CMDeck."
+  ],
   "21143872c444ccc5": "Impossible de charger les artefacts",
   "3a72b1fe5eb40903": "Aucun artefact pour cette révision",
   "bbb056dfb2f5537f": "Artefacts",
@@ -13683,31 +13723,8 @@
   "fffe0c4762768026": "Tout réinitialiser",
   "87fb3f6be3f8e816": ["Révoquer l’autorisation de ", ["tool"]],
   "3d73d849ff490318": "Activer la dictée",
-  "bb69bfede12c1c8b": "Supprimer",
-  "52326d7a70b668ee": ["Supprimer ", ["model"], " ?"],
-  "601c3677eaed3bf5": [
-    "Le modèle sera retiré de ",
-    ["environment"],
-    ". S’il est lié, le fichier d’origine restera sur le disque."
-  ],
-  "2d3af88fb4399ee0": [
-    ["environment"],
-    " cessera d’utiliser ",
-    ["path"],
-    ". Le fichier restera sur le disque."
-  ],
-  "17fa7b92208c0ff6": [
-    "La suppression libérera ",
-    ["size"],
-    " sur ",
-    ["environment"],
-    ". Il faudra télécharger à nouveau le modèle pour le réutiliser."
-  ],
-  "3a77f85dc1edd82f": ["Supprimer ", ["model"]],
   "d6515e16e908a762": "Prendre une photo ou une vidéo",
   "18617c48ad63b6fb": "Créer un fork depuis la dernière réponse",
-  "80495e728ff94d05": [["statusLabel"], ". Il travaille seul et ne peut pas recevoir de messages."],
-  "65ad422d24f5314e": "Sélectionnez toutes les réponses qui s’appliquent",
   "f583165987358d39": "En attente d’une nouvelle tentative.",
   "248c22f54b1a8665": "Limite d’utilisation atteinte. En attente d’une nouvelle tentative.",
   "d168aa43f84324d6": "Vérifier le projet et la branche de base",
@@ -13737,19 +13754,6 @@
   "95937b8d260b6a03": [["timeLeft"], " % de la fenêtre restant"],
   "df402692553d8fd4": "Autre sortie",
   "b40f317a248dc666": "Enregistrement",
-  "b13dfb8a465528df": [
-    "Prépare le contexte pendant que l’agent travaille avec ",
-    ["providers"],
-    ". Pour ",
-    ["openCode"],
-    ", les changements prennent effet au prochain démarrage du serveur par T3 Code. Lors des tests avec Codex, les pauses sont passées de 7 à 8 secondes à environ 20 ms. Codex nécessite la compaction à distance v2 et applique les changements au tour suivant."
-  ],
-  "127f416f5b8ac336": "macOS peut inclure la mémoire des agents locaux et de leurs outils dans le total de T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Les agents locaux et leurs outils utilisent environ ",
-    ["usage"],
-    ". macOS peut inclure cette mémoire dans le total de T3 Code."
-  ],
   "ae5217891f33d8de": "Accès agent 24 h",
   "e2e8254c030c566c": "Masqué pour l’agent",
   "9f218771174cc38d": "Monogramme",
@@ -13782,10 +13786,8 @@
     ]
   ],
   "b4761d662bed1fc9": "Impossible de créer un fork depuis la dernière réponse.",
-  "806f44c2bf6a1aa6": "Outils T3 Code",
   "4794fd5ae2302a97": ["Toujours autorisés : ", ["count"]],
   "cb0cedce492117a7": "En cache",
-  "5caab9cd43475707": ["En attente de toi · ", ["kind"]],
   "ece450a743ee54dc": [
     "En attente de toi · ",
     {
@@ -13921,6 +13923,7 @@
   "2cec26b48868bb17": "Créer",
   "24f4b84c739c460f": ["Dégrouper ", ["name"], " ?"],
   "3399ff8d8652ca56": "Les fils restent dans leurs listes actuelles.",
+  "b647f53a6b1b9128": "Icon",
   "9f93cd2411723c4a": "Appuyez longuement sur un fil. Choisissez « Plus » → « Ajouter au groupe » ou, s’il est déjà groupé, « Plus » → « Groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "3842b7c563d94e76": "Appuyez longuement sur un fil. Dans « Plus » puis « Organiser » si présent, choisissez « Ajouter au groupe » ou « Déplacer vers le groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
   "47cd1f3aafc890ef": [
@@ -13986,7 +13989,6 @@
     "."
   ],
   "21b356f469c39669": "Non lu",
-  "32f0cde520fa2f89": "Ouvrir l’automatisation",
   "280f5129804c69ed": [["label"], " (facultatif)"],
   "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
   "3b2d9ef9d4799c03": "Ouverture des fils",
@@ -14060,18 +14062,6 @@
       }
     ]
   ],
-  "5743338afcf5b9ca": "Demandez à un agent dans T3 Code de créer un widget",
-  "16c8e9fab922a117": "Ce widget a été supprimé",
-  "78ec8705c8d14b46": "Mis à jour {time}",
-  "90edb9eecfedfd91": "Widgets de l’écran d’accueil",
-  "ae51556a21bc11d2": "Demandez un widget à un agent, par exemple « un widget avec mes PR ouvertes ». Ajoutez ensuite le widget T3 Code à votre écran d’accueil et sélectionnez-le.",
-  "c543325e531ea56f": "La connexion a été interrompue avant le chargement des widgets.",
-  "4d7489f5c0d58939": "Le serveur de cet environnement ne prend pas encore en charge les widgets de l’écran d’accueil.",
-  "1a6d5148c6afc7b2": "Chargement des widgets…",
-  "ddec2a75ea2105f3": "Aucun widget pour l’instant.",
-  "872dfeaefa15511e": "Supprimer le widget ?",
-  "d0851f9b44862d3e": "Impossible de supprimer le widget",
-  "e4d992a3791defa9": "widget",
   "b4ed5e8267765416": [
     [
       "count",
@@ -14132,42 +14122,8 @@
       }
     ]
   ],
-  "c2b9464a71145c2c": "Choisir un widget",
-  "25bccb6a4e3571f5": "Ce fil n'a pas été chargé. Vérifiez que son environnement est connecté.",
-  "159da61a487ae4d0": ["Envoyé à ", ["title"], "."],
-  "200b4b8a0e780bff": "Ce projet n'a pas été chargé. Vérifiez que son environnement est connecté.",
-  "bde35a67a94a3e42": [
-    "Discussion enregistrée dans ",
-    ["project"],
-    ". Elle démarrera lorsque l'environnement sera connecté."
-  ],
-  "6310de4b0aa9e385": ["Discussion démarrée dans ", ["project"], "."],
-  "af14d98ea14638ce": [["title"], ": démarré."],
-  "96443cf98fb8d972": "T3 Code n'a pas pu le faire.",
-  "d1ff4e050cceab22": "Cela a pris trop de temps, donc T3 Code ne l’a pas fait. Réessayez.",
-  "62fbb03140bb2a52": "T3 Code n’a pas pu lire les branches du projet. Réessayez.",
-  "f4b11cba3f95acdb": "Widget de l’écran d’accueil",
-  "3de27c47288a73e8": "Chargement du widget…",
-  "79660b93d914e497": "Ce widget a été supprimé.",
   "c9dfe145a351c5d0": "Widget de l’écran d’accueil",
   "2c8c9a369371dbc7": "Les widgets de l’écran d’accueil ne sont pas pris en charge dans cette app.",
-  "6759f4c70136add9": "Ajouter à l’écran d’accueil",
-  "24efeff49e81ac53": [
-    "Maintenez le doigt sur un espace vide de l’écran d’accueil, touchez Modifier, puis Ajouter un widget. Recherchez T3 Code et ajoutez Custom Widget. Maintenez ensuite le doigt dessus, touchez Modifier le widget et choisissez « ",
-    ["title"],
-    " »."
-  ],
-  "4db0f99622091c2c": "Impossible de charger ce widget. Vérifiez que son environnement est connecté.",
-  "443675ffe9650859": [
-    "Maintenez le doigt sur un espace vide de l’écran d’accueil, touchez Widgets et ajoutez Custom Widget de T3 Code. Choisissez ensuite « ",
-    ["title"],
-    " »."
-  ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
-  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte.",
-  "0a0aefcbfebac904": [["hop"], " · Échec"],
-  "1200e62a6d540c14": [["hop"], " · Non vérifié"],
-  "35191466396e93e0": ["+", ["percent"], " % maintenant"],
-  "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
-  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]]
+  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte."
 }

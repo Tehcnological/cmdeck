@@ -57,6 +57,13 @@
     " no permite confiar en la configuración de Claude Code de un proyecto."
   ],
   "8c98e3bc48894bde": ["La política de ", ["organization"], " no permite entornos vinculados."],
+  "ecad684803356fec": [
+    "Prepara el contexto mientras el agente trabaja con ",
+    ["providers"],
+    ". En ",
+    ["openCode"],
+    ", los cambios se aplican la próxima vez que CMDeck inicia el servidor. En pruebas con Codex, las pausas pasaron de 7–8 segundos a unos 20 ms. Codex necesita compactación remota v2 y aplica los cambios en el siguiente turno."
+  ],
   "5d32a2f2dc3fa825": "Usar valor predeterminado",
   "9166fb07e13f1ba7": "Cuando vuelvas",
   "6df173423afc9e8e": "Antes de que caduque la caché (beta)",
@@ -3614,6 +3621,7 @@
     "."
   ],
   "bea831d808c58a30": "Falló la actualización del servidor:",
+  "3fb1add652397254": "Herramientas de CMDeck",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "1f18ce565b54190e": [
     [
@@ -6931,6 +6939,7 @@
   "61baf378ec5ec79b": "Desfijar proyecto",
   "518bcedca1107e81": "Fijar proyecto",
   "48ac658eee08010e": "Ajustes del proyecto",
+  "7bb1f03cc97c271a": "Failed to add project",
   "fcd156036dc2d6e9": "No se pudo cambiar el espacio de trabajo.",
   "a4c53bf5d0a7ed47": "Carpeta del proyecto actualizada",
   "89b07083f1587c13": "Espacio de trabajo del hilo actualizado",
@@ -10911,8 +10920,8 @@
       "v": "v"
     }
   ],
+  "584ced55fef6e12a": ["Desactivar ", ["server"], " para los agentes en CMDeck"],
   "247271111f0b1553": ["Iniciar sesión en ", ["server"]],
-  "6a8ce5846e51d3bd": ["Desactivar ", ["server"], " para los agentes en T3 Code"],
   "44217ed844aab32e": ["No volver a pedir iniciar sesión en ", ["server"]],
   "83be7aade7ff6360": "Sesión iniciada",
   "f43fa890850a3e27": "Desactivado",
@@ -13900,7 +13909,7 @@
   "02b46c0369b573ca": "Iniciar sesión con una llave de acceso",
   "271368293f28803c": "Te damos la bienvenida",
   "47707c446d5d4f6b": "Omitir por ahora",
-  "edf393ff951b533a": "Te damos la bienvenida a T3 Code",
+  "8f11ffbf3ade61d1": "Te damos la bienvenida a CMDeck",
   "f932a5c20cca3fa7": "Inicia sesión abajo para disfrutar de la mejor experiencia",
   "4c55f95d7bf70897": "No se pudieron leer los ajustes",
   "a88b5d1676f9a308": "Aún conectando",
@@ -17010,6 +17019,11 @@
     ["path"],
     " se ejecuta primero en una terminal nueva. Quítalo para usar el de CMDeck."
   ],
+  "984ea46038c30d1f": [
+    "Ejecuta la CLI de CMDeck como `t3` desde cualquier terminal en WSL (",
+    ["distro"],
+    ")."
+  ],
   "02d561c8a1a5d72c": "Ejecuta la CLI de CMDeck como `cmdeck` desde cualquier terminal.",
   "497204e7b2dfae2d": ["Instalado en ", ["path"], ". Abre una terminal nueva para usarlo."],
   "08a21c563e58a6e1": [
@@ -18164,6 +18178,7 @@
   "946c3ae71e9a9ee1": ["Use it from ", ["target"], " at ", ["url"], "."],
   "8a1642d4321c4add": ["Use ", ["name"]],
   "cd7934cdd7ff6ad4": "Find servers",
+  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
   "7d950f10a1a83856": "Find local models",
   "b8748b7091d641c5": "Add here",
   "1c1ddbbd4567f2ab": "Desactivado",
@@ -20257,6 +20272,7 @@
   "12036a935185b94f": "Conecta un entorno para guardar este ajuste.",
   "a13bf104e9658b64": "Conecta los checkouts seleccionados, o actualiza sus entornos, para restablecer esta anulación.",
   "ccbf9b85953438d9": "Conecta los entornos para restablecer estas anulaciones.",
+  "92b7b1ee34e3ab78": "Este ajuste ya no existe en la versión de CMDeck que ejecuta este entorno.",
   "defe064067aaf23a": "Secreto guardado; introduce un valor nuevo para reemplazarlo",
   "baae238d32303934": "Sin definir",
   "7b421fa00833aeca": "Introduce un nombre.",
@@ -22286,6 +22302,7 @@
   "7f29049c25857579": ["Sesión cerrada en ", ["server"]],
   "50c4ca8304c74866": ["No se pudo quitar ", ["server"]],
   "e63d54d19bfab6c5": [["server"], " quitado"],
+  "de8542227c0f61b9": ["Quitar ", ["server"], " de CMDeck"],
   "3945df5ce3096fc9": ["Cerrar sesión en ", ["server"]],
   "ca1bdac0c5379462": ["Volver a comprobar ", ["server"]],
   "68175de4e6df4d1d": ["¿Quitar ", ["server"], "?"],
@@ -22323,8 +22340,9 @@
   "1513719fec2eab1c": "Con sesión iniciada",
   "09699211838572a5": "Requiere inicio de sesión",
   "4cfc9c05b5b568d7": "Otros servidores",
+  "77c420f2cf7ebca9": "Los agentes de CMDeck dejarán de cargar este servidor. Se conserva la configuración original. Puedes volver a activarlo en «Encontrados en tus agentes».",
+  "7d19e3b58781cf4f": "CMDeck cierra la sesión a menos que otra configuración la use.",
   "ce3e67b64d87bb9c": "Cerrando sesión…",
-  "e1503c71ab47e674": "Los agentes dejan de recibirlo de CMDeck, y CMDeck cierra su sesión en él.",
   "db7e26b19023004c": "Los agentes dejan de recibirlo de CMDeck.",
   "6e033e6754f40bdd": "Activar",
   "ce57974e5d2a34ae": "Servidores de la configuración propia de tus agentes. Añadir uno lo copia a CMDeck sin cambiar sus archivos.",
@@ -22907,6 +22925,11 @@
   "f2b9f0ec0a0cdd88": "No se pudo iniciar la descarga de la actualización",
   "090e7070ddac5217": "Buscando actualizaciones…",
   "8c7ca771b5379228": "No se pudo actualizar todo",
+  "51f7c3b7aa8bc63b": [
+    "Actualiza CMDeck a la versión ",
+    ["version"],
+    " manualmente en este equipo."
+  ],
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "27800417c1db21cd": "Notas de la versión de la actualización",
   "9dd53d8800e2c835": "Compilación para Intel en Apple Silicon",
@@ -24785,19 +24808,6 @@
   "e5b62c3f63ffccc9": "Adjunta la grabación sin transcribirla cuando el modelo admita audio.",
   "50b334d6f70f8d11": "Audio original",
   "d168aa43f84324d6": "Comprobar el proyecto y la rama base",
-  "b13dfb8a465528df": [
-    "Prepara el contexto mientras el agente trabaja con ",
-    ["providers"],
-    ". En ",
-    ["openCode"],
-    ", los cambios se aplican la próxima vez que T3 Code inicia el servidor. En pruebas con Codex, las pausas pasaron de 7–8 segundos a unos 20 ms. Codex necesita compactación remota v2 y aplica los cambios en el siguiente turno."
-  ],
-  "127f416f5b8ac336": "macOS puede incluir los agentes locales y sus herramientas en el consumo de memoria de T3 Code.",
-  "0720c6a62e83b5b4": [
-    "Los agentes locales y sus herramientas usan unos ",
-    ["usage"],
-    ". macOS puede incluirlos en el consumo de memoria de T3 Code."
-  ],
   "ae5217891f33d8de": "Acceso del agente 24 h",
   "e2e8254c030c566c": "Oculto para el agente",
   "9be4e622660e62f6": [
@@ -24811,7 +24821,6 @@
     ]
   ],
   "b4761d662bed1fc9": "No se puede bifurcar desde la última respuesta.",
-  "806f44c2bf6a1aa6": "Herramientas de T3 Code",
   "4794fd5ae2302a97": ["Siempre permitidas: ", ["count"]],
   "cb0cedce492117a7": "En caché",
   "4b4347a583a51a97": "Te necesita",
@@ -24843,7 +24852,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitud de cambios", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "solicitud de cambios",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -24852,7 +24865,11 @@
           [
             "term",
             "select",
-            { "cr": "solicitudes de cambios", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -24930,7 +24947,17 @@
   "fd0322cdd77dacec": "Preparando la descarga del archivo…",
   "04251538afa1eaf4": "Propietario",
   "3ea437f214bc0c1d": "Volver",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " quiere fusionar en ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere fusionar en ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "8ee720af9d54a762": "Vista previa no disponible",
   "21143872c444ccc5": "No se pudieron cargar los artefactos",
   "8a1f9bbe21d7c3c8": "Anterior",
@@ -24940,12 +24967,33 @@
   "fbbc0fcfaa7c13a2": "Artefactos",
   "f398801cdffd7c63": "Aprobaste",
   "7a05b13179a956f4": "Sin acceso de escritura, tu aprobación es visible, pero no cuenta para las revisiones requeridas.",
-  "a3d03da7c8b9912e": ["vinculada", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "vinculada",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " vinculada"], "other": [["count"], " vinculadas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vinculada"],
+        "other": [["count"], " vinculadas"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " abierta"], "other": [["count"], " abiertas"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " abierta"],
+        "other": [["count"], " abiertas"]
+      }
+    ]
   ],
   "dbffeb94bb6f66bb": "Copiar otros",
   "414c9ade40857df8": "Número",
@@ -24963,11 +25011,6 @@
   "45b09710cf223ed7": "Oculta en pantalla los correos electrónicos, las direcciones IP y las claves de API que se detecten. Algunos datos podrían seguir visibles. El texto enviado y copiado no cambia.",
   "a81738c75c1f0847": "Modo de transmisión",
   "2b918a120ee107fa": "streaming compartir pantalla privacidad secretos",
-  "fa6555b0b7d0ae5c": [
-    "Ejecuta la CLI de T3 Code como `t3` desde cualquier terminal en WSL (",
-    ["distro"],
-    ")."
-  ],
   "985671631c3dd1db": [
     "Instalado en WSL (",
     ["distro"],
@@ -24998,7 +25041,6 @@
   "8c876bf61f962449": "Muestra un mensaje siguiente previsto en el cuadro de mensaje vacío tras un turno, en los proveedores que lo admiten. Tab lo usa en la web y el escritorio, y Espacio en el móvil. Cada uno es una solicitud extra en caché de tu plan. Los hilos abiertos pueden necesitar reiniciarse para aplicar un cambio.",
   "6a1b4100eb1d93cb": "Llega a todos los repositorios a los que llega tu cuenta de Atlassian.",
   "f747f15315fb3022": "Crear un token de API",
-  "16cd2351d95d9dbc": "Este ajuste ya no existe en la versión de T3 Code que ejecuta este entorno.",
   "613ad09677b05c45": "Ajuste de todo el entorno. Selecciona Todos los proyectos para cambiarlo.",
   "43ce31475247915b": "Actualizar automáticamente las CLI de proveedores",
   "f1dda22dd1fee9bf": "Instala las CLI de proveedores más recientes cuando ningún agente esté trabajando. Requiere comprobaciones de actualización de proveedores; las CLI fijadas o instaladas manualmente no se modifican.",
@@ -25018,17 +25060,20 @@
   ],
   "7acaee18e3a7470e": [["provider"], " requiere iniciar sesión"],
   "30a9a76e5bc07697": ["No se pudo iniciar en ", ["provider"]],
-  "961326a902d7b9df": ["Quitar ", ["server"], " de T3 Code"],
-  "84f36e855a325b37": "Los agentes de T3 Code dejarán de cargar este servidor. Se conserva la configuración original. Puedes volver a activarlo en «Encontrados en tus agentes».",
   "2c61b7165fa9c4bb": "Usa los encabezados definidos aquí. Todos los agentes de este proyecto lo reciben.",
   "c81395b5770debd2": "No necesita iniciar sesión. Todos los agentes de este proyecto lo reciben.",
-  "1982fcdabf3508e7": "T3 Code cierra la sesión a menos que otra configuración la use.",
   "929573e3cfc82ae9": "Solo se puede descargar o cambiar un modelo a la vez. Espera a que termine el actual y vuelve a intentarlo.",
   "5941295d99a5750d": ["Esperas de E/S de disco en ", ["count"], " equipos"],
   "761dcc4ab9495a43": "Esperas de E/S de disco",
   "7a223883fd320bba": ["Esperas de E/S de disco en ", ["name"]],
   "a2ef71d438eccb33": "Algunas tareas esperan a que se libere una CPU.",
   "17fa2f20e4ca5c3f": "Algunas tareas esperan a que finalicen las lecturas o escrituras en disco.",
+  "89135249b831b073": "macOS puede incluir los agentes locales y sus herramientas en el consumo de memoria de CMDeck.",
+  "0ba0c1194880a622": [
+    "Los agentes locales y sus herramientas usan unos ",
+    ["usage"],
+    ". macOS puede incluirlos en el consumo de memoria de CMDeck."
+  ],
   "44f4b38d4af447bd": [
     "Actualizar ",
     [
@@ -25091,11 +25136,6 @@
   "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
   "c38ec1ad5100c82e": "Se requiere una actualización manual",
   "bfd4ecb7c3b3287e": "Abrir descargas",
-  "f463760dbdf1e4fa": [
-    "Actualiza T3 Code a la versión ",
-    ["version"],
-    " manualmente en este equipo."
-  ],
   "280f5129804c69ed": [["label"], " (opcional)"],
   "025dcc42eb22e58a": "Abrir los hilos en tu último mensaje",
   "3b2d9ef9d4799c03": "Abrir hilos",
@@ -25252,8 +25292,21 @@
   "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
   "6bfbb7478e35f0f6": "diccionario",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" a través de ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
   "c626556267b04869": "No se envió el dictado. Guarda de forma segura o elimina las claves del borrador original y vuelve a enviarlo.",
@@ -25277,11 +25330,21 @@
     " en la configuración de Control de versiones."
   ],
   "a21254b9f28477f8": ["Cuenta de ", ["label"], " para ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Predeterminada (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Predeterminada (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Predeterminada",
   "9074ac3bf0bf490a": [
     "Este inicio de sesión ya no está activo, así que ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " usa la cuenta predeterminada."
   ],
   "4e1b110c75783939": "Quitar anulación",

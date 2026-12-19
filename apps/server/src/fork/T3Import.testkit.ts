@@ -3,8 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
-import { BUILD_MIGRATION_HEAD } from "../persistence/databaseMigrationHead.ts";
-import { migrationManifest } from "../persistence/Migrations.ts";
+import { BUILD_MIGRATION_HEAD, migrationManifest } from "../persistence/Migrations.ts";
 
 export const write = (file: string, contents: string) => {
   NodeFS.mkdirSync(NodePath.dirname(file), { recursive: true });

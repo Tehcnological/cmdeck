@@ -471,7 +471,7 @@ it.effect(
       );
       expect(commandLines).toEqual(["agy usage --json", "agy usage --json"]);
       expect(yield* fs.exists(copied)).toBe(false);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
 it.effect("notifications start no milestone subscription or timer without an enabled channel", () =>

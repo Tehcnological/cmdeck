@@ -4,10 +4,9 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { ModelSelection, ProviderInstanceId, ScopedThreadRef } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
-import { m } from "~/i18n/messages";
 import {
   updateClientSettings,
   useClientSettings,
@@ -53,6 +52,7 @@ function ThreadReviewDialog(props: {
 }) {
   const { threadRef } = props;
   const gt = useGT();
+  const m = useMessages();
   const thread = useThreadShell(threadRef);
   const settings = useEnvironmentSettings(threadRef.environmentId);
   const providers =

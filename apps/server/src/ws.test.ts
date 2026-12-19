@@ -131,7 +131,6 @@ import * as SessionStore from "./auth/SessionStore.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
-import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
@@ -1705,6 +1704,7 @@ it.live.each([
         markDisconnected: () => Effect.void,
         awaitInvalidation: () => Effect.never,
       }),
+      ServerSettings.layerTest(),
     ).pipe(Layer.provide(Layer.fresh(layerConfigSources)));
     const route = Ws.makeWsRoute(() => RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS));
     const context = yield* Layer.build(
@@ -2384,12 +2384,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
       Effect.provide(
         Ws.layerAuthAccessWsRpc(AuthSessionId.make("current")).pipe(
           Layer.merge(RpcAuthorization.layer([AuthAccessReadScope])),
-          Layer.merge(
-            RpcInstrumentation.makeRpcInstrumentationLayer({
-              userAgent: undefined,
-              surface: undefined,
-            }),
-          ),
           Layer.provide(
             Layer.mergeAll(
               overrideService(EnvironmentAuth.EnvironmentAuth, {
@@ -4167,16 +4161,7 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
   ).pipe(Effect.provide(RpcSerialization.layerJson));
 
   yield* RpcServer.make(Ws.OrchestrationReadWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        Ws.layerOrchestrationReadWsRpc,
-        RpcAuthorization.layer(scopes),
-        RpcInstrumentation.makeRpcInstrumentationLayer({
-          userAgent: undefined,
-          surface: undefined,
-        }),
-      ),
-    ),
+    Effect.provide(Layer.mergeAll(Ws.layerOrchestrationReadWsRpc, RpcAuthorization.layer(scopes))),
     Effect.provideService(RpcServer.Protocol, protocol),
     Effect.forkScoped,
   );

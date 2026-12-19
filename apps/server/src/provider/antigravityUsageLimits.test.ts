@@ -100,6 +100,25 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
 
 // The fake agy is a POSIX shell script.
 describe("Antigravity usage limits", () => {
+  // Without an SSH session agy reads the one keyring entry every profile shares (Windows Credential
+  // Manager), so the instance's copied sign-in would never be used.
+  it("runs agy usage on a Windows profile's copied sign-in, not the shared keyring", () => {
+    const usageHome = String.raw`C:\Users\dev\.cmdeck\userdata\providers\antigravity\abc\usage-home`;
+    const windowsEnv = {
+      USERPROFILE: String.raw`C:\Users\dev`,
+      APPDATA: String.raw`C:\Users\dev\AppData\Roaming`,
+    };
+    expect(antigravityUsageEnvironment("win32", windowsEnv, usageHome, undefined)).toMatchObject({
+      HOME: usageHome,
+      USERPROFILE: usageHome,
+      SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0",
+    });
+    const overSsh = { ...windowsEnv, SSH_CONNECTION: "10.0.0.2 51000 10.0.0.3 22" };
+    expect(antigravityUsageEnvironment("win32", overSsh, usageHome, undefined).SSH_CONNECTION).toBe(
+      overSsh.SSH_CONNECTION,
+    );
+  });
+
   it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
     it.effect("reads `agy usage --json` with the instance's sign-in", () =>
       Effect.gen(function* () {

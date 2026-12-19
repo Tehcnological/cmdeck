@@ -6,11 +6,10 @@ import {
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
 import { environmentCatalog } from "../connection/catalog";
-import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 
 export function isAccessLoginBlocked(state: SupervisorConnectionState): boolean {
@@ -41,16 +40,22 @@ export function accessSignInTarget(
 export function startAccessGatePrompt(): () => void {
   const toasts = new Map<EnvironmentId, ReturnType<typeof toastManager.add>>();
   const watched = new Map<EnvironmentId, () => void>();
+  const pending = new Set<EnvironmentId>();
   const close = (environmentId: EnvironmentId) => {
+    pending.delete(environmentId);
     const id = toasts.get(environmentId);
     if (id === undefined) return;
     toasts.delete(environmentId);
     toastManager.close(id);
   };
-  const show = (entry: ConnectionCatalogEntry) => {
+  const show = async (entry: ConnectionCatalogEntry) => {
     const environmentId = entry.target.environmentId;
     const target = accessSignInTarget(entry, window.location.origin);
-    if (toasts.has(environmentId) || target === null) return;
+    if (toasts.has(environmentId) || pending.has(environmentId) || target === null) return;
+    pending.add(environmentId);
+    const m = await getMessages();
+    // Closed while the catalog loaded.
+    if (!pending.delete(environmentId)) return;
     toasts.set(
       environmentId,
       toastManager.add({
@@ -86,7 +91,7 @@ export function startAccessGatePrompt(): () => void {
           environmentCatalog.stateAtom(environmentId),
           (result) => {
             const state = AsyncResult.getOrElse(result, () => null);
-            if (state !== null && isAccessLoginBlocked(state)) show(entry);
+            if (state !== null && isAccessLoginBlocked(state)) void show(entry);
             else close(environmentId);
           },
           { immediate: true },

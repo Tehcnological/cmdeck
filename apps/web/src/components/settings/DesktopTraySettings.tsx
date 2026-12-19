@@ -1,9 +1,8 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { DesktopTraySettingsUpdate } from "@t3tools/contracts";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
-import { m } from "~/i18n/messages";
 import {
   desktopTraySettingsAtom,
   getDesktopTrayBridge,
@@ -19,6 +18,7 @@ import { useSearchableSetting } from "./settingsSearch";
 export function DesktopTraySettings() {
   const setting = useSearchableSetting();
   const gt = useGT();
+  const m = useMessages();
   const bridge = getDesktopTrayBridge();
   const query = useEnvironmentQuery(bridge ? desktopTraySettingsAtom : null);
   const [pending, setPending] = useState(false);

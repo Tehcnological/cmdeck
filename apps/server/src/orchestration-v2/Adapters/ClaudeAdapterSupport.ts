@@ -39,6 +39,7 @@ import type * as Stream from "effect/Stream";
 
 import type * as ServerConfig from "../../config.ts";
 import type * as PortScanner from "../../preview/PortScanner.ts";
+import type * as ClaudeProjectTrust from "../../provider/ClaudeProjectTrust.ts";
 import { claudeLaunchArgParseOptions } from "../../provider/Drivers/ClaudeSkills.ts";
 import type * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 
@@ -331,6 +332,7 @@ export type ClaudeAdapterDriverEnv =
   | McpProviderSessions.McpProviderSessions
   | Path.Path
   | ProviderInstallationGate.ProviderInstallationGate
+  | ClaudeProjectTrust.ClaudeProjectTrust
   | ServerConfig.ServerConfig;
 
 export const layerQueryRunner: Layer.Layer<

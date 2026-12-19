@@ -18,12 +18,12 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "../../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
 import * as MemoryStore from "./MemoryStore.ts";
 import { layerMemoryTest, threads } from "./memory.testkit.ts";
 
@@ -34,14 +34,14 @@ const modelSelection = { instanceId, model: "memory-model" };
 /** Completes every turn at once and keeps the text each one sent the provider. */
 const capturingAdapter = (
   sent: Ref.Ref<ReadonlyArray<string>>,
-): ProviderAdapter.ProviderAdapterV2["Service"] => ({
+): ProviderAdapter.ProviderAdapter["Service"] => ({
   instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" } as const),
   openSession: (sessionInput) =>
     Effect.gen(function* () {
-      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
       const now = yield* DateTime.now;
       const providerSession: OrchestrationV2ProviderSession = {
         id: sessionInput.providerSessionId,
@@ -50,7 +50,7 @@ const capturingAdapter = (
         status: "ready",
         cwd: sessionInput.runtimePolicy.cwd ?? "/fallback",
         model: sessionInput.modelSelection.model,
-        capabilities: CodexProviderCapabilitiesV2,
+        capabilities: CodexProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,

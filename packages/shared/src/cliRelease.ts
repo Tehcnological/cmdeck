@@ -133,10 +133,9 @@ export function desktopTrackOffers(channel: "latest" | "nightly", version: strin
     : desktopUpdateChannelOf(version) === "latest";
 }
 
+/** The fork's GitHub releases, never upstream's download page; Beta builds are prereleases. */
 export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
+  return channel === "nightly" ? CLI_RELEASES_PAGE_URL : `${CLI_RELEASES_PAGE_URL}/latest`;
 }
 
 /**

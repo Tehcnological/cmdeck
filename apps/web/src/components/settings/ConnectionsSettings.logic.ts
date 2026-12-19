@@ -10,7 +10,7 @@ import {
   setPairingTokenOnUrl,
 } from "@t3tools/shared/remote";
 import { readHostedPairingRequest } from "../../hostedPairing";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { isPickOnlyEndpointId } from "./RemoteAccessSettings.logic";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import {
@@ -92,7 +92,7 @@ const TAILSCALE_HTTPS_ADMIN_URL = "https://login.tailscale.com/admin/dns";
 export function resolveTailscaleHttpsRow(
   endpoint: Pick<AdvertisedEndpoint, "status" | "issue"> | null,
   state: Pick<DesktopServerExposureState, "tailscaleServeEnabled" | "tailscaleServePort"> | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly checked: boolean;
   readonly issue: string | null;
@@ -552,7 +552,7 @@ export function resolveCurrentOriginPairingUrl(
 
 export function endpointShareHint(
   endpoint: AdvertisedEndpoint,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (endpoint.compatibility.hostedHttpsApp === "compatible") {
     return resolve(msg("Opens this machine's web app in a browser"));

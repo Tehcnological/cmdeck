@@ -4,9 +4,9 @@ import {
   publicBaseOrigin,
   publicBaseUrlProblem,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const CLOUDFLARE_TUNNEL_GUIDE_URL =
   "https://github.com/Tehcnological/cmdeck/blob/main/docs/user/cloudflare-tunnel.md";
@@ -86,7 +86,7 @@ export function remoteMcpAddresses(
   publicBaseUrl: string,
   endpoints: readonly AdvertisedEndpoint[],
   fallbackBaseUrl: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): readonly RemoteMcpAddress[] {
   const tunnel = tunnelPairingEndpoint(publicBaseUrl);
   const tailscale =
@@ -119,7 +119,7 @@ export function remoteMcpAddresses(
 
 export function publicBaseUrlProblemLabel(
   value: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   switch (publicBaseUrlProblem(value)) {
     case null:
@@ -139,7 +139,7 @@ export function publicBaseUrlProblemLabel(
 
 export function publicAddressCheckLabel(
   result: PublicAddressCheckResult,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly text: string; readonly tone: "success" | "warning" | "error" } {
   switch (result.status) {
     case "reachable":

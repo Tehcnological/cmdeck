@@ -1,10 +1,10 @@
 import type { LoopPause } from "@t3tools/contracts";
-import { msg, part, plural } from "gt-react";
+import { mSource, msg, part, plural } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** Why the run was stopped, in the user's language. */
-export function loopPauseReason(pause: LoopPause, resolve: MessageResolver = m): string {
+export function loopPauseReason(pause: LoopPause, resolve: MessageResolver = mSource): string {
   const tool = pause.tool ?? "tool";
   const count = pause.repetitions;
   switch (pause.pattern) {

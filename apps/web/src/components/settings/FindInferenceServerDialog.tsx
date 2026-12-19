@@ -6,10 +6,9 @@ import type {
 } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { msg, T, Var } from "gt-react";
+import { msg, T, useMessages, Var } from "gt-react";
 import { useContext, useEffect, useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Badge } from "../ui/badge";
@@ -62,6 +61,7 @@ export function FindInferenceServerDialog({
   readonly onChangeAddress: () => void;
   readonly onClose: () => void;
 }) {
+  const m = useMessages();
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const refresh = useAtomCommand(serverEnvironment.refreshInferenceServers, {
     reportFailure: false,
@@ -94,7 +94,7 @@ export function FindInferenceServerDialog({
     return () => {
       active = false;
     };
-  }, [environmentId, registry, host]);
+  }, [environmentId, registry, host, m]);
 
   const candidates =
     search.status === "done"

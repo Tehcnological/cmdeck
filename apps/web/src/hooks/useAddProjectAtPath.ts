@@ -21,10 +21,10 @@ import {
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg } from "gt-react";
+import { msg, mSource, useMessages } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { newProjectId } from "../lib/utils";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useEnvironments } from "../state/environments";
@@ -60,6 +60,7 @@ export type AddProjectPathResolution =
 
 export function resolveAddProjectPath(
   input: Pick<AddProjectAtPathInput, "rawCwd" | "platform" | "currentProjectCwd">,
+  m: MessageResolver = mSource,
 ): AddProjectPathResolution {
   const trimmed = input.rawCwd.trim();
   if (isUnsupportedWindowsProjectPath(trimmed, input.platform)) {
@@ -79,7 +80,7 @@ function toastError(title: string, description: string) {
   toastManager.add(stackedThreadToast({ type: "error", title, description }));
 }
 
-function errorDescription(error: unknown) {
+function errorDescription(error: unknown, m: MessageResolver) {
   return error instanceof Error ? error.message : m(msg("An error occurred."));
 }
 
@@ -88,6 +89,7 @@ function errorDescription(error: unknown) {
  * then opens a thread in it. Resolves true once the user has landed somewhere.
  */
 export function useAddProjectAtPath() {
+  const m = useMessages();
   const navigate = useNavigate();
   const { environments } = useEnvironments();
   const projects = useProjects();
@@ -111,7 +113,7 @@ export function useAddProjectAtPath() {
       return false;
     }
 
-    const resolution = resolveAddProjectPath(input);
+    const resolution = resolveAddProjectPath(input, m);
     if (resolution.kind === "invalid") {
       toastError("Failed to add project", resolution.message);
       return false;
@@ -129,7 +131,7 @@ export function useAddProjectAtPath() {
         void updateProject({
           environmentId: existing.environmentId,
           input: { projectId: existing.id, archived: false },
-        }).then((result) => reportProjectFailure(m(msg("Failed to unarchive project")), result));
+        }).then((result) => reportProjectFailure(m(msg("Failed to unarchive project")), result, m));
       }
       if (openers && (await openers.existing(existing))) return true;
       const latestThread = getLatestThreadForProject(
@@ -154,7 +156,7 @@ export function useAddProjectAtPath() {
       if (navigationResult._tag === "Failure") {
         toastError(
           "Failed to open project",
-          errorDescription(squashAtomCommandFailure(navigationResult)),
+          errorDescription(squashAtomCommandFailure(navigationResult), m),
         );
         return false;
       }
@@ -180,7 +182,7 @@ export function useAddProjectAtPath() {
       if (!isAtomCommandInterrupted(createResult)) {
         toastError(
           "Failed to add project",
-          errorDescription(squashAtomCommandFailure(createResult)),
+          errorDescription(squashAtomCommandFailure(createResult), m),
         );
       }
       return false;
@@ -195,7 +197,7 @@ export function useAddProjectAtPath() {
     if (navigationResult._tag === "Failure") {
       toastError(
         "Failed to add project",
-        errorDescription(squashAtomCommandFailure(navigationResult)),
+        errorDescription(squashAtomCommandFailure(navigationResult), m),
       );
       return false;
     }

@@ -1,9 +1,8 @@
 import type { ServerConfig } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";
-import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerConfigAtom } from "../state/server";
 import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -24,11 +23,12 @@ const dismissed = () => {
  * because it replaces the database the running server holds open. */
 export function startForkImportOfferToast(): () => void {
   let shown = false;
-  const show = (config: ServerConfig | null) => {
+  const show = async (config: ServerConfig | null) => {
     if (shown) return;
     const offer = config?.issues.find((issue) => issue.kind === "fork.import-available");
     if (offer?.kind !== "fork.import-available" || dismissed()) return;
     shown = true;
+    const m = await getMessages();
     toastManager.add(
       stackedThreadToast({
         type: "info",
@@ -51,5 +51,7 @@ export function startForkImportOfferToast(): () => void {
       }),
     );
   };
-  return appAtomRegistry.subscribe(primaryServerConfigAtom, show, { immediate: true });
+  return appAtomRegistry.subscribe(primaryServerConfigAtom, (config) => void show(config), {
+    immediate: true,
+  });
 }

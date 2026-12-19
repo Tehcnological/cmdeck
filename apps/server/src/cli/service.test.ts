@@ -153,12 +153,7 @@ it.layer(layerTest)("service commands", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-cli-test-" });
-      vi.spyOn(BootService, "layer").mockReturnValue(
-        Layer.succeed(
-          BootService.BootService,
-          makeTestService({ ...status, current: false }, "skipped").service,
-        ),
-      );
+      const { service } = makeTestService({ ...status, current: false }, "skipped");
 
       const output = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
         "restart",
@@ -167,6 +162,7 @@ it.layer(layerTest)("service commands", (it) => {
       ]).pipe(
         Effect.andThen(TestConsole.logLines),
         Effect.map((lines) => lines.join("\n")),
+        Effect.provideService(BootService.BootService, service),
         Effect.provideService(HostProcess.Environment, {}),
         Effect.provide(
           Layer.mergeAll(

@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 
 import { SERVICE_LAUNCHER_PROTOCOL, SERVICE_STATE_FILE } from "../cloud/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
-import { BUILD_MIGRATION_HEAD } from "../persistence/databaseMigrationHead.ts";
+import { BUILD_MIGRATION_HEAD } from "../persistence/Migrations.ts";
 import * as ForkAlerts from "./ForkAlerts.ts";
 import { FORK_RUNTIME_MARKER_FILE } from "./forkRuntimeMarker.ts";
 

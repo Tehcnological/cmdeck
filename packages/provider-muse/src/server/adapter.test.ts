@@ -658,9 +658,9 @@ describe("MuseAdapter", () => {
 
   it.effect("names the tool on an approval and puts it under its tool call", () =>
     Effect.gen(function* () {
-      const fake = yield* makeFakeMuse();
-      const harness = yield* makeHarness(fake);
-      const { nativeId } = yield* startConversation(harness, fake);
+      const fake = yield* makeMuse();
+      const { harness, thread } = yield* openMuse(fake);
+      const { nativeId } = yield* startTurn(thread, fake);
       yield* fake.emit("item/started", {
         turnId: nativeId,
         item: {
@@ -673,7 +673,7 @@ describe("MuseAdapter", () => {
           status: "inProgress",
         },
       });
-      const tool = yield* harness.takeEvent(
+      const tool = yield* harness.awaitEventOf(
         "turn_item.updated",
         (event) => event.turnItem.type === "file_change",
       );
@@ -683,12 +683,12 @@ describe("MuseAdapter", () => {
         toolName: "write_file",
         subject: { kind: "fileAccess", access: "write", path: "/outside/b.ts" },
       });
-      const node = yield* harness.takeEvent(
+      const node = yield* harness.awaitEventOf(
         "node.updated",
         (event) => event.node.kind === "approval_request",
       );
       assert.strictEqual(node.node.parentNodeId, tool.turnItem.nodeId);
-      const card = yield* harness.takeEvent(
+      const card = yield* harness.awaitEventOf(
         "turn_item.updated",
         (event) => event.turnItem.type === "approval_request",
       );
@@ -696,7 +696,7 @@ describe("MuseAdapter", () => {
         card.turnItem.type === "approval_request" ? card.turnItem.appName : undefined,
         "write_file",
       );
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+    }).pipe(Effect.scoped, Effect.provide(MUSE_TEST_LAYER)),
   );
 
   it.effect("lets a user turn take a held Muse report turn, approvals included", () =>

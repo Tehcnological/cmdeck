@@ -2,13 +2,13 @@ import "~/index.css";
 
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { mSource } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { render } from "../../test/render";
 import { RightPanelTabs, type RightPanelTabsProps } from "../components/RightPanelTabs";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { m } from "../i18n/messages";
 import type { ThreadRouteTarget } from "../threadRoutes";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
 import * as Modules from "./panelModules";
@@ -24,7 +24,7 @@ vi.mock(import("../hooks/useThreadRouteTarget"), async (original) => ({
 }));
 const TABS = Object.values(Modules).map(({ panelTab }) => ({
   ...panelTab,
-  name: m(panelTab.title),
+  name: mSource(panelTab.title),
 }));
 
 function tabs(activeSurfaceId: string | null) {
