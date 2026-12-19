@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
-  type ManagedPolicyDocument,
+  type ManagedPolicySummary,
   MessageId,
   NodeId,
   OrchestratorMcpEnvironmentTarget,
@@ -33,6 +33,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -184,12 +185,12 @@ const seedUnknownOwnerSubagent = (
     });
   });
 
-const makeSeededThreadsLayer = (managedPolicy?: ManagedPolicyDocument) => {
+const makeSeededThreadsLayer = (settings?: { readonly linkedEnvironmentsEnabled: boolean }) => {
   const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
     prefix: "t3-mcp-tool-access-",
     name: "mcp-tool-access",
     environmentDescriptor: descriptorOf(here, "Here"),
-    ...(managedPolicy === undefined ? {} : { managedPolicy }),
+    ...(settings === undefined ? {} : { settings }),
   });
   const seed = Layer.effectDiscard(
     Effect.gen(function* () {
@@ -619,8 +620,9 @@ const LinkedProbeToolkit = Toolkit.make(
 const ranHere = <P extends object>(params: P) =>
   Effect.succeed({ ran: "environmentId" in params ? "saw environmentId" : "here" });
 
-const makeLinkedProbeServer = (managedPolicy?: ManagedPolicyDocument) => {
-  const layerThreads = makeSeededThreadsLayer(managedPolicy);
+const makeLinkedProbeServer = (policy?: ManagedPolicySummary) => {
+  // CMDeck keeps linked environments behind a Labs switch, off by default.
+  const layerThreads = makeSeededThreadsLayer({ linkedEnvironmentsEnabled: true });
   // Stands in for the linked environment's MCP transport, answering with where the call went.
   const layerPeerClient = Layer.succeed(
     PeerMcpClient.PeerMcpClient,
@@ -649,6 +651,7 @@ const makeLinkedProbeServer = (managedPolicy?: ManagedPolicyDocument) => {
   ).pipe(
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(layerPeerForwarding),
+    Layer.provide(policy === undefined ? Layer.empty : ServerSettings.layerTest({}, policy)),
     Layer.provideMerge(layerThreads),
   );
 };
@@ -703,7 +706,7 @@ it.effect.each([
     "a policy veto",
     box,
     PeerForwarding.linkedEnvironmentsOff.message,
-    { schemaVersion: 1, organization: "Example Corp", limits: { linkedEnvironments: false } },
+    { organization: "Example Corp", lockedSettings: [], limits: { linkedEnvironments: false } },
   ],
   ["Labs off", here, "here", undefined],
 ] as const)("a linked call with %s, to %s: %s", ([, environmentId, expected, policy]) =>

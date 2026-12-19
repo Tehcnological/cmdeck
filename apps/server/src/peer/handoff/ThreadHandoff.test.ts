@@ -313,6 +313,8 @@ const serveBox = (
       /** The settings its HTTP routes read, such as the upload route's E2EE requirement. */
       routeSettings: served.settings,
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
+      /** The settings its tools read, such as the chunked upload's E2EE requirement. */
+      settings: Context.get(core, ServerSettings.ServerSettingsService),
     };
   });
 

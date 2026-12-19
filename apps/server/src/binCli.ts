@@ -161,6 +161,8 @@ interface LazySubcommandDescriptor {
   readonly description?: string;
   readonly shortDescription?: string;
   readonly unlisted?: boolean;
+  /** The loaded command's `Command.withAlias`, so invoking it by that name loads it too. */
+  readonly alias?: string;
   readonly load: () => Promise<LoadedCliSubcommand>;
 }
 
@@ -330,6 +332,7 @@ function makeSubcommandEntries(
     },
     {
       name: "import",
+      alias: "import-from-t3",
       description:
         "Import threads, projects, settings and provider sign-ins from another app, like the official T3 Code. Quit CMDeck first.",
       load: () => import("./cli/importFromT3.ts").then((m) => m.importCommand),
@@ -382,7 +385,11 @@ async function buildCli({
   const subcommands: ReadonlyArray<CliSubcommand> = await Promise.all(
     entries.map((entry) => {
       if (!isLazyDescriptor(entry)) return entry;
-      if (selection === "all" || selection.has(entry.name)) {
+      if (
+        selection === "all" ||
+        selection.has(entry.name) ||
+        (entry.alias !== undefined && selection.has(entry.alias))
+      ) {
         return entry.load();
       }
       return makeSubcommandStub(

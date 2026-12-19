@@ -1855,6 +1855,6 @@ export const layer = Layer.effect(
   ),
 );
 
-export const layerWithAwarenessCatchUp = (
+const layerWithAwarenessCatchUp = (
   requestAwarenessCatchUp: () => Effect.Effect<void> = () => Effect.void,
 ) => Layer.effect(CloudLink, make({ requestAwarenessCatchUp }));

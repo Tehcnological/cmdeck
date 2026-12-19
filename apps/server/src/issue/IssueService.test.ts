@@ -267,6 +267,13 @@ function makeService(input: {
             binding,
             updatedAt: "2026-07-01T00:00:00Z",
           });
+          if (binding.accountId !== undefined) {
+            yield* repo.addAccount({
+              tracker: binding.tracker,
+              accountId: binding.accountId,
+              createdAt: "2026-07-01T00:00:00Z",
+            });
+          }
         }
         return repo;
       }),
@@ -771,7 +778,7 @@ describe("IssueService with a standalone tracker", () => {
       const listed = yield* service.list({ state: "open" });
       expect(
         (listed.scopes ?? []).map((scope) => `${scope.projectId}:${scope.host}:${scope.scope}`),
-      ).toEqual(["work:work.vikunja.example:7", "home:home.vikunja.example:8443:12"]);
+      ).toEqual(["home:home.vikunja.example:8443:12", "work:work.vikunja.example:7"]);
 
       expect(
         yield* service.resolveUrl(

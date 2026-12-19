@@ -680,7 +680,9 @@ const make = Effect.gen(function* () {
           return yield* forwarding
             .call(scope, ProjectToolkit.tools.t3_thread_import, handoff.environmentId, {
               source,
-              projectId,
+              ...(handoff.sentScratch === undefined
+                ? { projectId }
+                : { scratch: handoff.sentScratch }),
               title: thread.title,
               modelSelection: thread.modelSelection,
               runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),

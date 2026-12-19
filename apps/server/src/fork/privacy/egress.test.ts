@@ -430,7 +430,8 @@ it.effect(
         path.join(profileDirectory, "antigravity-acp", "antigravity-oauth-token"),
         "instance-token",
       );
-      const copied = path.join(
+      // Older builds kept a sign-in copy here; current reads copy into a private temp home.
+      const oldCopy = path.join(
         profileDirectory,
         "usage-home",
         ".gemini",
@@ -446,22 +447,32 @@ it.effect(
       }).pipe(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakeClaudeCli(commandLines)),
       );
+      const usageLine = /^agy --log-file (.+) usage --json$/;
+      const privateCopy = (commandLine: string | undefined) =>
+        path.join(
+          path.dirname(usageLine.exec(commandLine ?? "")?.[1] ?? ""),
+          ".gemini",
+          "antigravity-cli",
+          "antigravity-oauth-token",
+        );
 
       const held = yield* withUsageAccess(Effect.succeed(false), usage.probe);
       expect(held.needsUsageAccess).toBe(true);
       expect(commandLines).toEqual([]);
-      expect(yield* fs.exists(copied)).toBe(false);
 
       // Proves the gate is what held it: once allowed, the same read runs `agy usage`.
       yield* withUsageAccess(Effect.succeed(true), usage.probe);
-      expect(commandLines).toEqual(["agy usage --json"]);
-      expect(yield* fs.exists(copied)).toBe(true);
+      expect(commandLines).toHaveLength(1);
+      expect(commandLines[0]).toMatch(usageLine);
+      expect(yield* fs.exists(privateCopy(commandLines[0]))).toBe(false);
 
-      // Taking access back removes the copied sign-in.
+      // Taking access back removes a sign-in copy left by an older build.
+      yield* fs.makeDirectory(path.dirname(oldCopy), { recursive: true });
+      yield* fs.writeFileString(oldCopy, "instance-token");
       expect(
         (yield* withAntigravityUsageAccess(Effect.succeed(false), usage)).needsUsageAccess,
       ).toBe(true);
-      expect(yield* fs.exists(copied)).toBe(false);
+      expect(yield* fs.exists(oldCopy)).toBe(false);
 
       // Taken back while a read runs: its result is dropped and the copy it made goes too.
       let checks = 0;
@@ -469,8 +480,9 @@ it.effect(
       expect((yield* withAntigravityUsageAccess(revokedMidRead, usage)).needsUsageAccess).toBe(
         true,
       );
-      expect(commandLines).toEqual(["agy usage --json", "agy usage --json"]);
-      expect(yield* fs.exists(copied)).toBe(false);
+      expect(commandLines).toHaveLength(2);
+      expect(commandLines[1]).toMatch(usageLine);
+      expect(yield* fs.exists(privateCopy(commandLines[1]))).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 

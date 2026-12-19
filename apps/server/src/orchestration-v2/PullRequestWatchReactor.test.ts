@@ -626,6 +626,16 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         "test:\n```\npnpm test\nFAIL src/a.test.ts\nexpected 1 to be 2\n```",
       );
       assert.equal(logReads, 1);
+      // The layer is shared, so a watch left on would be read by later tests' reactors.
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.watch",
+        commandId: CommandId.make("pr-watch-log-stop"),
+        threadId,
+        host: "github.com",
+        repository: "pingdotgg/t3code",
+        number: 21,
+        watching: false,
+      });
     }),
   );
 
