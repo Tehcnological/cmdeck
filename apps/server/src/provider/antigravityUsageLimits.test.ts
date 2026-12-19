@@ -369,7 +369,7 @@ describe("Antigravity usage limits", () => {
       }).pipe(Effect.scoped),
     );
 
-    it.effect("taking usage access back removes agy's whole usage home", () =>
+    it.effect("taking usage access back removes the sign-in older builds copied", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -391,7 +391,11 @@ describe("Antigravity usage limits", () => {
           executable: Effect.die("not run"),
         });
         yield* usage.clear;
-        expect(yield* fs.exists(usageHome)).toBe(false);
+        expect(
+          yield* fs.exists(
+            path.join(usageHome, ".gemini", "antigravity-cli", "antigravity-oauth-token"),
+          ),
+        ).toBe(false);
       }).pipe(Effect.scoped),
     );
 

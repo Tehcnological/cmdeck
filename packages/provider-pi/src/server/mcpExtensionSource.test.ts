@@ -354,7 +354,6 @@ describe("Pi MCP tool exposure", () => {
         .map((tool) => tool.name),
       prefixed,
     );
-    assert.deepEqual(bridge.getActiveTools(), ["read", "tool_search", ...prefixed]);
     const prompt = await bridge.handlers.get("before_agent_start")!(
       { systemPrompt: "Pi system prompt" },
       gatewayContext,

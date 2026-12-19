@@ -10,6 +10,8 @@ import {
 import { mSource, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
+import "./testing/i18n.ts";
+
 import {
   type LimitAccount,
   collectProviderUsageLimits,

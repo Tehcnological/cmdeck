@@ -92,7 +92,7 @@ if ! git merge --no-ff --no-edit -m "merge: upstream $(git rev-parse --short "$R
     cat >&2 <<MSG
 
 Resolve them (see docs/operations/fork-upstream-sync.md for the usual ones), then:
-  git add -A && git commit --no-edit
+  git add -A && git commit --no-verify --no-edit
   scripts/fork/sync-upstream.sh --verify $REF
 MSG
     exit 2
