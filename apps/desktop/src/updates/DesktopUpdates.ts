@@ -503,7 +503,8 @@ export const make = Effect.gen(function* () {
 
   const officialFeed = Option.exists(
     appUpdateYmlConfig,
-    (feed) => feed.provider === "github" &&
+    (feed) =>
+      feed.provider === "github" &&
       feed.owner === APP_RELEASE_OWNER &&
       feed.repo === APP_RELEASE_REPO,
   );

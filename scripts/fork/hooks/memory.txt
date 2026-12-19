@@ -16,8 +16,7 @@ apps/web/src/components/RightPanelTabs.tsx:case "cmdeck": +return <ForkPanelIcon
 apps/web/src/components/chat/RightPanelSurfaceContent.tsx:case "cmdeck": +return <ForkPanel threadRef=\{threadRef\} />;
 apps/web/src/components/chat/ChatComposer.tsx:<MemoryModeChip +environmentId=\{environmentId\}
 apps/web/src/components/chat/ChatComposer.tsx:if \(item\.command === "remember"\)
-apps/web/src/composer-logic.ts:ComposerSlashCommand = "model" \| "side" \| "btw" \| "clear" \| "remember";
-apps/web/src/components/chat/composerSlashCommandSearch.ts:item\.command !== "remember"
+apps/web/src/composer-logic.ts:ComposerSlashCommand = "model" \| "side" \| "btw" \| "clear" \| "fork" \| "remember";
 apps/web/src/components/chat/useComposerMenuItems.ts:const forkSlashCommandItems = useForkSlashCommandItems\(environmentId\);
 apps/web/src/components/chat/useComposerMenuItems.ts:\.\.\.forkSlashCommandItems,
 apps/web/src/components/chat/useComposerSend.ts:const rememberFromComposer = useRememberCommand\(environmentId\);

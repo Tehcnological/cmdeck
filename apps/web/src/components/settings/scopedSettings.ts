@@ -804,11 +804,7 @@ async function persistScopedSettingsPlan(
           message:
             environment.serverVersion !== undefined &&
             resolveVersionMismatch(environment.serverVersion) === null
-              ? m(
-                  msg(
-                    "This setting no longer exists in the CMDeck version this environment runs.",
-                  ),
-                )
+              ? m(msg("This setting no longer exists in the CMDeck version this environment runs."))
               : m(msg("This environment does not support this setting. Update CMDeck on it.")),
         },
       ];

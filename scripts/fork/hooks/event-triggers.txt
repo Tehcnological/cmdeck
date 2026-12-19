@@ -7,7 +7,7 @@ apps/server/src/scheduledTasks/Schedule.ts:if \(schedule\.type === "event"\) ret
 apps/server/src/scheduledTasks/Schedule.ts:if \(a\.type === "event"\) return b\.type === "event";
 # An event-triggered run sends the task's prompt with the events after it.
 apps/server/src/scheduledTasks/ScheduledTaskService.ts:import \* as EventTriggers from "\.\./fork/eventTriggers/currentEvents\.ts";
-apps/server/src/scheduledTasks/ScheduledTaskService.ts:const active = yield\* EventTriggers\.withEvents\(yield\* findTask\(task\.id\)\);
+apps/server/src/scheduledTasks/ScheduledTaskService.ts:const active = \(yield\* EventTriggers\.withEvents\(found\.task\)\) \?\? found\.task;
 # The editor's "On event" choice and its fields.
 apps/web/src/components/settings/scheduledTasksSettings.logic.ts:import \* as EventTriggers from "~/fork/eventTriggers\.logic";
 apps/web/src/components/settings/scheduledTasksSettings.logic.ts:if \(schedule\.type === "event"\) return EventTriggers\.eventScheduleLabel\(schedule, resolve\);
@@ -22,7 +22,7 @@ apps/web/src/components/settings/ScheduledTasksSettings.tsx:eventTrigger: EVENT_
 apps/web/src/components/settings/ScheduledTasksSettings.tsx:mode === "cron" \|\| +mode === "event"
 apps/web/src/components/settings/ScheduledTasksSettings.tsx:<EventTriggerToggle />
 apps/web/src/components/settings/ScheduledTasksSettings.tsx:\) : draft\.scheduleMode === "event" \? \( +<EventTriggerFields draft=\{draft\} setDraft=\{setDraft\} />
-apps/web/src/components/settings/ScheduledTasksSettings.tsx:const schedule = scheduleFromDraft\(\{ \.\.\.draft, projectId: selectedProjectId \}\);
+apps/web/src/components/settings/ScheduledTasksSettings.tsx:const schedule = scheduleFromDraft\( +\{ \.\.\.draft, projectId: selectedProjectId \},
 # Native mobile is shelved: it hides event tasks, as older apps do.
 apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx:if \(task\.schedule\.type === "event"\) return task\.schedule\.events\.join\(", "\);
 apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx:task\.schedule\.type !== "event" &&

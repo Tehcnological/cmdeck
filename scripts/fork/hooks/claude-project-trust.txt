@@ -32,8 +32,8 @@ apps/server/src/provider/ClaudeProjectTrust.ts:const skills = yield\* RepoSkills
 apps/server/src/provider/ClaudeProjectTrust.ts:\.\.\.skills\.commands,
 apps/server/src/provider/ClaudeProjectTrust.ts:\.filter\(TrustedSettings\.linkedIntoClaudeFolder\)
 apps/server/src/provider/ClaudeProjectTrust.ts:\.filter\(TrustedSettings\.linkedIntoRoot\)
-apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:import \* as QueryDirectories from "\.\./\.\./fork/claudeProjectTrust/QueryDirectories\.ts";
-apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts:return QueryDirectories\.withoutProjectAddDirs\(
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts:import \* as QueryDirectories from "\.\./\.\./fork/claudeProjectTrust/QueryDirectories\.ts";
+apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts:return QueryDirectories\.withoutProjectAddDirs\(
 packages/contracts/src/workspaceFolders.ts:"mcp", "skills", "commands", "agents"\]\),
 packages/contracts/src/workspaceFolders.ts:truncated: Schema\.optional\(Schema\.Boolean\),
 apps/web/src/components/ClaudeProjectTrust.tsx:skills: "\.claude/skills",

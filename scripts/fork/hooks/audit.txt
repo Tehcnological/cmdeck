@@ -1,6 +1,6 @@
 # WI-1.03: the audit log's CLI, Diagnostics viewer and event hooks.
-apps/server/src/binCli.ts:import \{ auditCommand \} from "\./fork/audit/auditCommand\.ts";
-apps/server/src/binCli.ts:auditCommand,
+apps/server/src/binCli.ts:import type \{ auditCommand \} from "\./fork/audit/auditCommand\.ts";
+apps/server/src/binCli.ts:load: \(\) => import\("\./fork/audit/auditCommand\.ts"\)\.then\(\(m\) => m\.auditCommand\)
 apps/server/src/auth/http.ts:import \* as AuditLog from "\.\./fork/audit/AuditLog\.ts";
 apps/server/src/auth/http.ts:if \(approved\) yield\* AuditLog\.notePairingApproved\(args\.payload\.pairingLinkId\);
 apps/server/src/secrets/SecretRequests.ts:import \* as AuditLog from "\.\./fork/audit/AuditLog\.ts";

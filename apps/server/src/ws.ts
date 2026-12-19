@@ -4351,17 +4351,22 @@ const layerWsRpc = (
               Effect.andThen(threadHandoff.cancel(input)),
               Effect.as({}),
             ),
-          [WS_METHODS.serverGetInferenceUsage]: (input) => inferenceRequests.summarize(input.window),
+          [WS_METHODS.serverGetInferenceUsage]: (input) =>
+            inferenceRequests.summarize(input.window),
           [WS_METHODS.serverGetThreadInferenceRequest]: (input) =>
-            inferenceRequests.latestForThread(input.threadId).pipe(Effect.map((last) => ({ last }))),
+            inferenceRequests
+              .latestForThread(input.threadId)
+              .pipe(Effect.map((last) => ({ last }))),
           [WS_METHODS.serverRefreshInferenceServers]: (input) =>
             inferenceServers
               .refresh(input.id)
               .pipe(Effect.map((snapshots) => ({ inferenceServers: snapshots }))),
-          [WS_METHODS.serverDiscoverInferenceServers]: (input) => inferenceDiscovery.discover(input),
+          [WS_METHODS.serverDiscoverInferenceServers]: (input) =>
+            inferenceDiscovery.discover(input),
           [WS_METHODS.serverGetThreadInferenceStop]: (input) =>
             inferenceStops.latest(input.threadId).pipe(Effect.map((stop) => ({ stop }))),
-          [WS_METHODS.serverCheckInferenceModelImages]: (input) => inferenceImageChecks.check(input),
+          [WS_METHODS.serverCheckInferenceModelImages]: (input) =>
+            inferenceImageChecks.check(input),
           [WS_METHODS.serverDiscoverSourceControl]: (_input) => sourceControlDiscovery.discover,
           [WS_METHODS.serverCheckSecretSource]: (input) => secretCheck.check(input.source),
           [WS_METHODS.serverCheckPublicAddress]: (input) => publicAddressCheck.check(input.url),

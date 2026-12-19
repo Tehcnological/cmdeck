@@ -99,7 +99,8 @@ function piModelsFromSettings(
   customModels: ReadonlyArray<CustomModelSetting> | undefined,
   discovered: ReadonlyArray<ServerProviderModel> = [],
   flavor: PiFlavor = PI_FLAVOR,
-  defaultModelCapabilities: ServerProviderModel["capabilities"] = piDefaultModel(flavor).capabilities,
+  defaultModelCapabilities: ServerProviderModel["capabilities"] = piDefaultModel(flavor)
+    .capabilities,
 ): ReadonlyArray<ServerProviderModel> {
   return providerModelsFromSettings(
     [{ ...piDefaultModel(flavor), capabilities: defaultModelCapabilities }, ...discovered],
