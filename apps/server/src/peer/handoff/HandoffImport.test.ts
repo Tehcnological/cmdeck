@@ -10,6 +10,7 @@ import * as PendingUploadOwners from "../../assets/PendingUploadOwners.ts";
 import { createPendingAttachmentId } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffImport from "./HandoffImport.ts";
 
@@ -44,7 +45,16 @@ it.effect("checks bundle ownership before looking up the upload", () =>
       message: "Only the caller that prepared a pending upload can import it.",
     });
     expect(owners.owns(attachmentId, "client:sender")).toBe(true);
-  }).pipe(Effect.provide(layerWith({}))),
+  }).pipe(
+    Effect.provide(
+      Layer.merge(HandoffImport.layer, PendingUploadOwners.layer).pipe(
+        Layer.provide(HandoffGit.layer.pipe(Layer.provide(VcsProcess.layer))),
+        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-handoff-import-" })),
+        Layer.provide(NodeServices.layer),
+      ),
+    ),
+  ),
 );
 
 it.effect("concurrent moves of one branch get separate checkouts", () => {

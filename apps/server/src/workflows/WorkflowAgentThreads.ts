@@ -322,22 +322,17 @@ const make = Effect.gen(function* () {
         yield* noteLinked(threadId, turn.startedAt);
         if (run.status !== "completed") {
           // Interrupted or cancelled is someone stopping it; the rest is the turn dying.
-          if (run.status !== "failed")
-            return { ending: "stopped" as const, detail: run.status, reply: "" };
-          // The provider's own error, such as a context overflow, is why the step failed.
-          const why = yield* threads
-            .getThreadRecords(threadId, ["messages", "turnItems", "providerTurns"])
-            .pipe(
-              Effect.map((records) =>
-                subagentResultForRun(records, run).text.trim().slice(0, 2000),
-              ),
-              Effect.orElseSucceed(() => ""),
-            );
-          return {
-            ending: "failed" as const,
-            detail: why === "" ? run.status : `${run.status}: ${why}`,
-            reply: "",
-          };
+          const ending = run.status === "failed" ? ("failed" as const) : ("stopped" as const);
+          const records = yield* threads
+            .getThreadRecords(threadId, ["turnItems"], {
+              turnItemRunId: run.id,
+              turnItemTypes: ["error"],
+            })
+            .pipe(Effect.option);
+          const error = Option.getOrUndefined(records)?.turnItems.findLast(
+            (item) => item.type === "error",
+          )?.failure.message;
+          return { ending, detail: error ? `${run.status}: ${error}` : run.status, reply: "" };
         }
         const records = yield* threads
           .getThreadRecords(threadId, ["messages", "turnItems", "providerTurns"], {

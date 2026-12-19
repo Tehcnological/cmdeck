@@ -10,11 +10,16 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { piUsageReader } from "./usage.ts";
+import {
+  makeLazyProviderAdapter,
+  makeLazyProviderTextGeneration,
+} from "@t3tools/provider-core/server/lazyAdapter";
+import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { piUsageReader, type PiUsageReaderEnv } from "./usage.ts";
 import { PiMaintenanceResolver } from "./maintenance.ts";
-import { makePiTextGeneration } from "./textGeneration.ts";
 import { makePiGatewaySource } from "./gateway.ts";
-import { createPiAdapterV2Driver, type PiAdapterV2DriverEnv } from "./adapter.ts";
+import type { PiAdapterDriverEnv } from "./adapter.ts";
+import { PiProviderCapabilities } from "./capabilities.ts";
 import { PI_FLAVOR, type PiFlavor } from "./flavor.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import {
@@ -45,7 +50,7 @@ import {
 const decodePiSettings = Schema.decodeSync(PiSettings);
 
 export type PiDriverEnv =
-  | PiAdapterV2DriverEnv
+  | PiAdapterDriverEnv
   | ProviderHost.ProviderHost
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
@@ -74,7 +79,7 @@ export function createPiDriver(options: {
   readonly flavor: PiFlavor;
   readonly configSchema: typeof PiSettings;
   readonly defaultConfig: () => PiSettings;
-}): ProviderDriver<PiSettings, PiDriverEnv, Path.Path> {
+}): ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv> {
   const { flavor, configSchema, defaultConfig } = options;
   // Pi's resolver also handles its bun-binary release and configured self-update command.
   const updateResolver =
@@ -86,12 +91,6 @@ export function createPiDriver(options: {
           ...(flavor.miseTool ? { mise: { tool: flavor.miseTool } } : {}),
           nativeUpdate: { args: ["update", "--self"] },
         });
-  const adapterDriver = createPiAdapterV2Driver({
-    flavor,
-    configSchema,
-    defaultConfig,
-  });
-
   return {
     driverKind: flavor.driverKind,
     metadata: {
@@ -147,38 +146,41 @@ export function createPiDriver(options: {
         ),
       );
 
-      const orchestrationAdapter = yield* adapterDriver
-        .create({
-          instanceId,
-          displayName,
-          accentColor,
-          environment,
-          enabled,
-          config,
-          inferenceServerId,
-        })
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              new ProviderDriverError({
-                driver: flavor.driverKind,
-                instanceId,
-                detail: `Failed to build ${flavor.displayName} orchestration adapter.`,
-                cause,
-              }),
-          ),
-        );
+      const orchestrationAdapter = yield* makeLazyProviderAdapter({
+        instanceId,
+        driver: flavor.driverKind,
+        getCapabilities: () => Effect.succeed(PiProviderCapabilities),
+        planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
+        loadModule: () => import("./adapter.ts"),
+        create: ({ createPiAdapterDriver }) =>
+          createPiAdapterDriver(flavor).create({
+            instanceId,
+            displayName,
+            accentColor,
+            environment,
+            enabled,
+            config,
+            inferenceServerId,
+          }),
+      });
       const gatewaySource = yield* makePiGatewaySource(
         instanceId,
         host.paths.providerStatusCacheDir,
       );
-      const textGeneration = yield* makePiTextGeneration(
-        effectiveConfig,
-        processEnv,
-        gatewaySource,
-        host.compatibility,
-        flavor,
-      );
+      const textGeneration = yield* makeLazyProviderTextGeneration({
+        driver: flavor.driverKind,
+        load: Effect.promise(() => import("./textGeneration.ts")).pipe(
+          Effect.flatMap(({ makePiTextGeneration }) =>
+            makePiTextGeneration(
+              effectiveConfig,
+              processEnv,
+              gatewaySource,
+              host.compatibility,
+              flavor,
+            ),
+          ),
+        ),
+      });
 
       const checkProvider = fileSystem
         .makeDirectory(probeCwd, { recursive: true })
@@ -272,7 +274,7 @@ export function createPiDriver(options: {
   };
 }
 
-export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, Path.Path> = createPiDriver({
+export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv> = createPiDriver({
   flavor: PI_FLAVOR,
   configSchema: PiSettings,
   defaultConfig: () => decodePiSettings({}),

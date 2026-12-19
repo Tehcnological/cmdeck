@@ -20,13 +20,6 @@
     ["percent"],
     " %). CMDeck se reiniciará cuando termine la descarga."
   ],
-  "bf2b26aeee1552f1": [
-    "La versión ",
-    ["version"],
-    " se inició correctamente en este ordenador. Descárgala e instálala para volver a ella."
-  ],
-  "518893f91e445430": ["Descargar ", ["version"]],
-  "60372d4553a730fd": "Consigue otra versión en la página de versiones.",
   "c53bda742e62e95f": "Abrir versiones",
   "8e47c25ed0574332": "La política gestionada de tu organización impidió que CMDeck se iniciara. Envía los detalles de abajo a tu administrador de TI.",
   "e2beaca057d8c310": "CMDeck no pudo iniciarse",
@@ -231,5 +224,55 @@
   "0b5b18ce5695dd0c": "Ha cambiado la identidad del servidor de la interfaz",
   "15966797423d9820": "¿Confías en este servidor de interfaz?",
   "b98a6454af6f04d4": "Con HTTP sin cifrar, otras personas pueden ver tu código y el tráfico de recarga en caliente. Usa HTTPS o Tailscale en redes compartidas.",
-  "4a406815f8830c75": "Compara esta huella con la que aparece en el terminal del servidor. Continúa solo si coinciden y confías en la red."
+  "4a406815f8830c75": "Compara esta huella con la que aparece en el terminal del servidor. Continúa solo si coinciden y confías en la red.",
+  "a296e790f9a214aa": ["¿Cambiar a ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Al cambiar, se cerrará ",
+    ["runningApp"],
+    ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."
+  ],
+  "ca6445ddae9080f7": ["Cambiar a ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["No se puede cambiar a ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Comprueba que la aplicación siga instalada y que tengas permiso para abrirla.",
+  "bc6141a0927f0417": [
+    "Después de este mensaje, se cerrará ",
+    ["runningApp"],
+    ". Abre ",
+    ["requestedApp"],
+    " manualmente para continuar."
+  ],
+  "6c20f0e321c37953": ["Descargando ", ["version"], "."],
+  "c94fd55a1205c79a": ["Descargando ", ["version"], " (", ["percent"], " %)."],
+  "542df728e6d87def": "Busca actualizaciones en la página de versiones.",
+  "1b72f23fba113a64": "Esta versión de T3 Code no admite el historial de migraciones de la base de datos. Usa la compilación que escribió por última vez en la base de datos o instala una actualización compatible.",
+  "4b99117c06a10209": ["Versión ", ["version"], ". Registros: ", ["logDir"]],
+  "f0c0472d40ded9c8": [
+    "Otro servidor de T3 Code, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `t3 update`. Si el lanzador antiguo no puede actualizarse, ejecuta `t3 service uninstall` y, si quieres, reinstálalo con `t3 service install` desde una CLI actual. Usa `npx t3@latest` si falta `t3` o está desactualizado, y pasa `",
+    ["flag"],
+    "` a cada comando. Después vuelve a abrir T3 Code. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+  ],
+  "da633553704329ef": [
+    "El servicio en segundo plano de T3 Code está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    ", versión ",
+    ["version"],
+    "). Detenlo con `",
+    ["command"],
+    "` y vuelve a abrir T3 Code. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+  ],
+  "8d2a42527fff502b": [
+    "El servicio en segundo plano de T3 Code está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    "). Detenlo con `",
+    ["command"],
+    "` y vuelve a abrir T3 Code. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
+  ],
+  "1cf3eda3c00343a1": "Si extrajiste una AppImage, cambia el acceso directo para que abra la AppImage original o instala el paquete .deb en Ubuntu o Debian. Si usaste un gestor de paquetes, actualiza desde él.",
+  "c38ec1ad5100c82e": "Se requiere una actualización manual",
+  "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
+  "9836bb67559ddebc": "Abrir descargas"
 }

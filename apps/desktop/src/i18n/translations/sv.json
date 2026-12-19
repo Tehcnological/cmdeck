@@ -20,13 +20,6 @@
     ["percent"],
     " %). CMDeck startar om när nedladdningen är klar."
   ],
-  "bf2b26aeee1552f1": [
-    "Version ",
-    ["version"],
-    " startade korrekt på den här datorn. Ladda ner och installera den för att gå tillbaka."
-  ],
-  "518893f91e445430": ["Ladda ner ", ["version"]],
-  "60372d4553a730fd": "Hämta en annan version från versionssidan.",
   "c53bda742e62e95f": "Öppna versioner",
   "8e47c25ed0574332": "Din organisations hanterade policy hindrade CMDeck från att starta. Skicka informationen nedan till din IT-administratör.",
   "e2beaca057d8c310": "CMDeck kunde inte starta",
@@ -231,5 +224,55 @@
   "0b5b18ce5695dd0c": "Gränssnittsserverns identitet har ändrats",
   "15966797423d9820": "Litar du på den här gränssnittsservern?",
   "b98a6454af6f04d4": "Med okrypterad HTTP kan andra se din kod och trafiken vid direktuppdateringar. Använd HTTPS eller Tailscale i delade nätverk.",
-  "4a406815f8830c75": "Jämför fingeravtrycket med det som visas i serverns terminal. Fortsätt bara om de stämmer överens och du litar på nätverket."
+  "4a406815f8830c75": "Jämför fingeravtrycket med det som visas i serverns terminal. Fortsätt bara om de stämmer överens och du litar på nätverket.",
+  "a296e790f9a214aa": ["Byt till ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Vid bytet stängs ",
+    ["runningApp"],
+    ". Kommandon i lokala terminaler stoppas, och agenter som körs kan avbrytas."
+  ],
+  "ca6445ddae9080f7": ["Byt till ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Det går inte att byta till ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Kontrollera att appen fortfarande är installerad och att du har behörighet att öppna den.",
+  "bc6141a0927f0417": [
+    "Efter det här meddelandet stängs ",
+    ["runningApp"],
+    ". Öppna ",
+    ["requestedApp"],
+    " själv för att fortsätta."
+  ],
+  "6c20f0e321c37953": ["Laddar ner ", ["version"], "."],
+  "c94fd55a1205c79a": ["Laddar ner ", ["version"], " (", ["percent"], " %)."],
+  "542df728e6d87def": "Sök efter uppdateringar på versionssidan.",
+  "1b72f23fba113a64": "Den här versionen av T3 Code stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
+  "4b99117c06a10209": ["Version ", ["version"], ". Loggar: ", ["logDir"]],
+  "f0c0472d40ded9c8": [
+    "En annan T3 Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `",
+    ["flag"],
+    "` till varje kommando. Öppna sedan T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+  ],
+  "da633553704329ef": [
+    "T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). Stoppa den med `",
+    ["command"],
+    "` och öppna T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+  ],
+  "8d2a42527fff502b": [
+    "T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stoppa den med `",
+    ["command"],
+    "` och öppna T3 Code igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+  ],
+  "1cf3eda3c00343a1": "Om du har packat upp en AppImage kan du ändra genvägen så att den öppnar den ursprungliga AppImage-filen eller installera .deb-paketet på Ubuntu eller Debian. Om du använde en pakethanterare ska du uppdatera via den.",
+  "c38ec1ad5100c82e": "Manuell uppdatering krävs",
+  "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
+  "9836bb67559ddebc": "Öppna nedladdningssidan"
 }

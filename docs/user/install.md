@@ -70,6 +70,9 @@ from the same releases. The T3 Code releases, `winget`, Scoop, Homebrew, AUR, an
 all install the official T3 Code. You can also build the desktop app from a CMDeck checkout
 ([development setup](../operations/00_development.md#first-checkout)).
 
+- **Ubuntu and Debian**: Install the `.deb` package. CMDeck asks for your password when it installs an update.
+- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./CMDeck-*.AppImage && ./CMDeck-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
+
 On Linux, spellcheck starts off, because turning it on downloads spelling dictionaries from Google.
 Turn it on in **Settings → General → Spellcheck**.
 
@@ -81,7 +84,7 @@ The desktop app bundles the command-line tool as `cmdeck`, with `t3` as a second
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). CMDeck manages its own server runtime inside WSL automatically.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). CMDeck manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Mobile app
 

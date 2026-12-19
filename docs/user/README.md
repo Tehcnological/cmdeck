@@ -139,6 +139,7 @@ CMDeck is an open-source control plane for coding agents. It gives the coding ag
 - [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) — Removed in CMDeck; only for saved T3 Connect routes from an older install.
 - [Mobile notifications](./mobile-notifications.md) — Push alerts and Live Activities need T3 Connect, removed in CMDeck.
 - [Guest links](./guest-links.md) — Need T3 Connect, removed in CMDeck.
+- [Home Screen widgets](./home-screen-widgets.md) — Phone widgets that agents build from your data, refreshed by scheduled tasks (official mobile app).
 - [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to CMDeck over MCP, plus `t3 thread` host scripting.
 - [Remote MCP with a token](./remote-mcp.md) — Reach an environment's MCP server from a client that can't do the OAuth sign-in.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.
