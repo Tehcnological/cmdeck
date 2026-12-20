@@ -13,8 +13,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
 import { formatImportPlan } from "../cli/importFromT3.ts";
-import { BUILD_MIGRATION_HEAD } from "../persistence/databaseMigrationHead.ts";
-import { migrationManifest } from "../persistence/Migrations.ts";
+import { BUILD_MIGRATION_HEAD, migrationManifest } from "../persistence/Migrations.ts";
 import { holdServerOwnershipLock } from "../serverOwnership.ts";
 import * as T3Import from "./T3Import.ts";
 import { makeSource, write } from "./T3Import.testkit.ts";

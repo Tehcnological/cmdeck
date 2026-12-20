@@ -4,7 +4,7 @@ apps/server/src/workflows/WorkflowRuntime.ts:const trust = yield\* WorkflowTrust
 apps/server/src/workflows/WorkflowRuntime.ts:const loaded = yield\* trust\.gated\(file, source\.value, \(from\) => load\(from, name\)\);
 apps/server/src/workflows/WorkflowRuntime.ts:yield\* trust\.record\(directory, name, source, "user"\);
 apps/server/src/workflows/WorkflowRuntime.ts:yield\* WorkflowTrust\.onApproved\(directory, seen, lock\.withPermits\(1\)\(reload\(\)\)\);
-apps/server/src/workflows/WorkflowRuntime.test.ts:WorkflowTrustTestkit\.make\(gated, database\)
+apps/server/src/workflows/WorkflowRuntime.test.ts:WorkflowTrustTestkit\.make\(options\.gated \?\? false, database\)
 apps/server/src/workflows/WorkflowRuntime.test.ts:a file in the folder is not imported until its exact bytes are approved
 apps/server/src/orchestration-v2/runtimeLayer.ts:import \* as WorkflowTrust from "\.\./fork/workflowTrust/WorkflowTrust\.ts";
 apps/server/src/orchestration-v2/runtimeLayer.ts:Layer\.provideMerge\(WorkflowTrust\.layer\)

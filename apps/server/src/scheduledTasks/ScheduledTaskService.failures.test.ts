@@ -142,7 +142,9 @@ const boundThreadLayer = Effect.gen(function* () {
       Effect.gen(function* () {
         const messageIds = (yield* Ref.get(sent)).filter(
           (id) =>
-            filter?.scheduledRunMessageId === undefined || id === filter.scheduledRunMessageId,
+            (filter?.messageIds === undefined || filter.messageIds.includes(id as never)) &&
+            (filter?.runIds === undefined || filter.runIds.includes(runOf(id) as never)) &&
+            (filter?.turnItemRunId === undefined || filter.turnItemRunId === runOf(id)),
         );
         const { failure } = yield* Ref.get(outcome);
         return {
@@ -160,6 +162,10 @@ const boundThreadLayer = Effect.gen(function* () {
                 })),
         } as never;
       }),
+    hasUnreadSteer: () => Effect.succeed(false),
+    awaitActiveSteerDelivery: () => Effect.void,
+    getThreadEventSequence: () => Effect.succeed(0),
+    streamStoredEventsFrom: () => Stream.never,
     waitForThread: (input) =>
       Effect.suspend(() => {
         const sentWith = input.runId === undefined ? undefined : gates.get(input.runId);

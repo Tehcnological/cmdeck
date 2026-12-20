@@ -1,7 +1,6 @@
 import type { ServerConfig } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
-import { m } from "../i18n/messages";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerConfigAtom } from "../state/server";
 import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -11,19 +10,21 @@ import { stackedThreadToast, toastManager } from "./ui/toast";
  * dismissed, once per page load. */
 export function startForkSharedDataToasts(): () => void {
   const shown = new Set<string>();
-  const show = (config: ServerConfig | null) => {
+  const show = async (config: ServerConfig | null) => {
     for (const issue of config?.issues ?? []) {
       if (issue.kind !== "fork.shared-data" || shown.has(issue.message)) continue;
       shown.add(issue.message);
       toastManager.add(
         stackedThreadToast({
           type: "warning",
-          title: m(msg("Check this data folder")),
+          title: (await getMessages())(msg("Check this data folder")),
           description: issue.message,
           timeout: 0,
         }),
       );
     }
   };
-  return appAtomRegistry.subscribe(primaryServerConfigAtom, show, { immediate: true });
+  return appAtomRegistry.subscribe(primaryServerConfigAtom, (config) => void show(config), {
+    immediate: true,
+  });
 }

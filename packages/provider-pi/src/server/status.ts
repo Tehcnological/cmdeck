@@ -86,6 +86,8 @@ const piDefaultModel = (flavor: PiFlavor): ServerProviderModel => ({
 
 interface PiDiscovery extends PiDiscoveredCommands {
   readonly models: ReadonlyArray<ServerProviderModel>;
+  /** Pi default runs Pi's active model, so it offers that model's options. */
+  readonly defaultModelCapabilities: ServerProviderModel["capabilities"];
   readonly authenticated: boolean;
   /** Pi's active model when Pi lists no model of its provider, so it cannot start a turn. */
   readonly unavailableActiveModel: { readonly provider: string; readonly id: string } | undefined;
@@ -97,9 +99,11 @@ function piModelsFromSettings(
   customModels: ReadonlyArray<CustomModelSetting> | undefined,
   discovered: ReadonlyArray<ServerProviderModel> = [],
   flavor: PiFlavor = PI_FLAVOR,
+  defaultModelCapabilities: ServerProviderModel["capabilities"] = piDefaultModel(flavor)
+    .capabilities,
 ): ReadonlyArray<ServerProviderModel> {
   return providerModelsFromSettings(
-    [piDefaultModel(flavor), ...discovered],
+    [{ ...piDefaultModel(flavor), capabilities: defaultModelCapabilities }, ...discovered],
     customModels ?? [],
     EMPTY_PI_MODEL_CAPABILITIES,
   );
@@ -332,6 +336,9 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
               ? model
               : { ...model, supportsTextGeneration: false },
           ),
+    defaultModelCapabilities:
+      discoveredModels.find((model) => model.slug === `${activeProvider}/${activeModelId}`)
+        ?.capabilities ?? EMPTY_PI_MODEL_CAPABILITIES,
     slashCommands: withPiBuiltinSlashCommands(slashCommands),
     skills,
     authenticated: discoveredModels.length > 0,
@@ -490,7 +497,7 @@ export const buildInitialPiProviderSnapshot = Effect.fn(
     checkedAt,
     models,
     probe: {
-      installed: true,
+      installed: false,
       version: null,
       status: "warning",
       auth: { status: "unknown" },
@@ -704,7 +711,12 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
   }
 
   const discovery = discoveryExit.value.value;
-  const models = piModelsFromSettings(piSettings.customModels, discovery.models, flavor);
+  const models = piModelsFromSettings(
+    piSettings.customModels,
+    discovery.models,
+    flavor,
+    discovery.defaultModelCapabilities,
+  );
   const agentDirDisplay = `~/${flavor.defaultAgentDirSegments.join("/")}`;
   const message = !discovery.authenticated
     ? `${flavor.displayName} has no usable models. Run \`${flavor.binaryName}\` in a terminal and use /login, or configure an API key in ${agentDirDisplay}.`

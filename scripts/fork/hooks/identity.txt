@@ -7,7 +7,7 @@ apps/server/src/server.ts:ForkAlerts\.layer
 apps/server/src/ws.ts:ForkAlerts\.configIssues
 packages/contracts/src/server.ts:fork\.shared-data
 apps/web/src/appInit.tsx:startForkSharedDataToasts
-apps/server/src/binCli.ts:importCommand,
+apps/server/src/binCli.ts:load: \(\) => import\("\./cli/importFromT3\.ts"\)\.then\(\(m\) => m\.importCommand\)
 apps/server/src/ws.ts:T3Import\.importOfferIssues
 packages/contracts/src/server.ts:fork\.import-available
 apps/web/src/appInit.tsx:startForkImportOfferToast
@@ -20,7 +20,7 @@ scripts/build-desktop-artifact.ts:com\.tehcnological\.cmdeck
 scripts/build-desktop-artifact.ts:owner: APP_RELEASE_OWNER, +repo: APP_RELEASE_REPO,
 apps/server/src/bin.ts:applyAppHomeEnv
 # The star prompt stars CMDeck's repository, not upstream's.
-apps/web/src/components/GitHubStarPrompt.tsx:const REPOSITORY = APP_RELEASE_REPOSITORY;
+packages/client-runtime/src/githubStarPrompt.ts:const GITHUB_STAR_PROMPT_REPOSITORY = APP_RELEASE_REPOSITORY;
 apps/web/src/legalLinks.ts:PRIVACY_POLICY_URL = "https://github\.com/Tehcnological/cmdeck#what-this-fork-adds"
 # The project file schema and new-project READMEs point at this fork, not t3.codes.
 packages/contracts/src/t3ProjectFile.ts:raw\.githubusercontent\.com/Tehcnological/cmdeck/main/schemas/t3\.json

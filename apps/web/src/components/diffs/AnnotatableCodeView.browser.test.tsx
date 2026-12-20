@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { collectInlineContextIds } from "~/lib/composerContextReferences";
+import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { reviewCommentContextId } from "~/lib/composerContextRecords";
 import { buildFileDiffIdentityKey } from "~/lib/diffRendering";
 

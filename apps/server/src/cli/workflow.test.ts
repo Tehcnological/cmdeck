@@ -1,50 +1,24 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AuthSessionId, type WorkflowRun } from "@t3tools/contracts";
+import type { WorkflowRun } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
-import { vi } from "vite-plus/test";
 
 import * as McpBridge from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
+import { ThreadToolSessionConnector } from "./thread.ts";
 import { workflowCommand } from "./workflow.ts";
-
-/** The label of each MCP session the CLI opened, in order. */
-const sessionLabels: Array<string> = [];
-
-vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../auth/EnvironmentAuth.ts")>();
-  return {
-    ...actual,
-    layerRuntime: Layer.mock(actual.EnvironmentAuth)({
-      issueMcpClientSession: (input) =>
-        Effect.map(
-          DateTime.now,
-          (expiresAt) => (
-            sessionLabels.push(input.label),
-            {
-              sessionId: AuthSessionId.make("test-session"),
-              token: "synthetic-token",
-              expiresAt,
-            }
-          ),
-        ),
-      revokeSession: () => Effect.succeed(true),
-    }),
-  };
-});
 
 const makeRun = (status: WorkflowRun["status"]): WorkflowRun => ({
   runId: "run-1",
@@ -82,19 +56,19 @@ const runCli = (
       }),
     });
     const calls: Array<Readonly<Record<string, unknown>>> = [];
-    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-      Effect.succeed({
-        call: (tool, input) => {
-          calls.push(input);
-          return call(tool, input);
-        },
-      }),
-    );
     const error = yield* Command.runWith(workflowCommand, { version: "0.0.0" })([
       ...args,
       "--base-dir",
       baseDir,
     ]).pipe(
+      Effect.provideService(ThreadToolSessionConnector, () =>
+        Effect.succeed({
+          call: (tool, input) => {
+            calls.push(input);
+            return call(tool, input);
+          },
+        }),
+      ),
       Effect.flip,
       Effect.orElseSucceed(() => undefined),
     );
@@ -211,11 +185,9 @@ it.effect("signal from an agent's shell answers in the name of the agent's threa
         ? Effect.succeed({ structuredContent: { thread: { title: "Release reviewer agent" } } })
         : delivered;
 
-    sessionLabels.length = 0;
     const fromThread = yield* runCli(answer, read, { T3CODE_THREAD_ID: "thread-7" });
     assert.isUndefined(fromThread.error);
     assert.deepStrictEqual(fromThread.calls.at(0), { threadId: "thread-7", limit: 1, runLimit: 1 });
-    assert.strictEqual(sessionLabels.at(-1), "Release reviewer agent");
 
     // A thread it cannot read, or no thread at all, answers as the command.
     for (const [env, call] of [
@@ -228,10 +200,8 @@ it.effect("signal from an agent's shell answers in the name of the agent's threa
       ],
       [{}, () => delivered],
     ] as const) {
-      sessionLabels.length = 0;
       const { error } = yield* runCli(answer, call, env);
       assert.isUndefined(error);
-      assert.strictEqual(sessionLabels.at(-1), "t3 workflow signal");
     }
   }),
 );

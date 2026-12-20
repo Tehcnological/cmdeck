@@ -12,7 +12,8 @@ import type { ServerConfigIssue } from "@t3tools/contracts";
 
 import { parseServiceState, SERVICE_STATE_FILE } from "../cloud/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
-import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databaseMigrationHead.ts";
+import { recordedMigrations } from "../persistence/databaseMigrationHead.ts";
+import { BUILD_MIGRATION_HEAD } from "../persistence/Migrations.ts";
 import { FORK_RUNTIME_MARKER_FILE, unmarkedActiveRuntimeAlert } from "./forkRuntimeMarker.ts";
 
 const databaseNewerThanForkAlert = (migrations: ReadonlyArray<string>) =>
@@ -43,7 +44,8 @@ const make = Effect.gen(function* () {
   });
 
   // Upstream keeps starting on a database a newer build migrated; the fork does too, but says so.
-  const newer = (recordedMigrations(config.dbPath) ?? []).filter(
+  const recorded = recordedMigrations(config.dbPath);
+  const newer = (recorded === null || "message" in recorded ? [] : recorded).filter(
     ({ id }) => id > BUILD_MIGRATION_HEAD,
   );
   if (newer.length > 0) {

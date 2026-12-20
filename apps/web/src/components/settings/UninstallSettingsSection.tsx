@@ -1,10 +1,10 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { DesktopUninstallPlan } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -23,7 +23,7 @@ import { useSearchableSetting } from "./settingsSearch";
 
 const CONFIRMATION_PHRASE = "UNINSTALL";
 
-const errorToast = (title: string, error: unknown) =>
+const errorToast = (title: string, error: unknown, m: MessageResolver) =>
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -38,6 +38,7 @@ const errorToast = (title: string, error: unknown) =>
 export function UninstallSettingsSection() {
   const bridge = typeof window === "undefined" ? undefined : window.desktopBridge?.uninstall;
   const gt = useGT();
+  const m = useMessages();
   const setting = useSearchableSetting();
   const [open, setOpen] = useState(false);
   const [removeData, setRemoveData] = useState(false);
@@ -54,7 +55,7 @@ export function UninstallSettingsSection() {
       .then(setPlan)
       .catch((error: unknown) => {
         setOpen(false);
-        errorToast(m(msg("Could not prepare the uninstall")), error);
+        errorToast(m(msg("Could not prepare the uninstall")), error, m);
       });
   };
 
@@ -69,7 +70,7 @@ export function UninstallSettingsSection() {
     setRunning(true);
     void bridge.run({ removeData }).catch((error: unknown) => {
       setRunning(false);
-      errorToast(m(msg("Could not uninstall CMDeck")), error);
+      errorToast(m(msg("Could not uninstall CMDeck")), error, m);
     });
   };
 

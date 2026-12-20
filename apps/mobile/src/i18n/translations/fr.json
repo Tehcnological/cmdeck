@@ -64,10 +64,12 @@
     ["organization"],
     " n’autorise pas les environnements associés."
   ],
-  "7f077a6f7a5a8548": [
+  "ecad684803356fec": [
     "Prépare le contexte pendant que l’agent travaille avec ",
     ["providers"],
-    ". Lors des tests avec Codex, les pauses sont passées de 7 à 8 secondes à environ 20 ms. Codex nécessite la compaction à distance v2 et applique les changements au tour suivant."
+    ". Pour ",
+    ["openCode"],
+    ", les changements prennent effet au prochain démarrage du serveur par CMDeck. Lors des tests avec Codex, les pauses sont passées de 7 à 8 secondes à environ 20 ms. Codex nécessite la compaction à distance v2 et applique les changements au tour suivant."
   ],
   "5d32a2f2dc3fa825": "Utiliser la valeur par défaut",
   "9166fb07e13f1ba7": "À votre retour",
@@ -2719,7 +2721,6 @@
   "fa8574804caba656": ["En veille à ", ["step"]],
   "2f83677044ff3a39": ["En attente de ", ["pool"]],
   "9857884318f5d36c": ["Exécute ", ["run"]],
-  "b587ba15d20394a8": [["count"], " exécutions en cours"],
   "6826ad7049c1da32": "En attente",
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
@@ -3645,6 +3646,7 @@
     "."
   ],
   "bea831d808c58a30": "Échec de la mise à jour du serveur :",
+  "3fb1add652397254": "Outils CMDeck",
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
   "1f18ce565b54190e": [
     [
@@ -4169,7 +4171,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " et ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " et ", ["last"]],
   "645318050ff9cf71": "Réflexion",
   "fa44b4c161a9e427": ["Réflexion (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -7532,14 +7533,7 @@
   ],
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
   "7faad0b047fe4aa9": "Scanner un code QR",
-  "fe7ed9a799b19956": [
-    "Scannez le code de ",
-    ["command"],
-    " ou des paramètres Connexions du bureau"
-  ],
   "52e33943213027a8": ["Se connecter à ", ["product"]],
-  "215302adde97fdc9": "Accédez à vos machines de partout, sans configuration réseau.",
-  "b39cfcc77695cca9": "Ou saisissez-le",
   "5aecefdf7630f733": "Touchez pour scanner",
   "230a7de3117292db": "Ou utilisez le relais géré",
   "5883004554464d02": "Fermer les environnements",
@@ -7883,10 +7877,8 @@
     ]
   ],
   "eef86042b35e9374": "Sélectionner des fils",
-  "c690eb4cecfe1ee0": "Afficher les fils de tous les environnements",
   "e5680bbaf9f83c44": "Projet",
   "b80b9f86f2172c46": "Tous les projets",
-  "95777969dc4e701b": "Afficher les fils de tous les projets",
   "8b479a8cc85ec5d8": "Rechercher des fils",
   "265b5694c307f960": "Recherche dans les messages des fils…",
   "0a92a01bc45dbf9e": ["Recherche de « ", ["query"], " » dans les messages."],
@@ -7929,8 +7921,6 @@
     ["free"],
     " là où CMDeck conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."
   ],
-  "79c1175191d93fb9": "Le travail attend un processeur libre la plupart du temps, les agents et les builds sont donc lents.",
-  "a6932d527b6e3772": "Le travail attend la plupart du temps des lectures et écritures disque, les agents sont donc lents.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -9886,7 +9876,6 @@
     "."
   ],
   "f9e124abc0696b12": "Vue native du diff indisponible. Affichage du patch brut.",
-  "4638e55382990dda": ["Commenter ", ["range"]],
   "1a81ba3d88b688b6": "Sélectionner la fin de la plage",
   "c48d0a86cc82958b": "L’aperçu du fichier dépasse la limite de taille. Les compteurs incluent toutes les modifications.",
   "71ad2e0105adec60": "Impossible d’afficher l’aperçu du fichier.",
@@ -10972,6 +10961,7 @@
   "6422aaf10e826a7a": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent. Fermer le capot d’un portable le met quand même en veille.",
   "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
   "2e07ac73a545eb58": "Les environnements sélectionnés utilisent des valeurs différentes",
+  "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "3c65f5fcf5915911": "Mixte",
   "373a91e6afc23b7b": [
     "Certains paramètres sont gérés par ",
@@ -11097,7 +11087,6 @@
   "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
   "2f50aa20dc2b1bf0": "Groupes de fils",
-  "af6b4f3907152a1f": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "03f91928a1c08c4f": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier de données CMDeck au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
@@ -11115,19 +11104,16 @@
   "bd96d1be6b0a3e4e": "Nouveaux fils",
   "9b342b6e545956b2": "Utiliser le dernier projet",
   "79f104850584367f": "Démarre les nouveaux fils dans le dernier projet utilisé sur cet appareil.",
-  "115808deb6cce3ae": "Bêta : Retours des agents",
-  "0679c5c182b11ff5": ["Bêta : Retours des agents · ", ["label"]],
   "7f4410b72f4ab572": ["Bêta : ", ["feature"]],
   "30744965b7824336": "Désactivé",
-  "56b8ca3e316060d8": "Les agents ne rédigent aucun rapport de retour.",
+  "a0027242afc82925": "Agents send no feedback to the T3 team.",
   "67b629d0f2dcabdb": "À ma demande",
   "0c642bfe7530bfda": "À votre demande, un court rapport vous est présenté et vous l'envoyez si vous l'approuvez.",
   "7649181bd2173f19": "Automatique",
-  "30475eb53018e34d": "Les agents signalent aussi spontanément les problèmes qu'ils rencontrent dans CMDeck.",
+  "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
-  "4816c818efde2418": "Les rapports sont enregistrés uniquement sur la machine qui exécute l'agent. Un rapport demandé vous est d'abord présenté dans une carte, avec un résumé des derniers tours. Activez « Inclure la conversation » dans cette carte pour ajouter les messages des tours concernés par le rapport.",
   "451292eabe8e5d5a": [["environment"], " : ", ["error"]],
   "2766377be360c044": "Impossible d’enregistrer les paramètres",
   "dd96626316161779": ["Télécharger ", ["model"], " ?"],
@@ -11801,38 +11787,19 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Réduire la saisie demandée",
   "3e6dabf84db3ba18": "Envoyer les réponses",
   "fab1b6c87b210073": "Ignorer sans répondre",
-  "4a498d0b15b91d52": "Réponse requise",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " question"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " questions"
-        ]
-      },
-      "t": "p"
-    }
-  },
-  "a5ab121035166e53": "Complétez les réponses en attente",
   "545e67cafc32dc6b": "Cette connexion ne peut pas envoyer de réponses.",
   "870b48c4ace8376f": ["Clonage de ", ["name"], " annulé"],
   "0d56a11efaf66ce6": ["Échec du clonage de ", ["name"]],
@@ -11861,13 +11828,6 @@
   ],
   "5de8bd442d1af980": "Travail",
   "43d4ed1d0f0b2b36": "Ouvrir le parent",
-  "438a7cae358e3219": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · Travaille seul"
-  ],
   "3c7d6219554ab7dc": "Trop de pièces jointes.",
   "ae12c2b2be63ee1b": "Ou saisissez une réponse personnalisée",
   "68cefbce5ffdea09": ["Ouvrir ", ["host"]],
@@ -12017,7 +11977,6 @@
   "9fcf43f2644e7fe9": "Les fournisseurs compatibles approuvent les actions courantes ; les autres demandent toujours.",
   "782f53e41d8cb118": "Accès complet",
   "6420d1b544e25bc0": "Autoriser les commandes et les modifications sans demander.",
-  "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Agent géré par le fournisseur",
   "80c7d5ba3fa1bc47": "Ouvre le fil de cet agent",
   "1d6d80b2f96bbc4e": ["Ouvre une vue en lecture seule du fil de cet agent sur ", ["label"]],
@@ -12102,10 +12061,7 @@
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "aa485acaeb072b16": "Faites glisser pour réordonner, épingler ou clore. Les modifications sont enregistrées au dépôt.",
   "c0ba1ec68e4e3faf": "Commande",
-  "56a4f42d7088ad75": "Surveillance",
-  "51501c6c2d5a471e": "Tâche en arrière-plan",
   "a3a757da09429992": "Travail en arrière-plan",
-  "f23bdd9e60895d3b": ["Ouvrir le sous-agent ", ["label"]],
   "c3ae82e703d6e80b": "Rien ne s’exécute en arrière-plan.",
   "ea582287833b8fde": "Mettre en file d’attente",
   "0f9ee33c83dbc5da": "Réorienter maintenant",
@@ -12471,6 +12427,7 @@
   "62180f6d3648fd2f": "Aucun message en attente dans cette file.",
   "d506b798402041ab": "Envoyer maintenant",
   "2dc9aa6d357cd5bd": "Retirer le message de la file d’attente",
+  "f3867dc4375508d8": "Side chats",
   "93588122692ad0be": "Ouverture du fil…",
   "9950fe1527269349": "Environnement non ajouté",
   "1ff116090cdf42cb": "Ajoutez-le pour ouvrir ce fil.",
@@ -12493,8 +12450,6 @@
   "0487e070e5500e83": "Ancien",
   "d034ec1ac1e1d7ae": "Masqué",
   "d4c37d2d4ca7393d": "Indisponible",
-  "ec8d146a2c411dc1": ["Afficher le modèle : ", ["provider"], ", ", ["model"]],
-  "b574088365d63a31": ["Masquer le modèle : ", ["provider"], ", ", ["model"]],
   "228a4d50a9bcd113": ["Retirer des favoris : ", ["provider"], ", ", ["model"]],
   "aa1e4aeb8bc13a5c": ["Ajouter aux favoris : ", ["provider"], ", ", ["model"]],
   "fefa1d0b02f85541": [
@@ -12513,9 +12468,9 @@
   "a7a253c5faa4cd0d": "Configurez ce fournisseur sur le web ou le bureau, ou sélectionnez un autre modèle.",
   "3affeaee1763fbcb": "Favoris",
   "9102cb0042528fe0": "Exécution",
-  "eb063890f20c2cbb": "Catalogue",
-  "a146ee1d9ef69ff7": "Gérer les modèles masqués",
   "645c4ef157beeaf7": "Impossible d’actualiser les modèles",
+  "7c8d8879807f87f4": "Show less",
+  "31339673e5f0d894": "Show more",
   "7aad45683a1c4096": "Aucun modèle favori",
   "64f1aeaf473ec492": "Aucun modèle correspondant",
   "d6fc8b1c41dc890e": "Aucun modèle disponible",
@@ -12523,15 +12478,6 @@
   "0492d000917ad57f": "Votre prompt contient « ultrathink ». Retirez-le pour modifier cette option.",
   "c5d0d5f1f2266b17": "Trouver un modèle",
   "cd31d4062208981f": "Tous les fournisseurs",
-  "fd0e3dabf28f6c06": "Paramètres du fil",
-  "92482884b20a2264": "Annuler les paramètres du fil",
-  "686ff5c5493e3e5b": "Filtres de modèles",
-  "056a7d2d40da10d3": "Favoris uniquement",
-  "c1899370994a56c8": "Fournisseur",
-  "3810eda57e4cf9bb": "Afficher les anciens modèles",
-  "6981a79a41fb2188": "Enregistrer",
-  "58ca2fa0558f5710": "Terminé",
-  "44e006e05711cd76": "Option",
   "7e1628e78b2e4870": "Options",
   "45c215da3febd92d": "Supprimer la discussion annexe",
   "33b3a991b631fde5": ["Ouvrir la discussion annexe ", ["title"]],
@@ -12884,36 +12830,6 @@
   "9028c87074e02483": "Afficher l’e-mail du compte",
   "fb2fe827fc0ce688": "Connecté",
   "689e6589f69aad05": "Source",
-  "5b846858b8f65524": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "utilisés"
-  ],
-  "15e5138588b1ae1d": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " %"
-      ]
-    },
-    " ",
-    "restants"
-  ],
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13026,34 +12942,7 @@
   "68fe54fc4a6d82fb": "Tokens traités par heure",
   "49d64133cd934a93": "Coût par jour",
   "0c581a229e4b9f18": "Tokens traités par jour",
-  "7b93ae1a94cbf801": "Coût brut des tokens",
   "1970dd579f8318a4": "Tokens traités",
-  "5adf08393a398d50": "* si facturé au tarif API complet",
-  "f76787a89714a83e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Sur ", ["sessions"], " session"],
-        "other": ["Sur ", ["sessions"], " sessions"]
-      }
-    ]
-  ],
-  "a9f93d88f46da966": [
-    ["share"],
-    " du coût · ",
-    ["tokens"],
-    " ",
-    [
-      "n",
-      "plural",
-      {
-        "one": "token",
-        "other": "tokens"
-      }
-    ]
-  ],
-  "537e46319d96bb6d": [["share"], " des tokens · ", ["cost"]],
   "9a72bddd0bfab649": "Totaux",
   "09babaefe414c995": [["tokens"], " par heure active"],
   "e21525aaf4d46f6c": [["tokens"], " par jour actif"],
@@ -13094,10 +12983,25 @@
   "bf5e43f087544217": "estimated API spend",
   "0ec020d4217b7a36": "local",
   "cc4731c4fbb019bb": "no known rates",
+  "537e46319d96bb6d": [["share"], " of tokens · ", ["cost"]],
   "9a5b323c964958a9": [["share"], " of tokens · ", ["rates"]],
   "809e459ea220faf1": [
     ["rates"],
     " · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "tokens"
+      }
+    ]
+  ],
+  "a9f93d88f46da966": [
+    ["share"],
+    " of cost · ",
     ["tokens"],
     " ",
     [
@@ -13121,7 +13025,6 @@
   "49c4cd88ca4d260a": "Aucune activité dans cette fenêtre.",
   "a3edb5a4f8bb2dce": "Ignorer l’erreur de saisie vocale",
   "e530f384a0d19632": "Annuler la dictée",
-  "f03e8cc5b9869a42": "Terminer la dictée",
   "27462e1470f4846e": "Préparation de la saisie vocale",
   "af3f008d527296eb": "Arrêter la saisie vocale",
   "90a904efa41ed1d8": "Ouvrir les paramètres du microphone",
@@ -13129,15 +13032,11 @@
   "048e5d07e2ae001e": "Votre choix de transcription a changé.",
   "3c3a60f7ed588826": "Cet enregistrement n’a pas pu être lu. Essayez de réenregistrer.",
   "acceb71163899fef": "Brouillon",
-  "28e0e9951a3121ab": [["status"], ", dictée dans ", ["destination"]],
-  "26fd3bee79115f93": "Affiche les contrôles de dictée",
-  "c43ff42b3f7fabea": "Masque les contrôles de dictée",
   "6cd19936ba9f9f89": "Relancer la dictée",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
   "a10ccb794f8ad2a5": "Installez un modèle de transcription pour cet environnement dans Paramètres → Voix, puis réessayez.",
   "d426a36f54c7c87f": "Mettez à jour CMDeck pour transcrire dans un environnement.",
   "392ddd7038b5cc2b": "Préparation",
-  "357e12a1c75e47a0": ["Enregistrement ", ["time"]],
   "ab3942bf93ba68fc": "Transcription",
   "d5c3087874b4aaba": "Impossible d’envoyer la réponse",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
@@ -13773,5 +13672,458 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "50b334d6f70f8d11": "Audio brut",
+  "e5b62c3f63ffccc9": "Joignez un enregistrement sans le transcrire si le modèle accepte les fichiers audio.",
+  "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",
+  "86e2b95d33827ca8": "Paramètres vocaux",
+  "8e13d7c081a05ceb": "Modifier le groupe",
+  "f18e7c514079a1a3": "Touchez pour prendre une photo ou maintenez pour enregistrer une vidéo avec le son",
+  "2f88c222a37f8bb1": "Touchez une autre ligne pour sélectionner une plage",
+  "96d0a9d0e6ec43e4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ligne"],
+        "other": [["count"], " lignes"]
+      }
+    ]
+  ],
+  "1d693f240f41851d": "Citer",
+  "742ebcf8df19d4d8": "Commenter",
+  "33e4f8947262aec9": "Cité dans le brouillon",
+  "5941295d99a5750d": ["Attente des E/S disque sur ", ["count"], " machines"],
+  "761dcc4ab9495a43": "Attente des E/S disque",
+  "7a223883fd320bba": ["Attente des E/S disque sur ", ["name"]],
+  "a2ef71d438eccb33": "Certaines tâches attendent qu’un processeur se libère.",
+  "17fa2f20e4ca5c3f": "Certaines tâches attendent la fin des lectures ou écritures sur le disque.",
+  "89135249b831b073": "macOS peut inclure la mémoire des agents locaux et de leurs outils dans le total de CMDeck.",
+  "0ba0c1194880a622": [
+    "Les agents locaux et leurs outils utilisent environ ",
+    ["usage"],
+    ". macOS peut inclure cette mémoire dans le total de CMDeck."
+  ],
+  "21143872c444ccc5": "Impossible de charger les artefacts",
+  "3a72b1fe5eb40903": "Aucun artefact pour cette révision",
+  "bbb056dfb2f5537f": "Artefacts",
+  "8a1f9bbe21d7c3c8": "Précédent",
+  "5eb8c8980296dbfb": "Suivant",
+  "48a6fa34da982072": "Autorisez l’accès au microphone dans les réglages pour enregistrer des vidéos avec le son.",
+  "c7cdc09400dfe9c4": ["Bienvenue sur ", ["product"]],
+  "c6dc5a0c83a29571": "Une seule connexion suffit pour accéder à tous vos ordinateurs.",
+  "7359ca37864018a9": "Se connecter en local",
+  "099277a4acd415fa": "Associez un appareil avec un code QR ou une adresse",
+  "51152091b17b1cf2": "Connectez-vous automatiquement à tous vos ordinateurs.",
+  "f98291ef4a631feb": ["Sur l’ordinateur, ouvrez Partage et accès ou exécutez ", ["command"], "."],
+  "be83fe1c42b81898": "Ou saisissez l’adresse et le code",
+  "81db114dcfa23e26": "Retours des agents",
+  "84629ebbe25ce4a5": ["Retours des agents · ", ["label"]],
+  "c3634a39f8c033a6": "Révoquer",
+  "fffe0c4762768026": "Tout réinitialiser",
+  "87fb3f6be3f8e816": ["Révoquer l’autorisation de ", ["tool"]],
+  "3d73d849ff490318": "Activer la dictée",
+  "d6515e16e908a762": "Prendre une photo ou une vidéo",
+  "18617c48ad63b6fb": "Créer un fork depuis la dernière réponse",
+  "f583165987358d39": "En attente d’une nouvelle tentative.",
+  "248c22f54b1a8665": "Limite d’utilisation atteinte. En attente d’une nouvelle tentative.",
+  "d168aa43f84324d6": "Vérifier le projet et la branche de base",
+  "fb8d1b27c581abb5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["formatted"], " session"],
+        "other": [["formatted"], " sessions"]
+      }
+    ]
+  ],
+  "b8edb943bfbbf168": [["share"], " du coût"],
+  "c7450e8d6a3fcc4a": [["share"], " des tokens"],
+  "d818fe0e2e529c56": "Estimation API",
+  "caba8b8c1ca63a47": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " token"],
+        "other": [["tokens"], " tokens"]
+      }
+    ]
+  ],
+  "95937b8d260b6a03": [["timeLeft"], " % de la fenêtre restant"],
+  "df402692553d8fd4": "Autre sortie",
+  "b40f317a248dc666": "Enregistrement",
+  "ae5217891f33d8de": "Accès agent 24 h",
+  "e2e8254c030c566c": "Masqué pour l’agent",
+  "9f218771174cc38d": "Monogramme",
+  "e6923dd37872e51a": "Gris",
+  "f49d6ba6c406a5f7": "Rouge",
+  "0785d19a6f4077ec": "Orange",
+  "a00d971844a867cc": "Ambre",
+  "8c80d344438840fa": "Jaune",
+  "8eb77e1d870796b9": "Citron vert",
+  "dc615616e350315f": "Vert",
+  "07002b88ac8fb6b8": "Émeraude",
+  "262b629fedc268a3": "Sarcelle",
+  "40a5dc7485c8277f": "Cyan",
+  "57e9fd618c72e663": "Ciel",
+  "6e7978865df6e703": "Bleu",
+  "7994d267536a0f7b": "Indigo",
+  "f673f3346658d88e": "Violet",
+  "36e77667a9ed5c1a": "Pourpre",
+  "9bd3a944bac22f40": "Fuchsia",
+  "4650289399883fd1": "Rose",
+  "24ad1d8afab5ea75": "Rose poudré",
+  "9be4e622660e62f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution en cours"],
+        "other": [["count"], " exécutions en cours"]
+      }
+    ]
+  ],
+  "b4761d662bed1fc9": "Impossible de créer un fork depuis la dernière réponse.",
+  "4794fd5ae2302a97": ["Toujours autorisés : ", ["count"]],
+  "cb0cedce492117a7": "En cache",
+  "ece450a743ee54dc": [
+    "En attente de toi · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3e1325a7c4923f84": "Attend ton action",
+  "94d9357656f20c22": ["En attente de toi · ", ["tasks"]],
+  "c28f422543af48ca": "Toujours autoriser dans ce projet",
+  "5ef0f0c490befdec": ["Refusé · ", ["label"]],
+  "dd7a0e610bf902ea": ["Arrêté · ", ["label"]],
+  "9853fc48123a72bc": ["Échec · ", ["label"]],
+  "07376fb60aafbb40": ["Refusé · ", ["path"]],
+  "fab434b13ad60559": ["Arrêté · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Échec de la création de ", ["label"]],
+  "ff98175d9ea0ed3b": ["Échec de la modification de ", ["label"]],
+  "2c35be7a859941f0": ["Création de ", ["label"]],
+  "be81ceabbb653b72": ["Modification de ", ["label"]],
+  "0f8f5455c3cd666f": ["Fichier créé · ", ["label"]],
+  "e33b2780c2056117": ["Fichier modifié · ", ["label"]],
+  "1fa5fc7da32a345d": "Open VSX a renvoyé des détails de thème mal formés.",
+  "c2e3c3c3b63ea680": "Open VSX a mis trop de temps à répondre.",
+  "027f403ccd41459f": "La recherche Open VSX est indisponible pour le moment.",
+  "4d61476f04edf4a9": "Open VSX a renvoyé une réponse anormalement volumineuse.",
+  "2e694fc04d46f45a": "Open VSX a renvoyé une réponse illisible.",
+  "84f1da06fe6a969e": "Open VSX a renvoyé une réponse de recherche illisible.",
+  "ec69f8d97868d1c4": "Les détails du thème Open VSX sont indisponibles.",
+  "6319cbefc79efd83": "Open VSX a renvoyé des détails anormalement volumineux.",
+  "ebae9b409a1fa046": "Open VSX a renvoyé un manifeste anormalement volumineux.",
+  "2d4b659296aa63ad": "Manifeste de l’extension",
+  "f6984f01415c7949": "Open VSX a renvoyé des détails de thème illisibles.",
+  "97bc0c1adce990b6": "Les détails du thème Open VSX sont indisponibles pour le moment.",
+  "b1af34ecfb358375": [["description"], " n’est pas un JSON valide."],
+  "d7c1bbca6cd628f4": "Le chemin du thème n’est pas un chemin relatif sûr dans le paquet.",
+  "ce1beeedeb1b46a6": "Le chemin du thème sort du paquet de l’extension.",
+  "9c16b6c4dda2ddbd": "Ce paquet d’extension n’a pas de répertoire ZIP.",
+  "8960d0b3fbb841c4": "Ce paquet d’extension a un répertoire ZIP non valide.",
+  "037fb626ffb2a749": "Ce paquet d’extension contient trop de fichiers.",
+  "71a445a24349db4f": "Ce paquet d’extension contient des métadonnées ZIP64 non prises en charge.",
+  "470973131e369710": "Une fois décompressé, ce paquet d’extension dépasse la limite d’import sûre.",
+  "d433b9cbdfdd059a": "Ce paquet d’extension a un taux de compression dangereux.",
+  "1c56b4b9364b22d4": [["description"], " est absent du paquet de l’extension."],
+  "95745db4630ee73f": ["Les métadonnées de taille de ", ["description"], " sont illisibles."],
+  "9d8ceefbe758be27": [["description"], " est trop volumineux."],
+  "331d927b0401fd43": "Les inclusions du thème sont trop imbriquées.",
+  "a9fea5530c531a91": "Les inclusions du thème contiennent un cycle.",
+  "fecee82bdd64ccc9": "Cette extension référence trop de fichiers de thème.",
+  "91c6c1ad2a9d6a9c": "Impossible de télécharger ce thème Open VSX.",
+  "4af9ddcb8e34d86e": "Cette extension de thème est trop volumineuse pour être importée en toute sécurité.",
+  "a70a730797ff0829": "Cette extension Open VSX n’a pas de manifeste lisible.",
+  "1c63acc81dd47294": "Le manifeste de cette extension Open VSX est trop volumineux.",
+  "7f5db54c4b687546": "Cette extension ne contient aucun thème de couleurs.",
+  "89d828d37f0323e9": "Cette extension contient trop de thèmes de couleurs pour être importée en toute sécurité.",
+  "75c450c2fa57ab13": "Ce thème Open VSX n’a pas de somme de contrôle lisible.",
+  "0e3160abf579fbe3": "La réponse de somme de contrôle d’Open VSX n’est pas valide.",
+  "d714ff16813afa89": "Ce thème Open VSX a une somme de contrôle non valide.",
+  "5567f39cde88160b": "Ce thème Open VSX a échoué à la vérification d’intégrité.",
+  "4d514e1225a5edba": "Impossible d’ouvrir ce paquet d’extension Open VSX.",
+  "fa5e7cd6b78fa81f": "Ce paquet d’extension ne correspond pas au thème Open VSX sélectionné.",
+  "db8f903a7fe7f4bc": "Ce paquet d’extension ne correspond pas à la licence annoncée.",
+  "1e04834c2ea257b5": "Un ou plusieurs thèmes de couleurs de cette extension n’ont pas pu être importés en toute sécurité.",
+  "c6b2ce032370ce8d": "Cette extension n’a aucun thème de couleurs compatible.",
+  "ad2f325760285323": [
+    "La couleur de « ",
+    ["role"],
+    " » doit être une couleur CSS littérale, comme oklch(0.62 0.2 280)."
+  ],
+  "d5dfb268e502f3b3": "Les couleurs du thème doivent être des objets.",
+  "dd60a46ac888eaea": ["« ", ["role"], " » n’est pas un rôle de couleur de thème pris en charge."],
+  "8a864eb35972718e": "Ajoutez au moins un rôle de couleur au fichier de thème.",
+  "e2d0451ba6d5d4b9": ["Le « ", ["name"], " » du thème doit être une couleur CSS littérale."],
+  "3dd8c94d9649c4fd": "Les fichiers de thème doivent contenir un objet JSON.",
+  "707881616f159f66": [
+    "Ce fichier de thème utilise une version non prise en charge. Version attendue : ",
+    ["version"],
+    "."
+  ],
+  "5b6419104919e4c6": "Les fichiers de thème doivent avoir un nom (48 caractères maximum).",
+  "fca3d4d32e9d71cf": "Les fichiers de thème doivent avoir une apparence « light » ou « dark ».",
+  "5333882d6c788a59": "Les fichiers de thème doivent avoir un objet colors.",
+  "0e8dde6012141c76": "Les ID de thème ne peuvent contenir que des lettres minuscules, des chiffres et des tirets.",
+  "3d51a008799623ef": ["L’ID de thème « ", ["id"], " » est réservé."],
+  "1b5616c4e07395de": "Les collections de thèmes doivent avoir un ID et un libellé valides.",
+  "ba7d611583efec3f": ["Le CSS du thème doit être un texte de ", ["max"], " caractères maximum."],
+  "2824b01c94cdc642": "Les variantes du thème doivent être un objet.",
+  "cae547f9f04e2b93": "Les variantes du thème ne peuvent s’appeler que « light » ou « dark ».",
+  "52655ea85f8fb5ab": [
+    "Les variantes du thème ne doivent pas reprendre l’apparence de base « ",
+    ["appearance"],
+    " »."
+  ],
+  "5a9071da109c45cb": "Ce fichier de thème n’est pas un JSON valide.",
+  "891e0ec4c7b45484": "Thème VS Code",
+  "a7bcc4ed3e4e3383": "Ce thème VS Code n’a pas de couleur « editor.background » ; impossible d’en dériver une palette.",
+  "9fe5d463353fda2c": "Copier la réflexion",
+  "a8241e5e113bd569": "Sélectionner la ligne",
+  "3febc68d653d9a80": "Sélectionner une plage de lignes",
+  "99787fcc8906b220": "Emoji",
+  "aa0df4eab06f5182": "Lettres",
+  "fc09b2c29743bc12": "Effacer la sélection de lignes",
+  "dcb66ca96253d444": "Citer la sélection dans la zone de saisie",
+  "d1e9fedec3944e77": "Commenter la sélection",
+  "d5fee41d56b41893": "Extrait de fichier",
+  "ceaff808ba0d18b9": ["Revue de la PR #", ["number"]],
+  "d6b5637818cf8693": "Sélectionnez toutes les réponses qui s’appliquent",
+  "9a471246c0b75e69": "Sous-agents",
+  "9aea90dd2673afd1": "Redimensionner la sortie de la commande",
+  "a97a2bca7216d622": "Ouvrir l’approbation",
+  "820ab9da43259b4a": "Ouvrir la question",
+  "76d55f86413808ad": "Fond à la couleur du groupe",
+  "36cb362e5532a52c": "Désactiver la barre latérale classique",
+  "2538540e3b2f58ed": "Activer la barre latérale classique",
+  "016a8894ec3445da": "Dissocier les fils",
+  "0d3c18666db35887": ["Actions du groupe ", ["name"]],
+  "f5deed8066f7edd5": "Déplacer vers le groupe",
+  "56b266bf0bdd0a1c": "Ajouter au groupe",
+  "f5abe37d221769d7": "Nouveau groupe…",
+  "78b96e6088c4cb45": "Retirer du groupe",
+  "e94e473de6830d10": "Groupe",
+  "a65290b28738cfdc": "Impossible de mettre à jour le groupe",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil n'a pas pu être mis à jour"],
+        "other": [["count"], " fils n'ont pas pu être mis à jour"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Nouveau groupe",
+  "2cec26b48868bb17": "Créer",
+  "24f4b84c739c460f": ["Dégrouper ", ["name"], " ?"],
+  "3399ff8d8652ca56": "Les fils restent dans leurs listes actuelles.",
+  "b647f53a6b1b9128": "Icon",
+  "9f93cd2411723c4a": "Appuyez longuement sur un fil. Choisissez « Plus » → « Ajouter au groupe » ou, s’il est déjà groupé, « Plus » → « Groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
+  "3842b7c563d94e76": "Appuyez longuement sur un fil. Dans « Plus » puis « Organiser » si présent, choisissez « Ajouter au groupe » ou « Déplacer vers le groupe ». Les forks et les fils lancés par l’agent rejoignent automatiquement le groupe. Les sous-agents restent à part.",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
+  ],
+  "5ca008b1629ffacb": ["Pull requests : ", ["count"]],
+  "3e9a8eef15d24479": "Affiche les fils du groupe.",
+  "5de57696f3ecc2e5": "Masque les fils du groupe.",
+  "1055bdbfa8f7525f": "Les fils d'un groupe s'affichent ensemble, y compris entre projets et machines.",
+  "1d712cbfb1c36bc6": "Nom du groupe",
+  "908656813038aaad": "Retirer l’icône",
+  "929573e3cfc82ae9": "Un seul modèle peut être téléchargé ou modifié à la fois. Attendez la fin de l’opération en cours, puis réessayez.",
+  "140118abcfb24271": "Enregistrement vidéo en cours",
+  "551ac50634a4b00e": "Enregistrer une vidéo",
+  "3191668c53a48a74": "Arrêter l’enregistrement vidéo",
+  "675ace56292fd9f2": "Filtrer par projet",
+  "291741e84bb0c0fd": "Redimensionner les images jointes",
+  "602d54948e55dfc7": "Redimensionne les images jointes à 2000px maximum sur le côté le plus long. Désactivez pour conserver les dimensions d’origine jusqu’à 10 Mo ; certains fournisseurs refusent les images trop grandes dans les longs fils.",
+  "4daec1de835dc173": "pièces jointes",
+  "5af6e43fb2e80520": "redimensionner les images jointes",
+  "5875fe560386f2e8": "redimensionnement d’image",
+  "dc0b6c3b3e9d9c2c": "réduire",
+  "b871ee0fa3883270": "2000px",
+  "ff76abc4460e9be7": "pleine résolution",
+  "d54b1c23533a3a4c": "taille d’origine",
+  "bbf04c5214fca9bb": "Envoi",
+  "cb6e80b32c4159b4": "File d’attente",
+  "a49146194dd37d55": "Attend la fin du tour en cours, puis démarre un nouveau tour.",
+  "db00c929f2ff47c0": "Réorienter ou démarrer",
+  "8f978068b714399f": "Réoriente le tour en cours lorsqu’il peut recevoir de nouvelles instructions. Sinon, fonctionne comme « File d’attente », qui démarre un nouveau tour lorsque le fil est inactif.",
+  "652e3e4292197762": "Seulement quand un fil a besoin de vous",
+  "c484a6192b725afd": "Approbations, questions et échecs. Les tours terminés restent silencieux.",
+  "733b1f24386eec96": "Impossible de mettre à jour les notifications",
+  "4c4d9a8e710982ea": [
+    "Votre choix est enregistré, mais cet appareil n’a pas pu joindre ",
+    ["product"],
+    ". Il sera appliqué à la prochaine ouverture de l’app."
+  ],
+  "eaf3beb8101eccd9": "Aucune sélection",
+  "dea49c81fa97b424": "Les fonctionnalités Labs ne sont pas stables",
+  "1e238b283c385d38": "N’activez que ce que vous voulez essayer. Vous pourrez les désactiver ici plus tard.",
+  "2d4a87c5a5983b82": "J’ai compris",
+  "73620f3c287e81a6": "Encore en développement",
+  "0c4be7438a3bdded": "Ces fonctionnalités peuvent changer ou disparaître à chaque mise à jour.",
+  "7d2f836f6eff012a": "Des choses peuvent casser",
+  "a5c40a364c408a84": "Certaines agissent sur vos fils et vos machines : attendez-vous à quelques imperfections.",
+  "d0a912f64f4ba86f": "Vous gardez la main",
+  "a6a0b3a2fd82fcfe": "Balayage complet",
+  "53e02d9eaab60f5a": "Deuxième bouton",
+  "d3ce7a072d357cf3": "Actions de balayage",
+  "86542df2932ed704": "Un balayage complet active le premier bouton. Reporter ouvre le sélecteur d’heure.",
+  "a244ed9424fae977": "Réinitialiser les actions de balayage",
+  "2e7e31ce49484ffa": [
+    "Ouvre le fil. Balayez vers la gauche pour afficher les actions ",
+    ["actions"],
+    "."
+  ],
+  "21b356f469c39669": "Non lu",
+  "280f5129804c69ed": [["label"], " (facultatif)"],
+  "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
+  "3b2d9ef9d4799c03": "Ouverture des fils",
+  "a4b4399b75cd2179": "Affiche votre dernier message en haut avec la réponse en dessous, au lieu d’aller directement à la fin.",
+  "b7a6a8d6c37949f6": ["Déplacer ", ["name"], " vers une autre machine"],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " rapport de retour T3 rédigé"],
+        "other": [["count"], " rapports de retour T3 rédigés"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de rédaction de ", ["count"], " rapport de retour T3"],
+        "other": ["Tentative de rédaction de ", ["count"], " rapports de retour T3"]
+      }
+    ]
+  ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Retour T3 rédigé",
+        "declined": "Refus de rédiger un retour T3",
+        "failed": "Impossible de rédiger un retour T3",
+        "inProgress": "Rédaction d’un retour T3",
+        "other": "Rédaction d’un retour T3",
+        "stopped": "Arrêt de la rédaction d’un retour T3"
+      }
+    ]
+  ],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Outils T3 recherchés ", ["count"], " fois"],
+        "other": ["Outils T3 recherchés ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de recherche d’outils T3 ", ["count"], " fois"],
+        "other": ["Tentative de recherche d’outils T3 ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "0bbbf11cb77ddc50": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Outils T3 recherchés",
+        "declined": "Refus de rechercher des outils T3",
+        "failed": "Impossible de rechercher des outils T3",
+        "inProgress": "Recherche d’outils T3",
+        "other": "Recherche d’outils T3",
+        "stopped": "Arrêt de la recherche d’outils T3"
+      }
+    ]
+  ],
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Widget de l’écran d’accueil défini ", ["count"], " fois"],
+        "other": ["Widgets de l’écran d’accueil définis ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de définir un widget de l’écran d’accueil ", ["count"], " fois"],
+        "other": ["Tentative de définir des widgets de l’écran d’accueil ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Widgets de l’écran d’accueil listés ", ["count"], " fois"],
+        "other": ["Widgets de l’écran d’accueil listés ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de lister les widgets de l’écran d’accueil ", ["count"], " fois"],
+        "other": ["Tentative de lister les widgets de l’écran d’accueil ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Widget de l’écran d’accueil supprimé ", ["count"], " fois"],
+        "other": ["Widgets de l’écran d’accueil supprimés ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de supprimer un widget de l’écran d’accueil ", ["count"], " fois"],
+        "other": ["Tentative de supprimer des widgets de l’écran d’accueil ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "Widget de l’écran d’accueil",
+  "2c8c9a369371dbc7": "Les widgets de l’écran d’accueil ne sont pas pris en charge dans cette app.",
+  "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
+  "184a922d82984a2b": "Ces instructions de la compétence rendraient le message trop long pour être envoyé. Raccourcissez le brouillon ou choisissez une compétence plus courte."
 }

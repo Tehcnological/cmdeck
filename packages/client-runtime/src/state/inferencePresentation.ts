@@ -11,7 +11,7 @@ import type {
   UnifiedSettings,
 } from "@t3tools/contracts";
 import { formatPercent, formatTokens as formatUsageTokens } from "@t3tools/shared/usageFormat";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type InferenceServers = UnifiedSettings["inferenceServers"];
@@ -87,7 +87,7 @@ export function inferenceServerOutage(
     readonly servers: InferenceServers;
     readonly snapshots: ReadonlyArray<InferenceServerSnapshot>;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): InferenceServerOutage | null {
   if (input.serverId === undefined) return null;
   const config = input.servers[input.serverId as InferenceServerId];
@@ -236,7 +236,7 @@ export interface InferencePromptCacheHealth {
 
 export function describeInferencePromptCache(
   snapshot: Pick<InferenceServerSnapshot, "engine" | "promptCache">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): InferencePromptCacheHealth | null {
   const cache = snapshot.promptCache;
   if (cache === undefined) return null;
@@ -304,7 +304,7 @@ export function describeInferenceServerProbeFreshness(
   checkedAt: string,
   probeIntervalMs: number,
   nowMs: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): InferenceServerProbeFreshness | null {
   const checkedMs = Date.parse(checkedAt);
   if (Number.isNaN(checkedMs)) return null;
@@ -387,7 +387,7 @@ export function formatCachedShare(share: number | null): string {
 /** "Last request: 12.3K prompt tokens (80% cached) · TTFT 1.2 s · 35 tok/s · waited 0.4 s" */
 export function formatLastInferenceRequest(
   last: InferenceThreadLastRequest,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   return resolve(msg`Last request: ${{ measures: formatLastInferenceRequestMeasures(last) }}`);
 }

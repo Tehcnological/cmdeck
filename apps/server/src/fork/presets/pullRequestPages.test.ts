@@ -24,6 +24,7 @@ const pagedForge = (total: number, asked: Array<PullRequestListInput>) => {
       Layer.mergeAll(
         Layer.mock(IssueService.IssueService)({}),
         Layer.mock(PullRequestService.PullRequestService)({
+          pollsChecks: () => false,
           list: (input) =>
             Effect.sync(() => {
               asked.push(input);

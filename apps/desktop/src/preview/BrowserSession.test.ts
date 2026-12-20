@@ -10,7 +10,7 @@ import * as NodeEvents from "node:events";
 import { beforeEach, vi } from "vite-plus/test";
 
 /** Electron fills a new session's dictionary list from the locale. */
-const { makeSpellchecker, defaultSession } = vi.hoisted(() => {
+const { makeSpellchecker, makeDefaultSession, defaultSession } = vi.hoisted(() => {
   const makeSpellchecker = () => {
     let languages: ReadonlyArray<string> = ["en-US"];
     return {
@@ -19,10 +19,22 @@ const { makeSpellchecker, defaultSession } = vi.hoisted(() => {
         languages = next;
       }),
       setSpellCheckerEnabled: vi.fn(),
-      setUserAgent: vi.fn(),
+      setUserAgent: vi.fn<(userAgent: string) => void>(),
     };
   };
-  return { makeSpellchecker, defaultSession: { current: makeSpellchecker() } };
+  const makeDefaultSession = () => {
+    const spellchecker = makeSpellchecker();
+    return {
+      ...spellchecker,
+      getUserAgent: () =>
+        spellchecker.setUserAgent.mock.lastCall?.[0] ?? electronApp.userAgentFallback,
+    };
+  };
+  return {
+    makeSpellchecker,
+    makeDefaultSession,
+    defaultSession: { current: makeDefaultSession() },
+  };
 });
 
 const { fromPartition, sessions } = vi.hoisted(() => ({
@@ -188,7 +200,7 @@ describe("BrowserSession", () => {
     appListeners.clear();
     storage.root = "";
     showErrorBox.mockReset();
-    defaultSession.current = makeSpellchecker();
+    defaultSession.current = makeDefaultSession();
     fromPartition.mockReset();
     fromPartition.mockImplementation((partition: string) => {
       const browserSession = {
@@ -369,6 +381,18 @@ describe("BrowserSession", () => {
           },
         );
         assert.deepStrictEqual(response, {});
+        // Google's full sign-in flow rejects this browser after the email step; its lite flow does not.
+        listener(
+          {
+            url: "https://accounts.google.com/v3/signin/identifier",
+            resourceType: "xhr",
+            requestHeaders: { "User-Agent": chromeUserAgent },
+          },
+          (next: unknown) => {
+            response = next;
+          },
+        );
+        assert.deepStrictEqual(response, { requestHeaders: { "User-Agent": nativeUserAgent } });
       }
     }).pipe(Effect.provide(layer)),
   );

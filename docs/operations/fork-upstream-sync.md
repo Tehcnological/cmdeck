@@ -35,7 +35,8 @@ Review the PR (the diff from upstream is the part to read), let CI pass, then me
 ## When the merge conflicts
 
 The script stops and lists the files it could not resolve. Resolve them, `git add -A && git commit
---no-edit`, then run `scripts/fork/sync-upstream.sh --verify <upstream-ref>` (guard plus `vp run check`). The
+--no-verify --no-edit` (the pre-commit lint-staged run cannot handle a merge this size and resets
+the tree when it fails), then run `scripts/fork/sync-upstream.sh --verify <upstream-ref>` (guard plus `vp run check`). The
 usual conflicts:
 
 - **Telemetry, direct Google quota calls (`v1internal`), T3 Connect/relay, the hosted app

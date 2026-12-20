@@ -4,27 +4,13 @@
   "0d4569fb5cff90e0": "Verificando se há uma versão mais recente…",
   "be924a534cb8ecc5": ["A versão ", ["version"], " está disponível. Ela pode conter uma correção."],
   "72dea87608e4858d": ["Atualizar para ", ["version"]],
-  "1039a1b8ca4be056": ["Baixando ", ["version"], ". O CMDeck reinicia quando o download terminar."],
-  "390cc653e06b134a": [
-    "Baixando ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). O CMDeck reinicia quando o download terminar."
-  ],
-  "bf2b26aeee1552f1": [
-    "A versão ",
-    ["version"],
-    " iniciou corretamente neste computador. Baixe e instale-a para voltar."
-  ],
-  "518893f91e445430": ["Baixar ", ["version"]],
-  "60372d4553a730fd": "Obtenha outra versão na página de versões.",
   "c53bda742e62e95f": "Abrir versões",
   "8e47c25ed0574332": "A política gerenciada da sua organização impediu o CMDeck de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "e2beaca057d8c310": "O CMDeck não pôde iniciar",
   "2a1bb6d6e945a5e9": "Copiar detalhes",
   "36376190a4b2e0fa": "Sair",
   "8ac85f6f6b935f15": "O servidor não gerou saída.",
+  "b6ba4fda9e92e172": "Esta versão do CMDeck não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
   "03e316b97a77a101": [
     "Versão ",
     ["version"],
@@ -36,21 +22,30 @@
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
   "2a5cdc76ddac1a41": "Usando o backend do Windows para que o CMDeck possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
   "e41a5f6c783a430f": "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `--base-dir` with the service's CMDeck data folder to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "39a9244720f1015a": [
-    "O serviço em segundo plano do CMDeck está usando esta pasta de dados do CMDeck (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com esta pasta de dados do CMDeck, e reabra o CMDeck. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  "173dfe5ba4b587cc": [
+    "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "bea780aa05200a3d": [
-    "O serviço em segundo plano do CMDeck está usando esta pasta de dados do CMDeck (PID ",
+  "6d8dcd089113de56": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
     ["pid"],
-    ", porta ",
+    ", port ",
     ["port"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com esta pasta de dados do CMDeck, e reabra o CMDeck. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "b540284b23f055a3": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "9c4b4e0f3e2ea99e": [
     "Outro servidor do CMDeck (por exemplo, `t3 serve` ou um iniciado por SSH) está usando esta pasta de dados do CMDeck (PID ",
@@ -80,9 +75,9 @@
   "b5c3a0e2519a5be0": [["origin"], " quer usar sua câmera e seu microfone"],
   "b1ae3d5ae4066f18": [["origin"], " quer usar seu microfone"],
   "fae6dfa023d0a4a4": [["origin"], " quer usar sua câmera"],
-  "ffaa8646e34c7572": "macOS blocked CMDeck from using your camera and microphone",
-  "411f20fe1fa944d5": "macOS blocked CMDeck from using your microphone",
-  "290b673f5495fab0": "macOS blocked CMDeck from using your camera",
+  "ffaa8646e34c7572": "O macOS impediu o CMDeck de usar sua câmera e seu microfone",
+  "411f20fe1fa944d5": "O macOS impediu o CMDeck de usar seu microfone",
+  "290b673f5495fab0": "O macOS impediu o CMDeck de usar sua câmera",
   "c345d00924a92be1": "Abrir",
   "744985ab3a0d1e4e": "Cancelar",
   "7fbe6d61df6b59b8": ["Abrir este link ", ["protocol"], "?"],
@@ -104,7 +99,7 @@
     " quer ver textos e imagens copiados para a área de transferência"
   ],
   "e65bbe9fcd576a10": "OK",
-  "1ed7f17835e6355f": "Allow CMDeck in System Settings › Privacy & Security, then restart CMDeck.",
+  "1ed7f17835e6355f": "Permita o CMDeck em Ajustes do Sistema › Privacidade e Segurança e reinicie o CMDeck.",
   "2605288cfd106cc8": ["Pré-visualização · ", ["title"]],
   "5fc83e63e028cfed": "Pré-visualização do navegador",
   "9a977b37cce7d9ea": "Chave de acesso sem nome",
@@ -226,5 +221,29 @@
   "0b5b18ce5695dd0c": "A identidade do servidor da interface mudou",
   "15966797423d9820": "Confiar neste servidor de interface?",
   "b98a6454af6f04d4": "O HTTP sem criptografia pode expor seu código e o tráfego de recarregamento a quente. Use HTTPS ou Tailscale em redes compartilhadas.",
-  "4a406815f8830c75": "Compare esta impressão digital com a exibida no terminal do servidor. Só continue se forem iguais e você confiar na rede."
+  "4a406815f8830c75": "Compare esta impressão digital com a exibida no terminal do servidor. Só continue se forem iguais e você confiar na rede.",
+  "a296e790f9a214aa": ["Mudar para ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Ao mudar, ",
+    ["runningApp"],
+    " será fechado. Os comandos nos terminais locais vão parar, e os agentes em execução podem ser interrompidos."
+  ],
+  "ca6445ddae9080f7": ["Mudar para ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Não é possível mudar para ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Verifique se o aplicativo ainda está instalado e se você tem permissão para abri-lo.",
+  "bc6141a0927f0417": [
+    "Depois desta mensagem, ",
+    ["runningApp"],
+    " será fechado. Abra ",
+    ["requestedApp"],
+    " manualmente para continuar."
+  ],
+  "6c20f0e321c37953": ["Baixando ", ["version"], "."],
+  "c94fd55a1205c79a": ["Baixando ", ["version"], " (", ["percent"], "%)."],
+  "542df728e6d87def": "Confira se há atualizações na página de versões.",
+  "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
+  "1cf3eda3c00343a1": "Se você extraiu um AppImage, altere o atalho para abrir o AppImage original ou instale o pacote .deb no Ubuntu ou Debian. Se usou um gerenciador de pacotes, atualize por ele.",
+  "c38ec1ad5100c82e": "Atualização manual necessária",
+  "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
+  "9836bb67559ddebc": "Abrir página de downloads"
 }

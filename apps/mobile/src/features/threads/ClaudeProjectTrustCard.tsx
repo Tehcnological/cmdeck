@@ -7,12 +7,11 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { m } from "../../i18n/messages";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
@@ -45,6 +44,7 @@ export function ClaudeProjectTrustCard({
   draft: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const input = { projectId: thread.projectId, ...(draft ? {} : { threadId: thread.id }) };
   // In Full access everything runs without asking, so there is nothing to answer first.
   const asks =

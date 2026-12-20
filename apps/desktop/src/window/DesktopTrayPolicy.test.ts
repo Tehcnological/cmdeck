@@ -18,7 +18,7 @@ describe("trayServerStatus", () => {
         localEnvironmentEnabled: true,
         quitting,
         startup: failing
-          ? { _tag: "Failing", reason: "exited", managedPolicy: false, output: "" }
+          ? { _tag: "Failing", reason: "exited", kind: "generic", output: "" }
           : { _tag: "Starting" },
         snapshot,
       });

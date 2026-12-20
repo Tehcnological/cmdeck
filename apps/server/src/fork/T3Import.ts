@@ -16,8 +16,8 @@ import * as Schema from "effect/Schema";
 
 import { DPOP_REPLAY_MARKER_PREFIX } from "../auth/dpop.ts";
 import * as ServerConfig from "../config.ts";
-import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databaseMigrationHead.ts";
-import { skippedV2Migrations } from "../persistence/Migrations.ts";
+import { recordedMigrations } from "../persistence/databaseMigrationHead.ts";
+import { BUILD_MIGRATION_HEAD, checkMigrationHistory } from "../persistence/Migrations.ts";
 import { isServerOwnershipHeld } from "../serverOwnership.ts";
 
 export class T3ImportRefusedError extends Schema.TaggedError<T3ImportRefusedError>()(
@@ -363,7 +363,8 @@ const make = Effect.gen(function* () {
     }
 
     const hasDatabase = NodeFS.existsSync(sourcePaths.dbPath);
-    const recorded = hasDatabase ? recordedMigrations(sourcePaths.dbPath) : [];
+    const read = hasDatabase ? recordedMigrations(sourcePaths.dbPath) : [];
+    const recorded = read === null || "message" in read ? null : read;
     const sourceSchema =
       recorded === null || recorded.length === 0
         ? undefined
@@ -383,10 +384,10 @@ const make = Effect.gen(function* () {
         `The T3 Code database uses schema ${sourceSchema}, newer than this CMDeck build knows (${BUILD_MIGRATION_HEAD}). Sync CMDeck with upstream (scripts/fork/sync-upstream.sh) and rebuild, then import.`,
       );
     } else {
-      const skipped = skippedV2Migrations(recorded);
-      if (skipped.length > 0) {
+      const { reason } = checkMigrationHistory(recorded);
+      if (reason !== undefined) {
         blockers.push(
-          `The T3 Code database's migration history does not match this CMDeck build (${skipped.join(", ")}). Sync CMDeck with upstream and rebuild, then import.`,
+          `The T3 Code database's migration history does not match this CMDeck build (${reason}). Sync CMDeck with upstream and rebuild, then import.`,
         );
       }
     }

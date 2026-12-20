@@ -11,10 +11,9 @@ import {
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
 import { Atom } from "effect/reactivity";
-import { msg, plural, part } from "gt-react";
+import { getMessages, msg, plural, part } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { m } from "../i18n/messages";
 import { readLocalApi } from "../localApi";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { openWorkerThreadIds } from "./workLedger.logic";
@@ -74,6 +73,7 @@ export async function offerToStopConductorWorkers(threadRef: ScopedThreadRef): P
   if (ledger._tag === "Failure") return;
   const count = openWorkerThreadIds(ledger.value.items).length;
   if (count === 0) return;
+  const m = await getMessages();
   const stop = await localApi.dialogs.confirm(
     m(
       msg`${plural({ count }, { one: part`This conductor has ${{ count }} worker on an open item. Stop it before archiving?`, other: part`This conductor has ${{ count }} workers on open items. Stop them before archiving?` })}`,

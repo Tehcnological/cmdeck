@@ -1,9 +1,8 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { msg, T, useGT, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { MessageCircle } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { m } from "~/i18n/messages";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 import { Button } from "../ui/button";
@@ -18,6 +17,7 @@ export function DiffCommentBatchBar({
   composerDraftTarget: ScopedThreadRef | DraftId;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const reviewComments = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.reviewComments ?? EMPTY_REVIEW_COMMENTS,
   );

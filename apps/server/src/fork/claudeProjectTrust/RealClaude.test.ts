@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../../config.ts";
-import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as ClaudeProjectTrust from "../../provider/ClaudeProjectTrust.ts";
@@ -153,9 +153,9 @@ it.layer(layer)("a real Claude Code session of an untrusted project", (it) => {
         assert.isNotNull(untrusted);
         if (untrusted === null) return;
         const api = yield* fakeApi(NodePath.join(extra, "notes.txt"));
-        const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+        const options = ClaudeAdapter.makeClaudeQueryOptions({
           modelSelection: {
-            instanceId: ProviderInstanceId.make(ClaudeAdapterV2.CLAUDE_PROVIDER),
+            instanceId: ProviderInstanceId.make(ClaudeAdapter.CLAUDE_PROVIDER),
             model: "claude-sonnet-4-6",
           },
           // Each run has a config folder of its own, so the session id is free.

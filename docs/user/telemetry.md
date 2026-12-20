@@ -13,7 +13,7 @@ app's **Settings > About CMDeck > Diagnostics**, which you can copy and share yo
 
 ## Agent feedback
 
-Agent feedback in **Settings > Labs** still lets agents write reports about CMDeck
+Agent feedback in **Settings → Maintenance** still lets agents write reports about CMDeck
 problems, and `t3 feedback list` shows them. Reports are saved on your machine only; none is sent,
 and a report card's **Send** keeps the report local and marks it not sent.
 

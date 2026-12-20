@@ -13,10 +13,8 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import packageJson from "../../../package.json" with { type: "json" };
-import {
-  BUILD_MIGRATION_HEAD,
-  recordedMigrations,
-} from "../../persistence/databaseMigrationHead.ts";
+import { recordedMigrations } from "../../persistence/databaseMigrationHead.ts";
+import { BUILD_MIGRATION_HEAD } from "../../persistence/Migrations.ts";
 import * as T3Import from "../T3Import.ts";
 import type { ImportSource } from "./Importer.ts";
 
@@ -243,7 +241,7 @@ const make = Effect.gen(function* () {
       path.join(path.dirname(stateDir), "snapshots", `snapshot-${createdAt.replace(/[:.]/g, "-")}`);
     const dbPath = path.join(stateDir, "statev2.sqlite");
     const recorded = NodeFS.existsSync(dbPath) ? recordedMigrations(dbPath) : null;
-    if (recorded === null || recorded.length === 0) {
+    if (recorded === null || "message" in recorded || recorded.length === 0) {
       return yield* new SnapshotExportError({
         detail: `There is no readable CMDeck database at ${dbPath}.`,
       });

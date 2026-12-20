@@ -1,3 +1,4 @@
+import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
 import type { DesktopBridge, DesktopTraySettings } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -6,16 +7,17 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { msg } from "gt-react";
 
-import { m } from "../i18n/messages";
-
 type DesktopTrayBridge = Required<Pick<DesktopBridge, "getTraySettings" | "setTraySettings">>;
 
 class DesktopTraySettingsUnavailableError extends Schema.TaggedError<DesktopTraySettingsUnavailableError>()(
   "DesktopTraySettingsUnavailableError",
   {},
 ) {
+  get i18nMessage(): MarkedText {
+    return [msg("Tray settings are unavailable.")];
+  }
   override get message(): string {
-    return m(msg("Tray settings are unavailable."));
+    return markedTextEnglish(this.i18nMessage);
   }
 }
 
@@ -23,8 +25,11 @@ class DesktopTraySettingsLoadError extends Schema.TaggedError<DesktopTraySetting
   "DesktopTraySettingsLoadError",
   { cause: Schema.Defect() },
 ) {
+  get i18nMessage(): MarkedText {
+    return [msg("Failed to load tray settings.")];
+  }
   override get message(): string {
-    return m(msg("Failed to load tray settings."));
+    return markedTextEnglish(this.i18nMessage);
   }
 }
 

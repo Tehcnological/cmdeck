@@ -41,11 +41,6 @@ vi.mock(
   },
 );
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 const insertText = (text: string) => cdp().send("Input.insertText", { text });
 
 /** Holds each `/remember` save until `release` answers the oldest one. */

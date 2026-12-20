@@ -4,9 +4,9 @@ import {
   type ScheduledTaskEventSchedule,
   type ScheduledTaskSchedule,
 } from "@t3tools/contracts";
-import { msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 /** The project filter as the form offers it; "custom" keeps a list an agent saved. */
 export type EventProjectScope = "task" | "any" | "custom";
@@ -61,7 +61,10 @@ export function eventTriggerDraft(
   };
 }
 
-export function eventTriggerDraftErrors(draft: EventTriggerDraft, resolve: MessageResolver = m) {
+export function eventTriggerDraftErrors(
+  draft: EventTriggerDraft,
+  resolve: MessageResolver = mSource,
+) {
   return draft.events.length > 0
     ? []
     : [
@@ -92,7 +95,10 @@ export function eventScheduleFromDraft(
   };
 }
 
-export function eventKindLabel(kind: MilestoneEventType, resolve: MessageResolver = m): string {
+export function eventKindLabel(
+  kind: MilestoneEventType,
+  resolve: MessageResolver = mSource,
+): string {
   const label = EVENT_KIND_LABELS.find(([value]) => value === kind)?.[1];
   return label === undefined ? kind : resolve(label);
 }
@@ -103,14 +109,14 @@ export function eventOutcomeChoices(saved: ReadonlyArray<string>): ReadonlyArray
   return [...offered, ...saved.filter((outcome) => !offered.includes(outcome))];
 }
 
-export function eventOutcomeLabel(outcome: string, resolve: MessageResolver = m): string {
+export function eventOutcomeLabel(outcome: string, resolve: MessageResolver = mSource): string {
   const label = EVENT_OUTCOME_LABELS.find(([value]) => value === outcome)?.[1];
   return label === undefined ? outcome : resolve(label);
 }
 
 export function eventScheduleLabel(
   schedule: ScheduledTaskEventSchedule,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const events = schedule.events.map((kind) => eventKindLabel(kind, resolve)).join(", ");
   return resolve(msg`When: ${{ events }}`);

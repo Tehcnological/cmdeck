@@ -1,10 +1,9 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { AssetBytes } from "@t3tools/client-runtime/state/assets";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 import { useSyncExternalStore } from "react";
 
-import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { assetEnvironment } from "~/state/assets";
 import { usePreparedConnection } from "~/state/session";
@@ -76,7 +75,10 @@ export async function encryptedAssetActionUrl(
   url: string,
 ): Promise<string> {
   const bytes = await read({ environmentId, relativeUrl: relativeUrlOf(url) });
-  if (!bytes) throw new Error(m(msg("Could not read this file over the encrypted connection.")));
+  if (!bytes)
+    throw new Error(
+      (await getMessages())(msg("Could not read this file over the encrypted connection.")),
+    );
   const objectUrl = URL.createObjectURL(
     new Blob(bytes.chunks as Array<Uint8Array<ArrayBuffer>>, { type: bytes.contentType }),
   );

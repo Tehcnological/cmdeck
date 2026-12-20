@@ -8,29 +8,13 @@
     "을(를) 사용할 수 있습니다. 문제가 수정되었을 수 있습니다."
   ],
   "72dea87608e4858d": [["version"], "(으)로 업데이트"],
-  "1039a1b8ca4be056": [
-    ["version"],
-    "을(를) 다운로드하는 중입니다. 다운로드가 끝나면 CMDeck가 다시 시작됩니다."
-  ],
-  "390cc653e06b134a": [
-    ["version"],
-    "을(를) 다운로드하는 중입니다(",
-    ["percent"],
-    "%). 다운로드가 끝나면 CMDeck가 다시 시작됩니다."
-  ],
-  "bf2b26aeee1552f1": [
-    "버전 ",
-    ["version"],
-    "은(는) 이 컴퓨터에서 정상적으로 시작되었습니다. 되돌아가려면 다운로드하여 설치하세요."
-  ],
-  "518893f91e445430": [["version"], " 다운로드"],
-  "60372d4553a730fd": "릴리스 페이지에서 다른 버전을 받으세요.",
   "c53bda742e62e95f": "릴리스 열기",
   "8e47c25ed0574332": "조직의 관리 정책 때문에 CMDeck를 시작하지 못했습니다. 아래 세부 정보를 IT 관리자에게 보내세요.",
   "e2beaca057d8c310": "CMDeck를 시작할 수 없습니다",
   "2a1bb6d6e945a5e9": "세부 정보 복사",
   "36376190a4b2e0fa": "종료",
   "8ac85f6f6b935f15": "서버가 출력을 남기지 않았습니다.",
+  "b6ba4fda9e92e172": "이 버전의 CMDeck는 데이터베이스의 마이그레이션 기록을 지원하지 않습니다. 데이터베이스에 마지막으로 데이터를 쓴 빌드를 사용하거나 호환되는 업데이트를 설치하세요.",
   "03e316b97a77a101": [
     "버전 ",
     ["version"],
@@ -42,21 +26,30 @@
   "1d2cdba7f33a334f": "WSL 백엔드를 시작할 수 없습니다",
   "2a5cdc76ddac1a41": "CMDeck를 열 수 있도록 Windows 백엔드로 전환합니다. WSL 배포판을 고친 후 설정 > 공유 및 액세스에서 WSL 백엔드를 다시 켜세요.",
   "e41a5f6c783a430f": "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `--base-dir` with the service's CMDeck data folder to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "39a9244720f1015a": [
-    "CMDeck 백그라운드 서비스가 이 CMDeck 데이터 폴더를 사용 중입니다(PID ",
-    ["pid"],
-    ", 포트 ",
-    ["port"],
-    ", 버전 ",
-    ["version"],
-    "). 이 CMDeck 데이터 폴더와 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 CMDeck를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+  "173dfe5ba4b587cc": [
+    "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "bea780aa05200a3d": [
-    "CMDeck 백그라운드 서비스가 이 CMDeck 데이터 폴더를 사용 중입니다(PID ",
+  "6d8dcd089113de56": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
     ["pid"],
-    ", 포트 ",
+    ", port ",
     ["port"],
-    "). 이 CMDeck 데이터 폴더와 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 CMDeck를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "b540284b23f055a3": [
+    "The CMDeck background service is using this CMDeck data folder (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "9c4b4e0f3e2ea99e": [
     "다른 CMDeck 서버(예: `t3 serve` 또는 SSH로 시작한 서버)가 이 CMDeck 데이터 폴더를 사용 중입니다(PID ",
@@ -86,9 +79,9 @@
   "b5c3a0e2519a5be0": [["origin"], "에서 카메라와 마이크를 사용하려고 합니다"],
   "b1ae3d5ae4066f18": [["origin"], "에서 마이크를 사용하려고 합니다"],
   "fae6dfa023d0a4a4": [["origin"], "에서 카메라를 사용하려고 합니다"],
-  "ffaa8646e34c7572": "macOS blocked CMDeck from using your camera and microphone",
-  "411f20fe1fa944d5": "macOS blocked CMDeck from using your microphone",
-  "290b673f5495fab0": "macOS blocked CMDeck from using your camera",
+  "ffaa8646e34c7572": "macOS가 CMDeck의 카메라 및 마이크 사용을 차단했습니다",
+  "411f20fe1fa944d5": "macOS가 CMDeck의 마이크 사용을 차단했습니다",
+  "290b673f5495fab0": "macOS가 CMDeck의 카메라 사용을 차단했습니다",
   "c345d00924a92be1": "열기",
   "744985ab3a0d1e4e": "취소",
   "7fbe6d61df6b59b8": ["이 ", ["protocol"], " 링크를 열까요?"],
@@ -107,7 +100,7 @@
   "50f30c68d9047924": [["origin"], "에서 위치 정보에 접근하려고 합니다"],
   "d2531b5fc19c58b3": [["origin"], "에서 클립보드에 복사된 텍스트와 이미지를 보려고 합니다"],
   "e65bbe9fcd576a10": "확인",
-  "1ed7f17835e6355f": "Allow CMDeck in System Settings › Privacy & Security, then restart CMDeck.",
+  "1ed7f17835e6355f": "시스템 설정 › 개인정보 보호 및 보안에서 CMDeck를 허용한 다음 CMDeck를 다시 시작하세요.",
   "2605288cfd106cc8": ["미리 보기 · ", ["title"]],
   "5fc83e63e028cfed": "브라우저 미리 보기",
   "9a977b37cce7d9ea": "이름 없는 패스키",
@@ -229,5 +222,29 @@
   "0b5b18ce5695dd0c": "프런트엔드 서버의 식별 정보가 변경되었습니다",
   "15966797423d9820": "이 프런트엔드 서버를 신뢰하시겠습니까?",
   "b98a6454af6f04d4": "암호화되지 않은 HTTP를 사용하면 코드와 핫 리로드 트래픽이 노출될 수 있습니다. 공유 네트워크에서는 HTTPS 또는 Tailscale을 사용하세요.",
-  "4a406815f8830c75": "이 지문과 서버 터미널에 표시된 지문을 비교하세요. 두 지문이 일치하고 네트워크를 신뢰할 수 있을 때만 계속하세요."
+  "4a406815f8830c75": "이 지문과 서버 터미널에 표시된 지문을 비교하세요. 두 지문이 일치하고 네트워크를 신뢰할 수 있을 때만 계속하세요.",
+  "a296e790f9a214aa": [["requestedApp"], "(으)로 전환하시겠습니까?"],
+  "0ce4afa127b42905": [
+    "전환하면 ",
+    ["runningApp"],
+    "이(가) 종료됩니다. 로컬 터미널의 명령이 중지되고 실행 중인 에이전트가 중단될 수 있습니다."
+  ],
+  "ca6445ddae9080f7": [["requestedApp"], "(으)로 전환"],
+  "a1f25b9eb19f653d": [["requestedApp"], "(으)로 전환할 수 없습니다"],
+  "e596d72661bcd5cc": "앱이 여전히 설치되어 있고 앱을 열 권한이 있는지 확인하세요.",
+  "bc6141a0927f0417": [
+    "이 메시지 후 ",
+    ["runningApp"],
+    "이(가) 종료됩니다. 계속하려면 ",
+    ["requestedApp"],
+    "을(를) 직접 여세요."
+  ],
+  "6c20f0e321c37953": [["version"], "을(를) 다운로드하는 중입니다."],
+  "c94fd55a1205c79a": [["version"], "을(를) 다운로드하는 중입니다(", ["percent"], "%)."],
+  "542df728e6d87def": "릴리스 페이지에서 업데이트를 확인하세요.",
+  "4b99117c06a10209": ["버전 ", ["version"], ". 로그: ", ["logDir"]],
+  "1cf3eda3c00343a1": "AppImage의 압축을 풀었다면 바로 가기가 원본 AppImage를 열도록 변경하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요. 패키지 관리자로 설치했다면 해당 관리자로 업데이트하세요.",
+  "c38ec1ad5100c82e": "수동 업데이트 필요",
+  "50423d47fe8e463f": "이 복사본은 업데이트를 설치할 수 없습니다. AppImage를 직접 실행하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요.",
+  "9836bb67559ddebc": "다운로드 페이지 열기"
 }

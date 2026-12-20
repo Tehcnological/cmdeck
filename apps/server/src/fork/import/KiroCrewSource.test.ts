@@ -240,7 +240,7 @@ const setup = Effect.gen(function* () {
 const runCli = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const before = (yield* TestConsole.logLines).length;
-    yield* Command.runWith(makeCli(), { version: "0.0.0" })(args);
+    yield* Command.runWith(yield* makeCli({ args }), { version: "0.0.0" })(args);
     return (yield* TestConsole.logLines).slice(before).join("\n");
   });
 

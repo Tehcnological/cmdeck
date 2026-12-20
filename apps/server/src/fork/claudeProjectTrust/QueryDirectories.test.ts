@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { ClaudeSettings, ProviderInstanceId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 
 const decodeSettings = Schema.decodeSync(ClaudeSettings);
 
@@ -11,9 +11,9 @@ const options = (input: {
   readonly sdkSettings?: string;
   readonly launchArgs?: string;
 }) =>
-  ClaudeAdapterV2.makeClaudeQueryOptions({
+  ClaudeAdapter.makeClaudeQueryOptions({
     modelSelection: {
-      instanceId: ProviderInstanceId.make(ClaudeAdapterV2.CLAUDE_PROVIDER),
+      instanceId: ProviderInstanceId.make(ClaudeAdapter.CLAUDE_PROVIDER),
       model: "claude-sonnet-4-6",
     },
     nativeThreadId: "native-directories",

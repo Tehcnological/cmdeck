@@ -1,13 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { useRef } from "react";
 
 import type { ComposerCommandItem } from "../../components/chat/ComposerCommandMenu";
 import { toastManager } from "../../components/ui/toast";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
-import { m } from "../../i18n/messages";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { parseRememberCommand, REMEMBER_KIND } from "./memoryMode.logic";
 import { applyMemoryEdit, refreshThreadMemory, rememberMemory } from "./memoryRpc";
@@ -40,6 +39,7 @@ export function useForkSlashCommandItems(environmentId: EnvironmentId) {
  * `/remember` is ordinary text.
  */
 export function useRememberCommand(environmentId: EnvironmentId) {
+  const m = useMessages();
   const memoryEnabled = useEnvironmentSettings(
     environmentId,
     (settings) => settings.cmdeck.memoryEnabled,
