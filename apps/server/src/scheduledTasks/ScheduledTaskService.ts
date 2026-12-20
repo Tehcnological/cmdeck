@@ -562,7 +562,7 @@ export const layer = Layer.effect(
     const serviceScope = yield* Effect.scope;
     // Every outcome write names its own run, so a newer run's watch replaces the task's last one.
     // A steering task would otherwise leave one watch per occurrence on a turn that never ends.
-    const outcomeWatches = yield* FiberMap.make<ScheduledTaskId>();
+    const outcomeWatches = yield* FiberMap.make<MessageId>();
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const secretRequests = yield* SecretRequests.SecretRequests;
     const scheduler = yield* Scheduler.Scheduler;
@@ -1157,14 +1157,14 @@ export const layer = Layer.effect(
           RETURNING task_id
         `.pipe(Effect.map((rows) => rows.length > 0));
       // Each wait is bounded, so a message can wait in the queue or a turn for any length of
-      // time. A newer run of the task replaces this watch, and a deleted task ends it.
+      // time. A deleted task ends it. A newer run takes over the display (those writes check
+      // pending_outcome_message_id), but this run's outcome still counts toward the pause.
       while (true) {
-        const [stillThisRun] = yield* sql`
+        const [stillThisTask] = yield* sql`
           SELECT 1 AS present FROM scheduled_tasks
-          WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
-            AND pending_outcome_message_id = ${messageId}
+          WHERE task_id = ${taskId} AND created_at = ${createdAt}
         `;
-        if (stillThisRun === undefined) return;
+        if (stillThisTask === undefined) return;
         const afterSequence = yield* threadManagement.getThreadEventSequence(threadId);
         const runId = yield* readMessageRunId;
         if (runId == null) {
@@ -1358,7 +1358,7 @@ export const layer = Layer.effect(
         Effect.catchCause((cause) =>
           Effect.logWarning("Could not record scheduled run outcome", { taskId, cause }),
         ),
-        FiberMap.run(outcomeWatches, taskId),
+        FiberMap.run(outcomeWatches, messageId),
         Effect.asVoid,
       );
 
