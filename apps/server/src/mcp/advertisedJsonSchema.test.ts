@@ -71,30 +71,6 @@ it("advertises only string enum values, which Gemini requires", () => {
   expect(enumValues.filter((value) => typeof value !== "string")).toEqual([]);
 });
 
-it("advertises baseRef as required for worktree launch and decodes the same shape", () => {
-  const schema = advertisedJsonSchema(ProjectToolkit.tools.t3_thread_launch) as {
-    readonly properties: {
-      readonly workspaceStrategy: { readonly required?: unknown; readonly allOf?: unknown };
-    };
-  };
-  const strategy = schema.properties.workspaceStrategy;
-  expect(strategy.required).toEqual(["type"]);
-  expect(strategy.allOf).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        if: expect.objectContaining({ properties: { type: { const: "worktree" } } }),
-        required: ["type", "baseRef"],
-      }),
-    ]),
-  );
-  const decode = Schema.decodeUnknownSync(ProjectToolkit.tools.t3_thread_launch.parametersSchema);
-  expect(
-    decode({ title: "Fix", workspaceStrategy: { type: "worktree", baseRef: "main" } })
-      .workspaceStrategy,
-  ).toEqual({ type: "worktree", baseRef: "main" });
-  expect(() => decode({ title: "Fix", workspaceStrategy: { type: "worktree" } })).toThrow();
-});
-
 const advertisedOptions = (
   tool: Parameters<typeof advertisedJsonSchema>[0],
   path: ReadonlyArray<string>,

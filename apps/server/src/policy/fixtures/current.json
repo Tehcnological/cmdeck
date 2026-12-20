@@ -3,6 +3,16 @@
   "organization": "Example Corp",
   "supportUrl": "https://it.example/t3",
   "settings": {
+    "cmdeck": { "value": {}, "locked": true },
+    "e2eeMode": { "value": "off", "locked": true },
+    "inferenceServers": { "value": {}, "locked": true },
+    "linkedEnvironmentsEnabled": { "value": false, "locked": true },
+    "publicBaseUrl": { "value": "", "locked": true },
+    "remoteMcpEnabled": { "value": false, "locked": true },
+    "remoteTransportPolicy": { "value": "any", "locked": true },
+    "textGenerationFallback": { "value": "any", "locked": true },
+    "textGenerationModelSelectionExplicit": { "value": false, "locked": true },
+    "usagePriceDownload": { "value": true, "locked": true },
     "addProjectBaseDirectory": { "value": "", "locked": true },
     "agentFeedback": { "value": { "mode": "off" }, "locked": true },
     "autoResumeLimitedThreads": { "value": false, "locked": true },
@@ -158,9 +168,11 @@
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,
+    "claudeProjectHooks": false,
     "providers": {
       "allowedDrivers": [
         "codex",
+        "omp",
         "claudeAgent",
         "cursor",
         "fx",

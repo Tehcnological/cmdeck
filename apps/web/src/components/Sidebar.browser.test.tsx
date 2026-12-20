@@ -968,11 +968,12 @@ describe("sidebar settled pagination", () => {
     const more = () =>
       screen.container.querySelector<HTMLButtonElement>('[data-sidebar-row="settled:more"]')!;
     await expect.poll(() => more()).not.toBeNull();
-    expect(settledRows()).toBe(10);
+    // CMDeck's web Done list opens on 5 rows.
+    expect(settledRows()).toBe(5);
 
     await act(() => more().click());
 
-    await expect.poll(settledRows).toBe(35);
+    await expect.poll(settledRows).toBe(30);
   });
 });
 

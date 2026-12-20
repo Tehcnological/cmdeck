@@ -745,7 +745,9 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const { baseDir } = yield* setup([version]);
+      const { baseDir, versionsDir } = yield* setup([version]);
+      // Fork: only a runtime CMDeck staged is reused.
+      yield* fs.writeFileString(path.join(versionsDir, version, FORK_RUNTIME_MARKER_FILE), "");
       const paths = yield* ensurePinnedRuntimeInstalled({
         baseDir,
         version,

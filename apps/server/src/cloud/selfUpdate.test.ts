@@ -38,9 +38,13 @@ interface HarnessOptions {
   readonly desktopAppUpdate?: DesktopAppUpdate.DesktopAppUpdate["Service"];
   readonly policy?: ManagedPolicyDocument;
   readonly withoutReleaseMirror?: boolean;
+  readonly preflightVersion?: string;
 }
 
 const archiveBytes = new TextEncoder().encode("not really a tarball");
+// A release newer than this build, whose version differs between forks.
+const newerThanBuild = `${Number(packageJson.version.split(".")[0]) + 1}.1.0`;
+
 const releaseHttpClient = (order: string[], urls: string[], beforeDownload?: Effect.Effect<void>) =>
   HttpClient.make((request) =>
     Effect.gen(function* () {
@@ -52,7 +56,9 @@ const releaseHttpClient = (order: string[], urls: string[], beforeDownload?: Eff
         ).join("");
         return HttpClientResponse.fromWeb(
           request,
-          new Response(`${hex}  t3-1.1.0-linux-x64.tar.gz\n`),
+          new Response(
+            `${hex}  t3-1.1.0-linux-x64.tar.gz\n${hex}  t3-${newerThanBuild}-linux-x64.tar.gz\n`,
+          ),
         );
       }
       if (beforeDownload) yield* beforeDownload;
@@ -123,8 +129,16 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
         preflightProtocols.push(named);
         const result =
           options.preflight === "blocked"
-            ? { status: "blocked", version: "1.1.0", reason: "local update required" }
-            : { status: "ready", version: "1.1.0", launcherProtocol: Number(named) };
+            ? {
+                status: "blocked",
+                version: options.preflightVersion ?? "1.1.0",
+                reason: "local update required",
+              }
+            : {
+                status: "ready",
+                version: options.preflightVersion ?? "1.1.0",
+                launcherProtocol: Number(named),
+              };
         return {
           stdout: JSON.stringify(result),
           stderr: "",
@@ -380,10 +394,12 @@ it.layer(NodeServices.layer)("server self update", (it) => {
     "an update during a background mirror download shares the archive and restarts once",
     () =>
       Effect.gen(function* () {
+        const target = newerThanBuild;
         const downloading = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
         const transfers: string[] = [];
         const { selfUpdate, order } = yield* makeHarness({
+          preflightVersion: target,
           policy: {
             schemaVersion: 1,
             organization: "Example Corp",
@@ -397,7 +413,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
             HttpClient.transform((response, request) =>
               request.url.startsWith("https://updates.example.com/latest")
                 ? Effect.succeed(
-                    HttpClientResponse.fromWeb(request, new Response("version: 1.1.0")),
+                    HttpClientResponse.fromWeb(request, new Response(`version: ${target}`)),
                   )
                 : response,
             ),
@@ -406,7 +422,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         yield* TestClock.adjust("1 minute");
         yield* Deferred.await(downloading);
         expect(order).toEqual([]);
-        const install = yield* Effect.forkChild(selfUpdate.update({ targetVersion: "1.1.0" }), {
+        const install = yield* Effect.forkChild(selfUpdate.update({ targetVersion: target }), {
           startImmediately: true,
         });
         yield* Deferred.succeed(release, undefined);
@@ -459,6 +475,9 @@ it.layer(NodeServices.layer)("server self update", (it) => {
 
 it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
   const staleVersion = "0.0.1";
+  // Pending updates must be newer than this build, whose version differs between forks.
+  const nextMajor = Number(packageJson.version.split(".")[0]) + 1;
+  const pendingVersions = [`${nextMajor}.0.0`, `${nextMajor}.1.0`];
   const otherProcesses = ProcessRunner.ProcessRunner.of({
     run: () =>
       Effect.succeed({
@@ -490,7 +509,7 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
     for (const version of [
       staleVersion,
       packageJson.version,
-      ...(input.managed ? ["1.0.0", "1.1.0"] : []),
+      ...(input.managed ? pendingVersions : []),
     ]) {
       const directory = path.join(realHome, "runtime", "versions", version);
       yield* fs.makeDirectory(directory, { recursive: true });
@@ -544,7 +563,7 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
   it.effect("prunes for a boot-service server wherever it runs from", () =>
     Effect.gen(function* () {
       const { remaining } = yield* pruneOnStart({ executable: "elsewhere", managed: true });
-      expect(remaining).toEqual([packageJson.version, "1.1.0"].toSorted());
+      expect(remaining).toEqual([packageJson.version, pendingVersions[1]].toSorted());
     }),
   );
 
