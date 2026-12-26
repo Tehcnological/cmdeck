@@ -265,7 +265,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
               return {
                 stdout: JSON.stringify({
                   status: "ready",
-                  version: "9.8.7",
+                  version: "999.8.7",
                   launcherProtocol: SERVICE_LAUNCHER_PROTOCOL,
                 }),
                 stderr: "",
@@ -279,7 +279,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
             }),
         }),
         runtime: { versionDir: "/t3", entryPath: "/t3/t3", sentinelPath: "/t3/.install-complete" },
-        targetVersion: "9.8.7",
+        targetVersion: "999.8.7",
         databasePath: "/missing/statev2.sqlite",
         ...(protocol === undefined ? {} : { launcherProtocol: protocol }),
       });
