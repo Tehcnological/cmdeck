@@ -2079,23 +2079,24 @@ export const layer = Layer.effect(
         if (Option.isNone(schedule) || Option.isNone(saved)) continue;
         const savedAt = Option.getOrUndefined(DateTime.make(row.saved_at));
         // A usage-limit hold moves next_run_at ahead without moving the clock; don't undo it.
-        const heldAfterFailure =
+        if (
           row.last_run_status === "failed" &&
           savedAt !== undefined &&
-          DateTime.toEpochMillis(savedAt) <= DateTime.toEpochMillis(now);
+          DateTime.toEpochMillis(savedAt) <= DateTime.toEpochMillis(now)
+        ) {
+          continue;
+        }
         const slot =
-          (heldAfterFailure
-            ? null
-            : slotCorrections.correct(
-                row.task_id,
-                schedule.value,
-                saved.value,
-                now,
-                savedAt,
-                row.last_run_at === null
-                  ? undefined
-                  : Option.getOrUndefined(DateTime.make(row.last_run_at)),
-              )) ?? rezonedFixedTimeSlot(schedule.value, saved.value, now);
+          slotCorrections.correct(
+            row.task_id,
+            schedule.value,
+            saved.value,
+            now,
+            savedAt,
+            row.last_run_at === null
+              ? undefined
+              : Option.getOrUndefined(DateTime.make(row.last_run_at)),
+          ) ?? rezonedFixedTimeSlot(schedule.value, saved.value, now);
         if (slot === null) continue;
         yield* sql`
           UPDATE scheduled_tasks SET next_run_at = ${iso(slot)}, updated_at = ${iso(now)}

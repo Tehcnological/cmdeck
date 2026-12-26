@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- verifies generated remote scripts using real shell and Node processes.
+import { APP_HOME_DIR_NAME } from "@t3tools/shared/appIdentity";
 import * as Effect from "effect/Effect";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { expect, it } from "@effect/vitest";
@@ -272,10 +273,11 @@ process.kill = (pid, signal) => (signal === "SIGKILL" ? true : kill(pid, signal)
         });
       let pid: number | undefined;
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, APP_HOME_DIR_NAME, "device/hosts/owner");
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          APP_HOME_DIR_NAME,
+          "device/tools",
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");

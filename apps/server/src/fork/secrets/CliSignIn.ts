@@ -16,11 +16,10 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 
-import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
+import type * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerE2eeIdentity from "../../auth/ServerE2eeIdentity.ts";
 import * as ServerConfig from "../../config.ts";
 import { AcpMcpBridgeError } from "../../mcp/AcpMcpStdioBridge.ts";
-import { loopbackUrlHostForAddress } from "../../startupAccess.ts";
 import * as PublishedCliSessions from "./publishedCliSessions.ts";
 import * as SecretsKey from "./SecretsKey.ts";
 
@@ -105,139 +104,162 @@ export class CliSignIn extends Context.Service<
   }
 >()("t3/fork/secrets/CliSignIn") {}
 
-const ownSession = Layer.effect(
-  CliSignIn,
-  Effect.gen(function* () {
-    const auth = yield* EnvironmentAuth.EnvironmentAuth;
-    return CliSignIn.of({
-      token: Effect.fn("CliSignIn.token")(function* (label: string) {
-        const session = yield* Effect.acquireRelease(
-          auth.issueMcpClientSession({
-            label,
-            // The CLI runs as the machine's owner. New threads still start at
-            // the project's default mode, never at this ceiling by default.
-            access: "full-access",
-            peerLink: false,
-            client: { deviceType: "bot" },
-          }),
-          (issued) => auth.revokeSession(issued.sessionId).pipe(Effect.ignore({ log: true })),
-        );
-        return { token: session.token };
-      }),
-    });
-  }),
+// Loads the database code lazily so CLI `--help` and stopped-server paths never import it.
+const loadEnvironmentAuth = () => Effect.promise(() => import("../../auth/EnvironmentAuth.ts"));
+
+const ownSession = Layer.unwrap(
+  loadEnvironmentAuth().pipe(
+    Effect.map((EnvironmentAuth) =>
+      Layer.effect(
+        CliSignIn,
+        Effect.gen(function* () {
+          const auth = yield* EnvironmentAuth.EnvironmentAuth;
+          return CliSignIn.of({
+            token: Effect.fn("CliSignIn.token")(function* (label: string) {
+              const session = yield* Effect.acquireRelease(
+                auth.issueMcpClientSession({
+                  label,
+                  // The CLI runs as the machine's owner. New threads still start at
+                  // the project's default mode, never at this ceiling by default.
+                  access: "full-access",
+                  peerLink: false,
+                  client: { deviceType: "bot" },
+                }),
+                (issued) => auth.revokeSession(issued.sessionId).pipe(Effect.ignore({ log: true })),
+              );
+              return { token: session.token };
+            }),
+          });
+        }),
+      ),
+    ),
+  ),
 );
 
 /** For CLI commands. Needs the CLI's ServerConfig. */
 export const layerCli = (baseDir: string) =>
-  ownSession.pipe(
-    Layer.provide(EnvironmentAuth.layerRuntime),
-    Layer.catchTag("SecretsKeyError", (error) =>
-      Layer.effect(
-        CliSignIn,
-        readPublished(baseDir).pipe(
-          Effect.flatMap((published) => {
-            const file = Option.getOrUndefined(published);
-            if (file?.origin === undefined) return Effect.fail(error);
-            const { token, origin } = file;
-            // Shared by every command, so it outlives this one: the server revokes it.
-            return Effect.succeed(
-              CliSignIn.of({
-                token: Effect.fn("CliSignIn.published")(() => Effect.succeed({ token, origin })),
-              }),
-            );
-          }),
+  Layer.unwrap(
+    loadEnvironmentAuth().pipe(
+      Effect.map((EnvironmentAuth) =>
+        ownSession.pipe(
+          Layer.provide(EnvironmentAuth.layerRuntime),
+          Layer.catchTag("SecretsKeyError", (error) =>
+            Layer.effect(
+              CliSignIn,
+              readPublished(baseDir).pipe(
+                Effect.flatMap((published) => {
+                  const file = Option.getOrUndefined(published);
+                  if (file?.origin === undefined) return Effect.fail(error);
+                  const { token, origin } = file;
+                  // Shared by every command, so it outlives this one: the server revokes it.
+                  return Effect.succeed(
+                    CliSignIn.of({
+                      token: Effect.fn("CliSignIn.published")(() =>
+                        Effect.succeed({ token, origin }),
+                      ),
+                    }),
+                  );
+                }),
+              ),
+            ),
+          ),
         ),
       ),
     ),
   );
 
 /** For the server: publishes the CLI's session while a desktop-held key keeps CLI commands out. */
-export const layer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const config = yield* ServerConfig.ServerConfig;
-    if (config.cmdeckSecretsKey === undefined) return;
-    const address = (yield* HttpServer.HttpServer).address;
-    if (typeof address === "string" || !("port" in address)) return;
-    const origin = `http://${loopbackUrlHostForAddress(address)}:${address.port}`;
-    const auth = yield* EnvironmentAuth.EnvironmentAuth;
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const file = sessionFile(path, config.baseDir);
-    // A backend that crashed left its session behind.
-    const stale = yield* readPublished(config.baseDir);
-    if (Option.isSome(stale)) {
-      for (const { sessionId } of [
-        stale.value,
-        ...(stale.value.pairing ? [stale.value.pairing] : []),
-      ]) {
-        yield* auth.revokeSession(sessionId).pipe(Effect.ignore({ log: true }));
-      }
-    }
-    // Marked so Sharing & access can say the CLI uses them.
-    const publish = (issued: { readonly sessionId: AuthSessionId }) =>
-      Effect.sync(() => PublishedCliSessions.add(issued.sessionId));
-    const revoke = (issued: { readonly sessionId: AuthSessionId }) =>
-      auth
-        .revokeSession(issued.sessionId)
-        .pipe(
-          Effect.ignore({ log: true }),
-          Effect.ensuring(Effect.sync(() => PublishedCliSessions.remove(issued.sessionId))),
-        );
-    const session = yield* Effect.acquireRelease(
-      auth
-        .issueMcpClientSession({
-          label: "t3 cli",
-          access: "full-access",
-          peerLink: false,
-          client: { deviceType: "bot" },
-        })
-        .pipe(Effect.tap(publish)),
-      revoke,
-    );
-    // The pairing endpoint only hands out scopes its caller holds. Accepted trade-off: that is every
-    // standard client scope for 30 days, so its one power beyond the MCP session is `access:write`, and
-    // a device paired with that scope keeps access after these sessions are revoked. Only a process that
-    // can read `keys/` gets it, and that process already holds the full-access MCP session above.
-    const pairing = yield* Effect.acquireRelease(
-      auth
-        .issueSession({ scopes: AuthStandardClientScopes, subject: "cli", label: "t3 pair" })
-        .pipe(Effect.tap(publish)),
-      revoke,
-    );
-    // Published even with E2EE off: `cmdeck pair` reads the current mode when it runs.
-    const identity = yield* Effect.serviceOption(ServerE2eeIdentity.ServerE2eeIdentity);
-    const identityKey = Option.isSome(identity)
-      ? yield* identity.value.getDescriptor.pipe(
-          Effect.map((descriptor) => descriptor.publicKeyBase64Url),
-          Effect.option,
-        )
-      : Option.none();
-    // An overlapping restart may already have published the next backend's file: leave that one.
-    yield* Effect.addFinalizer(() =>
-      readPublished(config.baseDir).pipe(
-        Effect.flatMap((current) =>
-          Option.isSome(current) && current.value.sessionId === session.sessionId
-            ? fileSystem.remove(file)
-            : Effect.void,
+export const layer = Layer.unwrap(
+  Effect.all([loadEnvironmentAuth(), Effect.promise(() => import("../../startupAccess.ts"))]).pipe(
+    Effect.map(([EnvironmentAuth, { loopbackUrlHostForAddress }]) =>
+      Layer.effectDiscard(
+        Effect.gen(function* () {
+          const config = yield* ServerConfig.ServerConfig;
+          if (config.cmdeckSecretsKey === undefined) return;
+          const address = (yield* HttpServer.HttpServer).address;
+          if (typeof address === "string" || !("port" in address)) return;
+          const origin = `http://${loopbackUrlHostForAddress(address)}:${address.port}`;
+          const auth = yield* EnvironmentAuth.EnvironmentAuth;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const file = sessionFile(path, config.baseDir);
+          // A backend that crashed left its session behind.
+          const stale = yield* readPublished(config.baseDir);
+          if (Option.isSome(stale)) {
+            for (const { sessionId } of [
+              stale.value,
+              ...(stale.value.pairing ? [stale.value.pairing] : []),
+            ]) {
+              yield* auth.revokeSession(sessionId).pipe(Effect.ignore({ log: true }));
+            }
+          }
+          // Marked so Sharing & access can say the CLI uses them.
+          const publish = (issued: { readonly sessionId: AuthSessionId }) =>
+            Effect.sync(() => PublishedCliSessions.add(issued.sessionId));
+          const revoke = (issued: { readonly sessionId: AuthSessionId }) =>
+            auth
+              .revokeSession(issued.sessionId)
+              .pipe(
+                Effect.ignore({ log: true }),
+                Effect.ensuring(Effect.sync(() => PublishedCliSessions.remove(issued.sessionId))),
+              );
+          const session = yield* Effect.acquireRelease(
+            auth
+              .issueMcpClientSession({
+                label: "t3 cli",
+                access: "full-access",
+                peerLink: false,
+                client: { deviceType: "bot" },
+              })
+              .pipe(Effect.tap(publish)),
+            revoke,
+          );
+          // The pairing endpoint only hands out scopes its caller holds. Accepted trade-off: that is every
+          // standard client scope for 30 days, so its one power beyond the MCP session is `access:write`, and
+          // a device paired with that scope keeps access after these sessions are revoked. Only a process that
+          // can read `keys/` gets it, and that process already holds the full-access MCP session above.
+          const pairing = yield* Effect.acquireRelease(
+            auth
+              .issueSession({ scopes: AuthStandardClientScopes, subject: "cli", label: "t3 pair" })
+              .pipe(Effect.tap(publish)),
+            revoke,
+          );
+          // Published even with E2EE off: `cmdeck pair` reads the current mode when it runs.
+          const identity = yield* Effect.serviceOption(ServerE2eeIdentity.ServerE2eeIdentity);
+          const identityKey = Option.isSome(identity)
+            ? yield* identity.value.getDescriptor.pipe(
+                Effect.map((descriptor) => descriptor.publicKeyBase64Url),
+                Effect.option,
+              )
+            : Option.none();
+          // An overlapping restart may already have published the next backend's file: leave that one.
+          yield* Effect.addFinalizer(() =>
+            readPublished(config.baseDir).pipe(
+              Effect.flatMap((current) =>
+                Option.isSome(current) && current.value.sessionId === session.sessionId
+                  ? fileSystem.remove(file)
+                  : Effect.void,
+              ),
+              Effect.ignore({ log: true }),
+            ),
+          );
+          yield* writeFileStringAtomically({
+            filePath: file,
+            contents: encodePublished({
+              sessionId: session.sessionId,
+              token: session.token,
+              origin,
+              pairing: { sessionId: pairing.sessionId, token: pairing.token },
+              ...(Option.isSome(identityKey) ? { identityKey: identityKey.value } : {}),
+            }),
+          });
+        }).pipe(
+          // Only CLI commands need it, so the server starts without it.
+          Effect.catch((cause) =>
+            Effect.logWarning("Could not publish a session for CLI commands.", { cause }),
+          ),
         ),
-        Effect.ignore({ log: true }),
       ),
-    );
-    yield* writeFileStringAtomically({
-      filePath: file,
-      contents: encodePublished({
-        sessionId: session.sessionId,
-        token: session.token,
-        origin,
-        pairing: { sessionId: pairing.sessionId, token: pairing.token },
-        ...(Option.isSome(identityKey) ? { identityKey: identityKey.value } : {}),
-      }),
-    });
-  }).pipe(
-    // Only CLI commands need it, so the server starts without it.
-    Effect.catch((cause) =>
-      Effect.logWarning("Could not publish a session for CLI commands.", { cause }),
     ),
   ),
 );

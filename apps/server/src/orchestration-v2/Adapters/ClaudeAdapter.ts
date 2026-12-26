@@ -16168,12 +16168,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const artifacts = yield* buildApprovalRequestArtifacts({
             context,
             subagent: background,
-            ...(name === undefined ? {} : { appName: name }),
             nativeItemId: nativeRequestId,
             nativeRequestId,
             requestKind,
             prompt,
-            appName: toolName,
+            appName: name ?? toolName,
             presentation: claudeApprovalPresentation({
               permissionMode: context.queryPolicy.permissionMode,
               prompt,

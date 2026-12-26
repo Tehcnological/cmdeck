@@ -19,8 +19,7 @@
     "lessons": "node --env-file-if-exists=../.env lessons/run.ts",
     "skill-proposals": "node --env-file-if-exists=../.env skill-proposals/run.ts",
     "untrusted-envelopes": "node --env-file-if-exists=../.env untrusted-envelopes/run.ts",
-    "workflow-presets": "node --env-file-if-exists=../.env workflow-presets/run.ts",
-    "test": "vp test run --config ../vite.config.ts --dir ."
+    "workflow-presets": "node --env-file-if-exists=../.env workflow-presets/run.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

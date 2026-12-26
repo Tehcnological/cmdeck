@@ -113,7 +113,13 @@ vi.mock(import("../../state/presentation"), async (importOriginal) => {
   );
   const serverConfigsAtom = EffectAtom.make(
     new Map([
-      [EnvironmentId.make("environment"), { environment: { capabilities: { peerLinks: true } } }],
+      [
+        EnvironmentId.make("environment"),
+        {
+          environment: { capabilities: { peerLinks: true } },
+          settings: { linkedEnvironmentsEnabled: true },
+        },
+      ],
     ]),
   );
   return {

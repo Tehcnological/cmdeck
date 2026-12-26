@@ -243,8 +243,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         ServerSettingsModule.readServerSettingsFromDisk,
         (settings) => settings.telemetryTier,
       );
-      // No file is a first run.
-      assert.equal(yield* savedTier, "minimal");
+      // No file is a first run (CMDeck defaults telemetry to off).
+      assert.equal(yield* savedTier, "off");
       yield* fs.writeFileString(settingsPath, `{ "telemetryTier": "full" }`);
       assert.equal(yield* savedTier, "full");
       yield* fs.writeFileString(settingsPath, `{ "telemetryTier": "off"`);
