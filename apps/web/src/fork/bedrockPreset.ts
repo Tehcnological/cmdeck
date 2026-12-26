@@ -1,6 +1,6 @@
 import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts";
 
-import type { ManagedInstanceLocks } from "../state/managedPolicy";
+import type { ManagedInstanceLocks } from "@t3tools/client-runtime/provider-instance-settings";
 
 const variable = (name: string, value = ""): ProviderInstanceEnvironmentVariable => ({
   name,

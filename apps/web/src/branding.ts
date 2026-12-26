@@ -1,5 +1,5 @@
 import { APP_DISPLAY_NAME as BRAND_NAME } from "@t3tools/shared/appIdentity";
-import type { DesktopAppBranding } from "@t3tools/contracts";
+import type { DesktopAppBranding } from "@t3tools/contracts/ipc";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./branding.logic";
 
 function readInjectedDesktopAppBranding(): DesktopAppBranding | null {

@@ -38,9 +38,7 @@ const renderApproval = (canWrite: boolean) =>
       environmentId={environmentId}
       requests={[]}
       pairingRequests={[waiting]}
-      devices={[]}
       canWrite={canWrite}
-      requestRevoke={() => {}}
     />,
   );
 

@@ -2,8 +2,8 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { formatAppVersion } from "@t3tools/shared/appIdentity";
 import { msg, T, useGT, useMessages } from "gt-react";
 
-import { APP_VERSION } from "../../branding";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { useRunningAppVersion } from "../../state/desktopUpdate";
 import { InlineButton } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -12,6 +12,7 @@ export function AboutVersionTitle() {
   const gt = useGT();
   const version = formatAppVersion(APP_VERSION);
   const messages = useMessages();
+  const version = useRunningAppVersion();
   const { copyToClipboard } = useCopyToClipboard<void>({
     target: {
       target: "version",

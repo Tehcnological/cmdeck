@@ -1,5 +1,6 @@
 import { Toolbar } from "@base-ui/react/toolbar";
-import { type EnvironmentId, type ProviderInstanceId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useAtomValue } from "@effect/atom-react";
 import { providerInstanceInferenceLabel } from "@t3tools/client-runtime/state/provider-instance-display";
 import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";

@@ -1,4 +1,5 @@
-import type { AdvertisedEndpoint } from "@t3tools/contracts";
+import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -6,7 +7,6 @@ import {
   selectPairingEndpoint,
   selectQrEndpointOption,
 } from "./ConnectionsSettings.logic";
-import { resolveDesktopPairingUrl } from "./pairingUrls";
 import {
   externalBaseUrl,
   publicAddressCheckLabel,
@@ -24,7 +24,7 @@ describe("tunnelPairingEndpoint", () => {
     expect(tunnel.httpBaseUrl).toBe("https://cmdeck.example.com");
     expect(tunnel.wsBaseUrl).toBe("wss://cmdeck.example.com");
     expect(tunnel.isDefault).toBe(false);
-    expect(resolveDesktopPairingUrl(tunnel.httpBaseUrl, "secret")).toMatch(
+    expect(resolveDirectPairingUrl(tunnel.httpBaseUrl, "secret")).toMatch(
       /^https:\/\/cmdeck\.example\.com\/pair/u,
     );
     const tunnelKey = endpointDefaultPreferenceKey(tunnel);

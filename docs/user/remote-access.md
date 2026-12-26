@@ -23,7 +23,8 @@ connects straight to your host. Pick one of these:
 Whichever route you use, a device gets in only by pairing: someone on the host
 creates a one-time pairing link or code, and the device redeems it. Revoke a
 device at any time in **Settings → Sharing & access** on the host. Closing the
-desktop app's last window stops its local server; use the
+desktop app's last window stops its local server unless you turn on
+[close to tray](./close-to-tray.md); use the
 [background service](./background-service.md) for unattended access.
 
 `t3 connect`, `t3 up --connect`, and the T3 Connect settings are gone; in their
@@ -33,6 +34,10 @@ token. A host
 that was linked to T3 Connect before is unlinked on its next start, its managed
 tunnel is not started again, and sessions that came through T3 Connect are
 revoked. Pair those devices again over one of the routes above.
+
+### Name your environments
+
+Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments**, run `t3 environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right away.
 
 ### Approve new devices
 
@@ -80,7 +85,7 @@ they are open and connected to the host.
 
 ### Reach one machine several ways
 
-A host can have multiple routes (LAN, Tailscale, VPN, a public URL such as your own Cloudflare Tunnel, or SSH). CMDeck automatically learns LAN and Tailscale routes when network access is enabled (so pairing once over Tailscale is enough to use the LAN at home), connects over the fastest working route, and switches back to higher-priority routes when you return home. Reorder or add routes in **Settings → Environments** (**Add route**). Each paired route has its own session and may grant different permissions.
+A host can have multiple routes (LAN, Tailscale, VPN, a public URL such as your own Cloudflare Tunnel, or SSH). CMDeck automatically learns LAN and Tailscale routes when network access is enabled (so pairing once over Tailscale is enough to use the LAN at home), reconnects over the route that worked last, and moves to a higher-priority route once that one is connected so switching never interrupts your session. Reorder or add routes in **Settings → Environments** (**Add route**). Each paired route has its own session and may grant different permissions.
 
 ### Tailscale HTTPS
 
@@ -190,6 +195,12 @@ Over a link with less than full access, the thread arrives limited the way that 
 ## Manage or revoke access
 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `t3 auth --help`.
+
+The page covers every environment at once. It lists each client once, with when it last connected to each environment, followed by the pairing links still open. Pick one environment at the top on web and desktop, or in the filter on mobile, to see only that one; on web and desktop this also shows what belongs to that computer, such as network access and its MCP address.
+
+The switches below, such as **Require approval**, change every environment shown that allows it. A switch is off and says "Mixed" while environments differ; turning it on turns it on everywhere.
+
+Open a device to revoke it on every environment shown that lists it and that you can manage. **Sign out all other clients** signs out every client except this one, ends unused pairing links, and breaks the links other machines have to these environments. The app names any environment where a client may still have access, so you can try again there. Clients that only look alike stay separate sessions, because CMDeck can't tell whether they are the same device. If a device you revoke is also listed as a separate client, revoke that one too.
 
 - **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `t3 pair`, `t3 auth pairing create`, or `t3 auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes. The `relay:*` permissions belonged to T3 Connect and grant nothing in this build.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.

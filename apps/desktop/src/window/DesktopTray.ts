@@ -1,6 +1,5 @@
-import type { DesktopTraySettings, DesktopTraySettingsUpdate } from "@t3tools/contracts";
+import type { DesktopTraySettings, DesktopTraySettingsUpdate } from "@t3tools/contracts/ipc";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { Message, sessionBus } from "dbus-next";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -20,7 +19,7 @@ import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
-import { m } from "../i18n/messages.ts";
+import { m, onLocaleChange } from "../i18n/messages.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import {
@@ -30,6 +29,7 @@ import {
   trayServerStatus,
   type TrayServerStatus,
 } from "./DesktopTrayPolicy.ts";
+import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
 
 class DesktopTrayUnavailableError extends Schema.TaggedError<DesktopTrayUnavailableError>()(
   "DesktopTrayUnavailableError",
@@ -62,6 +62,9 @@ export class DesktopTray extends Context.Service<
       DesktopTraySettings,
       DesktopAppSettings.DesktopSettingsWriteError | DesktopTrayLoginItemError
     >;
+    /** Upstream compatibility hooks; CMDeck owns the tray via start/settings/update. */
+    readonly initialize: Effect.Effect<void>;
+    readonly configure: (enabled: boolean) => Effect.Effect<void>;
   }
 >()("@t3tools/desktop/window/DesktopTray") {}
 
@@ -77,35 +80,6 @@ const STATUS_LABELS: Record<TrayServerStatus, string> = {
   stopping: msg("Server: stopping"),
   external: msg("Server: managed outside this app"),
 };
-
-// Electron's Linux tray is a StatusNotifierItem; without a watcher (stock GNOME) nothing is shown.
-const hasStatusNotifierHost = Effect.tryPromise({
-  try: async (signal) => {
-    const bus = sessionBus();
-    bus.on("error", () => undefined);
-    signal.addEventListener("abort", () => bus.disconnect());
-    try {
-      const reply = await bus.call(
-        new Message({
-          destination: "org.freedesktop.DBus",
-          path: "/org/freedesktop/DBus",
-          interface: "org.freedesktop.DBus",
-          member: "NameHasOwner",
-          signature: "s",
-          body: ["org.kde.StatusNotifierWatcher"],
-        }),
-      );
-      return reply?.body[0] === true;
-    } finally {
-      bus.disconnect();
-    }
-  },
-  catch: (cause) =>
-    new DesktopTrayUnavailableError({ reason: "StatusNotifier probe failed", cause }),
-}).pipe(
-  Effect.timeout("2 seconds"),
-  Effect.orElseSucceed(() => false),
-);
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -317,7 +291,7 @@ export const make = Effect.gen(function* () {
     start: Effect.gen(function* () {
       available =
         environment.platform === "linux"
-          ? yield* hasStatusNotifierHost
+          ? yield* linuxTrayHostAvailable
           : environment.platform === "win32" || environment.platform === "darwin";
       yield* electronApp.on("window-all-closed", () => {
         runFork(onAllWindowsClosed);
@@ -325,7 +299,19 @@ export const make = Effect.gen(function* () {
       yield* electronApp.on("second-instance", () => {
         runFork(openFromSecondLaunch);
       });
-      yield* Effect.addFinalizer(() => Effect.sync(destroyTray));
+      const unsubscribeLocaleChange = onLocaleChange(() => {
+        menuKey = "";
+        runFork(refreshMenu.pipe(Effect.ignoreCause));
+      });
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          unsubscribeLocaleChange();
+          destroyTray();
+        }).pipe(
+          Effect.andThen(Ref.set(desktopState.trayActive, false)),
+          Effect.andThen(Ref.set(desktopState.closeToTray, false)),
+        ),
+      );
       const current = yield* appSettings.get;
       const active = yield* syncTray(current.closeToTray);
       // The backend reports readiness changes without an event, so the status label polls.
@@ -353,6 +339,8 @@ export const make = Effect.gen(function* () {
       yield* syncTray(next.closeToTray);
       return yield* settings;
     }),
+    initialize: Effect.void,
+    configure: () => Effect.void,
   });
 });
 

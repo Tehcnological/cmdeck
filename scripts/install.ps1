@@ -159,9 +159,10 @@ $versionsDir = Join-Path $t3Home "runtime\versions"
 $targetDir = Join-Path $versionsDir $version
 $marker = Join-Path $targetDir ".install-complete"
 
-if ((Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $version)) {
+if ((Test-Path -LiteralPath (Join-Path $targetDir "t3.exe") -PathType Leaf) -and
+    (Test-Path -LiteralPath $marker -PathType Leaf) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $version)) {
   # Fork: the official T3 Code installs the same versions here; only reuse this fork's own build.
-  if (-not (Test-Path (Join-Path $targetDir ".cmdeck"))) {
+  if (-not (Test-Path -LiteralPath (Join-Path $targetDir ".cmdeck") -PathType Leaf)) {
     Fail "$targetDir holds a T3 Code runtime this fork did not install, most likely the official T3 Code build of the same version. Delete that folder, then run this installer again"
   }
   Step "Version $version is already downloaded."
