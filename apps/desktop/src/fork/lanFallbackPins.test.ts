@@ -7,7 +7,7 @@ import {
   ConnectionCatalogDocument,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
 } from "@t3tools/client-runtime/platform";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as Schema from "effect/Schema";
 import * as NodeCrypto from "node:crypto";

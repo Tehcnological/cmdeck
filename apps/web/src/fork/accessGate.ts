@@ -4,8 +4,8 @@ import {
   routeHttpBaseUrl,
   type SupervisorConnectionState,
 } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";

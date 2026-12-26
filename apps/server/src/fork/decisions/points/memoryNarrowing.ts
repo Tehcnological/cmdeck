@@ -1,7 +1,8 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/decisions/points/memory_recall.py (Apache-2.0):
 // the keep/drop question, its threshold and the judged-candidate cap. Changes: candidates are
 // ranked memory facts, and an answer may only drop a fact.
-import type { MemoryItem, ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryItem } from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

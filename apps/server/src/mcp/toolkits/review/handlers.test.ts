@@ -1,11 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  type RuntimeMode,
-  ThreadId,
-  ThreadReviewError,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ThreadReviewError } from "@t3tools/contracts/threadReview";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

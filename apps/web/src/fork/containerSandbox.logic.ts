@@ -3,7 +3,7 @@ import type {
   SandboxMount,
   SandboxRecipe,
   SandboxStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 
 const READ_ONLY_SUFFIX = ":ro";
 

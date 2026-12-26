@@ -4,15 +4,15 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   CHECK_SKIP_EXIT_CODE,
   CMDECK_WS_METHODS,
   type CheckInterpreter,
-  type EnvironmentId,
-  type ScheduledTask,
   type ScheduledTaskCheckState,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/fork";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react";
 import { ShieldAlertIcon, SquareTerminalIcon } from "lucide-react";
 import { useState } from "react";

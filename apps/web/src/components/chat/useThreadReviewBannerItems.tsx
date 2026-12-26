@@ -5,8 +5,10 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { type ScopedThreadRef, type ServerProvider, THREAD_REVIEW_TAG } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { THREAD_REVIEW_TAG } from "@t3tools/contracts/threadReview";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react";
 import { ScanSearchIcon } from "lucide-react";
 

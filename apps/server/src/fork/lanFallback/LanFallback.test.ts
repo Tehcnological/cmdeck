@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- drives real TLS sockets against the listener.
 import { assert, describe, it } from "@effect/vitest";
-import type { ServerConfig, ServerDirectEndpoint } from "@t3tools/contracts";
+import type { ServerConfig, ServerDirectEndpoint } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";

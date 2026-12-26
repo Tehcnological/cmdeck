@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { type HeartbeatCheck, parseHeartbeatProbeTarget } from "@t3tools/contracts";
+import { type HeartbeatCheck, parseHeartbeatProbeTarget } from "@t3tools/contracts/fork";
 
 import { heartbeatTransitions, type Observation } from "./heartbeatLogic.ts";
 

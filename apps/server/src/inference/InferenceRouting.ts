@@ -1,10 +1,6 @@
-import type {
-  InferenceApiProtocol,
-  InferenceServerConfig,
-  InferenceServerId,
-  ServerSettings,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceApiProtocol, InferenceServerId } from "@t3tools/contracts/inference";
+import type { InferenceServerConfig, ServerSettings } from "@t3tools/contracts/settings";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

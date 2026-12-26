@@ -2,18 +2,17 @@
 // in the shape of Sillage's check gate (MarlBurroW/sillage, MIT): exit 0 wakes with the output,
 // exit 10 skips with no turn, anything else fails. Scripts run with the server's rights, so a
 // script runs only once a person approved its exact bytes; approvals share `workflow_trust`.
+import type { ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 import {
   CHECK_NEEDS_APPROVAL,
   type CheckInterpreter,
   CheckScriptError,
   DEFAULT_CHECK_TIMEOUT_SECONDS,
-  type ProjectId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type ScheduledTaskCheck,
   type ScheduledTaskCheckState,
-  type ScheduledTaskId,
-  type ScheduledTaskRunStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type { ScheduledTaskRunStatus } from "@t3tools/contracts/scheduledTask";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

@@ -1,4 +1,6 @@
-import { AuthSettingsWriteScope, EnvironmentId, ServerSettings } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ServerSettings } from "@t3tools/contracts/settings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { expect, it, vi } from "vite-plus/test";

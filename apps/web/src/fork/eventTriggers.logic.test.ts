@@ -1,4 +1,5 @@
-import { ProjectId, type ScheduledTaskEventSchedule } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTaskEventSchedule } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

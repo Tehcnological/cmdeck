@@ -2,6 +2,7 @@ import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
 } from "@t3tools/shared/relayAuth";
+import type { TelemetryTier } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 
 export class CloudPublicConfigMissingError extends Schema.TaggedError<CloudPublicConfigMissingError>()(
@@ -29,6 +30,11 @@ export function trimNonEmpty(value: string | undefined): string | null {
 export function resolveCloudPublicConfig(): CloudPublicConfig {
   return { clerkPublishableKey: null, clerkJwtTemplate: null, relayUrl: null };
 }
+
+// Private fork: telemetry is disabled, so client telemetry tier is always "off".
+export function setClientTelemetryTier(_tier: TelemetryTier | null): void {}
+export const getClientTelemetryTier = (): TelemetryTier | null => "off";
+export function setClientLabsReader(_read: () => ReadonlyArray<string>): void {}
 
 export function hasCloudPublicConfig(config = resolveCloudPublicConfig()): boolean {
   if (!config.clerkPublishableKey || !config.clerkJwtTemplate || !config.relayUrl) {

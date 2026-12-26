@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- pure rule checks resolve paths for a platform given as data.
 import * as NodePath from "node:path";
 
-import type { ApprovalPolicyRules } from "@t3tools/contracts";
+import type { ApprovalPolicyRules } from "@t3tools/contracts/fork";
 
 /** What an approval request asks for, gathered from its card and the tool call it belongs to. */
 export interface ApprovalFacts {

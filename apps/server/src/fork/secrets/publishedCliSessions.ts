@@ -1,6 +1,6 @@
 // The sessions this process published for CLI commands (CliSignIn.layer), so Sharing & access can
 // mark them. In memory on purpose: only the running backend's own publication counts.
-import type { AuthSessionId } from "@t3tools/contracts";
+import type { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 
 const published = new Set<AuthSessionId>();
 

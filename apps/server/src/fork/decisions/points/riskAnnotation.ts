@@ -1,7 +1,7 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/decisions/points/tool_risk.py (Apache-2.0):
 // tier names, rubric and confidence bars. Changes: a deterministic rule table sets the tier first,
 // and a model may only raise it.
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

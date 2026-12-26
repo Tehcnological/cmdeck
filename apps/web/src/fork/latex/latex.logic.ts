@@ -1,4 +1,8 @@
-import type { LatexCompileResult, LatexCompilerName, LatexDiagnostic } from "@t3tools/contracts";
+import type {
+  LatexCompileResult,
+  LatexCompilerName,
+  LatexDiagnostic,
+} from "@t3tools/contracts/fork";
 
 export const isTexPath = (path: string | null): path is string =>
   path !== null && /\.tex$/i.test(path);

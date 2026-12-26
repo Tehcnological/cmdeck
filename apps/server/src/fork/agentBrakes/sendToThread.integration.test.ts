@@ -5,16 +5,17 @@ import {
   type CommandId,
   EnvironmentId,
   NodeId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2ThreadShell,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as ServerConfig from "../../config.ts";
 import type { McpInvocationScope } from "../../mcp/McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
@@ -90,6 +91,7 @@ const layer = (
       sends.push(input.threadId);
       receipts.add(input.commandId);
       return Effect.succeed({
+        dispatch: { storedEvents: [] },
         run: { id: RunId.make(`run:${sends.length}`), status: "running" },
         delivery: "started",
       } as never);
@@ -98,6 +100,10 @@ const layer = (
   const dependencies = Layer.mergeAll(
     NodeServices.layer,
     NodeCrypto.layer,
+    ServerConfig.layerTest(process.cwd(), { prefix: "cmdeck-agent-brakes-" }).pipe(
+      Layer.provide(NodeServices.layer),
+      Layer.orDie,
+    ),
     threads,
     ServerSettings.layerTest({ cmdeck: { agentBrakes: { wakeCooldownSeconds: 300 } } }),
     Layer.mock(ProviderRegistry.ProviderRegistry)({

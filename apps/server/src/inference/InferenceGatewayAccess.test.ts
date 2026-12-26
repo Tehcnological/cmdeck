@@ -3,9 +3,8 @@ import {
   type InferenceApiProtocol,
   type InferenceServerSnapshot,
   InferenceServerId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/inference";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as InferenceGateway from "@t3tools/provider-core/server/inferenceGateway";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

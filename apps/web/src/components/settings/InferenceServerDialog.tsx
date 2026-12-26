@@ -1,4 +1,6 @@
-import type { EnvironmentId, InferenceServerConfig, InferenceServerId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceServerId } from "@t3tools/contracts/inference";
+import type { InferenceServerConfig } from "@t3tools/contracts/settings";
 import * as Result from "effect/Result";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";

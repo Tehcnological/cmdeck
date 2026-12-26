@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AGENT_ROOM_POST_MAX_CHARS, type ScopedThreadRef, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { AGENT_ROOM_POST_MAX_CHARS } from "@t3tools/contracts/fork";
 import { msg, T, useGT } from "gt-react";
 import { MessagesSquareIcon, RefreshCwIcon, XIcon } from "lucide-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useState } from "react";
 
 import { Button } from "../components/ui/button";

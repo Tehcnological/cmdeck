@@ -1,7 +1,10 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/history_consolidation_skills.py
 // (`_SENSITIVE_TOOL_PATTERNS`, `_session_touched_sensitive`, `auto_min_tool_calls` default; Apache-2.0).
 // Changes: TypeScript over CMDeck turn items; path checks reuse the knowledge library's secret list.
-import type { OrchestrationV2AppThread, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 
 import { isSecretPath } from "../knowledge/ignore.ts";
 

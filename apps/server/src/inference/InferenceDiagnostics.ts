@@ -1,4 +1,4 @@
-import { type InferenceFailureCause } from "@t3tools/contracts";
+import type { InferenceFailureCause } from "@t3tools/contracts/inference";
 
 export type InferenceSignal = "transport" | "cancelled" | "empty" | "tool" | "watchdog" | "unknown";
 export type InferenceWatchdog = "loop" | "reasoning-limit" | "idle";

@@ -5,7 +5,7 @@ open-source GUI for coding agents. It is not affiliated with, endorsed by, or ma
 T3 Tools, Inc.
 
 It runs your coding agents (Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro,
-Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent) behind one interface on
+Pi, Muse Code, fx, GitHub Copilot, and any [ACP](./docs/user/providers-acp.md) agent) behind one interface on
 desktop, web, and phone, with the subscriptions you already have. Local models are an optional
 add-on.
 

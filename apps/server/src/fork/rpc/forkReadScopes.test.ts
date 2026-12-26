@@ -1,13 +1,12 @@
+import { AuthOrchestrationReadScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
 import {
-  AuthOrchestrationReadScope,
-  AuthTerminalOperateScope,
-  clientRpcRequiredScopes,
   CMDECK_WS_METHODS,
   FORK_RPC_READ_SCOPES,
   type ForkRpcScopes,
   type ForkWsRpcGroup,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 

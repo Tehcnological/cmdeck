@@ -16,7 +16,7 @@ CMDeck is an open-source control plane for coding agents. It gives the coding ag
 ### Core concepts
 
 - **Host (Environment) vs. Clients**: A CMDeck **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
-- **CMDeck is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
+- **CMDeck is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, GitHub Copilot, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
 - **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
@@ -63,7 +63,7 @@ CMDeck is an open-source control plane for coding agents. It gives the coding ag
 - [Approval policy](./approval-policy.md) — Rules that decline approval requests for protected paths, banned commands and tools, before you see them.
 - [Untrusted content](./untrusted-content.md) — How check output, events and room reports reach agents as data, never instructions.
 - [Diffs and workspace files](./diffs.md) — Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
-- [Source control](./source-control.md) — GitHub, GitLab, Forgejo/Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear and Jira issues, PR review guides, stacks, and PR watching.
+- [Source control](./source-control.md) — GitHub, GitLab, Forgejo/Gitea, Bitbucket (Cloud and Data Center), Azure DevOps, GitCafe, Cursor Origin, Linear and Jira issues, PR review guides, stacks, and PR watching.
 - [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
 - [Subagents and delegation](./subagents.md) — Parallel CMDeck-delegated and provider-native subagents.
 - [Second-model review](./second-model-review.md) — Have a different model review what a thread changed before you accept it.
@@ -114,7 +114,7 @@ CMDeck is an open-source control plane for coding agents. It gives the coding ag
 
 ### Providers
 
-- [Codex](./providers-codex.md) — ChatGPT sign-in, CLI/shadow-home multi-account, image generation, async questions, Daybreak.
+- [Codex](./providers-codex.md) — ChatGPT sign-in, multiple CLI accounts, image generation, async questions, Daybreak.
 - [Claude](./providers-claude.md) — Multi-account `CLAUDE_CONFIG_DIR`, idle compaction, skills, MCP OAuth, Claude in Chrome, Amazon Bedrock, OpenRouter.
 - [AWS](./aws.md) — Inference-only IAM role, AWS MCP servers as agent tools, tags and Budgets, and EC2 machines.
 - [Grok Build](./providers-grok.md) — SDK sign-in, existing threads, MCP/plugins, and permissions.
@@ -125,6 +125,7 @@ CMDeck is an open-source control plane for coding agents. It gives the coding ag
 - [Oh My Pi (OMP)](./providers-omp.md) — The Pi fork, run through the same integration.
 - [Muse Code](./providers-muse.md) — Muse CLI, `META_API_KEY`, and limitations.
 - [fx](./providers-fx.md) — fx backends, effort, skills, and permissions.
+- [GitHub Copilot](./providers-copilot.md) — Copilot CLI sign-in, context window, permissions, and moving from ACP.
 - [ACP providers](./providers-acp.md) — ACP Registry agents and local ACP commands.
 - [Local models](./local-models.md) — Run agents on models served from your own hardware over an OpenAI-compatible API.
 - [Local engines](./local-engines.md) — Start and stop LM Studio, Ollama, llama.cpp, MLX and Unsloth Studio, and pull or remove their models.

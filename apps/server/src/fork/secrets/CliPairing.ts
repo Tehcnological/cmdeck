@@ -1,12 +1,12 @@
 // `cmdeck pair` mints links in the server's database, which a desktop-held secrets key keeps it out
 // of. Then it asks the running server for the link instead, signed in with the session that
 // server published for CLI commands, at the address it published beside it.
+import type { AuthGrantScope } from "@t3tools/contracts/auth";
 import {
-  type AuthGrantScope,
   EnvironmentAuthInvalidError,
   EnvironmentHttpApi,
-} from "@t3tools/contracts";
-import { CliError } from "effect/cli";
+} from "@t3tools/contracts/environmentHttp";
+import * as CliError from "effect/cli/CliError";
 import type * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

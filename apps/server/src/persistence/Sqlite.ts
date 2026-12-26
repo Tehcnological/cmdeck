@@ -24,7 +24,7 @@ import * as ServerConfig from "../config.ts";
 import { ensureForkSchema } from "./ForkSchema.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
-const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
+export const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
 const DEFAULT_MMAP_BYTES = 256 * 1024 * 1024;
 // mmap turns an I/O error on a network or cloud-synced file into a crash, or corruption when another host writes it.
 // shortcut: only path names are checked; NFS/SMB mounted at an ordinary path need T3CODE_SQLITE_MMAP_BYTES=0.
@@ -96,50 +96,71 @@ const runMigrationsAsOwner = Effect.fn("SqlitePersistence.runMigrationsAsOwner")
         Effect.fail(new ServerOwnsDatabaseError({ stateDir })),
     }),
   );
+  const sql = yield* SqlClient.SqlClient;
+  // Existing databases need doctor's offline VACUUM to add pointer maps for this mode.
+  const tables = yield* sql<{
+    readonly count: number;
+  }>`SELECT COUNT(*) AS count FROM sqlite_schema WHERE type = 'table'`;
+  if (tables[0]?.count === 0) yield* sql`PRAGMA auto_vacuum = INCREMENTAL;`;
+  yield* sql`PRAGMA journal_mode = WAL;`;
   yield* runMigrations();
 }, Effect.scoped);
 
 const makeLayerSetup = <E, R>(
   migrate: Effect.Effect<unknown, E, R>,
-  pragmas: ReadonlyArray<string> = [],
+  options?: { readonly cli?: boolean; readonly pragmas?: ReadonlyArray<string> },
 ) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      const cli = options?.cli === true;
       // CLI and server write from separate processes; wait rather than fail with SQLITE_BUSY.
       yield* sql`PRAGMA busy_timeout = 5000;`;
       const { latest } = yield* checkMigrations();
       yield* sql`PRAGMA foreign_keys = ON;`;
-      // Existing databases need doctor's offline VACUUM to add pointer maps for this mode.
-      const tables = yield* sql<{
-        readonly count: number;
-      }>`SELECT COUNT(*) AS count FROM sqlite_schema WHERE type = 'table'`;
-      if (tables[0]?.count === 0) yield* sql`PRAGMA auto_vacuum = INCREMENTAL;`;
-      yield* sql`PRAGMA journal_mode = WAL;`;
       // FULL fsyncs every event commit; NORMAL syncs only at WAL checkpoints.
       // App crashes lose nothing; OS crashes or power loss can roll back post-checkpoint commits without corruption.
       yield* sql`PRAGMA synchronous = NORMAL;`;
-      // macOS fsync misses drive caches; F_FULLFSYNC flushes them at checkpoints and is ignored elsewhere.
-      yield* sql`PRAGMA checkpoint_fullfsync = ON;`;
-      // PASSIVE checkpoints retain peak WAL size until the last connection closes.
-      yield* sql.unsafe(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES};`);
       // One statement each: a prepared statement runs only the first of several.
-      for (const pragma of pragmas) yield* sql.unsafe(pragma);
-      if (latest < BUILD_MIGRATION_HEAD) {
-        // Index builds sort the entire history. Let SQLite spill to disk on the writer worker.
-        yield* sql`PRAGMA temp_store = FILE;`;
-        yield* migrate;
+      for (const pragma of options?.pragmas ?? []) yield* sql.unsafe(pragma);
+      if (cli) {
+        if (latest < BUILD_MIGRATION_HEAD) {
+          yield* sql`PRAGMA temp_store = FILE;`;
+          yield* migrate;
+        } else {
+          // A running server owns WAL checkpointing; avoid synchronous checkpoints on a large WAL.
+          yield* sql`PRAGMA wal_autocheckpoint = 0;`;
+          // Fork tables sit outside the numbered ledger, so a current database still checks them.
+          yield* ensureForkSchema();
+        }
+        yield* sql`PRAGMA temp_store = MEMORY;`;
       } else {
-        // Fork tables sit outside the numbered ledger, so a current database still checks them.
-        yield* ensureForkSchema();
-      }
-      yield* sql`PRAGMA temp_store = MEMORY;`;
-      // Collecting stats scans every page, and stale small-table stats cause scans after growth; use indexes by default.
-      // Connections cache stats; reload after deleting them.
-      const statTables = yield* sql`SELECT 1 FROM sqlite_schema WHERE name = 'sqlite_stat1'`;
-      if (statTables.length > 0) {
-        yield* sql`DELETE FROM sqlite_stat1;`;
-        yield* sql`ANALYZE sqlite_schema;`;
+        // Existing databases need doctor's offline VACUUM to add pointer maps for this mode.
+        const tables = yield* sql<{
+          readonly count: number;
+        }>`SELECT COUNT(*) AS count FROM sqlite_schema WHERE type = 'table'`;
+        if (tables[0]?.count === 0) yield* sql`PRAGMA auto_vacuum = INCREMENTAL;`;
+        yield* sql`PRAGMA journal_mode = WAL;`;
+        // macOS fsync misses drive caches; F_FULLFSYNC flushes them at checkpoints and is ignored elsewhere.
+        yield* sql`PRAGMA checkpoint_fullfsync = ON;`;
+        // PASSIVE checkpoints retain peak WAL size until the last connection closes.
+        yield* sql.unsafe(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES};`);
+        if (latest < BUILD_MIGRATION_HEAD) {
+          // Index builds sort the entire history. Let SQLite spill to disk on the writer worker.
+          yield* sql`PRAGMA temp_store = FILE;`;
+          yield* migrate;
+        } else {
+          // Fork tables sit outside the numbered ledger, so a current database still checks them.
+          yield* ensureForkSchema();
+        }
+        yield* sql`PRAGMA temp_store = MEMORY;`;
+        // Collecting stats scans every page, and stale small-table stats cause scans after growth; use indexes by default.
+        // Connections cache stats; reload after deleting them.
+        const statTables = yield* sql`SELECT 1 FROM sqlite_schema WHERE name = 'sqlite_stat1'`;
+        if (statTables.length > 0) {
+          yield* sql`DELETE FROM sqlite_stat1;`;
+          yield* sql`ANALYZE sqlite_schema;`;
+        }
       }
     }).pipe(Effect.withSpan("Sqlite.setup")),
   );
@@ -148,11 +169,13 @@ const layerSetup = makeLayerSetup(runMigrations());
 
 const makeLayerFromPath = <E, R>(
   makeSetup: (pragmas: ReadonlyArray<string>) => Layer.Layer<never, E, R>,
+  options?: { readonly workers?: boolean },
 ) =>
   Effect.fn("makeSqlitePersistenceLive")(function* (dbPath: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const sqliteClientLayer = yield* SqliteClientLayer;
+    const workers = options?.workers ?? true;
     yield* fs.makeDirectory(path.dirname(dbPath), { recursive: true });
     const mmapBytes = yield* readMmapBytes(dbPath);
     // SQLite's default page cache is about 2 MiB; a cache fills only as pages are read.
@@ -184,10 +207,14 @@ const makeLayerFromPath = <E, R>(
       makeSetup(pragmas),
       sqliteClientLayer({
         filename: dbPath,
-        readerWorker: true,
-        readerPragmas: `PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000; PRAGMA mmap_size = ${mmapBytes};`,
-        // A slow disk then delays writes instead of freezing every client.
-        writerWorker: true,
+        ...(workers
+          ? {
+              readerWorker: true,
+              readerPragmas: `PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000; PRAGMA mmap_size = ${mmapBytes};`,
+              // A slow disk then delays writes instead of freezing every client.
+              writerWorker: true,
+            }
+          : {}),
         spanAttributes: {
           "db.name": path.basename(dbPath),
           "service.name": "t3code-server",
@@ -201,7 +228,7 @@ const makeLayerFromPath = <E, R>(
   }, Layer.unwrap);
 
 export const layerFromPath = makeLayerFromPath((pragmas) =>
-  makeLayerSetup(runMigrations(), pragmas),
+  makeLayerSetup(runMigrations(), { pragmas }),
 );
 
 export const layerMemory = Layer.provideMerge(
@@ -224,5 +251,7 @@ export const layerConfig = makeLayerConfig(layerFromPath);
 
 /** For CLI commands: pending migrations run only while no server owns the T3 home. */
 export const layerCliConfig = makeLayerConfig(
-  makeLayerFromPath((pragmas) => makeLayerSetup(runMigrationsAsOwner(), pragmas)),
+  makeLayerFromPath((pragmas) => makeLayerSetup(runMigrationsAsOwner(), { cli: true, pragmas }), {
+    workers: false,
+  }),
 );

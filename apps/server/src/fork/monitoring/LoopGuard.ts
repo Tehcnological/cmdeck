@@ -5,17 +5,12 @@
 // notifies. Only fingerprints of tool calls are held, in memory, for the run's last few steps.
 import * as NodeCrypto from "node:crypto";
 
-import {
-  CommandId,
-  type LoopPause,
-  type LoopPauseClearInput,
-  LoopPauseError,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
-  type RunId,
-  ScheduledTaskId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type RunId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type LoopPause, type LoopPauseClearInput, LoopPauseError } from "@t3tools/contracts/fork";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

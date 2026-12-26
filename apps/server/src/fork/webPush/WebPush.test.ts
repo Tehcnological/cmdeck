@@ -3,16 +3,15 @@ import * as NodeCrypto from "node:crypto";
 
 import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
+import type { ClientActivityLease } from "@t3tools/contracts/background";
 import {
   AuthSessionId,
-  type ClientActivityLease,
-  type MilestoneEvent,
-  MilestoneId,
   ProjectId,
   RpcClientId,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type MilestoneEvent, MilestoneId } from "@t3tools/contracts/milestones";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -20,7 +19,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as MilestoneHub from "../../milestones/MilestoneHub.ts";

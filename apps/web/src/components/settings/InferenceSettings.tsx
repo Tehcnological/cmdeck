@@ -1,11 +1,11 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  InferenceServerConfig,
   InferenceServerId,
   InferenceServerModel,
   InferenceServerSnapshot,
   InferenceServerStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/inference";
+import type { InferenceServerConfig } from "@t3tools/contracts/settings";
 import { INFERENCE_SERVER_STATUS_LABELS } from "@t3tools/client-runtime/state/provider-instance-display";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
@@ -71,7 +71,7 @@ import {
 import {
   classifyProviderEnvironmentAccess,
   resolveRemoteOperateAccess,
-} from "./ProviderSettingsPanel.logic";
+} from "@t3tools/client-runtime/provider-instance-settings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";

@@ -41,7 +41,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 | Signed asset URL                                                                                 | Minted with `filesystem:read`                                            | One file, by device and inode identity, until it expires.                                                                                                                                                                |
 | Webhook sender                                                                                   | A task's webhook URL, plus its signing secret when the task requires one | Start that one task's run with content of its choosing. Nothing in the request is trusted beyond the signature check.                                                                                                    |
 | T3 Connect relay                                                                                 | Environment link                                                         | **CMDeck:** none. Connect is off (`ManagedLimits.allowsConnect` is always false), so no relay is trusted. Upstream trusts it as a broker for mint requests.                                                              |
-| Managed policy                                                                                   | Admin-deployed file, read at startup                                     | Ceilings and locks the server enforces for every client.                                                                                                                                                                 |
+| Managed policy                                                                                   | Admin-deployed or signed remote file, read at startup                    | Ceilings and locks the server enforces for every client.                                                                                                                                                                 |
 | Preview pages, HTML renders, file previews, agent output                                         | Rendered by clients                                                      | Untrusted content. It must never run script in the app's origin or reach Electron IPC or Node.                                                                                                                           |
 
 ## A real finding crosses one of these
@@ -105,9 +105,11 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   Turning the setting off lets waiting links be redeemed at once.
 - `filesystem:read` reads anything the server's OS user can read, including
   paths outside projects.
-- Plain HTTP on a LAN or tailnet is the user's choice. `t3 serve` warns when
-  advertising a non-loopback HTTP address. The iOS app allows arbitrary loads so
-  it can reach these addresses.
+- Plain HTTP on a LAN or tailnet. T3 Connect devices use it when they can reach
+  the host on a private network, unless `T3CODE_HOST` keeps the server on
+  loopback. DPoP protects their credentials there, not the traffic. `t3 serve`
+  warns when advertising a non-loopback HTTP address. The iOS app allows
+  arbitrary loads so it can reach these addresses.
 - `access-control-allow-origin: *` on the environment API. Auth is a bearer
   header, so the wildcard grants nothing a caller without a token lacks.
 - Rendered Markdown loads remote images and media from the host its author
@@ -121,7 +123,13 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   within the agent's mode is the provider's concern; one that lets it act above
   that mode is in scope (see 3).
 - A compromised relay signing key can mint for linked environments. That is
-  the stated trust assumption; device approval is the mitigation.
+  the stated trust assumption; device approval is the mitigation. An
+  environment trusts the key it pinned at link time, then the keys in the
+  newest key manifest it has followed, which must be signed by a key it already
+  trusts. A stolen key works until a new manifest from the relay drops it or
+  the environment relinks. It is a finding when a dropped key still verifies,
+  when an environment follows a manifest no trusted key signed, or when a
+  relink leaves keys from the earlier link trusted.
 - `T3CODE_DEV_AUTH_TOKEN` and dev startup URLs are administrative by design and
   ignored outside development servers.
 - A webhook URL is a credential for one task. Unless the task requires a

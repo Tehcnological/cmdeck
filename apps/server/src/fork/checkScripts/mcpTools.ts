@@ -1,16 +1,18 @@
 // The description follows Sillage's check_script tool text (MarlBurroW/sillage@14483e3
 // apps/server/src/mcp/sillage-mcp.mjs, MIT), reworded for an explicit interpreter.
+import { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import {
   CHECK_SKIP_EXIT_CODE,
   CheckInterpreter,
-  OrchestratorMcpFailure,
   ScheduledTaskCheck,
-  ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";

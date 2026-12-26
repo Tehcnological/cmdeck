@@ -1,15 +1,11 @@
 // Upstream's WelcomePage terminal, moved here so "Use a local model" can reuse it without importing
 // the whole page into the Settings chunk. Port upstream changes to AgentInstallTerminal here.
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  AuthTerminalOperateScope,
-  PROVIDER_DISPLAY_NAMES,
-  ProviderDriverKind,
-  ThreadId,
-  type EnvironmentId,
-  type ServerConfig,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";

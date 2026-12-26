@@ -4,7 +4,7 @@ import {
   ServerElementPickResultSchema,
   SERVER_ELEMENT_PICK_HTML_MAX_CHARS,
   SERVER_ELEMENT_PICK_REQUEST_ID_MAX_CHARS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Schema from "effect/Schema";
 import type { CDPSession } from "playwright-core";
 

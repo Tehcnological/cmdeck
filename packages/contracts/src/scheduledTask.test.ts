@@ -9,6 +9,7 @@ import {
   ScheduledTaskUpsertSchedule,
 } from "./scheduledTask.ts";
 
+const decodeSchedule = Schema.decodeUnknownSync(ScheduledTaskSchedule);
 const decodeUpsertSchedule = Schema.decodeUnknownSync(ScheduledTaskUpsertSchedule);
 const decodeList = Schema.decodeUnknownSync(ScheduledTaskListResult);
 // The list as an official app built before cron decodes it.
@@ -120,5 +121,36 @@ describe("cron schedules", () => {
       "task:interval",
       "task:cron",
     ]);
+  });
+});
+
+describe("WebhookFilterPath", () => {
+  it.each(["body", "headers.x-event", "body.items[].name", "body.[].id"])(
+    "accepts valid filter path %s",
+    (path) => {
+      expect(decodeUpsertSchedule({ type: "webhook", filters: [{ path, op: "exists" }] })).toEqual({
+        type: "webhook",
+        filters: [{ path, op: "exists" }],
+      });
+    },
+  );
+
+  it.each(["body.", "body..action", "body.action.", "query.", "body.a. .b", "unknown.action"])(
+    "rejects invalid filter path %s on save",
+    (path) => {
+      expect(() =>
+        decodeUpsertSchedule({ type: "webhook", filters: [{ path, op: "exists" }] }),
+      ).toThrow();
+    },
+  );
+
+  it.each(["body..action", "body.action."])("keeps legacy filter path %s readable", (path) => {
+    expect(
+      decodeSchedule({ type: "webhook", signature: null, filters: [{ path, op: "exists" }] }),
+    ).toEqual({
+      type: "webhook",
+      signature: null,
+      filters: [{ path, op: "exists" }],
+    });
   });
 });

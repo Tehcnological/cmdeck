@@ -1,9 +1,5 @@
-import type {
-  MemoryScope,
-  MemoryTargetScope,
-  ThreadId,
-  ThreadMemoryMode,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryScope, MemoryTargetScope, ThreadMemoryMode } from "@t3tools/contracts/fork";
 
 /** What a thread may see: its own scopes and its memory mode. */
 export interface MemoryThreadContext {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MEMORY_CONTENT_MAX_LENGTH,
   MEMORY_LIST_PAGE_SIZE,
   type MemoryItem,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

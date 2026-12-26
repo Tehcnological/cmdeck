@@ -1,4 +1,4 @@
-import { InferenceServerId, type InferenceServerSnapshot } from "@t3tools/contracts";
+import { InferenceServerId, type InferenceServerSnapshot } from "@t3tools/contracts/inference";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

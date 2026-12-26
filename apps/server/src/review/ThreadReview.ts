@@ -1,16 +1,15 @@
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  CommandId,
-  isRuntimeModeAbove,
-  MessageId,
-  type ModelSelection,
   type OrchestrationGetFullThreadDiffResult,
-  type RuntimeMode,
+} from "@t3tools/contracts/checkpointDiff";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { isRuntimeModeAbove, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import {
   THREAD_REVIEW_TAG,
-  ThreadId,
   ThreadReviewError,
   type ThreadReviewStartResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadReview";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

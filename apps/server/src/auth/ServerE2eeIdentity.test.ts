@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
@@ -54,7 +55,7 @@ it.effect("CLI pairing reads the mode from disk and the key from the secret stor
   }).pipe(
     Effect.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-e2ee-identity-test-" }).pipe(
-        Layer.provideMerge(NodeServices.layer),
+        Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     ),
   ),

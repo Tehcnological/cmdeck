@@ -1,4 +1,5 @@
-import type { LocalModelsSetResult, ServerSettingsError } from "@t3tools/contracts";
+import type { LocalModelsSetResult } from "@t3tools/contracts/fork";
+import type { ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

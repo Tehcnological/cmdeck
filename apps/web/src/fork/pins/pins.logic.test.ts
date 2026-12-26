@@ -1,4 +1,5 @@
-import { MessageId, type MessagePin, ThreadId } from "@t3tools/contracts";
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MessagePin } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { isMessagePinned, MAX_JUMP_PAGES, nextJumpStep } from "./pins.logic";

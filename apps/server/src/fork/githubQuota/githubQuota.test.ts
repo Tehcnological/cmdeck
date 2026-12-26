@@ -1,18 +1,18 @@
 import { assert, expect, it } from "@effect/vitest";
-import { NodeHttpServer } from "@effect/platform-node";
-import {
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
-import { HttpBody, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as IssueService from "../../issue/IssueService.ts";
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
@@ -132,7 +132,9 @@ it.effect("workflow reads stay background polls in a run an agent started; write
         }),
         Layer.mock(PullRequestService.PullRequestService)({
           list: () =>
-            record("pullRequests.list").pipe(Effect.as({ entries: [], errors: [] } as never)),
+            record("pullRequests.list").pipe(
+              Effect.as({ entries: [], errors: [], providers: [], nextCursors: {} } as never),
+            ),
           detail: () => record("pullRequests.read").pipe(Effect.as({} as never)),
           pollsChecks: () => false,
         }),

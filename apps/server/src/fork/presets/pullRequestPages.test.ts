@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { ProjectId, type PullRequestListInput } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestListInput } from "@t3tools/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 

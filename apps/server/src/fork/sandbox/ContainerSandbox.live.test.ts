@@ -4,7 +4,7 @@
 // CMDECK_SANDBOX_LIVE_KIND=apple uses Apple `container` (default docker); CMDECK_SANDBOX_LIVE_RUNTIME=runsc picks an OCI runtime.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import type { SandboxRecipe } from "@t3tools/contracts";
+import type { SandboxRecipe } from "@t3tools/contracts/fork";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";

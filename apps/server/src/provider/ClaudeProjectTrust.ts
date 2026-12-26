@@ -1,10 +1,10 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { managedPolicyDeniedMessage } from "@t3tools/contracts/managedPolicy";
 import {
   type ClaudeProjectCommand,
   ClaudeProjectTrustError,
-  managedPolicyDeniedMessage,
-  ProjectId,
   type WorkspaceClaudeProjectTrustResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workspaceFolders";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

@@ -1,4 +1,4 @@
-import { WORK_LEDGER_MCP_TOOL_NAMES } from "@t3tools/contracts";
+import { WORK_LEDGER_MCP_TOOL_NAMES } from "@t3tools/contracts/fork";
 
 /** Which of T3's MCP tools a session advertises. Tool text is the same in every profile. */
 const MCP_TOOL_PROFILES = ["full", "lean"] as const;

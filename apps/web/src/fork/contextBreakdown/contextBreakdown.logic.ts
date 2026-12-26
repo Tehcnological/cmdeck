@@ -1,4 +1,4 @@
-import type { ContextBreakdownCategory, ContextBreakdownPart } from "@t3tools/contracts";
+import type { ContextBreakdownCategory, ContextBreakdownPart } from "@t3tools/contracts/fork";
 
 /** The order the turn context renders in, then what rides on the user's message. */
 const ORDER: ReadonlyArray<ContextBreakdownCategory> = [

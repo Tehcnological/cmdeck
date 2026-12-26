@@ -1,13 +1,12 @@
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type DecisionChoice,
   type DecisionConsentSource,
   type DecisionPoint,
   type DecisionsStatus,
-  type EnvironmentId,
-  type OrchestrationProjectShell,
-  type ProjectId,
   resolveDecisionConsent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 
 /** What a project's lessons select shows: off, or the consent that opted it in. */
 export type LessonChoice = "off" | DecisionConsentSource;

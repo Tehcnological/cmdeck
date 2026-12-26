@@ -1,4 +1,4 @@
-import type { MilestoneEventType } from "@t3tools/contracts";
+import type { MilestoneEventType } from "@t3tools/contracts/milestones";
 import { T, useGT, useMessages } from "gt-react";
 
 import { Label } from "../components/ui/label";

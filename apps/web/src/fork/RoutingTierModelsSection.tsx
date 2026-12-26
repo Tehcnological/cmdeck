@@ -1,4 +1,6 @@
-import type { EnvironmentId, ModelSelection, RoutingTierModels } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { RoutingTierModels } from "@t3tools/contracts/fork";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { pickModelSelection } from "@t3tools/shared/model";
 import { useGT } from "gt-react";
 

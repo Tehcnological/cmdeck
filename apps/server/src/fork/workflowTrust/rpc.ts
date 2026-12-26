@@ -2,7 +2,7 @@ import {
   CMDECK_WS_METHODS,
   type ForkRpcModuleHandlers,
   WorkflowTrustError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

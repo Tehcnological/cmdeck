@@ -1,4 +1,5 @@
-import type { AdvertisedEndpoint, RemoteTransportPolicy } from "@t3tools/contracts";
+import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
+import type { RemoteTransportPolicy } from "@t3tools/contracts/settings";
 import {
   isLocalLoopbackHost,
   isSharedAddressSpaceHost,

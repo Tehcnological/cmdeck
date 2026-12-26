@@ -1,4 +1,4 @@
-import { ApprovalPolicyRules } from "@t3tools/contracts";
+import { ApprovalPolicyRules } from "@t3tools/contracts/fork";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,10 +1,11 @@
 import { request } from "@t3tools/client-runtime/rpc";
-import { CMDECK_WS_METHODS, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_WS_METHODS } from "@t3tools/contracts/fork";
 import {
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

@@ -1,6 +1,6 @@
 // Fork-only (WI-3.11). When a push is worth sending. The 5-second waiting threshold and 60-second
 // per-session cooldown follow Agent of Empires@ed1b98da24 docs/push-notifications.md (MIT).
-import type { ClientActivityLease } from "@t3tools/contracts";
+import type { ClientActivityLease } from "@t3tools/contracts/background";
 
 /** A thread asking for input notifies only if it is still waiting this long after asking. */
 export const STILL_WAITING_MS = 5_000;

@@ -1,6 +1,6 @@
 // Cases ported from m3code@6a8f1b0741 apps/server/src/inference/LocalEngineAdapters.test.ts (MIT).
 import { describe, expect, it } from "@effect/vitest";
-import { LocalEngineLaunchConfig, LocalEngineModelInput } from "@t3tools/contracts";
+import { LocalEngineLaunchConfig, LocalEngineModelInput } from "@t3tools/contracts/fork";
 import * as Schema from "effect/Schema";
 
 import {

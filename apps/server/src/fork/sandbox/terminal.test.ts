@@ -1,7 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { DEFAULT_TERMINAL_ID, SandboxError } from "@t3tools/contracts";
+import { SandboxError } from "@t3tools/contracts/fork";
+import { DEFAULT_TERMINAL_ID } from "@t3tools/contracts/terminal";
 import { AgentScope, type AgentScopeShape } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { PtyExitEvent, PtyProcess } from "@t3tools/shared/PtyAdapter";

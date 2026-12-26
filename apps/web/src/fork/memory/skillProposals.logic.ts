@@ -1,4 +1,4 @@
-import type { SkillProposal, SkillProposalsList, SkillTarget } from "@t3tools/contracts";
+import type { SkillProposal, SkillProposalsList, SkillTarget } from "@t3tools/contracts/fork";
 
 /** Harness names stay English. */
 export const SKILL_TARGET_NAMES = {

@@ -1,9 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import {
-  AuthTerminalOperateScope,
-  clientRpcRequiredScopes,
-  CMDECK_WS_METHODS,
-} from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
+import { CMDECK_WS_METHODS } from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 
 import * as RpcAuthorization from "../../auth/RpcAuthorization.ts";

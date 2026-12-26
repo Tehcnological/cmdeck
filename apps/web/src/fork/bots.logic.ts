@@ -1,9 +1,9 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { BotProfile } from "@t3tools/contracts/fork";
 import {
-  type BotProfile,
   parseCronExpression,
   type ScheduledTaskUpsertSchedule,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 
 export type BotScheduleChoice = "hourly" | "daily" | "weekdays" | "cron";
 

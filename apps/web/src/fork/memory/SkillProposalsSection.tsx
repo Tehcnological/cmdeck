@@ -4,12 +4,8 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  CMDECK_WS_METHODS,
-  type EnvironmentId,
-  type SkillProposal,
-  type SkillTarget,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_WS_METHODS, type SkillProposal, type SkillTarget } from "@t3tools/contracts/fork";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useState } from "react";
 

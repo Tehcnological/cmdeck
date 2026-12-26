@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 /** Where a palette row acts on workflows: the primary server when it runs them, as the Workflows page picks. */
 export function workflowEnvironmentFor(

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, InferenceUsageRow, InferenceUsageWindow } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceUsageRow, InferenceUsageWindow } from "@t3tools/contracts/inference";
 import {
   INFERENCE_PURPOSE_LABELS,
   LOCAL_COMPUTE_FOOTNOTE,

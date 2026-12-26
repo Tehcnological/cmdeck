@@ -2,7 +2,7 @@
 // prompt in src/kiro_crew/agent.py (Apache-2.0). Changes: briefs condensed for returns schemas,
 // parallel agents per cycle in a `within` pool, new findings counted by the workflow for the
 // stagnation stop, and the report written by the run's last thread.
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 
 import type { WorkflowPreset } from "./manifest.ts";
 import { presetSteps } from "./steps.ts";

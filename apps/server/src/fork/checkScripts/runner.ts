@@ -5,7 +5,7 @@ import {
   CHECK_SKIP_EXIT_CODE,
   type CheckInterpreter,
   MAX_CHECK_OUTPUT_CHARS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { gitForWindowsBash, resolveCommandPath } from "@t3tools/shared/shell";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";

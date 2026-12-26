@@ -1,16 +1,16 @@
 import type { HookCallback, HookCallbackMatcher, HookEvent } from "@anthropic-ai/claude-agent-sdk";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   AgentDisciplineError,
   type AgentDisciplineSettings,
   DEFAULT_AGENT_DISCIPLINE,
   type DraftSubagentCap,
   isLiveSubagentStatus,
-  type ProviderDriverKind,
-  type ThreadId,
   threadReviewRounds,
   threadSubagentCap,
   withDraftSubagentCap,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { errorTag } from "@t3tools/shared/errorTag";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

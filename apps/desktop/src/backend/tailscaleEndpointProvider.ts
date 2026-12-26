@@ -1,10 +1,10 @@
 import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
-import {
-  ExecutionEnvironmentDescriptor,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointIssue,
-  type AdvertisedEndpointProvider,
-} from "@t3tools/contracts";
+import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import type {
+  AdvertisedEndpoint,
+  AdvertisedEndpointIssue,
+  AdvertisedEndpointProvider,
+} from "@t3tools/contracts/remoteAccess";
 import * as NetService from "@t3tools/shared/Net";
 import {
   buildTailscaleHttpsBaseUrl,

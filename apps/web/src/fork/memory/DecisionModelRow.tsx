@@ -1,4 +1,5 @@
-import type { DecisionModelSetting, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DecisionModelSetting } from "@t3tools/contracts/fork";
 import { useGT } from "gt-react";
 
 import { ProviderModelPicker } from "../../components/chat/ProviderModelPicker";

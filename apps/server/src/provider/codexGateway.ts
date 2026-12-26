@@ -1,4 +1,5 @@
-import type { ProviderInstanceId, ServerProviderModel } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import * as InferenceGateway from "@t3tools/provider-core/server/inferenceGateway";
 import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
 import { createModelCapabilities } from "@t3tools/shared/model";

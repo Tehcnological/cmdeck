@@ -1,4 +1,5 @@
-import type { ScopedProjectRef, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { ShieldAlertIcon } from "lucide-react";
 import { useState } from "react";

@@ -1,19 +1,34 @@
-import { AuthSessionId } from "@t3tools/contracts";
+import type { AccessEnvironment } from "@t3tools/client-runtime/access-matrix";
+import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render } from "../../test/render";
-import { PairingClientsList } from "../components/settings/AuthorizedClientsSettings";
+import { AccessClientsSettings } from "../components/settings/AccessClientsSettings";
 import type { ServerClientSessionRecord } from "../environments/primary";
 import { useConfirmCliSessionRevoke } from "./cliSessions";
 
+const environmentId = EnvironmentId.make("local");
+
 const confirm = vi.hoisted(() => ({ answer: true, messages: [] as Array<string> }));
+const accessState = vi.hoisted(() => ({ environments: [] as ReadonlyArray<AccessEnvironment> }));
+
 vi.mock(import("~/confirmDialog"), async (original) => ({
   ...(await original()),
   requestConfirmDialog: ((message: string) => {
     confirm.messages.push(message);
     return Promise.resolve(confirm.answer);
   }) as never,
+}));
+vi.mock(import("../components/settings/accessEnvironments"), () => ({
+  accessEnvironmentsAtom: Atom.make(() => accessState.environments),
+  refreshAccess: vi.fn(),
+}));
+vi.mock(import("../state/environments"), async (original) => ({
+  ...(await original()),
+  useEnvironments: (() => ({ environments: [] })) as never,
+  useEnvironment: (() => null) as never,
 }));
 
 const session = (
@@ -51,31 +66,61 @@ function RevokeHarness(props: {
 
 describe("CLI sessions in Sharing & access", () => {
   it("marks only the sessions the server published for the CLI", async () => {
-    await using screen = await render(
-      <PairingClientsList
-        servedByEnvironment
-        endpointUrl={null}
-        endpoints={[]}
-        defaultEndpointKey={null}
-        isLoading={false}
-        pairingLinks={[]}
-        createdPairingCredentials={new Map()}
-        sharedPairingLinkId={null}
-        clientSessions={[cliSession, botSession]}
-        revokingPairingLinkId={null}
-        revokingClientSessionId={null}
-        onRevokePairingLink={() => {}}
-        onRevokeClientSession={() => {}}
-        canRevoke
-        privateTransportsOnly={false}
+    accessState.environments = [
+      {
+        environmentId,
+        label: "This computer",
+        machine: "desktop",
+        online: true,
+        read: "ready",
+        failure: null,
+        retrying: false,
+        canWrite: true,
+        canCreateLink: true,
+        approvalRequired: false,
+        scopes: [],
+        lists: {
+          pairingLinks: [],
+          connectDeviceRequests: [],
+          clientSessions: [cliSession, botSession],
+          connectDevices: [],
+        },
+      },
+    ];
+    {
+      await using screen = await render(
+        <AccessClientsSettings
+          environmentId={environmentId}
+          onOpenRequest={() => {}}
+          onCreateLink={() => {}}
+        />,
+      );
+
+      await expect.element(screen.getByText("t3 pair")).toBeVisible();
+      await expect.element(screen.getByText("Other bot")).toBeVisible();
+
+      await screen.getByRole("button", { name: "t3 pair" }).click();
+      await expect
+        .element(screen.getByText("Used by the cmdeck CLI on this machine"))
+        .toBeVisible();
+      // Revoke stays available: the user may want to cut the CLI off.
+      await expect
+        .element(screen.getByRole("button", { name: "Revoke on This computer" }))
+        .toBeVisible();
+    }
+
+    await using botScreen = await render(
+      <AccessClientsSettings
+        environmentId={environmentId}
+        onOpenRequest={() => {}}
+        onCreateLink={() => {}}
       />,
     );
-
-    await expect.element(screen.getByText("t3 pair")).toBeVisible();
-    await expect.element(screen.getByText("Other bot")).toBeVisible();
-    expect(screen.getByText("Used by the cmdeck CLI on this machine").all()).toHaveLength(1);
-    // Revoke stays available: the user may want to cut the CLI off.
-    expect(screen.getByRole("button", { name: "Revoke" }).all()).toHaveLength(2);
+    await botScreen.getByRole("button", { name: "Other bot" }).click();
+    await expect
+      .element(botScreen.getByRole("button", { name: "Revoke on This computer" }))
+      .toBeVisible();
+    expect(botScreen.getByText("Used by the cmdeck CLI on this machine").query()).toBeNull();
   });
 
   it("asks before revoking a CLI session and revokes nothing on cancel", async () => {

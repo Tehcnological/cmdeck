@@ -1,6 +1,7 @@
 // CMDeck behavior on top of upstream orchestration, kept apart from upstream specs so syncs stay clean.
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, type RunId, type ThreadId } from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";

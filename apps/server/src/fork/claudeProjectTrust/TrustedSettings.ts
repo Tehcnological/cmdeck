@@ -1,11 +1,11 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a plain synchronous sha256 of text; no Digest service here.
 import * as NodeCrypto from "node:crypto";
 
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type ClaudeProjectCommand,
   ClaudeProjectTrustError,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workspaceFolders";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import type * as SqlClient from "effect/sql/SqlClient";

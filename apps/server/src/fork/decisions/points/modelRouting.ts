@@ -1,13 +1,10 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/decisions/points/model_route.py (Apache-2.0):
 // tier names and descriptions, the asymmetry sentence and the downgrade bar. Changes: tiers map to
 // a scheduled task's model, a refusal keeps the heuristic tier, and usage limits pick the candidate.
-import {
-  isProviderAvailable,
-  type ModelSelection,
-  type ProviderInstanceId,
-  type RoutingTierModels,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { RoutingTierModels } from "@t3tools/contracts/fork";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 
 import type { DecisionPointSpec } from "../spec.ts";

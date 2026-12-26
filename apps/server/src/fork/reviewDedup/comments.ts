@@ -1,6 +1,6 @@
 // WI-4.11: a workflow reads a pull request's comments once, so the Code Review preset can skip
 // findings an earlier run already posted (their markers are in those comments).
-import type { PullRequestRef } from "@t3tools/contracts";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 
 import type * as PullRequestService from "../../pullRequest/PullRequestService.ts";

@@ -2,9 +2,8 @@
 // (Apache-2.0). Changes: a SQLite table instead of per-item files and an event log; a delegated
 // child of the item's conductor may claim an unbound item, since a T3 worker exists only once
 // delegate_task has started it; no rounds, verdicts, acceptance evaluator or patrol.
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  isDelegatedAppThread,
-  ThreadId,
   WORK_ARTIFACT_MAX_KEYS,
   WORK_SUMMARY_MAX_CHARS,
   WORK_TEXT_MAX_CHARS,
@@ -13,7 +12,8 @@ import {
   WorkItem,
   WorkItemId,
   WorkerStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { isDelegatedAppThread } from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

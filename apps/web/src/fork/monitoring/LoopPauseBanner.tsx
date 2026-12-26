@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, LoopPause, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { LoopPause } from "@t3tools/contracts/fork";
 import { useGT, useMessages } from "gt-react";
 import { RepeatIcon } from "lucide-react";
 

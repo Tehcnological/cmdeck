@@ -7,9 +7,9 @@ export {
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
   takePairingTokenFromUrl,
+  __resetServerAuthBootstrapForTests,
   type ServerClientSessionRecord,
   type ServerPairingLinkRecord,
-  __resetServerAuthBootstrapForTests,
 } from "./auth";
 
 export {
@@ -17,6 +17,5 @@ export {
   PrimaryEnvironmentProtocolUnsupportedError,
   PrimaryEnvironmentUrlInvalidError,
   resolvePrimaryEnvironmentHttpUrl,
-  isLoopbackHostname,
   type PrimaryEnvironmentTarget,
 } from "./target";

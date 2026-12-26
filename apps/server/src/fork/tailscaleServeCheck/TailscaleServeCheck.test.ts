@@ -1,10 +1,7 @@
-import {
-  AuthAccessReadScope,
-  CMDECK_WS_METHODS,
-  type ServerSettings,
-  TailscaleServeCheckError,
-  WsRpcGroup,
-} from "@t3tools/contracts";
+import { AuthAccessReadScope } from "@t3tools/contracts/auth";
+import { CMDECK_WS_METHODS, TailscaleServeCheckError } from "@t3tools/contracts/fork";
+import { WsRpcGroup } from "@t3tools/contracts/rpc";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import { describe, expect, it } from "@effect/vitest";
@@ -16,7 +13,7 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as RpcTest from "effect/rpc/RpcTest";
 
 import * as RpcAuthorization from "../../auth/RpcAuthorization.ts";

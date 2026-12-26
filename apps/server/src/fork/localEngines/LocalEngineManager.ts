@@ -3,8 +3,6 @@
 // SQLite, status read from each engine's loopback HTTP API, background pulls, no installer,
 // updater or hardware probe, and nothing runs until a caller asks (WI-4.03).
 import {
-  type InferenceServerConfig,
-  InferenceServerId,
   type LocalEngineActionResult,
   type LocalEngineControlInput,
   LocalEngineError,
@@ -15,7 +13,9 @@ import {
   type LocalEngineSaveConfigInput,
   type LocalEngineStatus,
   type LocalEnginesList,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { InferenceServerId } from "@t3tools/contracts/inference";
+import type { InferenceServerConfig } from "@t3tools/contracts/settings";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { errorTag } from "@t3tools/shared/errorTag";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -25,11 +25,6 @@ import {
   resolveSpawnCommand,
   WindowsShellEnvironment,
 } from "@t3tools/shared/shell";
-import {
-  appendTerminalOutput,
-  EMPTY_TERMINAL_OUTPUT,
-  terminalOutputPlainText,
-} from "@t3tools/shared/terminalOutput";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -45,7 +40,8 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -759,17 +755,76 @@ const make = Effect.gen(function* () {
         forceKillAfter: "3 seconds",
       }),
     );
-    // Progress redraws in place (carriage returns, cursor moves), so the output is folded as a
-    // terminal shows it and the log keeps only what is on screen.
+    // Progress redraws in place (carriage returns, cursor-up, erase-to-EOL), so fold chunks onto
+    // a tiny row buffer and keep only what is currently on screen.
     const block: { lines: ReadonlyArray<string> } = { lines: [] };
     append(kind, block);
-    let screen = EMPTY_TERMINAL_OUTPUT;
+    const rows: Array<string> = [""];
+    let row = 0;
+    let col = 0;
+    let pending = "";
+    const feedProgress = (chunk: string) => {
+      const input = pending + chunk;
+      pending = "";
+      let i = 0;
+      while (i < input.length) {
+        const ch = input[i]!;
+        if (ch === "\u001b") {
+          if (i + 1 >= input.length) {
+            pending = input.slice(i);
+            break;
+          }
+          if (input[i + 1] === "[") {
+            let j = i + 2;
+            while (j < input.length && !/[A-Za-z]/.test(input[j]!)) j++;
+            if (j >= input.length) {
+              pending = input.slice(i);
+              break;
+            }
+            const cmd = input[j]!;
+            const param = input.slice(i + 2, j);
+            if (cmd === "A") {
+              row = Math.max(0, row - (Number.parseInt(param, 10) || 1));
+            } else if (cmd === "G") {
+              col = Math.max(0, (Number.parseInt(param, 10) || 1) - 1);
+            } else if (cmd === "K") {
+              rows[row] = (rows[row] ?? "").slice(0, col);
+            }
+            i = j + 1;
+            continue;
+          }
+          i += 2;
+          continue;
+        }
+        if (ch === "\r") {
+          col = 0;
+          i++;
+          continue;
+        }
+        if (ch === "\n") {
+          row++;
+          col = 0;
+          while (rows.length <= row) rows.push("");
+          if (rows.length > MAX_LOG_LINES * 2) {
+            const drop = rows.length - MAX_LOG_LINES;
+            rows.splice(0, drop);
+            row = Math.max(0, row - drop);
+          }
+          i++;
+          continue;
+        }
+        const cur = rows[row] ?? "";
+        const padded = col > cur.length ? cur + " ".repeat(col - cur.length) : cur;
+        rows[row] = padded.slice(0, col) + ch + padded.slice(col + 1);
+        col++;
+        i++;
+      }
+    };
     yield* Stream.merge(Stream.decodeText(child.stdout), Stream.decodeText(child.stderr)).pipe(
       Stream.runForEach((chunk) =>
         Effect.sync(() => {
-          screen = appendTerminalOutput(screen, chunk, OUTPUT_LIMIT);
-          block.lines = terminalOutputPlainText(screen.text)
-            .split("\n")
+          feedProgress(chunk);
+          block.lines = rows
             .map((line) => mask(kind, line.trim()))
             .filter((line) => line !== "")
             .slice(-MAX_LOG_LINES);

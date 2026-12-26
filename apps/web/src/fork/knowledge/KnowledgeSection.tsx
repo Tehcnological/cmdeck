@@ -1,10 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type EnvironmentId,
-  type KnowledgeSource,
-  type KnowledgeSourceKind,
-  ProjectId,
-} from "@t3tools/contracts";
+import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { KnowledgeSource, KnowledgeSourceKind } from "@t3tools/contracts/fork";
 import { T, useGT, plural, part } from "gt-react";
 import { useEffect, useState } from "react";
 

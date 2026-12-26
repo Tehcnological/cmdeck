@@ -6,7 +6,7 @@ import type {
   LocalEngineKind,
   LocalEngineLaunchConfig,
   LocalEngineModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

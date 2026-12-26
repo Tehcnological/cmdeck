@@ -1,9 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { InferenceServerId } from "@t3tools/contracts";
+import { InferenceServerId } from "@t3tools/contracts/inference";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ServerSettings from "../../serverSettings.ts";
 import * as MemoryEmbeddings from "./MemoryEmbeddings.ts";

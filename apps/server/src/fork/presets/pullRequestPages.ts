@@ -1,6 +1,6 @@
 // A workflow's pull request listing reads as many of the host's pages as its limit needs, so the
 // Code Review sweep sees every open pull request, not only the first page.
-import type { PullRequestListCursors, PullRequestListResult } from "@t3tools/contracts";
+import type { PullRequestListCursors, PullRequestListResult } from "@t3tools/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 
 // A host whose cursor stops advancing cannot keep one listing going for good.

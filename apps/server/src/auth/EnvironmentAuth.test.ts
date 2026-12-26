@@ -5,7 +5,7 @@ import {
   AuthAdministrativeClientScopes,
   AuthStandardClientScopes,
   connectDeviceVerificationCode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";

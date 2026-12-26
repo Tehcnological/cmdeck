@@ -1,10 +1,10 @@
 import {
   CMDECK_WS_METHODS,
   DEFAULT_AGENT_DISCIPLINE,
-  type PullRequestComment,
   threadSubagentCap,
-  type ThreadPullRequestWatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type { PullRequestComment } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestWatch } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { PullRequestWatchReport } from "../../orchestration-v2/pullRequestWatch.ts";

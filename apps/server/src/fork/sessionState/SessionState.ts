@@ -2,6 +2,7 @@
 // src/kiro_crew/session_ledger.py and session_ledger_layout.py (Apache-2.0). Changed: one SQLite row
 // per thread instead of a fold of the crew log; no artifacts, events or upgrade carry; tried list
 // capped at 10; fields redacted on write.
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   SESSION_STATE_PHASE_MAX,
   SESSION_STATE_TEXT_MAX,
@@ -10,8 +11,7 @@ import {
   SessionStateError,
   SessionStateTried,
   isSessionStateFinished,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";

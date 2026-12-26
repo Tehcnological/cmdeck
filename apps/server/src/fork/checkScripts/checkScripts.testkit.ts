@@ -76,6 +76,10 @@ export const layerOrchestratorMcpStubs = (
 ) =>
   Layer.mergeAll(
     NodeCrypto.layer,
+    ServerConfig.layerTest(PROJECT_DIR, { prefix: "cmdeck-mcp-stubs-" }).pipe(
+      Layer.provide(NodeServices.layer),
+      Layer.orDie,
+    ),
     ServerSettings.layerTest(),
     Layer.mock(ScheduledTaskService.ScheduledTaskService)(scheduledTasks),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),

@@ -1,4 +1,4 @@
-import type { MemoryItem, MemoryRevision } from "@t3tools/contracts";
+import type { MemoryItem, MemoryRevision } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

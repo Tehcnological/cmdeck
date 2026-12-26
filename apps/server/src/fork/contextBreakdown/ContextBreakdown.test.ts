@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ComposerContextId, type ComposerContextRecord, RunId, ThreadId } from "@t3tools/contracts";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId, type ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

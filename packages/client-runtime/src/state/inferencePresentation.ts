@@ -1,6 +1,5 @@
 import type {
   InferenceRequestPurpose,
-  InferenceServerConfig,
   InferenceServerId,
   InferenceServerModel,
   InferenceServerSnapshot,
@@ -8,8 +7,8 @@ import type {
   InferenceUsageRow,
   InferenceUsageSummary,
   InferenceUsageWindow,
-  UnifiedSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/inference";
+import type { InferenceServerConfig, UnifiedSettings } from "@t3tools/contracts/settings";
 import { formatPercent, formatTokens as formatUsageTokens } from "@t3tools/shared/usageFormat";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

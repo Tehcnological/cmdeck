@@ -1,4 +1,4 @@
-import type { BotProfile } from "@t3tools/contracts";
+import type { BotProfile } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { liveBotThreadIds, scheduleForChoice } from "./bots.logic";

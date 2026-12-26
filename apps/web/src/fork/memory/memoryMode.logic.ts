@@ -1,4 +1,4 @@
-import type { MemoryInjection, MemoryKind, ThreadMemoryMode } from "@t3tools/contracts";
+import type { MemoryInjection, MemoryKind, ThreadMemoryMode } from "@t3tools/contracts/fork";
 
 /**
  * How the composer chip shows a thread's mode. Persistent is the default, so the chip stays

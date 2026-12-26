@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  InferenceDiscoveredServer,
-  InferenceServerConfig,
-  InferenceServerId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceDiscoveredServer, InferenceServerId } from "@t3tools/contracts/inference";
+import type { InferenceServerConfig } from "@t3tools/contracts/settings";
 import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { msg, T, useMessages, Var } from "gt-react";

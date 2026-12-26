@@ -1,4 +1,4 @@
-import type { MemoryItem } from "@t3tools/contracts";
+import type { MemoryItem } from "@t3tools/contracts/fork";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,7 +1,7 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/apps/builtins/papyrus/backend/latex.py (Apache-2.0).
 // Changes: tectonic preferred, run with `--untrusted --only-cached`; output to a temporary folder;
 // the parser also reads tectonic's `error:`/`warning:` prefixes and drive-letter paths.
-import type { LatexCompilerName, LatexDiagnostic } from "@t3tools/contracts";
+import type { LatexCompilerName, LatexDiagnostic } from "@t3tools/contracts/fork";
 
 /** Wall-clock ceiling for one compiler pass. A large thesis takes tens of seconds; past this it is stuck. */
 export const COMPILE_PASS_TIMEOUT_SECONDS = 120;

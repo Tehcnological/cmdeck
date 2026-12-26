@@ -5,7 +5,7 @@ import {
   type MessagingConnectInput,
   MessagingError,
   SLACK_ENTERPRISE_ID_PATTERN,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

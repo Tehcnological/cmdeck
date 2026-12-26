@@ -7,7 +7,7 @@ import {
   type AuditListInput,
   type AuditListResult,
   type AuditVerifyResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as Clock from "effect/Clock";

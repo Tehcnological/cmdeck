@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import { MilestoneId, ProjectId, RunId, type ServerSettingsError } from "@t3tools/contracts";
+import { ProjectId, RunId } from "@t3tools/contracts/baseSchemas";
+import { MilestoneId } from "@t3tools/contracts/milestones";
+import type { ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";

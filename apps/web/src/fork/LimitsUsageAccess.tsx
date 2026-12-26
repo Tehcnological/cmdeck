@@ -1,11 +1,13 @@
-import { AuthProvidersManageScope, type EnvironmentId } from "@t3tools/contracts";
+import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type LimitPresentations, providersWithLimits } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
 import { Button } from "../components/ui/button";
-import { UsageAccessDialog, type UsageAccessPrompt } from "../components/usage/UsageAccessDialog";
+import { UsageAccessDialog } from "../components/usage/UsageAccessDialog";
 import { readEnvironmentScope } from "../state/session";
 
 /** Agents whose limits wait for usage access, on environments where the viewer may grant it. */

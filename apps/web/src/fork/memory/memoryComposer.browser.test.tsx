@@ -1,11 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import {
-  CMDECK_WS_METHODS,
-  MessageId,
-  RunId,
-  type MemoryItem,
-  type ThreadMemoryMode,
-} from "@t3tools/contracts";
+import { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_WS_METHODS, type MemoryItem, type ThreadMemoryMode } from "@t3tools/contracts/fork";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

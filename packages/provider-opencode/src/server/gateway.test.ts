@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as InferenceGateway from "@t3tools/provider-core/server/inferenceGateway";
 import * as Effect from "effect/Effect";
 import { expect } from "vite-plus/test";

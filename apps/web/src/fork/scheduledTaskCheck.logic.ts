@@ -1,3 +1,4 @@
+import type { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import {
   type CheckInterpreter,
   DEFAULT_CHECK_TIMEOUT_SECONDS,
@@ -6,10 +7,11 @@ import {
   MIN_CHECK_TIMEOUT_SECONDS,
   type ScheduledTaskCheck,
   type ScheduledTaskCheckState,
-  type ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
-import { type AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 export interface CheckDraft {
   readonly interpreter: CheckInterpreter;

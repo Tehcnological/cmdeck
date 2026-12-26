@@ -6,7 +6,7 @@ import type {
   InferenceDiscoveryInput,
   InferenceDiscoveryResult,
   InferenceServerId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/inference";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -16,7 +16,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { parseLsofListeningPorts, parseProcNetTcp } from "../preview/PortScanner.ts";
 import * as ProcessRunner from "../processRunner.ts";

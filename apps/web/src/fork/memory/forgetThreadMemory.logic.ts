@@ -1,4 +1,5 @@
-import type { ThreadForgetPreview, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadForgetPreview } from "@t3tools/contracts/fork";
 
 /**
  * What the forget dialog offers: delete the previewed items (and block), only block a thread that

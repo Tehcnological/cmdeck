@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { createPiDriver, type PiDriverEnv, type PiFlavor } from "@t3tools/provider-pi/server";
 import * as Schema from "effect/Schema";
 

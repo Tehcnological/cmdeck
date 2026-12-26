@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthAccessWriteScope,
   type CloudflareAccessSettings,
-  type EnvironmentId,
   normalizeCloudflareAccessTeamDomain,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

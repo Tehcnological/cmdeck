@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { DecisionChoice, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { DecisionChoice } from "@t3tools/contracts/fork";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

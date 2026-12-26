@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { AuthSessionId, type ClientActivityLease, RpcClientId } from "@t3tools/contracts";
+import type { ClientActivityLease } from "@t3tools/contracts/background";
+import { AuthSessionId, RpcClientId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 
 import {

@@ -1,11 +1,12 @@
-import type { EnvironmentId, ProviderInstanceEnvironmentVariable } from "@t3tools/contracts";
+import type { ManagedInstanceLocks } from "@t3tools/client-runtime/provider-instance-settings";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts/providerInstance";
 import { T, useGT } from "gt-react";
 
-import { ProviderEnvironmentSection } from "../components/settings/ProviderInstanceCard";
+import { ProviderEnvironmentSection } from "../components/settings/ProviderEnvironmentSection";
 import type { SecretSource } from "../components/settings/SecretSourceInput";
 import { SettingsRow } from "../components/settings/settingsLayout";
 import { Button } from "../components/ui/button";
-import type { ManagedInstanceLocks } from "../state/managedPolicy";
 import { BEDROCK_PRESET_ENVIRONMENT, bedrockPresetAllowed } from "./bedrockPreset";
 
 export function BedrockPresetSection(props: {

@@ -1,12 +1,8 @@
 // Fork-only. Monitor loops (WI-2.12): a scheduled task bound to the agent's own thread in
 // `continue` mode, with a budget, an expiry and an optional stop sentinel. The scheduler fires it;
 // MonitorGate decides each run; this service arms loops, ends them, and follows the thread's turns.
-import {
-  type MilestoneEvent,
-  type RunId,
-  type ScheduledTaskId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type RunId, type ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MilestoneEvent } from "@t3tools/contracts/milestones";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

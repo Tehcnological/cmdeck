@@ -1,11 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import {
-  isDelegatedAppThread,
-  type ThreadId,
-  type WorkItem,
-  type WorkItemState,
-  type WorkerStatus,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { WorkItem, WorkItemState, WorkerStatus } from "@t3tools/contracts/fork";
+import { isDelegatedAppThread } from "@t3tools/contracts/orchestrationV2";
 
 export type BadgeTone = "secondary" | "info" | "success" | "warning" | "error" | "outline";
 

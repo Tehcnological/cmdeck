@@ -3,13 +3,13 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type LatexCompileInput,
   type LatexCompileResult,
   LatexError,
   type LatexStatus,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";

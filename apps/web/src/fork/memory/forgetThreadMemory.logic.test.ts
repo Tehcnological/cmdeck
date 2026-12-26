@@ -1,4 +1,5 @@
-import { type MemoryItem, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MemoryItem } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

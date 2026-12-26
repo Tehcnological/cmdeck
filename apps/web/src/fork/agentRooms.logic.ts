@@ -1,10 +1,10 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   AGENT_ROOM_NAME_PATTERN,
   AGENT_ROOM_ORCHESTRATOR_NAME,
   type AgentRoomSpecialist,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 
 type Shell = Pick<
   EnvironmentThreadShell,

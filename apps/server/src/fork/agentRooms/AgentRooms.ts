@@ -2,6 +2,7 @@
 // named specialists get `@name` messages, and every agent forward passes the agent brakes. The room
 // and its routing follow kirodotdev/KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd
 // src/kiro_crew/channel.py (Apache-2.0); see routing.ts for the changes.
+import { CommandId, MessageId, type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   AGENT_ROOM_LOG_KEPT,
   AGENT_ROOM_LOG_TEXT_MAX_CHARS,
@@ -12,14 +13,10 @@ import {
   type AgentRoomMessage,
   type AgentRoomReadResult,
   type AgentRoomSpecialist,
-  CommandId,
-  MessageId,
-  type MilestoneEvent,
-  type OrchestrationV2ThreadShell,
-  OrchestratorMcpFailure,
-  type RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type { MilestoneEvent } from "@t3tools/contracts/milestones";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { errorTag } from "@t3tools/shared/errorTag";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

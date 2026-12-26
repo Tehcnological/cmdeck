@@ -4,7 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeUtil from "node:util";
 
-import type { ClaudeProjectCommand } from "@t3tools/contracts";
+import type { ClaudeProjectCommand } from "@t3tools/contracts/workspaceFolders";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";

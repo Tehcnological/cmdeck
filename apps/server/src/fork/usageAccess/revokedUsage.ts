@@ -2,7 +2,7 @@ import {
   ProviderInstanceId,
   type ProviderDriverKind,
   type ProviderInstanceConfigMap,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
 import type { AnyProviderDriver } from "@t3tools/provider-core/server/driver";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as Effect from "effect/Effect";

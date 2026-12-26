@@ -1,4 +1,4 @@
-import type { WorkflowPresetStatus } from "@t3tools/contracts";
+import type { WorkflowPresetStatus } from "@t3tools/contracts/fork";
 
 /** Installed presets that differ from the bundled version, kept over it or not. */
 export const reviewableUpdates = (presets: ReadonlyArray<WorkflowPresetStatus>) =>

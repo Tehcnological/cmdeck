@@ -1,4 +1,5 @@
-import { EventId, type OrchestrationV2DomainEvent, RunId, ThreadId } from "@t3tools/contracts";
+import { EventId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

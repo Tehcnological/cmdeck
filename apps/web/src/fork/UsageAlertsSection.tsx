@@ -1,8 +1,6 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

@@ -1,3 +1,4 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type DecisionChoice,
   type DecisionConsent,
@@ -7,14 +8,15 @@ import {
   type DecisionPoint,
   DecisionsError,
   type DecisionsStatus,
-  type ModelSelection,
   isLocalByDefault,
-  type ProjectId,
   resolveDecisionConsent,
+} from "@t3tools/contracts/fork";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import {
   resolveProjectProviderInstanceEnabled,
-  type ScheduledTask,
   textGeneratorForSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import type * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";

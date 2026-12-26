@@ -8,7 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
-import type { ServerConfigIssue } from "@t3tools/contracts";
+import type { ServerConfigIssue } from "@t3tools/contracts/server";
 
 import { parseServiceState, SERVICE_STATE_FILE } from "../cloud/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";

@@ -1,12 +1,11 @@
-import {
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type InferenceDiscoveredServer,
-  type InferenceDiscoveryResult,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  InferenceDiscoveredServer,
+  InferenceDiscoveryResult,
+} from "@t3tools/contracts/inference";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   type AtomCommandResult,

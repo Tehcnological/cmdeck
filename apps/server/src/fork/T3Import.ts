@@ -3,7 +3,7 @@
 import * as NodeFS from "node:fs";
 import * as NodeSqlite from "node:sqlite";
 
-import type { ServerConfigIssue } from "@t3tools/contracts";
+import type { ServerConfigIssue } from "@t3tools/contracts/server";
 import { UPSTREAM_HOME_DIR_NAME } from "@t3tools/shared/appIdentity";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";

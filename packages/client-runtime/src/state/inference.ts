@@ -1,6 +1,7 @@
-import type { EnvironmentId, InferenceUsageWindow, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceUsageWindow } from "@t3tools/contracts/inference";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { sameThreadInferenceWait, threadInferenceWait } from "./inferenceActivity.ts";
 import { type AtomCommandResult, runAtomCommand } from "./runtime.ts";
