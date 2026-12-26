@@ -1,19 +1,21 @@
 // The blocked-tool list follows kirodotdev/KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd
 // src/kiro_crew/channel.py CHANNEL_AGENT_BLOCKED_TOOLS (Apache-2.0). Changes: T3's dispatch and
 // thread-control tool names, hidden by an MCP visibility gate instead of refused in the stream.
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   AGENT_ROOM_ORCHESTRATOR_NAME,
   AGENT_ROOM_POST_MAX_CHARS,
   type AgentRoomError,
   AgentRoomMemberName,
-  OrchestratorMcpFailure,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
-import type { McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
+import type * as McpServer from "effect/ai/McpServer";
 
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";

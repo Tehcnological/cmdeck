@@ -1,5 +1,7 @@
-import { EnvironmentId, type ForkAlert } from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ForkAlert } from "@t3tools/contracts/fork";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

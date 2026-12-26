@@ -1,12 +1,12 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   CMDECK_WS_METHODS,
-  type EnvironmentId,
   type HeartbeatCheck,
   type HeartbeatSettings,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/fork";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

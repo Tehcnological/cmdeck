@@ -6,7 +6,7 @@ import {
   type HeartbeatProbe,
   type HeartbeatStatus,
   parseHeartbeatProbeTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as NodeNet from "node:net";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -19,7 +19,7 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as PeerLinks from "../../peer/PeerLinks.ts";
 import * as Settings from "../../serverSettings.ts";

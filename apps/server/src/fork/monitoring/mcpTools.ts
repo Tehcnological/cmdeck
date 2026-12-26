@@ -1,14 +1,17 @@
 // nothing_to_report's description follows Kiro Crew's nothing_to_do tool
 // (KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/mcp_tools/control_parts/schemas.py,
 // Apache-2.0), shortened and limited to automated turns.
-import { OrchestratorMcpFailure, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
+import { ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";

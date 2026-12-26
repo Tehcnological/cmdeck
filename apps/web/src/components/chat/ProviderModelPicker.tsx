@@ -1,4 +1,4 @@
-import type { InferenceServerId } from "@t3tools/contracts";
+import type { InferenceServerId } from "@t3tools/contracts/inference";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";

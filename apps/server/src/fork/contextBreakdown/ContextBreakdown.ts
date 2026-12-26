@@ -1,12 +1,11 @@
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import {
-  type ComposerContextRecord,
   type ContextBreakdown as ContextBreakdownValue,
   type ContextBreakdownCategory,
   ContextBreakdownError,
   ContextBreakdownPart,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import {
   collectComposerContextReferences,
   projectComposerContextForProvider,

@@ -1,11 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthTerminalOperateScope,
-  type ClaudeProjectCommand,
-  type EnvironmentId,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeProjectCommand } from "@t3tools/contracts/workspaceFolders";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 

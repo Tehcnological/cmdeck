@@ -2750,7 +2750,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         const gateway =
           adapterOptions.gateway === undefined
             ? undefined
-            : yield* adapterOptions.gateway.forSession(yield* readMcpSession(input.threadId));
+            : yield* adapterOptions.gateway.forSession(yield* mcpSessions.read(input.threadId));
         const refusal =
           gateway === undefined && adapterOptions.gateway !== undefined
             ? yield* adapterOptions.gateway.withoutGateway

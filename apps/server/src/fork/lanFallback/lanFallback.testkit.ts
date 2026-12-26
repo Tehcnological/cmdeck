@@ -1,4 +1,5 @@
-import type { ManagedPolicyDocument, ServerSettings } from "@t3tools/contracts";
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

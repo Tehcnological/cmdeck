@@ -6,7 +6,7 @@
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import type { IssueTrackerAccountId, IssueTrackerKind } from "@t3tools/contracts";
+import type { IssueTrackerAccountId, IssueTrackerKind } from "@t3tools/contracts/issue";
 import { VIKUNJA_KIND } from "@t3tools/issue-tracker-vikunja/shared/issueUrl";
 
 import type * as ServerSecretStore from "../../auth/ServerSecretStore.ts";

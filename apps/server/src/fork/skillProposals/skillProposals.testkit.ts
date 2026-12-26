@@ -1,13 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  type OrchestrationProjectShell,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  RunId,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+} from "@t3tools/contracts/orchestrationV2";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as DateTime from "effect/DateTime";

@@ -1,6 +1,9 @@
 import * as NodeZlib from "node:zlib";
 
-import type { InferenceImageCheckInput, InferenceImageCheckResult } from "@t3tools/contracts";
+import type {
+  InferenceImageCheckInput,
+  InferenceImageCheckResult,
+} from "@t3tools/contracts/inference";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -8,7 +11,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";

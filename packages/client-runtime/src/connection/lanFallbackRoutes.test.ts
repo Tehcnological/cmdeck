@@ -1,5 +1,5 @@
 // Fork: LAN fallback. Pinned LAN routes learned from a Tailscale-paired environment.
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 

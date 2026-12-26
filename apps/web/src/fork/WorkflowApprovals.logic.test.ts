@@ -1,4 +1,4 @@
-import { WORKFLOW_NEEDS_APPROVAL } from "@t3tools/contracts";
+import { WORKFLOW_NEEDS_APPROVAL } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { awaitingApproval } from "./WorkflowApprovals.logic";

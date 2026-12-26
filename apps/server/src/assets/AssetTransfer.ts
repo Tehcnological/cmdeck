@@ -10,7 +10,7 @@ import {
   AttachmentUploadChunkError,
   type AssetReadChunk,
   type AttachmentUploadChunkInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assets";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Mime from "effect/http/Mime";

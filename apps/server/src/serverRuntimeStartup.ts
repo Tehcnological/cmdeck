@@ -4,11 +4,9 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { Project } from "@t3tools/contracts/project";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
-import { sendingTelemetryTier } from "@t3tools/contracts/server";
 import {
   DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL,
   DEFAULT_SERVER_SETTINGS,
-  resolveProviderInstanceEnabled,
 } from "@t3tools/contracts/settings";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Cause from "effect/Cause";
@@ -23,12 +21,10 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as Struct from "effect/Struct";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
@@ -50,7 +46,6 @@ import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { VcsAutomaticFetchInterval } from "./vcs/VcsAutomaticFetchInterval.ts";
 import { remoteRefreshFailureDelay } from "./vcs/VcsStatusBroadcaster.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
-import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
@@ -693,7 +688,7 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
     yield* runStartupPhase("http.wait", Deferred.await(httpListening));
     yield* runStartupPhase("auxiliary-roots.parked", options?.awaitAuxiliaryParked ?? Effect.void);
 
-    yield* launcher.prepareTrial({ baseDir: serverConfig.baseDir });
+    const updateOutcome = yield* launcher.prepareTrial({ baseDir: serverConfig.baseDir });
 
     yield* Effect.logDebug("startup phase: publishing welcome event", {
       environmentId: environment.environmentId,

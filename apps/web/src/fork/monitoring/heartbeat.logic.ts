@@ -2,7 +2,7 @@ import {
   type HeartbeatProbe,
   MAX_HEARTBEAT_PROBES,
   parseHeartbeatProbeTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 
 /** One probe per line, `name = target`; a line with only a target is named after it. */
 export function formatProbeLines(probes: ReadonlyArray<HeartbeatProbe>): string {

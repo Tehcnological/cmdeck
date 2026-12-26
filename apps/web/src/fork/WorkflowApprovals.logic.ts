@@ -1,4 +1,5 @@
-import { WORKFLOW_NEEDS_APPROVAL, type WorkflowDefinitionProblem } from "@t3tools/contracts";
+import { WORKFLOW_NEEDS_APPROVAL } from "@t3tools/contracts/fork";
+import type { WorkflowDefinitionProblem } from "@t3tools/contracts/workflow";
 
 /**
  * How many files wait for approval: every file Review lists (workflow files and the helpers they

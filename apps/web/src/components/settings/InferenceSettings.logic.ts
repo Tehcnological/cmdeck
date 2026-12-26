@@ -1,8 +1,6 @@
-import {
-  InferenceServerId,
-  type InferenceServerConfig,
-  type SecretReference,
-} from "@t3tools/contracts";
+import { InferenceServerId } from "@t3tools/contracts/inference";
+import type { SecretReference } from "@t3tools/contracts/secretReference";
+import type { InferenceServerConfig } from "@t3tools/contracts/settings";
 import {
   presentInferenceServers,
   type InferenceServers,

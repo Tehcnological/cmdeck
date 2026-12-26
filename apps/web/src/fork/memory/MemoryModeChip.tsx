@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ThreadId, ThreadMemoryMode } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadMemoryMode } from "@t3tools/contracts/fork";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {

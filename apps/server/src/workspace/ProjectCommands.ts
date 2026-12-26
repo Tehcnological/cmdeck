@@ -1,10 +1,12 @@
 import {
-  isRuntimeModeAbove,
   linkOriginIsFenced,
   type OrchestrationV2LinkOrigin,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  isRuntimeModeAbove,
   type ProviderInteractionMode,
   type RuntimeMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import type * as Effect from "effect/Effect";
 
 /**

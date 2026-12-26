@@ -1,4 +1,7 @@
-import type { RemoteMcpTokenCreateInput, RemoteMcpTokenCreateResult } from "@t3tools/contracts";
+import type {
+  RemoteMcpTokenCreateInput,
+  RemoteMcpTokenCreateResult,
+} from "@t3tools/contracts/remoteAccess";
 import { useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";

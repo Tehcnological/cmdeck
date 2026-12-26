@@ -2,17 +2,16 @@
 // from Kiro Crew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/dashboard/chat_pins.py
 // (Apache-2.0). Changed: SQLite rows keyed by thread and message instead of a JSON file, unpin by
 // message only, no per-app ownership, and the preview comes from the stored message, not the client.
+import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MESSAGE_PIN_PREVIEW_LENGTH,
   MESSAGE_PINS_PER_THREAD,
   MessagePin,
   type MessagePinInput,
   MessagePinsError,
-  type MessageId,
   type MessageUnpinInput,
-  type OrchestrationV2ConversationMessage,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

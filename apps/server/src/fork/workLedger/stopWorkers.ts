@@ -1,9 +1,6 @@
-import {
-  CommandId,
-  isOrchestrationV2WorkActive,
-  type ThreadId,
-  WorkLedgerError,
-} from "@t3tools/contracts";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { WorkLedgerError } from "@t3tools/contracts/fork";
+import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

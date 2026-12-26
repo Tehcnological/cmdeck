@@ -4,7 +4,7 @@ import type {
   MemoryItem,
   MemoryRevision,
   MemoryScopeKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 
 /** The scope's kind and what it names: a project id, a repository key, a bot or a thread. */
 export function splitScope(scope: string): {

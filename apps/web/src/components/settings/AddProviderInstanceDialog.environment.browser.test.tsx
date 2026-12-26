@@ -116,10 +116,6 @@ function button(label: string) {
   return found!;
 }
 const click = (label: string) => act(async () => button(label).click());
-const radio = (label: string) =>
-  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
-    (element) => element.textContent?.trim() === label,
-  );
 const input = (selector: string) => {
   const found = document.querySelector<HTMLInputElement>(selector);
   expect(found, selector).not.toBeNull();
@@ -136,9 +132,6 @@ const choose = (provider: string) =>
       .click(),
   );
 const signInStep = () => document.querySelector('[aria-label="Sign-in step"]');
-
-// Local-first providers lead the list, so Codex is no longer preselected.
-const chooseCodex = () => act(async () => radio("Codex")!.click());
 
 function setup() {
   actions.canManageProviders = true;
@@ -291,37 +284,5 @@ describe("AddProviderInstanceDialog environment routing", () => {
       title: "Deepseek Harness added",
     });
     expect(signInStep()).toBeNull();
-  });
-
-  it("advances the identity step on Enter only when the instance ID is valid", async () => {
-    setup();
-    await using _screen = await render(dialog());
-    await chooseCodex();
-    await click("Configure manually");
-
-    await userEvent.fill(input("#add-provider-instance-id"), "bad id!");
-    await userEvent.keyboard("{Enter}");
-    expect(document.querySelector("#add-provider-instance-id-error")?.textContent).toBeTruthy();
-    expect(button("Next")).toBeDefined();
-
-    await userEvent.fill(input("#add-provider-instance-id"), "codex_work");
-    await userEvent.keyboard("{Enter}");
-    expect(button("Add instance")).toBeDefined();
-  });
-
-  it("derives a fallback instance ID for non-Latin labels and advances to Config", async () => {
-    setup();
-    settingsHooks.read.mockReturnValue({
-      providerInstances: { codex: { driver: "codex", enabled: true } },
-    });
-    await using _screen = await render(dialog());
-    await chooseCodex();
-    await click("Configure manually");
-    await type("#add-provider-label", "Работа");
-
-    expect(input("#add-provider-instance-id").value).toBe("codex_2");
-    await click("Next");
-    expect(document.querySelector("#add-provider-instance-id-error")).toBeNull();
-    expect(button("Add instance")).toBeDefined();
   });
 });

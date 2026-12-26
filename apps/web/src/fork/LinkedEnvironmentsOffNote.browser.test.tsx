@@ -1,9 +1,10 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render } from "../../test/render";
-import { AuthorizedClientsHeaderAction } from "../components/settings/AuthorizedClientsSettings";
+import { AccessClientsSettings } from "../components/settings/AccessClientsSettings";
 
 const environmentId = EnvironmentId.make("local");
 
@@ -13,8 +14,13 @@ const state = vi.hoisted(() => ({
   updateSettings: vi.fn(),
 }));
 
+vi.mock(import("../components/settings/accessEnvironments"), () => ({
+  accessEnvironmentsAtom: Atom.make([]),
+  refreshAccess: vi.fn(),
+}));
 vi.mock(import("../state/environments"), async (original) => ({
   ...(await original()),
+  useEnvironments: (() => ({ environments: [] })) as never,
   useEnvironment: (() =>
     state.linkedEnvironmentsEnabled === undefined
       ? null
@@ -37,13 +43,11 @@ const NOTE = "Linked environments is off, so other machines cannot link to this 
 
 const renderHeader = () =>
   render(
-    <AuthorizedClientsHeaderAction
+    <AccessClientsSettings
       environmentId={environmentId}
-      onPairingLinkCreated={() => {}}
-      clientSessions={null}
-      isRevokingOtherClients={false}
-      onRevokeOtherClients={() => {}}
-      delegatableScopes={[]}
+      onOpenRequest={() => {}}
+      onCreateLink={() => {}}
+      createLink={<button type="button">Create link</button>}
     />,
   );
 

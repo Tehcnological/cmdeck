@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- TLS listeners hand raw sockets to the Node HTTP server.
 // LAN fallback: an opt-in HTTPS listener on this machine's LAN addresses, pinned by the
 // desktop client, so a Tailscale-paired client keeps working on the same LAN when Tailscale is off.
-import type { ServerDirectEndpoint } from "@t3tools/contracts";
+import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { formatHostForUrl, isTailnetHost } from "@t3tools/shared/hostClassification";
 import * as Clock from "effect/Clock";

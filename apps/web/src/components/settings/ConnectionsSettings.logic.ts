@@ -2,7 +2,6 @@ import {
   endpointDefaultPreferenceKey,
   resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
-  resolveDirectPairingUrl,
   selectPairingEndpoint as selectBasePairingEndpoint,
 } from "@t3tools/client-runtime/environment-access";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -154,7 +153,6 @@ export {
   endpointDefaultPreferenceKey,
   resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
-  resolveDirectPairingUrl,
 };
 
 export type QrEndpointOption = {

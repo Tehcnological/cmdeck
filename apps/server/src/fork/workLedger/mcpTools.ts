@@ -2,9 +2,8 @@
 // src/kiro_crew/mcp_work.py (Apache-2.0). Changes: T3 thread ids instead of session keys, an
 // optional item_id a delegated worker uses to claim its item, delegate_task's completion as the
 // conductor's wake, and no rounds, verdicts, evaluator, ask records or rebuild.
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  OrchestratorMcpFailure,
-  type ThreadId,
   WORK_ARTIFACT_KEY_MAX_CHARS,
   WORK_ARTIFACT_MAX_KEYS,
   WORK_ARTIFACT_VALUE_MAX_CHARS,
@@ -15,11 +14,14 @@ import {
   WorkItemId,
   WorkItemState,
   WorkerStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";

@@ -1,4 +1,4 @@
-import { MessagingError } from "@t3tools/contracts";
+import { MessagingError } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { messagingErrorReason, splitAllowlist } from "./messaging.logic";

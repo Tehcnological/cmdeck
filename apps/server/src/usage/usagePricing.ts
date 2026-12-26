@@ -644,16 +644,3 @@ export function priceUsage(
   );
   return priced;
 }
-
-export function cacheSavingsUsd(
-  table: RateTable,
-  record: PricedRecord,
-  overrides?: RateTable,
-): number {
-  const rate = overrides?.get(record.model.trim()) ?? recordRate(table, record);
-  if (rate === null) return 0;
-  const rates = ratesAt(rate, record.speed, record.totals, record.modelCalls);
-  return rates.cacheReadCostPerToken === null
-    ? 0
-    : record.totals.cachedInputTokens * (rates.inputCostPerToken - rates.cacheReadCostPerToken);
-}

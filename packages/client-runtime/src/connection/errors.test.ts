@@ -4,7 +4,7 @@ import {
   EnvironmentRemoteTransportNotAllowedError,
   REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
   REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 

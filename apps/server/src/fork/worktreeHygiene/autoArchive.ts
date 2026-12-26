@@ -1,13 +1,11 @@
 // Ported from getpaseo/paseo@74c33b03d34f packages/server/src/server/auto-archive-on-merge (Apache-2.0).
 // Changes: driven by linked pull request sync; archives the thread (reversible) instead of
 // removing the worktree; a kept worktree gets a note in its thread.
-import {
-  CommandId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Clock from "effect/Clock";

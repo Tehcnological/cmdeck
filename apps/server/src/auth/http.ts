@@ -21,9 +21,6 @@ import {
   EnvironmentRequestInvalidError,
   EnvironmentResourceNotFoundError,
   EnvironmentAuthenticatedAuth,
-  EnvironmentRemoteTransportNotAllowedError,
-  REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
-  REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
   EnvironmentAuthenticatedPrincipal,
   type EnvironmentAuthCredentialFailureReason,
   type EnvironmentAuthInvalidReason,
@@ -31,6 +28,11 @@ import {
   type EnvironmentRequestInvalidReason,
   type EnvironmentResourceNotFoundReason,
 } from "@t3tools/contracts/environmentHttp";
+import {
+  EnvironmentRemoteTransportNotAllowedError,
+  REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+  REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
+} from "@t3tools/contracts/fork/transportPolicy";
 import { parseOAuthScope } from "@t3tools/shared/oauthScope";
 import { causeErrorTag } from "@t3tools/shared/errorTag";
 import * as Cause from "effect/Cause";

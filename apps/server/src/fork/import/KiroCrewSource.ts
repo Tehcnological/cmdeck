@@ -9,21 +9,16 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeStreamPromises from "node:stream/promises";
 
-import {
-  BOT_INSTRUCTIONS_MAX_CHARS,
-  botNameProblem,
-  EventId,
-  ModelSelection,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-  parseCronExpression,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type RuntimeMode,
-  ScheduledTaskSchedule,
-} from "@t3tools/contracts";
+import { EventId, ProjectId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { BOT_INSTRUCTIONS_MAX_CHARS, botNameProblem } from "@t3tools/contracts/fork";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { parseCronExpression, ScheduledTaskSchedule } from "@t3tools/contracts/scheduledTask";
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { redactSecrets } from "@t3tools/shared/redaction";

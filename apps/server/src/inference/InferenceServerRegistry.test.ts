@@ -1,11 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  InferenceServerId,
-  SecretProviderId,
-  type InferenceServerConfig,
-  type InferenceServerSnapshot,
-  type ServerSettings as ServerSettingsType,
-} from "@t3tools/contracts";
+import { InferenceServerId, type InferenceServerSnapshot } from "@t3tools/contracts/inference";
+import { SecretProviderId } from "@t3tools/contracts/secretReference";
+import type {
+  InferenceServerConfig,
+  ServerSettings as ServerSettingsType,
+} from "@t3tools/contracts/settings";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -13,7 +12,9 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";

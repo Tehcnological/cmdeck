@@ -1,4 +1,4 @@
-import { AGENT_BRAKE_LIMITS, type AgentBrakesSettings } from "@t3tools/contracts";
+import { AGENT_BRAKE_LIMITS, type AgentBrakesSettings } from "@t3tools/contracts/fork";
 
 export type AgentBrakeKey = keyof AgentBrakesSettings;
 

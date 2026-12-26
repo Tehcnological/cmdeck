@@ -2064,9 +2064,10 @@ export const layer = Layer.effect(
         readonly schedule_json: string;
         readonly next_run_at: string;
         readonly last_run_at: string | null;
+        readonly last_run_status: string;
         readonly saved_at: string;
       }>`
-        SELECT task_id, schedule_json, next_run_at, last_run_at,
+        SELECT task_id, schedule_json, next_run_at, last_run_at, last_run_status,
           -- A run that ends after the clock is put back still counted from its start.
           MAX(updated_at, COALESCE(last_run_at, updated_at)) AS saved_at
         FROM scheduled_tasks
@@ -2077,17 +2078,24 @@ export const layer = Layer.effect(
         const saved = DateTime.make(row.next_run_at);
         if (Option.isNone(schedule) || Option.isNone(saved)) continue;
         const savedAt = Option.getOrUndefined(DateTime.make(row.saved_at));
+        // A usage-limit hold moves next_run_at ahead without moving the clock; don't undo it.
+        const heldAfterFailure =
+          row.last_run_status === "failed" &&
+          savedAt !== undefined &&
+          DateTime.toEpochMillis(savedAt) <= DateTime.toEpochMillis(now);
         const slot =
-          slotCorrections.correct(
-            row.task_id,
-            schedule.value,
-            saved.value,
-            now,
-            savedAt,
-            row.last_run_at === null
-              ? undefined
-              : Option.getOrUndefined(DateTime.make(row.last_run_at)),
-          ) ?? rezonedFixedTimeSlot(schedule.value, saved.value, now);
+          (heldAfterFailure
+            ? null
+            : slotCorrections.correct(
+                row.task_id,
+                schedule.value,
+                saved.value,
+                now,
+                savedAt,
+                row.last_run_at === null
+                  ? undefined
+                  : Option.getOrUndefined(DateTime.make(row.last_run_at)),
+              )) ?? rezonedFixedTimeSlot(schedule.value, saved.value, now);
         if (slot === null) continue;
         yield* sql`
           UPDATE scheduled_tasks SET next_run_at = ${iso(slot)}, updated_at = ${iso(now)}
@@ -3654,12 +3662,12 @@ export const layer = Layer.effect(
                       if (counted.length === 0) return [];
                       yield* sql`UPDATE scheduled_task_webhook_deliveries SET outcome = 'accepted', error = NULL
                       WHERE delivery_id = ${entry.delivery_id}`;
-                      const latest = yield* sql<{ last_run_at: string }>`
+                      const latest = yield* sql<{ created_at: string; last_run_at: string }>`
                         UPDATE scheduled_tasks SET last_run_status = 'succeeded', last_run_error = NULL,
                           thread_id = ${recoveredWebhookThread}, pending_outcome_thread_id = ${threadId},
-                          pending_outcome_message_id = ${messageId}
+                          pending_outcome_message_id = ${messageId}, pending_outcome_scheduled = 0
                         WHERE task_id = ${taskId} AND last_run_webhook_delivery_id = ${entry.delivery_id}
-                        RETURNING last_run_at
+                        RETURNING created_at, last_run_at
                       `;
                       yield* remove;
                       return latest;
@@ -3667,7 +3675,14 @@ export const layer = Layer.effect(
                   );
                   yield* notifyChanged;
                   if (recorded !== undefined) {
-                    yield* watchRunOutcome(taskId, recorded.last_run_at, threadId, messageId);
+                    yield* watchRunOutcome(
+                      taskId,
+                      recorded.created_at,
+                      recorded.last_run_at,
+                      threadId,
+                      messageId,
+                      false,
+                    );
                   }
                   continue;
                 }

@@ -1,8 +1,6 @@
-import {
-  ExecutionEnvironmentDescriptor,
-  type EnvironmentId,
-  type PublicAddressCheckResult,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import type { PublicAddressCheckResult } from "@t3tools/contracts/remoteAccess";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -10,7 +8,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient, type HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 

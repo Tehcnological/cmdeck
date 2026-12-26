@@ -1,7 +1,7 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd history_consolidation_skills.py
 // (skill detection prompt) and skills_script_validator.py (patterns; Apache-2.0). Changes: fenced
 // session, JSON reply, no script files, a failing candidate is dropped whole, shell and PowerShell.
-import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as Schema from "effect/Schema";
 

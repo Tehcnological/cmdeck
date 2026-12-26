@@ -1,52 +1,24 @@
 {
   "024cc23f99870bbd": "Deine Änderungen werden möglicherweise nicht gespeichert.",
   "02adc8412a6aa3bf": "Vergrößern",
-  "03e316b97a77a101": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". CMDeck versucht es im Hintergrund erneut. Logs: ",
-    [
-      "logDir"
-    ]
-  ],
+  "03e316b97a77a101": ["Version ", ["version"], ". CMDeck versucht es im Hintergrund erneut. Logs: ", ["logDir"]],
   "063d52948fe3de2b": "Alles auswählen",
-  "08b5d738539b7463": [
-    "Dem Zertifikat für ",
-    [
-      "host"
-    ],
-    " konnte nicht vertraut werden"
-  ],
+  "08b5d738539b7463": ["Dem Zertifikat für ", ["host"], " konnte nicht vertraut werden"],
   "090730be92ac0ddc": "Dieser CMDeck-Datenordner ist nicht verfügbar",
   "0ab7f3c4b5dc0f32": "Mitgeliefertes Frontend wiederherstellen",
   "0b59c01867047580": "Einsetzen",
   "0b5b18ce5695dd0c": "Die Identität des Frontend-Servers hat sich geändert",
-  "0ce4afa127b42905": [
-    "Beim Wechsel wird ",
-    [
-      "runningApp"
-    ],
-    " geschlossen. Befehle in lokalen Terminals werden beendet, und laufende Agenten können unterbrochen werden."
-  ],
+  "0ce4afa127b42905": ["Beim Wechsel wird ", ["runningApp"], " geschlossen. Befehle in lokalen Terminals werden beendet, und laufende Agenten können unterbrochen werden."],
   "0d4569fb5cff90e0": "Nach einer neueren Version wird gesucht…",
   "0d91c5bf1f88e860": "Datei",
   "1314a9133a4e95ce": "Sprachausgabe starten",
   "15966797423d9820": "Diesem Frontend-Server vertrauen?",
   "173dfe5ba4b587cc": [
     "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `",
-    [
-      "flag"
-    ],
+    ["flag"],
     "` to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "1c99bdb4ea717497": [
-    [
-      "host"
-    ],
-    " hat ein nicht vertrauenswürdiges Zertifikat"
-  ],
+  "1c99bdb4ea717497": [["host"], " hat ein nicht vertrauenswürdiges Zertifikat"],
   "1cf3eda3c00343a1": "Falls du ein AppImage entpackt hast, ändere das Ziel deiner Verknüpfung auf die ursprüngliche AppImage-Datei oder installiere unter Ubuntu oder Debian das .deb-Paket. Bei einer Installation über einen Paketmanager nutze diesen für Updates.",
   "1d2cdba7f33a334f": "Das WSL-Backend konnte nicht starten",
   "1d84b636059eece1": "Beta",
@@ -58,12 +30,7 @@
   "220eb35698f202ff": "Server: running",
   "2460235e5d97a094": "Gespeichertes Frontend nicht verfügbar",
   "248cca9d2ff58753": "Eigenes Frontend nicht verfügbar",
-  "2605288cfd106cc8": [
-    "Vorschau · ",
-    [
-      "title"
-    ]
-  ],
+  "2605288cfd106cc8": ["Vorschau · ", ["title"]],
   "27887a295c8c4ffa": "Entwicklertools ein-/ausblenden",
   "290b673f5495fab0": "macOS hat CMDeck den Zugriff auf deine Kamera verweigert",
   "2967abfff1e52bd4": "CMDeck konnte diese Genehmigung nicht speichern, daher bleibt die Seite blockiert. Prüfe, ob die Festplatte voll ist und ob ihr Datenordner beschreibbar ist, und versuche es dann erneut.",
@@ -76,12 +43,7 @@
   "351d96be2c8e10e1": "Agents keep working in the background. Open or quit CMDeck from its tray icon.",
   "36376190a4b2e0fa": "Beenden",
   "399c67c8d01fcfa7": "Berechtigungshilfe schließen",
-  "3b81d07d6c446645": [
-    [
-      "appName"
-    ],
-    " beenden"
-  ],
+  "3b81d07d6c446645": [["appName"], " beenden"],
   "3d1a4ccf36e70d35": "Eine neue Version von CMDeck ist verfügbar.",
   "3d4f5cfdfbc1ee83": "Entwicklertools schließen",
   "3dc72d36f773ee32": "Verlassen",
@@ -92,47 +54,21 @@
   "4188ef53a7b02ef1": "Bilder",
   "4590a513415c6cef": "Ansicht",
   "45e4a6de6b15817b": "Keine Vorschläge",
-  "461d2709ee66419a": [
-    "Über ",
-    [
-      "appName"
-    ]
-  ],
+  "461d2709ee66419a": ["Über ", ["appName"]],
   "48b3cd9af32266c7": "Sprachausgabe",
   "4a406815f8830c75": "Vergleiche diesen Fingerabdruck mit der Ausgabe im Serverterminal. Fahre nur fort, wenn beide übereinstimmen und du dem Netzwerk vertraust.",
   "4a68edd86ac8138e": "Dienste",
-  "4b99117c06a10209": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". Logs: ",
-    [
-      "logDir"
-    ]
-  ],
+  "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]],
   "4f12f349194f1c68": "Das WSL-Backend ist weiterhin nicht verfügbar",
   "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " möchte deinen Standort erfahren"
-  ],
+  "50f30c68d9047924": [["origin"], " möchte deinen Standort erfahren"],
   "534feb3050ddeb82": "Dieses Zertifikat ist abgelaufen oder noch nicht gültig.",
   "542df728e6d87def": "Auf der Releases-Seite findest du Updates.",
   "54aa046892677e0e": "Erneut versuchen",
-  "5724efd0ae27d491": [
-    "CMDeck ",
-    [
-      "version"
-    ],
-    " wird bereits heruntergeladen."
-  ],
+  "5724efd0ae27d491": ["CMDeck ", ["version"], " wird bereits heruntergeladen."],
   "5b9857a9cd0e7a6f": "Nutzungsbedingungen",
   "5cba23e34a00dd4f": "Verkleinern",
   "5fc83e63e028cfed": "Browservorschau",
-  "64e0499bb84f2dbc": "Gib die Basis-URL eines laufenden T3 Code-Entwicklungsservers auf diesem Gerät, im LAN oder im Tailnet ein.",
   "65b878f79a7dbd5a": "Standard-Frontend wiederherstellen",
   "65f3b974446a77d7": "Link kopieren",
   "6823154d6824a0bd": "Server: stopping",
@@ -142,39 +78,10 @@
   "699e785bd8e7ccee": "E-Mail-Adresse kopieren",
   "6b1b0f96f8c91702": "Update wird heruntergeladen",
   "6b66a40eb1b6de36": "Ausschneiden",
-  "6c20f0e321c37953": [
-    [
-      "version"
-    ],
-    " wird heruntergeladen."
-  ],
-  "6d8dcd089113de56": [
-    "The CMDeck background service is using this CMDeck data folder (PID ",
-    [
-      "pid"
-    ],
-    ", port ",
-    [
-      "port"
-    ],
-    ", version ",
-    [
-      "version"
-    ],
-    "). Stop it with `",
-    [
-      "command"
-    ],
-    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
+  "6c20f0e321c37953": [["version"], " wird heruntergeladen."],
+  "6d8dcd089113de56": ["The CMDeck background service is using this CMDeck data folder (PID ", ["pid"], ", port ", ["port"], ", version ", ["version"], "). Stop it with `", ["command"], "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."],
   "716c7a6c7bba40ad": "Herunterladen",
-  "72dea87608e4858d": [
-    "Auf ",
-    [
-      "version"
-    ],
-    " aktualisieren"
-  ],
+  "72dea87608e4858d": ["Auf ", ["version"], " aktualisieren"],
   "744985ab3a0d1e4e": "Abbrechen",
   "77e5b4caff8b68af": "Bearbeiten",
   "7899be6b2ab267c9": "Nach Updates suchen...",
@@ -182,13 +89,7 @@
   "7ac6c5e098aabe51": "WSL hat nicht rechtzeitig auf die Anfrage von wslpath geantwortet.",
   "7aefb791e4136407": "Server: managed outside this app",
   "7b82ecc522028dbb": "Bild kopieren",
-  "7fbe6d61df6b59b8": [
-    "Diesen ",
-    [
-      "protocol"
-    ],
-    "-Link öffnen?"
-  ],
+  "7fbe6d61df6b59b8": ["Diesen ", ["protocol"], "-Link öffnen?"],
   "8186594f19285dea": "Entwicklungsserver-URL oder Build-Ordner",
   "823f1de841139edb": "Verwende nur Code, dem du vertraust.",
   "84da4a267b180590": "Baue die Web-App in diesen Ordner. Das Fenster lädt neu, sobald index.html erscheint.",
@@ -198,13 +99,7 @@
   "8a377dbaf8e3aa33": "Minimieren",
   "8ac85f6f6b935f15": "Der Server hat keine Ausgabe geschrieben.",
   "8b7c108f4c450ea9": "Wiederholen",
-  "8c7a138ce5290806": [
-    "CMDeck ",
-    [
-      "version"
-    ],
-    " ist bereit zur Installation."
-  ],
+  "8c7a138ce5290806": ["CMDeck ", ["version"], " ist bereit zur Installation."],
   "8cfcc2b2943aae3e": "Passkey auswählen",
   "8d0e24a49eef1cd1": "Prüfe den Entwicklungsserver und versuche es erneut.",
   "8e47c25ed0574332": "Die verwaltete Richtlinie deiner Organisation hat den Start von CMDeck verhindert. Sende die folgenden Details an deinen IT-Administrator.",
@@ -213,192 +108,69 @@
   "91e43e48467582a4": "Diese Seite verlassen?",
   "9667faa40f4c44c4": [
     "Ein anderer CMDeck-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet diesen CMDeck-Datenordner (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", Port ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Wenn eine CMDeck-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne CMDeck erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
   "9729883c44cfa502": "Fenster",
   "9836bb67559ddebc": "Downloads öffnen",
   "986a47a9a75b3176": "Mitgeliefertes Frontend verwenden",
   "98f22d2462790e6b": "Lokale Umgebung ausschalten?",
+  "b0006d592afcbcff": "The background service is already running, so CMDeck can't start its own server. The service keeps running, and you can connect to it in Settings → Environments.",
   "9a977b37cce7d9ea": "Unbenannter Passkey",
   "9c4b4e0f3e2ea99e": [
     "Ein anderer CMDeck-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet diesen CMDeck-Datenordner (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", Port ",
-    [
-      "port"
-    ],
+    ["port"],
     ", Version ",
-    [
-      "version"
-    ],
+    ["version"],
     "). Wenn eine CMDeck-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne CMDeck erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "a1f25b9eb19f653d": [
-    "Wechsel zu ",
-    [
-      "requestedApp"
-    ],
-    " nicht möglich"
-  ],
-  "a2177e063575e325": "T3 Code lädt dieses Frontend beim Start. Über „Ansicht“ kannst du jederzeit zurückwechseln.",
-  "a296e790f9a214aa": [
-    "Zu ",
-    [
-      "requestedApp"
-    ],
-    " wechseln?"
-  ],
-  "a5647c1da48128dd": [
-    "CMDeck ",
-    [
-      "version"
-    ],
-    " ist derzeit die neueste verfügbare Version."
-  ],
+  "a1f25b9eb19f653d": ["Wechsel zu ", ["requestedApp"], " nicht möglich"],
+  "a296e790f9a214aa": ["Zu ", ["requestedApp"], " wechseln?"],
+  "a5647c1da48128dd": ["CMDeck ", ["version"], " ist derzeit die neueste verfügbare Version."],
   "a99041bf11de0677": "Desktop-Konfiguration",
   "ab76dc91bac5783f": "CMDeck konnte nicht gestartet werden",
   "aba2e380de4b8aeb": "Eine neue Version von CMDeck ist bereit zur Installation.",
   "adb80c5e0028772a": "Vertraue ihm nur, wenn du weißt, dass dieses Zertifikat zur Website gehört. Beim Löschen der Cookies dieses Browserprofils wird es vergessen.",
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " möchte dein Mikrofon verwenden"
-  ],
+  "b1ae3d5ae4066f18": [["origin"], " möchte dein Mikrofon verwenden"],
   "b4083a48aa3b4572": "Festplattenvollzugriff einrichten",
-  "b540284b23f055a3": [
-    "The CMDeck background service is using this CMDeck data folder (PID ",
-    [
-      "pid"
-    ],
-    ", port ",
-    [
-      "port"
-    ],
-    "). Stop it with `",
-    [
-      "command"
-    ],
-    "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " möchte deine Kamera und dein Mikrofon verwenden"
-  ],
-  "b6276c40af82225c": [
-    "Ausgestellt von: ",
-    [
-      "name"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Fingerabdruck: ",
-    [
-      "fingerprint"
-    ]
-  ],
+  "b540284b23f055a3": ["The CMDeck background service is using this CMDeck data folder (PID ", ["pid"], ", port ", ["port"], "). Stop it with `", ["command"], "` and reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server."],
+  "b5c3a0e2519a5be0": [["origin"], " möchte deine Kamera und dein Mikrofon verwenden"],
+  "b6276c40af82225c": ["Ausgestellt von: ", ["name"]],
+  "b6885e2f5a4dda1a": ["Fingerabdruck: ", ["fingerprint"]],
   "b6ba4fda9e92e172": "Diese Version von CMDeck unterstützt den Migrationsverlauf der Datenbank nicht. Verwende den Build, der zuletzt in die Datenbank geschrieben hat, oder installiere ein kompatibles Update.",
   "b6cdad5a66a21f36": "Hilfe",
   "b98a6454af6f04d4": "Über unverschlüsseltes HTTP können andere deinen Code und den Hot-Reload-Datenverkehr mitlesen. Nutze in gemeinsam genutzten Netzwerken HTTPS oder Tailscale.",
   "b99b41c2bbd45a69": "Blockieren",
   "bc180ba81f137d59": "Update verfügbar",
-  "bc6141a0927f0417": [
-    "Nach dieser Meldung wird ",
-    [
-      "runningApp"
-    ],
-    " geschlossen. Öffne ",
-    [
-      "requestedApp"
-    ],
-    " selbst, um fortzufahren."
-  ],
+  "bc6141a0927f0417": ["Nach dieser Meldung wird ", ["runningApp"], " geschlossen. Öffne ", ["requestedApp"], " selbst, um fortzufahren."],
+  "9d453f76c4867fff": "Enter the root URL of a running CMDeck development server on this device, your LAN or your tailnet.",
   "bcc8af7701664bbc": "Dieses Frontend und künftige Änderungen können auf deine verbundenen Umgebungen zugreifen und Befehle mit deinen Berechtigungen ausführen.",
-  "be924a534cb8ecc5": [
-    "Version ",
-    [
-      "version"
-    ],
-    " ist verfügbar. Sie enthält möglicherweise eine Korrektur."
-  ],
+  "be924a534cb8ecc5": ["Version ", ["version"], " ist verfügbar. Sie enthält möglicherweise eine Korrektur."],
   "be9c862bf6362cf6": "Gib den vollständigen Pfad zu einem Build-Ordner mit index.html ein.",
   "bec9cd92b8557fb9": "Bedienungshilfen einrichten",
   "bfea98a52f6d0ffa": "Sprachausgabe stoppen",
-  "c07e473f37ce33f8": [
-    "Du verwendest CMDeck ",
-    [
-      "version"
-    ],
-    "."
-  ],
+  "c07e473f37ce33f8": ["Du verwendest CMDeck ", ["version"], "."],
   "c345d00924a92be1": "Öffnen",
   "c38ec1ad5100c82e": "Manuelles Update erforderlich",
   "c4e4ae0b8fe1b147": "Vertrauen und merken",
   "c53bda742e62e95f": "Releases öffnen",
-  "c94fd55a1205c79a": [
-    [
-      "version"
-    ],
-    " wird heruntergeladen (",
-    [
-      "percent"
-    ],
-    " %)."
-  ],
-  "ca6445ddae9080f7": [
-    "Zu ",
-    [
-      "requestedApp"
-    ],
-    " wechseln"
-  ],
+  "c94fd55a1205c79a": [["version"], " wird heruntergeladen (", ["percent"], " %)."],
+  "ca6445ddae9080f7": ["Zu ", ["requestedApp"], " wechseln"],
   "cb27bf7770f47446": "Vertrauen und verwenden",
   "cb7c384358c99ef5": "Widerrufen",
   "cc423ba542c74378": "Neu laden",
-  "cf80c5ce72c27154": [
-    "Ausgestellt für: ",
-    [
-      "name"
-    ]
-  ],
+  "cf80c5ce72c27154": ["Ausgestellt für: ", ["name"]],
   "cfbdf75fdb0c8102": "Eigenes Frontend",
+  "7b5314f5241b2511": "CMDeck will load this frontend at startup. Switch back anytime from View.",
   "d0cc6fb886998202": "Open CMDeck",
   "d0e24bc088b596e9": "Durchsuchen…",
-  "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
-    " möchte in die Zwischenablage kopierte Texte und Bilder sehen"
-  ],
-  "d477df43f982cd14": "Der Hintergrunddienst läuft bereits, daher kann CMDeck keinen eigenen Server starten. Der Dienst läuft weiter, und du kannst dich unter Einstellungen → Umgebungen mit ihm verbinden.",
-  "d6aea91e5a2a33c0": [
-    "Gültig: ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "d75a8ad0ed2469c0": [
-    "CMDeck ",
-    [
-      "version"
-    ],
-    " ist verfügbar."
-  ],
+  "d2531b5fc19c58b3": [["origin"], " möchte in die Zwischenablage kopierte Texte und Bilder sehen"],
+  "d6aea91e5a2a33c0": ["Gültig: ", ["start"], " – ", ["end"]],
+  "d75a8ad0ed2469c0": ["CMDeck ", ["version"], " ist verfügbar."],
   "d7acf95131039e6a": "Eine neue Version von CMDeck wird bereits heruntergeladen.",
   "d9de0e5a35dbc07f": "↑ Ziehe CMDeck in die Liste oben",
   "da5fddb339325f89": "Anleitung für eigene Frontends",
@@ -407,51 +179,17 @@
   "e0475c1e40e72822": "Beenden",
   "e0b83984bb26f730": "Stable",
   "e2ba7492ca5e32ee": "CMDeck verwendet für diesen Start das Windows-Backend und versucht es beim nächsten App-Start erneut mit WSL.",
-  "e2bde7802b0fb8b2": [
-    "Eine Seite im Browser möchte eine andere Anwendung öffnen:\n\n",
-    [
-      "url"
-    ]
-  ],
+  "e2bde7802b0fb8b2": ["Eine Seite im Browser möchte eine andere Anwendung öffnen:\n\n", ["url"]],
   "e2beaca057d8c310": "CMDeck konnte nicht starten",
-  "e370358afa225f8f": [
-    "Dieser ",
-    [
-      "build"
-    ],
-    "-Build kann sich über den Kanal ",
-    [
-      "saved"
-    ],
-    " nicht selbst aktualisieren. Stelle den Update-Kanal wieder auf ",
-    [
-      "build"
-    ],
-    " um oder nutze Review neben Update-Kanal, um den Wechsel zu ",
-    [
-      "saved"
-    ],
-    " erneut zu versuchen."
-  ],
+  "e370358afa225f8f": ["Dieser ", ["build"], "-Build kann sich über den Kanal ", ["saved"], " nicht selbst aktualisieren. Stelle den Update-Kanal wieder auf ", ["build"], " um oder nutze Review neben Update-Kanal, um den Wechsel zu ", ["saved"], " erneut zu versuchen."],
   "e41a5f6c783a430f": "Another CMDeck server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Reinstall CMDeck from your build mirror if `t3` is missing or outdated, and pass `--base-dir` with the service's CMDeck data folder to each command. Then reopen CMDeck. You can also set a separate T3CODE_HOME and pair with the running server.",
   "e53efea34895f488": "Update bereit",
   "e596d72661bcd5cc": "Prüfe, ob die App noch installiert ist und du sie öffnen darfst.",
   "e65bbe9fcd576a10": "OK",
   "e70c04e71faf3b55": "Zoomen",
   "e71bee4a4c161d6e": "Ziehe CMDeck in die Systemeinstellungen oder klicke, um es im Finder anzuzeigen",
-  "e7526290d42a763c": [
-    [
-      "appName"
-    ],
-    " öffnen"
-  ],
   "e821adbeb7085e2f": "Später",
-  "ea5807311cde5ccb": [
-    [
-      "appName"
-    ],
-    " ausblenden"
-  ],
+  "ea5807311cde5ccb": [["appName"], " ausblenden"],
   "ed6261c81e85b1be": "Andere ausblenden",
   "ef38662af2745542": "Ausschalten und öffnen",
   "f0a4283faf8a9b3e": "Beenden",
@@ -461,12 +199,7 @@
   "f3ff0e3448460f67": "Neu laden erzwingen",
   "f50c240922fc42a6": "Automatische Updates sind derzeit nicht verfügbar.",
   "f51b7db5b16015ea": "Server: stopped",
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " möchte deine Kamera verwenden"
-  ],
+  "fae6dfa023d0a4a4": [["origin"], " möchte deine Kamera verwenden"],
   "fafa28a9a0c86ad8": "Dieses Zertifikat gilt nicht für diese Adresse.",
   "fd5639b545281ae6": "Es konnte nicht nach Updates gesucht werden.",
   "ff98238d55935e08": "Suche nach Updates fehlgeschlagen",

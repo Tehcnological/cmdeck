@@ -1,16 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  type OrchestrationProjectShell,
-  type OrchestrationV2AppThread,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { McpSchema } from "effect/ai";
-import { HttpClient } from "effect/http";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as HttpClient from "effect/http/HttpClient";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";

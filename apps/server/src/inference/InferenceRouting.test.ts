@@ -1,10 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import {
-  InferenceServerId,
-  type InferenceServerSnapshot,
-  type ServerSettings,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { InferenceServerId, type InferenceServerSnapshot } from "@t3tools/contracts/inference";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

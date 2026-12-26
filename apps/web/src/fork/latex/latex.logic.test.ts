@@ -1,4 +1,4 @@
-import type { LatexCompileResult } from "@t3tools/contracts";
+import type { LatexCompileResult } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { compileBlocked, diagnosticText, failureLines, showsCompileAction } from "./latex.logic";

@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { DesktopTraySettingsUpdate } from "@t3tools/contracts";
+import type { DesktopTraySettingsUpdate } from "@t3tools/contracts/ipc";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

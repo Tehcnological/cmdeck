@@ -1,4 +1,4 @@
-import { CMDECK_WS_METHODS } from "@t3tools/contracts";
+import { CMDECK_WS_METHODS } from "@t3tools/contracts/fork";
 import {
   AuthFilesystemReadScope,
   sessionGrantsScope,

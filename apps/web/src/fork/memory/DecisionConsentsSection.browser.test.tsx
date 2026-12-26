@@ -1,5 +1,6 @@
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

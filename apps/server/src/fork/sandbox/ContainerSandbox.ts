@@ -2,8 +2,8 @@
 // Fork-only. Runs a sandboxed thread's provider and terminals in containers (WI-2.18).
 import * as NodeCrypto from "node:crypto";
 
+import { type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type ProjectId,
   type SandboxConfigureInput,
   SandboxError,
   type SandboxMode,
@@ -12,8 +12,7 @@ import {
   type SandboxRuntimeStatus,
   type SandboxStatus,
   type SandboxStatusInput,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import { AgentScope, type AgentScopeShape } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";

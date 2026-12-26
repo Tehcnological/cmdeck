@@ -283,7 +283,7 @@ export function addressLabelText(
     case "loopback":
       return resolve(msg("This device"));
     case "lan":
-      return isPinnedLanRoute(route) ? resolve(msg("LAN fallback")) : "LAN";
+      return "LAN";
     case "tailnet":
       // Tailscale Serve answers over HTTPS on the machine's name; the same machine's
       // plain address is another route, so the two are told apart.
@@ -312,6 +312,8 @@ export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mS
         ? `SSH ${profile.target.username ? `${profile.target.username}@` : ""}${profile.target.hostname}`
         : "SSH";
     }
+    case "lan":
+      return isPinnedLanRoute(route) ? resolve(msg("LAN fallback")) : "LAN";
     default:
       return addressLabelText(kind, routeHttpBaseUrl(route), resolve);
   }

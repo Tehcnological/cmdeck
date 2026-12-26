@@ -1,11 +1,7 @@
 import { createEnvironmentRpcSubscriptionAtomFamily } from "@t3tools/client-runtime/state/runtime";
-import {
-  CMDECK_WS_METHODS,
-  type EnvironmentId,
-  type ForkAlert,
-  ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_WS_METHODS, type ForkAlert } from "@t3tools/contracts/fork";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { connectionAtomRuntime } from "../connection/runtime";

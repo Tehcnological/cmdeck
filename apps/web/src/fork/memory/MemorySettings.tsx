@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   MEMORY_LIST_PAGE_SIZE,
   type MemoryBulkOperation,
   type MemoryItem,
@@ -9,8 +9,7 @@ import {
   type MemoryProvenance,
   type MemoryScopeKind,
   type MemoryStatus,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import { T, useGT, plural, part } from "gt-react";
 import { useState } from "react";
 

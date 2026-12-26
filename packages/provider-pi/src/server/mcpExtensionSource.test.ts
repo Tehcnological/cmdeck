@@ -13,6 +13,7 @@ import {
   PI_T3_COMPACTION_EXTENSION_SOURCE,
   PI_T3_COMPACTION_POINT_COMMAND,
   PI_T3_COMPACTION_POINT_STATUS,
+  PI_T3_MCP_EXTENSION_SOURCE,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
@@ -1065,6 +1066,7 @@ describe("Pi T3 gateway provider registration", () => {
     const registered: Array<[string, unknown]> = [];
     const runnable = NodeModule.stripTypeScriptTypes(
       source
+        .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];?$/gm, "")
         .replace(/^import .*;$/gm, "")
         .replace(/export default (async )?function (\w+)/, "async function $2"),
     );

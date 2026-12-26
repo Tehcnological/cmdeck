@@ -76,10 +76,14 @@ describe("resolveCurrentOriginPairingUrl", () => {
     ["http://t3.localhost:3773/settings/connections", null],
     ["http://t3.localhost.:3773/settings", null],
     ["https://host.example.ts.net/settings", "https://host.example.ts.net/pair#token=abc"],
+  ])("resolves %s to %s", (href, expected) => {
+    expect(resolveCurrentOriginPairingUrl("abc", href)).toBe(expected);
+  });
+
   it("pins the server identity key when supplied", () => {
     expect(
       resolveCurrentOriginPairingUrl("abc", "https://host.example.ts.net/settings", "SERVERKEY"),
-    ).toBe("https://host.example.ts.net/pair#token=abc&serverKey=SERVERKEY");
+    ).toBe("https://host.example.ts.net/pair#token=abc&pk=SERVERKEY");
   });
 });
 
@@ -176,8 +180,8 @@ describe("connectedPairingEndpoints", () => {
         "KEY123",
       ),
     ).toEqual([
-      "https://host.t3.example/pair#token=CODE&serverKey=KEY123",
-      "http://192.168.1.5:3773/pair#token=CODE&serverKey=KEY123",
+      "https://host.t3.example/pair#token=CODE&pk=KEY123",
+      "http://192.168.1.5:3773/pair#token=CODE&pk=KEY123",
     ]);
   });
 

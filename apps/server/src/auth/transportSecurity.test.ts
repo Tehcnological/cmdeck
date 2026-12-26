@@ -1,4 +1,4 @@
-import { Headers } from "effect/http";
+import * as Headers from "effect/http/Headers";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 

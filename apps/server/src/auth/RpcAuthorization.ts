@@ -22,7 +22,7 @@ import {
   CLIENT_GUARDED_RPC_SCOPES,
   clientRpcRequiredScopes,
 } from "@t3tools/contracts/clientRpcPermissions";
-import { FORK_RPC_READ_SCOPES } from "@t3tools/contracts";
+import { FORK_RPC_READ_SCOPES } from "@t3tools/contracts/fork";
 import type { DeviceListInput } from "@t3tools/contracts/device";
 import {
   ORCHESTRATION_V2_WS_METHODS,

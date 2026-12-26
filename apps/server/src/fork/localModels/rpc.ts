@@ -1,8 +1,5 @@
-import {
-  CMDECK_WS_METHODS,
-  type ForkRpcModuleHandlers,
-  ServerSettingsError,
-} from "@t3tools/contracts";
+import { CMDECK_WS_METHODS, type ForkRpcModuleHandlers } from "@t3tools/contracts/fork";
+import { ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

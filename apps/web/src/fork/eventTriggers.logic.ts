@@ -1,9 +1,7 @@
-import {
-  type MilestoneEventType,
-  ProjectId,
-  type ScheduledTaskEventSchedule,
-  type ScheduledTaskSchedule,
-} from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTaskEventSchedule } from "@t3tools/contracts/fork";
+import type { MilestoneEventType } from "@t3tools/contracts/milestones";
+import type { ScheduledTaskSchedule } from "@t3tools/contracts/scheduledTask";
 import { mSource, msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";

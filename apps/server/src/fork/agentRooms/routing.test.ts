@@ -1,6 +1,6 @@
 // Cases follow kirodotdev/KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd test/test_channel.py
 // (Apache-2.0), adapted to mentions written in the text.
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 
 import { parseMentions, route, type RouteInput } from "./routing.ts";

@@ -1,4 +1,4 @@
-import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
 
 import { message } from "../../apps/server/src/fork/lessons/lessons.testkit.ts";
 import type { ToolItem } from "../../apps/server/src/fork/skillProposals/eligibility.ts";

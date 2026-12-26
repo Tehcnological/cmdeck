@@ -1,4 +1,4 @@
-import type { HeartbeatCheck, HeartbeatCheckKind } from "@t3tools/contracts";
+import type { HeartbeatCheck, HeartbeatCheckKind } from "@t3tools/contracts/fork";
 
 /** One check's result this pass. */
 export interface Observation {

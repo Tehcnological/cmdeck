@@ -1,4 +1,6 @@
-import type { InferenceApiProtocol, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceApiProtocol } from "@t3tools/contracts/inference";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";

@@ -1,9 +1,10 @@
-import { InferenceServerId, type InferenceServerSnapshot } from "@t3tools/contracts";
+import { InferenceServerId, type InferenceServerSnapshot } from "@t3tools/contracts/inference";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ServerSettings from "../serverSettings.ts";
 import * as InferenceAdmission from "./InferenceAdmission.ts";

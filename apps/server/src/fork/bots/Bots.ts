@@ -1,3 +1,4 @@
+import { CommandId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type BotCreateInput,
   type BotProfile,
@@ -7,22 +8,22 @@ import {
   type BotUpdateInput,
   type BotWakeResult,
   botNameProblem,
-  clampManagedRuntimeMode,
-  CommandId,
+  type MemoryScope,
+} from "@t3tools/contracts/fork";
+import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2CreationSource,
+  OrchestrationV2ServerCommand,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  type MemoryScope,
-  ModelSelection,
-  type OrchestrationV2Actor,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2ServerCommand,
-  ProjectId,
   ProviderInteractionMode,
   RuntimeMode,
-  type ScheduledTask,
-  ScheduledTaskId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

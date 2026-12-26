@@ -316,15 +316,6 @@ export function defaultWorkflowRunId(groups: WorkflowRunGroups): string | null {
   );
 }
 
-/** What starts a workflow, in words. */
-export function workflowTriggerLine(section: WorkflowSection, resolve: M = mSource): string {
-  if (section.triggers === null) return resolve(msg("No longer registered on this server"));
-  if (section.invokedOnly) return resolve(msg("Runs as part of other workflows"));
-  return section.triggers.length === 0
-    ? resolve(msg("Started by hand"))
-    : resolve(msg`Starts on ${{ triggers: section.triggers.join(", ") }}`);
-}
-
 export type WorkflowListTab = "needs-you" | "running" | "all";
 
 /**

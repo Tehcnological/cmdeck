@@ -2,7 +2,7 @@
 // jean-core/src/chat/delegation.rs and KiroCrew@b75544f0 src/kiro_crew/dashboard/
 // session_control_parts/target_authorization.py (all Apache-2.0); changes are listed in
 // third-party-licenses.config.json.
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 
 /** A cooldown this short is waited out inside the call; a longer one is refused with its wait. */

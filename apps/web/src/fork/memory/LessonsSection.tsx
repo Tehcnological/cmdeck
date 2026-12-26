@@ -3,7 +3,8 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
-import { CMDECK_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_WS_METHODS } from "@t3tools/contracts/fork";
 import { useGT } from "gt-react";
 
 import { SettingsRow, SettingsSection } from "../../components/settings/settingsLayout";

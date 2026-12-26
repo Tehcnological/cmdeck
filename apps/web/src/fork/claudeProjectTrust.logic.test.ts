@@ -1,4 +1,4 @@
-import { ClaudeProjectTrustError } from "@t3tools/contracts";
+import { ClaudeProjectTrustError } from "@t3tools/contracts/workspaceFolders";
 import { expect, it } from "vite-plus/test";
 
 import { trustFailureMessage } from "./claudeProjectTrust.logic";

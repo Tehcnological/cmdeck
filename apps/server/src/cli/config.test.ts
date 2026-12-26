@@ -524,7 +524,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       );
       const resolveLevels = (env: Record<string, string>) =>
         resolveServerConfig(minimalWebFlags(baseDir), Option.none()).pipe(
-          Effect.map((config) => [config.logLevel, config.traceMinLevel] as const),
+          Effect.map((config) => config.logLevel),
           Effect.provide(
             Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
           ),
@@ -537,9 +537,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         ["warning", "Warn"],
         [" trace ", "Trace"],
       ] as const) {
-        expect(
-          yield* resolveLevels({ T3CODE_LOG_LEVEL: value, T3CODE_TRACE_MIN_LEVEL: value }),
-        ).toEqual([level, level]);
+        expect(yield* resolveLevels({ T3CODE_LOG_LEVEL: value })).toEqual(level);
       }
 
       const error = yield* resolveLevels({ T3CODE_LOG_LEVEL: "bogus" }).pipe(Effect.flip);

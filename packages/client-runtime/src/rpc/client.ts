@@ -13,9 +13,7 @@ import {
   type AuthEnvironmentScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import {
-  type CmdeckSubscriptionRpcTag,
-} from "@t3tools/contracts";
+import type { CmdeckSubscriptionRpcTag } from "@t3tools/contracts/fork";
 import {
   clientRpcRequiredScopes,
   type ClientGuardedRpcTag,

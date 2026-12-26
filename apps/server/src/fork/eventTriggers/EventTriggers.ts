@@ -1,10 +1,6 @@
-import {
-  type MilestoneEvent,
-  ProjectId,
-  ScheduledTaskEventSchedule,
-  ScheduledTaskId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ScheduledTaskEventSchedule } from "@t3tools/contracts/fork";
+import type { MilestoneEvent } from "@t3tools/contracts/milestones";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

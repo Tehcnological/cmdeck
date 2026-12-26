@@ -2,7 +2,7 @@
 // src/kiro_crew/channel.py `Channel._append` (Apache-2.0). Changes: mentions are parsed from the
 // text instead of sent beside it; a member's reply goes back to whoever asked (Kiro's thread-reply
 // rule) since a T3 turn is the reply; the hop limit of the agent brakes replaces the A2A count.
-import { AGENT_ROOM_ORCHESTRATOR_NAME, type AgentRoomSpecialist } from "@t3tools/contracts";
+import { AGENT_ROOM_ORCHESTRATOR_NAME, type AgentRoomSpecialist } from "@t3tools/contracts/fork";
 
 /** Who wrote a room message: the user, or a member by its room name. */
 export type RoomAuthor = "user" | string;

@@ -1,4 +1,6 @@
-import type { EnvironmentId, InferenceServerId, ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceServerId } from "@t3tools/contracts/inference";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import {
   inferenceModelImageGap,

@@ -1,17 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  AuthOrchestrationOperateScope,
   type DraftSubagentCap,
   isLiveSubagentStatus,
-  type ScopedThreadRef,
   SUBAGENT_CAP_TAG_PREFIX,
   subagentCapTag,
   subagentCapTags,
   threadReviewRounds,
   threadSubagentCap,
   withDraftSubagentCap,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/fork";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react";
 import { BotIcon, MessageSquareCodeIcon } from "lucide-react";
 

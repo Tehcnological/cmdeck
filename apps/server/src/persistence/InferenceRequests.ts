@@ -1,3 +1,4 @@
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   InferenceRequestPurpose,
   InferenceServerId,
@@ -6,9 +7,7 @@ import {
   type InferenceUsageRow,
   type InferenceUsageSummary,
   type InferenceUsageWindow,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/inference";
 import { inferenceFailureAdvice } from "../inference/InferenceDiagnostics.ts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

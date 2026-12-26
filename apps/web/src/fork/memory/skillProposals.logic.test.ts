@@ -1,10 +1,9 @@
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type DecisionsStatus,
-  ProjectId,
   type SkillProposal,
   SkillProposalsError,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { lessonChoice } from "./lessons.logic";

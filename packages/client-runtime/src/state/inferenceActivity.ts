@@ -1,4 +1,5 @@
-import type { InferenceServerId, InferenceServerSnapshot, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceServerId, InferenceServerSnapshot } from "@t3tools/contracts/inference";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 

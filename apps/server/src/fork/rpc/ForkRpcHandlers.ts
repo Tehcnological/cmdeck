@@ -1,4 +1,4 @@
-import { CMDECK_RPC_VERSION, CMDECK_WS_METHODS, ForkWsRpcGroup } from "@t3tools/contracts";
+import { CMDECK_RPC_VERSION, CMDECK_WS_METHODS, ForkWsRpcGroup } from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 
 import * as Modules from "./modules.ts";

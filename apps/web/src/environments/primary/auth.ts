@@ -3,7 +3,7 @@ import {
   type MarkedText,
   thrownErrorMessage,
 } from "@t3tools/client-runtime/errors";
-import { EnvironmentRemoteTransportNotAllowedError } from "@t3tools/contracts";
+import { EnvironmentRemoteTransportNotAllowedError } from "@t3tools/contracts/fork";
 import type {
   AuthBrowserSessionResult,
   AuthClientMetadata,

@@ -1,7 +1,7 @@
 // Fork-only. A monitor loop's decision on each due run (WI-2.12). It sits right after the task's
 // check script, by wrapping the CheckScripts gate the scheduler already calls, so the scheduler
 // needs no hook of its own: a skip or stop ends the run with no turn, a wake adds the loop note.
-import type { ScheduledTaskId, ThreadId } from "@t3tools/contracts";
+import type { ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

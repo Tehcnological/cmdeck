@@ -1,7 +1,7 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/decisions/points/nudge_wake.py (Apache-2.0):
 // the wake/quiet question and "every refusal spends the turn". Changes: one question instead of
 // three, and an answer can only delay a tick.
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

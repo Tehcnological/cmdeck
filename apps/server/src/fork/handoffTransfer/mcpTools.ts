@@ -1,13 +1,12 @@
-import {
-  AttachmentUploadChunkInput,
-  AttachmentUploadChunkResult,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import { AttachmentUploadChunkInput, AttachmentUploadChunkResult } from "@t3tools/contracts/assets";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import { uploadAttachmentChunk } from "../../assets/AssetTransfer.ts";

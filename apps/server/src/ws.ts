@@ -60,7 +60,6 @@ import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import {
-  type OrchestrationV2Command,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2GetArchivedShellSnapshotInput,
@@ -147,7 +146,6 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Base64 from "effect/encoding/Base64";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -2259,7 +2257,7 @@ export const layerServerConfigWsRpc = (options: {
       const e2eeIdentity = yield* Effect.serviceOption(ServerE2eeIdentity.ServerE2eeIdentity);
       const e2eeIdentityDescriptor: Effect.Effect<
         | Pick<
-            import("@t3tools/contracts").TransportSecurity,
+            import("@t3tools/contracts/server").TransportSecurity,
             "identityPublicKey" | "identityPublicKeyFingerprint"
           >
         | undefined,
@@ -2276,7 +2274,7 @@ export const layerServerConfigWsRpc = (options: {
           )
         : Effect.succeed<
             | Pick<
-                import("@t3tools/contracts").TransportSecurity,
+                import("@t3tools/contracts/server").TransportSecurity,
                 "identityPublicKey" | "identityPublicKeyFingerprint"
               >
             | undefined
@@ -2358,7 +2356,7 @@ export const layerServerConfigWsRpc = (options: {
           settingsClient,
         );
         const e2eeIdentityKey = yield* e2eeIdentityDescriptor;
-        const transportSecurity: import("@t3tools/contracts").TransportSecurity | undefined =
+        const transportSecurity: import("@t3tools/contracts/server").TransportSecurity | undefined =
           e2eeIdentityKey === undefined
             ? undefined
             : {

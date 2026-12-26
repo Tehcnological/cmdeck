@@ -1,15 +1,15 @@
 // Fork-only. One delivery path for milestones and fork alerts to configured channels (WI-1.04).
+import { ProjectId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type ForkAlert,
+  type NotificationChannel,
+  NotificationChannelError,
+} from "@t3tools/contracts/fork";
+import {
   type MilestoneEvent,
   type MilestoneEventType,
   MilestoneId,
-  type NotificationChannel,
-  NotificationChannelError,
-  ProjectId,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/milestones";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

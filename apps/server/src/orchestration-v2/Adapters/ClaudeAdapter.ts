@@ -2004,26 +2004,27 @@ export const makeClaudeQueryRunner = (
         endsOnFailedRequest = claudeHistoryEndsOnFailedRequest(history);
         resumeSessionAt = claudeResumeSessionAt(history) ?? resumeSessionAt;
       }
+      const queryEnv: NodeJS.ProcessEnv = {
+        ...(sdkOptions.env ?? hostEnvironment),
+        // The CLI would re-run a failed request by itself, then run the resume prompt as a second turn.
+        ...(input.resume && !endsOnFailedRequest
+          ? {
+              CLAUDE_CODE_RESUME_INTERRUPTED_TURN: "1",
+              CLAUDE_CODE_RESUME_REASON: "user_resume",
+            }
+          : {}),
+        [PortScanner.AGENT_THREAD_ENV]: input.threadId,
+        CLAUDE_CODE_STARTUP_FAILURE_RESULTS: "1",
+        // Claude keys task lists by session, so /clear would start an empty one.
+        CLAUDE_CODE_TASK_LIST_ID: claudeTaskListId(
+          sdkOptions.env ?? hostEnvironment,
+          input.threadId,
+        ),
+      };
       const queryOptions = {
         ...sdkOptions,
         ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
-        env: {
-          ...(sdkOptions.env ?? hostEnvironment),
-          // The CLI would re-run a failed request by itself, then run the resume prompt as a second turn.
-          ...(input.resume && !endsOnFailedRequest
-            ? {
-                CLAUDE_CODE_RESUME_INTERRUPTED_TURN: "1",
-                CLAUDE_CODE_RESUME_REASON: "user_resume",
-              }
-            : {}),
-          [PortScanner.AGENT_THREAD_ENV]: input.threadId,
-          CLAUDE_CODE_STARTUP_FAILURE_RESULTS: "1",
-          // Claude keys task lists by session, so /clear would start an empty one.
-          CLAUDE_CODE_TASK_LIST_ID: claudeTaskListId(
-            sdkOptions.env ?? hostEnvironment,
-            input.threadId,
-          ),
-        },
+        env: queryEnv,
       };
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
       const binaryPath = queryOptions.pathToClaudeCodeExecutable;
@@ -2040,7 +2041,7 @@ export const makeClaudeQueryRunner = (
               threadId: input.untracked ? undefined : input.threadId,
               env: queryOptions.env,
             });
-      let options =
+      let options: ClaudeAgentSdkQueryOptions =
         launch === undefined || launch.args.length === 0
           ? queryOptions
           : {

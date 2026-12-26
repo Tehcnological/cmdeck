@@ -68,6 +68,7 @@ export interface AccessClientSession {
   readonly current: boolean;
   /** See `AuthClientSession`. */
   readonly proofKeyThumbprint?: string;
+  readonly publishedForCli?: boolean;
 }
 
 /** Newest first. */
@@ -540,7 +541,7 @@ export function pairingShareOptions(
   input: {
     readonly endpoints: ReadonlyArray<AdvertisedEndpoint>;
     readonly credential: string;
-    readonly serverIdentityKey?: string | null;
+    readonly serverIdentityKey?: string | null | undefined;
   },
   resolve: M = mSource,
 ): ReadonlyArray<PairingShareOption> {

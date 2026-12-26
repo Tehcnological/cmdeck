@@ -1,15 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  CMDECK_WS_METHODS,
-  type EnvironmentId,
-  type PendingWorkflowFile,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_WS_METHODS, type PendingWorkflowFile } from "@t3tools/contracts/fork";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, plural, part } from "gt-react";
 import { ShieldAlertIcon } from "lucide-react";
 import { useState } from "react";

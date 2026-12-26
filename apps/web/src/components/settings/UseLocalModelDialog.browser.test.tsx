@@ -1,11 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  type InferenceDiscoveryResult,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceDiscoveryResult } from "@t3tools/contracts/inference";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";

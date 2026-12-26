@@ -1,4 +1,4 @@
-import type { RemoteTransportPolicy } from "@t3tools/contracts";
+import type { RemoteTransportPolicy } from "@t3tools/contracts/settings";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 

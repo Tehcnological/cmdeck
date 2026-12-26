@@ -1,4 +1,4 @@
-import type { MessagingErrorReason } from "@t3tools/contracts";
+import type { MessagingErrorReason } from "@t3tools/contracts/fork";
 
 /** Sender ids as typed: separated by commas, spaces or new lines. The server validates them. */
 export const splitAllowlist = (text: string) =>

@@ -1,12 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  type AgentBrakesSettings,
-  type OrchestrationV2ThreadShell,
-  RunId,
-  ThreadId,
-  type ThreadMemoryMode,
-} from "@t3tools/contracts";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AgentBrakesSettings, ThreadMemoryMode } from "@t3tools/contracts/fork";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";

@@ -1,4 +1,5 @@
-import type { InferenceServerSnapshot, MemoryEmbedderSetting } from "@t3tools/contracts";
+import type { MemoryEmbedderSetting } from "@t3tools/contracts/fork";
+import type { InferenceServerSnapshot } from "@t3tools/contracts/inference";
 import {
   isPrivateNetworkHost,
   isSharedAddressSpaceHost,

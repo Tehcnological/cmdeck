@@ -5,17 +5,11 @@ import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  AuthSessionId,
-  EnvironmentId,
-  InferenceServerId,
-  ProviderDriverKind,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  type ClaudeSettings,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AuthSessionId, EnvironmentId, ProjectId, RunId } from "@t3tools/contracts/baseSchemas";
+import { InferenceServerId } from "@t3tools/contracts/inference";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
@@ -35,9 +29,12 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
-import { McpServer } from "effect/ai";
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as McpServer from "effect/ai/McpServer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { vi } from "vite-plus/test";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";

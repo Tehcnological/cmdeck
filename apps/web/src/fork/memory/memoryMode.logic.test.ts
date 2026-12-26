@@ -1,4 +1,4 @@
-import type { MemoryInjection } from "@t3tools/contracts";
+import type { MemoryInjection } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { groupInjectionsByRun, memoryModeChip, parseRememberCommand } from "./memoryMode.logic";

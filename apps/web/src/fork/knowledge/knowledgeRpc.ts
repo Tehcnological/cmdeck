@@ -2,7 +2,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
-import { CMDECK_WS_METHODS } from "@t3tools/contracts";
+import { CMDECK_WS_METHODS } from "@t3tools/contracts/fork";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 

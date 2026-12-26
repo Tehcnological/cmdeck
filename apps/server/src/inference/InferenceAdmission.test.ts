@@ -1,10 +1,10 @@
 import { expect, it } from "@effect/vitest";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type InferenceGatewayQueue,
   type InferenceRequestPurpose,
   InferenceServerId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/inference";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

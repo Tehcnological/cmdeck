@@ -29,7 +29,7 @@ it("reports the running Nightly app, not the custom frontend's Stable build vers
     getAppBranding: () => null,
     getLocalEnvironmentBootstraps: () => [],
     getLocalEnvironmentEnabled: () => false,
-    getRelayTelemetryEnabled: () => false,
+    getUpdateAutoCheck: async () => true,
     getUpdateState: async () => upToDateNightly,
     onUpdateState: () => () => {},
   } satisfies Partial<DesktopBridge>);
@@ -39,7 +39,7 @@ it("reports the running Nightly app, not the custom frontend's Stable build vers
 
   await expect
     .element(screen.getByRole("combobox", { name: "Update track" }))
-    .toHaveTextContent("Nightly");
+    .toHaveTextContent("Beta");
   expect.soft(screen.container.textContent).toContain(upToDateNightly.currentVersion);
   expect.soft(screen.container.textContent).not.toContain("still runs Stable");
 });

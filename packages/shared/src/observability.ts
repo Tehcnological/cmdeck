@@ -684,3 +684,11 @@ export const makeLocalFileTracer = Effect.fn("makeLocalFileTracer")(function* (
 });
 
 // CMDeck: OTLP export removed (A1).
+
+export function causeErrorTag(cause: Cause.Cause<unknown>): string {
+  const failure = Cause.findErrorOption(cause);
+  if (Option.isSome(failure)) {
+    return errorTag(failure.value);
+  }
+  return cause.reasons[0]?._tag ?? "Empty";
+}

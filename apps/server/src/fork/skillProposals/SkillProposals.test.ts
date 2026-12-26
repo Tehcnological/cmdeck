@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { MilestoneId, RunId } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts/baseSchemas";
+import { MilestoneId } from "@t3tools/contracts/milestones";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

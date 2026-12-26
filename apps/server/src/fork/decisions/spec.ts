@@ -1,4 +1,4 @@
-import type { DecisionPoint } from "@t3tools/contracts";
+import type { DecisionPoint } from "@t3tools/contracts/fork";
 import type * as Duration from "effect/Duration";
 
 import type { Answers, Question } from "./questions.ts";

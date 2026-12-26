@@ -1,14 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MESSAGE_PIN_PREVIEW_LENGTH,
   MESSAGE_PINS_PER_THREAD,
-  MessageId,
   MessagePinsError,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { McpServer } from "effect/ai";
+import * as McpServer from "effect/ai/McpServer";
 
 import * as MemoryStore from "./MemoryStore.ts";
 import { asAgentIn, layerMemoryToolsTest, threads } from "./memory.testkit.ts";

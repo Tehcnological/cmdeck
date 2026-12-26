@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, type OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";

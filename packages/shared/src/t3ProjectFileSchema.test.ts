@@ -1,4 +1,4 @@
-import { T3_PROJECT_FILE_SCHEMA_URL } from "@t3tools/contracts";
+import { T3_PROJECT_FILE_SCHEMA_URL } from "@t3tools/contracts/t3ProjectFile";
 import { describe, expect, it } from "vite-plus/test";
 
 import committed from "../../../schemas/t3.json" with { type: "json" };

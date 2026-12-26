@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { InferenceServerId, type LocalEngineKind } from "@t3tools/contracts";
+import type { LocalEngineKind } from "@t3tools/contracts/fork";
+import { InferenceServerId } from "@t3tools/contracts/inference";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsShellEnvironment } from "@t3tools/shared/shell";
 import * as Deferred from "effect/Deferred";

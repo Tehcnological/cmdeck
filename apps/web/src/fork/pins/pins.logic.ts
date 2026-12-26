@@ -1,4 +1,4 @@
-import type { MessagePin } from "@t3tools/contracts";
+import type { MessagePin } from "@t3tools/contracts/fork";
 
 export const isMessagePinned = (
   pins: ReadonlyArray<MessagePin> | null,

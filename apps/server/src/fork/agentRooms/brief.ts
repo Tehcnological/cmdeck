@@ -1,4 +1,5 @@
-import { AGENT_ROOM_ORCHESTRATOR_NAME, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { AGENT_ROOM_ORCHESTRATOR_NAME } from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 

@@ -2,9 +2,10 @@
 // publishes sessions in its keys folder while it runs, for CLI commands that cannot open the secret
 // store: one for MCP, one that may mint pairing links, and the E2EE identity key `cmdeck pair` pins.
 // The address to send them to is published beside them: `userdata` is not protected like `keys/`.
-import { AuthSessionId, AuthStandardClientScopes } from "@t3tools/contracts";
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import { CliError } from "effect/cli";
+import * as CliError from "effect/cli/CliError";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HttpServer from "effect/http/HttpServer";

@@ -5,12 +5,12 @@
 // provider and hub usage limits; state lives in SQLite instead of a JSON file.
 import * as NodeCrypto from "node:crypto";
 
-import {
-  PROVIDER_DISPLAY_NAMES,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-  type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type {
+  ServerProviderUsageWindow,
+  UsageLimitSourceSnapshot,
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 type AlertWindow = Pick<ServerProviderUsageWindow, "id" | "label" | "usedPercent" | "resetsAt">;
 

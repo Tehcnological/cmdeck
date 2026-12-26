@@ -2,8 +2,8 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
-import { CMDECK_WS_METHODS } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { CMDECK_WS_METHODS } from "@t3tools/contracts/fork";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 

@@ -1,5 +1,7 @@
 import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
-import { type BotProfile, EnvironmentId, ProjectId, ServerConfig } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { BotProfile } from "@t3tools/contracts/fork";
+import { ServerConfig } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { expect, it, vi } from "vite-plus/test";
@@ -106,7 +108,7 @@ const { BUSY_REASON } = vi.hoisted(() => ({
 vi.mock(import("../state/use-atom-command"), async () => {
   const { AsyncResult } = await import("effect/reactivity");
   const Cause = await import("effect/Cause");
-  const { BotsError } = await import("@t3tools/contracts");
+  const { BotsError } = await import("@t3tools/contracts/fork");
   return {
     useAtomCommand: (() => async () =>
       AsyncResult.failure(Cause.fail(new BotsError({ reason: BUSY_REASON })))) as never,
@@ -115,7 +117,7 @@ vi.mock(import("../state/use-atom-command"), async () => {
 vi.mock(import("./bots"), async (original) => {
   const actual = await original();
   const { AsyncResult, Atom } = await import("effect/reactivity");
-  const { ProjectId, ThreadId } = await import("@t3tools/contracts");
+  const { ProjectId, ThreadId } = await import("@t3tools/contracts/baseSchemas");
   const releaseWatcher: BotProfile = {
     id: "bot-1",
     name: "Release Watcher",

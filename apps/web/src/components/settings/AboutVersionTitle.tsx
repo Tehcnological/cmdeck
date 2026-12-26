@@ -10,9 +10,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function AboutVersionTitle() {
   const gt = useGT();
-  const version = formatAppVersion(APP_VERSION);
   const messages = useMessages();
-  const version = useRunningAppVersion();
+  const version = formatAppVersion(useRunningAppVersion());
   const { copyToClipboard } = useCopyToClipboard<void>({
     target: {
       target: "version",

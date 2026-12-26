@@ -1,4 +1,8 @@
-import { CMDECK_WS_METHODS, type ForkRpcModuleHandlers, WorkLedgerError } from "@t3tools/contracts";
+import {
+  CMDECK_WS_METHODS,
+  type ForkRpcModuleHandlers,
+  WorkLedgerError,
+} from "@t3tools/contracts/fork";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

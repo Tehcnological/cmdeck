@@ -5,16 +5,16 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type AuthMcpClientAccess,
-  type EnvironmentId,
   type PublicAddressCheckResult,
   REMOTE_MCP_TOKEN_LABEL_MAX_LENGTH,
   type RemoteMcpToken,
   type RemoteMcpTokenCreateInput,
   type RemoteMcpTokenCreateResult,
-  type ServerConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/remoteAccess";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { CopyIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { useId, useState } from "react";

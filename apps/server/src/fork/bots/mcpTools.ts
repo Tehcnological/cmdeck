@@ -1,19 +1,20 @@
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   BOT_INSTRUCTIONS_MAX_CHARS,
   BOT_NAME_MAX_CHARS,
   type BotProfile,
   type BotsError,
   BotStatus,
-  OrchestratorMcpFailure,
-  ProjectId,
-  ScheduledTaskUpsertSchedule,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ScheduledTaskUpsertSchedule } from "@t3tools/contracts/scheduledTask";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";

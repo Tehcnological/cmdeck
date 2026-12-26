@@ -1,3 +1,5 @@
+import { type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
 import {
   MEMORY_CONTENT_MAX_LENGTH,
   MEMORY_LIST_PAGE_SIZE,
@@ -9,14 +11,11 @@ import {
   type MemoryListInput,
   type MemoryRevision,
   type MemoryScope,
-  type ProjectId,
-  repositoryGroupingKeyOf,
   stricterMemoryMode,
   type ThreadForgetPreview,
-  ThreadId,
   type ThreadLearningBlock,
   ThreadMemoryMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -1,4 +1,3 @@
-import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -107,13 +106,6 @@ const runMigrationsAsOwner = Effect.fn("SqlitePersistence.runMigrationsAsOwner")
   yield* runMigrations();
 }, Effect.scoped);
 
-/**
- * The last database setup in this process: file check, open, pragmas and migrations.
- */
-export const lastSetup: { durationMs?: number; migrated?: boolean } = {};
-// Set when a database file starts to open, so the setup time includes the file check and the open.
-let openStartedAtMs: number | undefined;
-
 const makeLayerSetup = <E, R>(
   migrate: Effect.Effect<unknown, E, R>,
   options?: { readonly cli?: boolean; readonly pragmas?: ReadonlyArray<string> },
@@ -122,8 +114,6 @@ const makeLayerSetup = <E, R>(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const cli = options?.cli === true;
-      const startedAtMs = openStartedAtMs ?? (yield* Clock.currentTimeMillis);
-      openStartedAtMs = undefined;
       // CLI and server write from separate processes; wait rather than fail with SQLITE_BUSY.
       yield* sql`PRAGMA busy_timeout = 5000;`;
       const { latest } = yield* checkMigrations();
@@ -172,8 +162,6 @@ const makeLayerSetup = <E, R>(
           yield* sql`ANALYZE sqlite_schema;`;
         }
       }
-      lastSetup.durationMs = Math.max(0, (yield* Clock.currentTimeMillis) - startedAtMs);
-      lastSetup.migrated = latest < BUILD_MIGRATION_HEAD;
     }).pipe(Effect.withSpan("Sqlite.setup")),
   );
 
@@ -188,7 +176,6 @@ const makeLayerFromPath = <E, R>(
     const path = yield* Path.Path;
     const sqliteClientLayer = yield* SqliteClientLayer;
     const workers = options?.workers ?? true;
-    openStartedAtMs = yield* Clock.currentTimeMillis;
     yield* fs.makeDirectory(path.dirname(dbPath), { recursive: true });
     const mmapBytes = yield* readMmapBytes(dbPath);
     // SQLite's default page cache is about 2 MiB; a cache fills only as pages are read.

@@ -1,4 +1,4 @@
-import type { KnowledgeSource } from "@t3tools/contracts";
+import type { KnowledgeSource } from "@t3tools/contracts/fork";
 
 /** How often the section re-reads status while a source is indexing. */
 export const INDEXING_REFRESH_MS = 2_000;

@@ -1,18 +1,22 @@
 import {
-  type AgentDisciplineSettings,
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
+import {
+  type AgentDisciplineSettings,
   BUDGET_JUSTIFICATION_PREFIX,
   CMDECK_WS_METHODS,
   hasBudgetJustification,
-  ORCHESTRATION_V2_WS_METHODS,
-  type OrchestrationV2Command,
-  type PullRequestComment,
   reviewBotSubmission,
   SUBAGENT_CAP_TAG_PREFIX,
-  type ThreadPullRequestWatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2Command,
+} from "@t3tools/contracts/orchestrationV2";
+import type { PullRequestComment } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestWatch } from "@t3tools/contracts/threadPullRequest";
 
 import type { PullRequestWatchReport } from "../../orchestration-v2/pullRequestWatch.ts";
 

@@ -1,5 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, WorkflowPresetStatus } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { WorkflowPresetStatus } from "@t3tools/contracts/fork";
 import * as Cause from "effect/Cause";
 import { T, useGT, plural, part } from "gt-react";
 import { PackageCheckIcon } from "lucide-react";

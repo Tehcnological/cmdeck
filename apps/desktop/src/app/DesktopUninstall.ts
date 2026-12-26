@@ -2,7 +2,7 @@
 // The helper must outlive this process: the Electron profile and Windows install stay locked until it exits.
 import * as NodeChildProcess from "node:child_process";
 
-import type { DesktopUninstallOptions, DesktopUninstallPlan } from "@t3tools/contracts";
+import type { DesktopUninstallOptions, DesktopUninstallPlan } from "@t3tools/contracts/ipc";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { planUninstall } from "@t3tools/shared/uninstallPlan";
 import * as Context from "effect/Context";

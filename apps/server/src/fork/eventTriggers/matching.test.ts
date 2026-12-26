@@ -1,14 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  type MilestoneEvent,
-  MilestoneId,
-  ProjectId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  RunId,
-  RuntimeRequestId,
-  type ScheduledTaskEventSchedule,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
+import type { ScheduledTaskEventSchedule } from "@t3tools/contracts/fork";
+import { type MilestoneEvent, MilestoneId } from "@t3tools/contracts/milestones";
 
 import {
   addToBatch,

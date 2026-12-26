@@ -1,4 +1,4 @@
-import type { OrchestrationV2ServerCommand } from "@t3tools/contracts";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 
 // Orchestrator.ts imports this file too; its bindings are only used when the gate runs.

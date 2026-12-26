@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import { IssueTrackerAccountId } from "@t3tools/contracts";
+import { IssueTrackerAccountId } from "@t3tools/contracts/issue";
 import { VIKUNJA_KIND } from "@t3tools/issue-tracker-vikunja/shared/issueUrl";
 import type { StandaloneIssueTrackerApi } from "@t3tools/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@t3tools/source-control-core/server/IssueTrackerHost";

@@ -2,7 +2,7 @@
 // only through a Tailscale Serve route. This notices when that route is gone and, only when a
 // person asks, adds a persistent one. CMDeck records each route it adds, so Settings can show and
 // remove it, and takes it back when Linked environments is turned off.
-import { TailscaleServeCheckError, type TailscaleServeCheckStatus } from "@t3tools/contracts";
+import { TailscaleServeCheckError, type TailscaleServeCheckStatus } from "@t3tools/contracts/fork";
 import { errorTag } from "@t3tools/shared/errorTag";
 import { formatHostForUrl } from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";

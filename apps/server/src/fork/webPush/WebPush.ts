@@ -5,7 +5,7 @@ import {
   WebPushError,
   type WebPushStatus,
   type WebPushSubscriptionInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -15,7 +15,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as AuditLog from "../audit/AuditLog.ts";

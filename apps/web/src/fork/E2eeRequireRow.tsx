@@ -1,5 +1,6 @@
 import { connectionSecurityBadge } from "@t3tools/client-runtime/connection";
-import type { E2eeMode, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { E2eeMode } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 
 import { SettingsRow } from "../components/settings/settingsLayout";

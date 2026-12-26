@@ -3,7 +3,7 @@ import {
   type PublicAddressCheckResult,
   publicBaseOrigin,
   publicBaseUrlProblem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/remoteAccess";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

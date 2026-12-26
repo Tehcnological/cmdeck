@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { isSessionStateFinished, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { isSessionStateFinished } from "@t3tools/contracts/fork";
 import { msg, T, useGT } from "gt-react";
 import { NotebookPenIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";

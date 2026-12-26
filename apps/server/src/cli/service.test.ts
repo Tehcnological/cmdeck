@@ -25,13 +25,18 @@ const status = {
 
 const newerServiceStatus = { ...status, current: false, installedVersion: "999.0.0" };
 
-function makeTestService(serviceStatus: BootService.BootServiceStatus) {
+function makeTestService(
+  serviceStatus: BootService.BootServiceStatus,
+  restartResult: "restarted" | "queued" | "skipped" = serviceStatus.installed
+    ? "restarted"
+    : "skipped",
+) {
   const installOptions: Array<Parameters<BootService.BootService["Service"]["install"]>[0]> = [];
   const uninstalls: Array<true> = [];
   const service = BootService.BootService.of({
     status: Effect.succeed(serviceStatus),
     withStopped: (operation) => operation,
-    restart: Effect.succeed(serviceStatus.installed ? "restarted" : "skipped"),
+    restart: Effect.succeed(restartResult),
     install: (options) =>
       Effect.sync(() => {
         installOptions.push(options);

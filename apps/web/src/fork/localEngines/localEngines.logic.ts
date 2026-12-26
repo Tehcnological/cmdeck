@@ -4,7 +4,7 @@ import type {
   LocalEngineKvCacheQuant,
   LocalEngineLaunchConfig,
   LocalEngineStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 
 /** Launch settings as the form edits them: numbers stay text until saved. */
 export interface LaunchForm {

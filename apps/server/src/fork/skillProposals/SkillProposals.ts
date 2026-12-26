@@ -1,15 +1,13 @@
+import type { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type DecisionsError,
-  type ProjectId,
-  type RunId,
   type SkillProposal,
   type SkillProposalApproveInput,
   SkillProposalsError,
   type SkillProposalsList,
   type SkillProposalsProjectInput,
   type SkillTarget,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as Context from "effect/Context";

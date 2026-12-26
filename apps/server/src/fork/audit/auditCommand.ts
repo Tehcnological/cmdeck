@@ -8,7 +8,8 @@ import * as Option from "effect/Option";
 import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import { Command, GlobalFlag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
 
 import { projectLocationFlags, resolveCliAuthConfig } from "../../cli/config.ts";
 import * as AuditLog from "./AuditLog.ts";

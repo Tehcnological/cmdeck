@@ -1,4 +1,4 @@
-import type { InferenceModelImageSupport } from "@t3tools/contracts";
+import type { InferenceModelImageSupport } from "@t3tools/contracts/inference";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -75,8 +75,6 @@ export const layer = Layer.effect(
     const config = yield* ServerConfig;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const services =
-      yield* Effect.context<Effect.Services<ReturnType<typeof writeFileStringAtomically>>>();
     const filePath = path.join(config.providerStatusCacheDir, "inference-image-checks.json");
     const stored = yield* fs.readFileString(filePath).pipe(Effect.option);
     const initial = stored._tag === "Some" ? decodeFile(stored.value) : { _tag: "None" as const };
@@ -87,7 +85,8 @@ export const layer = Layer.effect(
           filePath,
           contents: `${JSON.stringify(Object.fromEntries(all))}\n`,
         }).pipe(
-          Effect.provide(services),
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
           // A lost write only means the model is checked again after a restart.
           Effect.ignore({ log: true }),
         ),

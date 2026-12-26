@@ -1,6 +1,6 @@
 // Cases ported from kirodotdev/KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd
 // test/test_work_ledger.py (Apache-2.0), adapted to the T3 ledger.
-import { WORK_WORKER_FIELDS } from "@t3tools/contracts";
+import { WORK_WORKER_FIELDS } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

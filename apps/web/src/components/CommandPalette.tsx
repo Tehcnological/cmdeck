@@ -171,7 +171,6 @@ import {
   preferDefaultThreadEnvironment,
   startNewThreadFromContext,
 } from "../fork/defaultThreadEnvironment";
-import { threadHasStarted } from "../lib/chatThreadActions";
 import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import {
   appendBrowsePathSegment,

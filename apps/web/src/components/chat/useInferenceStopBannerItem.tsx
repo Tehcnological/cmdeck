@@ -1,8 +1,9 @@
-import type { EnvironmentId, InferenceStopReason, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { InferenceStopReason } from "@t3tools/contracts/inference";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT } from "gt-react";
 import { OctagonPauseIcon } from "lucide-react";
 

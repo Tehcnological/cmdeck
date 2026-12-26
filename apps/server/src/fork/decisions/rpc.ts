@@ -1,4 +1,8 @@
-import { CMDECK_WS_METHODS, DecisionsError, type ForkRpcModuleHandlers } from "@t3tools/contracts";
+import {
+  CMDECK_WS_METHODS,
+  DecisionsError,
+  type ForkRpcModuleHandlers,
+} from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

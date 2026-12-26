@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { McpServer } from "effect/ai";
+import * as McpServer from "effect/ai/McpServer";
 
-import { WORK_LEDGER_MCP_TOOL_NAMES } from "@t3tools/contracts";
+import { WORK_LEDGER_MCP_TOOL_NAMES } from "@t3tools/contracts/fork";
 import { isMcpToolInProfile } from "@t3tools/provider-core/server/mcpToolProfile";
 
 import { toolkit as WorkLedgerToolkit } from "./mcpTools.ts";

@@ -2,7 +2,7 @@
 // Crew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/session_ledger.py render_snapshot
 // (Apache-2.0). Changed: rendered as turn context entries, newest tried first, fields cut to 280 so
 // a tried entry stays under the per-entry cap, and agent text passed through the MENTION breaker.
-import type { SessionStateCard, SessionStateError } from "@t3tools/contracts";
+import type { SessionStateCard, SessionStateError } from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 
 import { MENTION } from "../../scheduledTasks/webhookTemplate.ts";

@@ -1,13 +1,7 @@
 // Ported from KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd src/kiro_crew/history_consolidation.py
 // (message threshold and idle wait; Apache-2.0). Changes: one pass per thread, not per transcript file.
-import {
-  type DecisionsError,
-  type LessonsProjectInput,
-  type MemoryScope,
-  type MessageId,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DecisionsError, LessonsProjectInput, MemoryScope } from "@t3tools/contracts/fork";
 import type * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

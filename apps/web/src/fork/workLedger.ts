@@ -1,16 +1,13 @@
 import { request } from "@t3tools/client-runtime/rpc";
-import {
-  CMDECK_WS_METHODS,
-  type EnvironmentId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { CMDECK_WS_METHODS } from "@t3tools/contracts/fork";
 import {
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { getMessages, msg, plural, part } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

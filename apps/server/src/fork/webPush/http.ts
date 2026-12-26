@@ -1,15 +1,17 @@
 // Fork-only (WI-3.11). A browser adds or drops its push subscription over HTTP, so the server binds
 // it to the session the request authenticates as; a WebSocket RPC handler cannot see that session.
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationReadScope,
   WEB_PUSH_SUBSCRIPTION_PATH,
   WebPushSubscriptionInput,
   WebPushUnsubscribeInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import {

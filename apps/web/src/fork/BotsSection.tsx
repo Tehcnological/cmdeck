@@ -4,15 +4,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   BOT_INSTRUCTIONS_MAX_CHARS,
   type BotProfile,
   BotsError,
   botNameProblem,
-  type EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/fork";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { T, useGT, plural, part, n } from "gt-react";
 import { useState } from "react";

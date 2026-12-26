@@ -1,4 +1,4 @@
-import type { InferenceServerSnapshot, InferenceServerStatus } from "@t3tools/contracts";
+import type { InferenceServerSnapshot, InferenceServerStatus } from "@t3tools/contracts/inference";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
@@ -12,7 +12,7 @@ import {
   isLocalUsageModel,
   type ModelTotals,
 } from "@t3tools/shared/usageMerge";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 function humanizeSlug(slug: string): string {
   return slug

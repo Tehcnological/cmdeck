@@ -1,4 +1,5 @@
-import { type MilestoneEvent, MilestoneId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type MilestoneEvent, MilestoneId } from "@t3tools/contracts/milestones";
 
 import { promptWithCheckOutput } from "../../apps/server/src/fork/checkScripts/runner.ts";
 import { promptWithEvents } from "../../apps/server/src/fork/eventTriggers/matching.ts";

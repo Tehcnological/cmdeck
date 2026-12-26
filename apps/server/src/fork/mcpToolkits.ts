@@ -1,5 +1,5 @@
 import * as Layer from "effect/Layer";
-import type { McpServer } from "effect/ai";
+import type * as McpServer from "effect/ai/McpServer";
 
 import type { toolkitRegistration } from "../mcp/McpHttpServer.ts";
 import { specialistVisibility } from "./agentRooms/mcpTools.ts";

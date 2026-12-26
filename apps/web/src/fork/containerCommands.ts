@@ -1,7 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import type { SandboxMode, SandboxStatus } from "@t3tools/contracts";
+import type { SandboxMode, SandboxStatus } from "@t3tools/contracts/fork";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react";
 import { BoxIcon } from "lucide-react";
 import { createElement } from "react";

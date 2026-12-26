@@ -6,7 +6,7 @@ import {
   type WorkflowPresetState,
   type WorkflowPresetStatus,
   WorkflowTrustError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import { createTwoFilesPatch } from "diff";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

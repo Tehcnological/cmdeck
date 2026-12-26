@@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import type { KnowledgeSourceKind } from "@t3tools/contracts";
+import type { KnowledgeSourceKind } from "@t3tools/contracts/fork";
 
 import { isDefaultExcluded, isSecretPath, type IgnoreRules, parseIgnore } from "./ignore.ts";
 

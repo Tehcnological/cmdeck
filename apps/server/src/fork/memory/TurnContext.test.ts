@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { DEFAULT_AGENT_DISCIPLINE, ProjectId, RunId } from "@t3tools/contracts";
+import { ProjectId, RunId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_AGENT_DISCIPLINE } from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";

@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import { type ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts";
+import { type ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -172,12 +173,19 @@ const boundThreadLayer = Effect.gen(function* () {
         return sentWith === undefined ? Ref.get(gate) : Effect.succeed(sentWith);
       }).pipe(
         Effect.flatMap(Deferred.await),
-        Effect.andThen(Ref.get(outcome)),
+        Effect.andThen(Effect.all([Ref.get(outcome), DateTime.now])),
         Effect.map(
-          ({ status }) =>
+          ([{ status }, now]) =>
             ({
               threadId: input.threadId,
-              run: { id: input.runId, status, rootNodeId: "node:root", userMessageId: "" },
+              run: {
+                id: input.runId,
+                status,
+                rootNodeId: "node:root",
+                userMessageId: "",
+                requestedAt: now,
+                completedAt: now,
+              },
               timedOut: false,
             }) as never,
         ),

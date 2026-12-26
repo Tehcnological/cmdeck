@@ -1,15 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import {
-  CheckpointRef,
-  CheckpointScopeId,
-  type OrchestrationV2ServerCommand,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  type ServerProvider,
-  THREAD_REVIEW_TAG,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CheckpointRef, CheckpointScopeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { THREAD_REVIEW_TAG } from "@t3tools/contracts/threadReview";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

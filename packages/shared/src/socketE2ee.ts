@@ -10,7 +10,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Socket from "effect/socket/Socket";
-import type { NonEmptyReadonlyArray } from "effect/Array";
+import type * as Arr from "effect/Array";
 import { ed25519, x25519 } from "@noble/curves/ed25519.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -606,7 +606,7 @@ const makeE2eeSocket = Effect.fn("socketE2ee.makeSocket")(function* (
         upgrade: reader.upgrade,
         pull: Effect.map(
           Effect.flatMap(reader.pull, (batch) => Effect.forEach(batch, decryptChunk)),
-          (frames) => frames as NonEmptyReadonlyArray<string>,
+          (frames) => frames as Arr.NonEmptyReadonlyArray<string>,
         ),
       } satisfies Socket.Reader;
     }),

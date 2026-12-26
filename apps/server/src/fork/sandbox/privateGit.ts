@@ -3,7 +3,7 @@
 // enters the container, and the host imports the agent's commits back through a clean copy.
 import * as NodeFS from "node:fs";
 
-import { SandboxError } from "@t3tools/contracts";
+import { SandboxError } from "@t3tools/contracts/fork";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

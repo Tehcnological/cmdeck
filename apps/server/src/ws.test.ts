@@ -2404,8 +2404,8 @@ it.effect(
       const recovered = yield* Queue.take(responses);
       if (recovered.type !== "snapshot") return yield* Effect.die("Expected a config snapshot");
       assert.equal(recovered.config.scratchWorkspaceRoot, "/t3/scratch");
-      assert.deepEqual(recovered.config.observability.telemetry, off);
-      assert.isFalse(recovered.config.observability.relayTracingAllowed);
+      assert.isUndefined(recovered.config.observability.telemetry);
+      assert.isUndefined(recovered.config.observability.relayTracingAllowed);
       yield* acknowledge;
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });

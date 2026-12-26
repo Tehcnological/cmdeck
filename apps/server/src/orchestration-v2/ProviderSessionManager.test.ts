@@ -11,7 +11,7 @@ import {
   type ProviderSessionId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { InferenceServerId } from "@t3tools/contracts";
+import { InferenceServerId } from "@t3tools/contracts/inference";
 import {
   type OrchestrationV2AppThread,
   type OrchestrationV2ProviderCapabilities,

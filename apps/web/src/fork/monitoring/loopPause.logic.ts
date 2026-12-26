@@ -1,4 +1,4 @@
-import type { LoopPause } from "@t3tools/contracts";
+import type { LoopPause } from "@t3tools/contracts/fork";
 import { mSource, msg, part, plural } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

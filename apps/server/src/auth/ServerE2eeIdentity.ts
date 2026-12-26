@@ -10,7 +10,7 @@ import {
   identityFingerprint,
   identityPublicKeyFromSeed,
 } from "@t3tools/shared/socketE2ee";
-import { SecureRandom } from "effect/crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerSecretStore from "../fork/secrets/EncryptedSecretStore.ts";

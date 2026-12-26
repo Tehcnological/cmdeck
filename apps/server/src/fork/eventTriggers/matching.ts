@@ -1,8 +1,6 @@
-import {
-  type MilestoneEvent,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type ScheduledTaskEventSchedule,
-} from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
+import type { ScheduledTaskEventSchedule } from "@t3tools/contracts/fork";
+import type { MilestoneEvent } from "@t3tools/contracts/milestones";
 
 import { clip } from "../checkScripts/runner.ts";
 import { untrustedBlock } from "../trustBoundary/envelope.ts";

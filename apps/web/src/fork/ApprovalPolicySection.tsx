@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthAccessWriteScope,
-  type ApprovalPolicyRules,
-  type ApprovalPolicyRulesPatch,
-  type EnvironmentId,
-  isManagedSettingPath,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ApprovalPolicyRules, ApprovalPolicyRulesPatch } from "@t3tools/contracts/fork";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

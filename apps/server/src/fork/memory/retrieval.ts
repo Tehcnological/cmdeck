@@ -1,7 +1,7 @@
 // Ranking ported from openclaw/openclaw@f57a32938b7b4b99e25f9d2343c6890978ba9f7d (MIT): the hybrid
 // weights, candidate multiplier and minimum score (src/agents/memory-search.ts), bm25RankToScore
 // (extensions/memory-core/src/memory/keyword-query.ts) and the half-life decay (temporal-decay.ts).
-import type { MemoryItem } from "@t3tools/contracts";
+import type { MemoryItem } from "@t3tools/contracts/fork";
 import * as Effect from "effect/Effect";
 
 import * as MemoryNarrowing from "../decisions/points/memoryNarrowing.ts";

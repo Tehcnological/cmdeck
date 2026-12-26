@@ -2,14 +2,10 @@
 // packages/commands/src/mail/ceiling.ts, Jean@aeee6b5 jean-core/src/chat/delegation.rs and
 // KiroCrew@b75544f0 .../session_control_parts/target_authorization.py (all Apache-2.0); changes
 // are listed in third-party-licenses.config.json.
-import {
-  type AgentBrakesSettings,
-  DEFAULT_AGENT_BRAKES,
-  OrchestratorMcpFailure,
-  type OrchestrationV2ThreadShell,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type AgentBrakesSettings, DEFAULT_AGENT_BRAKES } from "@t3tools/contracts/fork";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

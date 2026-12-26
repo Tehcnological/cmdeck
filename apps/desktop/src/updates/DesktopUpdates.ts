@@ -54,7 +54,7 @@ import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
-import { desktopTrackOffers } from "@t3tools/shared/cliRelease";
+import { desktopTrackOffers, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { APP_RELEASE_OWNER, APP_RELEASE_REPO } from "@t3tools/shared/appIdentity";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import {

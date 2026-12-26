@@ -2,7 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import { lock } from "proper-lockfile";
 
-import { CliError } from "effect/cli";
+import * as CliError from "effect/cli/CliError";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";

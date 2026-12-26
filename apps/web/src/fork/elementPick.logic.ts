@@ -1,8 +1,8 @@
 import {
-  type PreviewAnnotationPayload,
   type ServerElementPickInput,
   ServerElementPickResultSchema,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import * as Schema from "effect/Schema";
 
 interface Size {

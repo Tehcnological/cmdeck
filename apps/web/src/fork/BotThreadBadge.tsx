@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { BotProfile, EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { BotProfile } from "@t3tools/contracts/fork";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react";
 import { BotIcon } from "lucide-react";
 

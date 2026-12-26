@@ -1,6 +1,6 @@
 import { MarkedText, markedTextEnglish, translatableMessage } from "../errors/translatable.ts";
 import { msg, type Msg } from "gt-i18n";
-import { EnvironmentRemoteTransportNotAllowedError } from "@t3tools/contracts";
+import { EnvironmentRemoteTransportNotAllowedError } from "@t3tools/contracts/fork";
 import type { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
 import {
   EnvironmentHttpApi,

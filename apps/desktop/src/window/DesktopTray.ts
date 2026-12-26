@@ -340,7 +340,7 @@ export const make = Effect.gen(function* () {
       return yield* settings;
     }),
     initialize: Effect.void,
-    configure: () => Effect.void,
+    configure: Effect.fn("DesktopTray.configure")(function* () {}),
   });
 });
 

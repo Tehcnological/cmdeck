@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts";
+import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts/providerInstance";
 
 import type { ManagedInstanceLocks } from "@t3tools/client-runtime/provider-instance-settings";
 

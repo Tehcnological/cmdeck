@@ -1,9 +1,6 @@
-import {
-  type AgentDisciplineSettings,
-  DEFAULT_AGENT_DISCIPLINE,
-  type EnvironmentId,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type AgentDisciplineSettings, DEFAULT_AGENT_DISCIPLINE } from "@t3tools/contracts/fork";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

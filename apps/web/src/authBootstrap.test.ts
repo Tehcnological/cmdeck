@@ -2,7 +2,7 @@ import {
   EnvironmentRemoteTransportNotAllowedError,
   REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
   REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
 import type {
   AuthBrowserSessionResult,
   AuthCreatePairingCredentialInput,

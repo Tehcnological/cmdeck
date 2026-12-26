@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type ThreadReviewError } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { ThreadReviewError } from "@t3tools/contracts/threadReview";
 import * as Effect from "effect/Effect";
 
 import * as ThreadReview from "../../../review/ThreadReview.ts";

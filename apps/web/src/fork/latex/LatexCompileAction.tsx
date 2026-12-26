@@ -4,13 +4,9 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  CMDECK_WS_METHODS,
-  type EnvironmentId,
-  type LatexCompileResult,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { CMDECK_WS_METHODS, type LatexCompileResult } from "@t3tools/contracts/fork";
 import { T, useGT } from "gt-react";
 import { FileOutputIcon } from "lucide-react";
 import { useRef, useState } from "react";

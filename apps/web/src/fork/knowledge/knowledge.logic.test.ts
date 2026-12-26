@@ -1,4 +1,5 @@
-import { type KnowledgeSource, ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { KnowledgeSource } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import { anyIndexing, splitSources } from "./knowledge.logic";

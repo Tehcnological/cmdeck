@@ -2,7 +2,6 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
-  type ManagedPolicySummary,
   MessageId,
   NodeId,
   ProjectId,
@@ -11,6 +10,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,

@@ -77,9 +77,13 @@ describe("resolveAdvertisedEndpointPairingUrl", () => {
     expect(resolveAdvertisedEndpointPairingUrl(https, "PAIRCODE", "KEY")).toBe(
       "https://box.tail1234.ts.net/pair#token=PAIRCODE&pk=KEY",
     );
-    expect(pairingShareOptions({ endpoints: [https], credential: "PAIRCODE", serverIdentityKey: "KEY" })[0]?.detail).toBe(
-      "Opens this machine's web app in a browser",
-    );
+    expect(
+      pairingShareOptions({
+        endpoints: [https],
+        credential: "PAIRCODE",
+        serverIdentityKey: "KEY",
+      })[0]?.detail,
+    ).toBe("Opens this machine's web app in a browser");
   });
 
   it("keeps the Tailscale IP route on its own address", () => {

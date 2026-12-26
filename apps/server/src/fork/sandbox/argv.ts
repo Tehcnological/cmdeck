@@ -1,6 +1,6 @@
 // Ported from agent-of-empires@e5cf0b9f388de560e5716184f5507d744a517f27 src/containers/runtime_base.rs
 // (create_args) and src/containers/container_interface.rs (docker_env_args) (MIT).
-import type { SandboxRecipe, SandboxRuntimeKind } from "@t3tools/contracts";
+import type { SandboxRecipe, SandboxRuntimeKind } from "@t3tools/contracts/fork";
 
 /** What each CLI can do; Apple `container` has no network-off mode. */
 export const RUNTIME_TRAITS = {

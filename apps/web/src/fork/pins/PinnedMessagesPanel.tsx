@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { msg, T, useGT } from "gt-react";
 import { PinIcon, PinOffIcon } from "lucide-react";
 import { useEffect } from "react";

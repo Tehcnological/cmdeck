@@ -3,15 +3,14 @@
 // follow Kiro Crew@b75544f0 src/kiro_crew/messaging/approval.py and telegram/client_polling.py
 // (Apache-2.0); rewritten for button callbacks mapped server-side instead of typed replies.
 import {
-  type AuditDetailValue,
   CommandId,
   MessageId,
-  MessagingError,
-  type OrchestrationV2StoredEvent,
   ProjectId,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type AuditDetailValue, MessagingError } from "@t3tools/contracts/fork";
+import type { OrchestrationV2StoredEvent } from "@t3tools/contracts/orchestrationV2";
 import { redactSecrets } from "@t3tools/shared/redaction";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -9,7 +9,7 @@ import type {
 } from "@t3tools/contracts/auth";
 import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import type { EnvironmentRemoteTransportNotAllowedError } from "@t3tools/contracts";
+import type { EnvironmentRemoteTransportNotAllowedError } from "@t3tools/contracts/fork";
 import {
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,

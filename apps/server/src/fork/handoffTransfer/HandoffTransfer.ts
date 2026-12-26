@@ -1,4 +1,5 @@
-import { ASSET_TRANSFER_CHUNK_BYTES, type EnvironmentId } from "@t3tools/contracts";
+import { ASSET_TRANSFER_CHUNK_BYTES } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { E2EE_REQUIRED_CODE } from "@t3tools/shared/socketE2ee";
 import * as Effect from "effect/Effect";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";

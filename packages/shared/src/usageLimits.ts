@@ -236,7 +236,9 @@ function cursorUsageWindowRank(id: string): number {
   return rank < 0 ? CURSOR_USAGE_WINDOWS.length : rank;
 }
 
-function providersWithLimits(providers: readonly ServerProvider[]): readonly ServerProvider[] {
+export function providersWithLimits(
+  providers: readonly ServerProvider[],
+): readonly ServerProvider[] {
   return providers.filter(
     (provider) =>
       provider.enabled &&
@@ -953,7 +955,7 @@ const DEFAULT_LIMIT_NOTICE_COPY = {
 
 type LimitNoticeCopy = typeof DEFAULT_LIMIT_NOTICE_COPY;
 
-export function limitsNotice(
+function limitsNotice(
   limits: ServerProviderUsageLimits,
   copy: LimitNoticeCopy = DEFAULT_LIMIT_NOTICE_COPY,
 ): string | null {

@@ -8,17 +8,14 @@ import {
   AuthTerminalOperateScope,
   AuthSettingsWriteScope,
   AuthTerminalReadScope,
-  CMDECK_RPC_VERSION,
-  CMDECK_WS_METHODS,
-  ForkWsRpcGroup,
-  MessageId,
-  ProjectId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  RpcScopeAuthorization,
-  ThreadId,
-  ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { MessageId, ProjectId, ThreadId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_RPC_VERSION, CMDECK_WS_METHODS, ForkWsRpcGroup } from "@t3tools/contracts/fork";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+} from "@t3tools/contracts/orchestrationV2";
+import { RpcScopeAuthorization } from "@t3tools/contracts/rpc";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

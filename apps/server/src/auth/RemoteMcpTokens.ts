@@ -1,12 +1,12 @@
+import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import {
-  AuthMcpClientAccess,
   RemoteMcpTokenError,
   type RemoteMcpStatus,
   type RemoteMcpToken as RemoteMcpTokenSummary,
   type RemoteMcpTokenCreateInput,
   type RemoteMcpTokenCreateResult,
   type RemoteMcpTokenRevokeResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/remoteAccess";
 import { lock } from "proper-lockfile";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";

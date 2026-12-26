@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type WorkItem } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { WorkItem } from "@t3tools/contracts/fork";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

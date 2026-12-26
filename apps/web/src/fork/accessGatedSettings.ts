@@ -1,8 +1,5 @@
-import {
-  AuthAccessWriteScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { useEnvironmentScope } from "../state/session";
 

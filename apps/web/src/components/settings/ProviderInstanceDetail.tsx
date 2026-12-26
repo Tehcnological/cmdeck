@@ -28,7 +28,7 @@ import {
   signInKeyText,
 } from "@t3tools/client-runtime/provider-instance-settings";
 import { providerModelsForDisplay } from "@t3tools/client-runtime/provider-models";
-import type { InferenceServerId } from "@t3tools/contracts";
+import type { InferenceServerId } from "@t3tools/contracts/inference";
 import type { AcpRegistryUrlAuthAction } from "@t3tools/contracts/acpRegistry";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
@@ -39,10 +39,7 @@ import {
   type ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import {
-  resolveProviderInstanceEnabled,
-  type UnifiedSettings,
-} from "@t3tools/contracts/settings";
+import { resolveProviderInstanceEnabled, type UnifiedSettings } from "@t3tools/contracts/settings";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import type { CustomModelDefinition } from "@t3tools/shared/model";
 import { T, useGT, useMessages, Var } from "gt-react";

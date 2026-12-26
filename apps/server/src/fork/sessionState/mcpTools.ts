@@ -1,19 +1,20 @@
 // Tool wording adapted from Kiro Crew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd
 // src/kiro_crew/mcp_tools/catalog/ledger.py (Apache-2.0). Changed: no artifacts, events or event
 // kinds; a thread id for another thread within the caller's limits; clear.
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  OrchestratorMcpFailure,
   SESSION_STATE_PHASE_MAX,
   SESSION_STATE_TEXT_MAX,
   SessionStateTried,
   type SessionStateError,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fork";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { errorTag } from "@t3tools/shared/errorTag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";

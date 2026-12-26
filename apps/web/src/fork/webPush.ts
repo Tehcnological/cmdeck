@@ -1,10 +1,7 @@
 import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
-import {
-  CMDECK_WS_METHODS,
-  type EnvironmentId,
-  WEB_PUSH_SUBSCRIPTION_PATH,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CMDECK_WS_METHODS, WEB_PUSH_SUBSCRIPTION_PATH } from "@t3tools/contracts/fork";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { resolvePrimaryEnvironmentHttpUrl } from "../environments/primary/target";

@@ -50,7 +50,7 @@ import {
 } from "../../fork/LimitsUsageAccess";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
-import type { UsageAccessPrompt } from "./UsageAccessDialog";
+import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,

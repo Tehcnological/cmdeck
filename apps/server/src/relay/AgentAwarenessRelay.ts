@@ -1281,6 +1281,7 @@ export const layer = Layer.succeed(
     publishThread: Effect.fn("AgentAwarenessRelay.publishThread")(function* () {}),
     drain: Effect.void,
     requestCatchUp: Effect.fn("AgentAwarenessRelay.requestCatchUp")(function* () {}),
+    forgetLink: Effect.void,
     start: Effect.fn("AgentAwarenessRelay.start")(function* () {}),
   }),
 );

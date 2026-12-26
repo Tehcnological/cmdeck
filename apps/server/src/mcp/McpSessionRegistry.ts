@@ -1,4 +1,4 @@
-import type { InferenceServerId } from "@t3tools/contracts";
+import type { InferenceServerId } from "@t3tools/contracts/inference";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { InferenceServerConfig } from "@t3tools/contracts/settings";
