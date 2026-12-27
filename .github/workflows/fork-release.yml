@@ -317,11 +317,12 @@ jobs:
           mkdir smoke
           if [ "${{ matrix.platform }}" = win ]; then
             # Git Bash's GNU tar cannot read zip; System32 bsdtar can.
-            /c/Windows/System32/tar.exe -xf "release-cli/$stem.zip" -C smoke
-            exe="smoke/$stem/t3.exe"
+            /c/Windows/System32/tar.exe -xf "release-cli/$stem.zip" -C smoke --strip-components=1
+            exe="smoke/t3.exe"
           else
-            tar -xzf "release-cli/$stem.tar.gz" -C smoke
-            exe="smoke/$stem/t3"
+            # Strip the top-level directory (t3-linux-<arch> on Linux, $stem elsewhere), as runtime installs do.
+            tar -xzf "release-cli/$stem.tar.gz" -C smoke --strip-components=1
+            exe="smoke/t3"
           fi
           actual="$("$exe" --version)"
           [ "$actual" = "cmdeck v$version" ] || { echo "::error::$stem reports '$actual', not 'cmdeck v$version'." >&2; exit 1; }
