@@ -77,7 +77,8 @@ function fakeTailscale(
     };
     if (state.installed === false) return Effect.die(new Error(`spawn ${executable} ENOENT`));
     const line = args.join(" ");
-    if (line === "status --json") return Effect.succeed(handle({ stdout: RUNNING }));
+    if (line === "status --json" || line === "status --json --peers=false")
+      return Effect.succeed(handle({ stdout: RUNNING }));
     if (line === "serve status --json") return Effect.succeed(handle({ stdout: state.serve }));
     changes.push(`${executable} ${line}`);
     const off = args.at(-1) === "off";

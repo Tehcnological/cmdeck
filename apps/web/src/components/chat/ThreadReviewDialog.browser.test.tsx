@@ -96,7 +96,7 @@ it("offers every provider, Antigravity included, with the last reviewer prefille
     openThreadReviewDialog({ environmentId, threadId: ThreadId.make("thread-review") }),
   );
 
-  const trigger = page.getByRole("button", { name: "Reviewer model" });
+  const trigger = page.getByRole("button", { name: /^Reviewer model/ });
   await expect.element(trigger).toHaveTextContent("Hawk");
   await expect.element(page.getByRole("button", { name: "Start review" })).toBeEnabled();
 
