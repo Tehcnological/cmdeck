@@ -302,7 +302,10 @@ export const layer = Layer.effect(
           // A WSL primary owns the distro's home, so the desktop home's owner record says nothing about it.
           message = DesktopHomeOwner.unknownHomeOwnerMessage(run.wslT3Home ?? null);
         }
-        yield* electronDialog.showErrorBox(m(msg("This CMDeck data folder is unavailable")), message);
+        yield* electronDialog.showErrorBox(
+          m(msg("This CMDeck data folder is unavailable")),
+          message,
+        );
         yield* electronApp.quit;
       },
       Effect.provideContext(homeOwnerContext),

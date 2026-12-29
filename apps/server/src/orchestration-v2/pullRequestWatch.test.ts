@@ -1092,6 +1092,7 @@ The guide gains a section called Failed checks.
   });
 
   it("quotes the end of at most three failing checks' logs, fenced", () => {
+    const failed = ["a", "b", "c", "d", "e"].map((name) => check(name, "failure"));
     const message = (logs: Parameters<typeof pullRequestWatchMessage>[0]["logs"]) =>
       pullRequestWatchMessage({
         number: 1,
@@ -1099,12 +1100,8 @@ The guide gains a section called Failed checks.
         baseBranch: "main",
         headSha: null,
         report: {
-          changes: [
-            {
-              kind: "checks-failed",
-              failed: ["a", "b", "c", "d", "e"].map((name) => check(name, "failure")),
-            },
-          ],
+          changes: [{ kind: "checks-failed", failed }],
+          currentFailures: failed,
           next: watch(),
           exhausted: false,
         },

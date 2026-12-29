@@ -29,7 +29,7 @@ import {
   trayServerStatus,
   type TrayServerStatus,
 } from "./DesktopTrayPolicy.ts";
-import { linuxTrayHostAvailable } from "./LinuxTrayHost.ts";
+import { linuxTrayHostAvailable, linuxTrayIconRegistered } from "./LinuxTrayHost.ts";
 
 class DesktopTrayUnavailableError extends Schema.TaggedError<DesktopTrayUnavailableError>()(
   "DesktopTrayUnavailableError",
@@ -217,6 +217,12 @@ export const make = Effect.gen(function* () {
   const onAllWindowsClosed = Effect.gen(function* () {
     if (yield* Ref.get(desktopState.quitting)) return;
     if (!(yield* Ref.get(desktopState.trayActive))) return;
+    // Electron looks for a tray host only when it creates the icon, so one that restarted since
+    // no longer shows it, and the app would run with no way to see or stop it.
+    if (environment.platform === "linux" && !(yield* linuxTrayIconRegistered)) {
+      destroyTray();
+      yield* createTray;
+    }
     yield* Ref.set(desktopState.mainHiddenInTray, true);
     // macOS apps routinely keep running without windows, so no hint there.
     if (environment.platform === "darwin" || (yield* appSettings.get).trayHintShown) return;

@@ -286,7 +286,8 @@ describe("findPromptLinkProjects", () => {
     const copied = (sender: { readonly repositoryIdentity: RepositoryIdentity }) => {
       const repository = promptLinkRepositoryOf(sender.repositoryIdentity);
       const link = parseNewThreadLink(
-        new URL(buildNewThreadLink({ prompt: "Review", repository })).search,
+        new URL(buildNewThreadLink({ prompt: "Review", repository, origin: "https://cmdeck.test" }))
+          .search,
       );
       if (!link.ok || link.value.kind !== "new" || link.value.repository === null) {
         throw new Error("the copied link names no repository");

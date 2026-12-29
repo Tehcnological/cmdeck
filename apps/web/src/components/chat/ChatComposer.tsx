@@ -4011,7 +4011,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderStatus,
     selectedModel,
     composerImages.length > 0,
-    () => setIsComposerModelPickerOpen(true),
+    () => modelPickerOpen.setState(true),
   );
   const inferenceStopItem = useInferenceStopBannerItem(
     environmentId,
@@ -4021,7 +4021,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       insertComposerTextAtEndStable("Continue");
       focusComposer();
     },
-    () => setIsComposerModelPickerOpen(true),
+    () => modelPickerOpen.setState(true),
   );
   const baseBannerItems = [
     ...props.bannerItems,

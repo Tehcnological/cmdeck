@@ -1239,7 +1239,9 @@ export const make = Effect.gen(function* () {
             ElectronUpdaterQuitAndInstallError: Effect.fn("desktop.updates.handleInstallFailure")(
               function* (error) {
                 const cause = describeUpdateErrorCause(error.cause);
-                yield* recoverFailedInstall(macUpdaterReason(error.cause) ?? `${error.message} ${cause}`);
+                yield* recoverFailedInstall(
+                  macUpdaterReason(error.cause) ?? `${error.message} ${cause}`,
+                );
                 yield* logUpdaterError(error.message, {
                   errorTag: error._tag,
                   cause,

@@ -1291,10 +1291,7 @@ function listItemFromShell(
     threadId: shell.id,
     projectId: shell.projectId,
     title: shell.title,
-    link: bareThreadLinkHref(
-      { environmentId: scope.environmentId, threadId: shell.id },
-      scope.client?.hostedAppUrl,
-    ),
+    link: bareThreadLinkHref({ environmentId: scope.environmentId, threadId: shell.id }),
     createdBy: shell.createdBy,
     creationSource: shell.creationSource,
     status: threadStatus(shell),

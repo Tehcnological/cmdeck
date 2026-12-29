@@ -7,7 +7,6 @@ import type {
 } from "@t3tools/contracts/remoteAccess";
 import * as NetService from "@t3tools/shared/Net";
 import {
-  DEFAULT_TAILSCALE_SERVE_PORT,
   buildTailscaleHttpsBaseUrl,
   DEFAULT_TAILSCALE_SERVE_PORT,
   isTailscaleIpv4Address,

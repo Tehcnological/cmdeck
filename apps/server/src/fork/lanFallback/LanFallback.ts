@@ -307,7 +307,10 @@ export const withLanFallback = (
     resolve: () =>
       Effect.zipWith(direct.resolve(), lan.endpoints, (base, pinned) => [...base, ...pinned]),
     subscribeChanges: Effect.map(direct.subscribeChanges, (changes) =>
-      Stream.merge(changes, Stream.map(lan.changes, () => undefined)),
+      Stream.merge(
+        changes,
+        Stream.map(lan.changes, () => undefined),
+      ),
     ),
   };
 };

@@ -11,6 +11,7 @@ import * as NodeHttps from "node:https";
 import * as NodeTls from "node:tls";
 
 import { certificateSha256, isUsableCertificate, makeLanCertificate } from "./certificate.ts";
+import * as DirectEndpoints from "../../environment/DirectEndpoints.ts";
 import { withLateConfigDiscovery } from "../../ws.ts";
 import * as LanFallback from "./LanFallback.ts";
 import { layerLanFallbackTest } from "./lanFallback.testkit.ts";

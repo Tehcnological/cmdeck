@@ -330,7 +330,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
         : undefined;
       if (installRecord !== undefined) return Effect.succeed(installRecord);
       return packageFiles[toPosix(path)] !== undefined
-        ? Effect.succeed(packageFiles[toPosix(path)])
+        ? Effect.succeed(packageFiles[toPosix(path)]!)
         : Effect.fail(
             PlatformError.systemError({
               module: "FileSystem",

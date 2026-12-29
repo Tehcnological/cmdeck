@@ -519,9 +519,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     }
     const asked = withModeLimit(
       withLinkLabel(
-        AgentHopHeader.withAgentHop(
-          yield* withReceiverLabel(withSenderThread(invocation, request)),
-          request.headers,
+        yield* withReceiverLabel(
+          AgentHopHeader.withAgentHop(withSenderThread(invocation, request), request.headers),
         ),
         request,
       ),

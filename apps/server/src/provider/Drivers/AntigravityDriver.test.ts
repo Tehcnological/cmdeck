@@ -64,8 +64,6 @@ import { AntigravityDriver } from "./AntigravityDriver.ts";
 import * as ProviderHostLive from "../ProviderHostLive.ts";
 import { makeProviderInstanceRegistry } from "../ProviderInstanceRegistry.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
-import { makeProviderInstanceRegistry } from "../ProviderInstanceRegistry.ts";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
 const hostPlatform = HostProcess.Platform.defaultValue();
 const windowsHost = hostPlatform === "win32";

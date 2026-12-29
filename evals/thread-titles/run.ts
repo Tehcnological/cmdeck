@@ -77,7 +77,10 @@ await Effect.runPromise(
     const generation =
       provider === "codex"
         ? yield* CodexTextGeneration.makeCodexTextGeneration(yield* decodeCodexSettings({}))
-        : yield* ClaudeTextGeneration.makeClaudeTextGeneration(yield* decodeClaudeSettings({}));
+        : yield* ClaudeTextGeneration.makeClaudeTextGeneration(
+            yield* decodeClaudeSettings({}),
+            () => Effect.succeed(null),
+          );
     const baseline = values.baseline
       ? yield* fs.readFileString(values.baseline).pipe(Effect.flatMap(decodeResults))
       : [];

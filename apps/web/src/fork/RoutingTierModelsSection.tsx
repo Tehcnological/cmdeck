@@ -83,7 +83,7 @@ function RoutingTierRows({ environmentId }: { readonly environmentId: Environmen
                     })`Task's model`,
                   }
                 : {})}
-              triggerAriaLabel={label}
+              settingLabel={label}
               // Patches merge, so a new model also sends empty options to drop the old model's.
               onInstanceModelChange={(instanceId, model) =>
                 save(tier, { options: [], ...pickModelSelection(current, instanceId, model) })

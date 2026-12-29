@@ -2099,7 +2099,6 @@ const SETTINGS_SUBSECTIONS = {
       "workflow-skipped-runs",
       "background-compaction-beta",
       "worktree-fast-checkout",
-      "keep-running-in-tray",
       "delete-old-tool-calls",
     ],
   },
