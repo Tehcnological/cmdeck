@@ -144,6 +144,7 @@ import {
   deriveProviderExtensionStatuses,
   deriveReportedModelSelection,
   formatModelSelectionEffort,
+  makeBackgroundWorkTurnItemsSelector,
   presentProviderStarting,
   pendingProviderStartup,
   shellPendingBackgroundTasks,
@@ -160,7 +161,7 @@ import {
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "@t3tools/client-runtime/state/thread-workflows";
-import { resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
+import { canContinueConversation, resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
 import { HandoffRow, PendingMergeBackRow } from "./chat/V2LifecycleRow";
 import {
   codexFeedbackMessage,
@@ -358,7 +359,6 @@ import {
   useThreadOutline,
   useThreadNodes,
   useThreadStructureValue,
-  useQuietThreadProjection,
   useQuietThreadVisibleTurnItemsValue,
   useThreadUpdatedAt,
   useThreadLastVisitedAt,
@@ -492,6 +492,7 @@ import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-run
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import { useDelayedStatus } from "../hooks/useDelayedStatus";
 import { useTimelineFollow } from "./chat/useTimelineFollow";
+import { useCodexCliNotice } from "./chat/useCodexCliNotice";
 import {
   type EnvironmentUnavailableState,
   useSystemComposerBanners,
@@ -522,7 +523,6 @@ import {
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
-const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
 const EMPTY_AUTO_UPDATE_ENVIRONMENTS: ReadonlyArray<EnvironmentPresentation> = [];
 const EMPTY_COMPOSER_BANNER_ITEMS: ReadonlyArray<ComposerBannerStackItem> = [];
@@ -1510,6 +1510,7 @@ export default function ChatView(props: ChatViewProps) {
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
     activeProjectIsScratch && draftId !== null,
+    draftId !== null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
   const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
@@ -1864,10 +1865,10 @@ export default function ChatView(props: ChatViewProps) {
     selectPendingBackgroundTasks,
   );
   const pendingBackgroundTasks = shellBackgroundTasks ?? projectedBackgroundTasks;
-  // The background work line shows each task's own item, so it follows the items while it shows.
-  const backgroundWorkTurnItems =
-    useQuietThreadProjection(pendingBackgroundTasks.length > 0 ? routeThreadDetailRef : null)
-      ?.projection.turnItems ?? EMPTY_TURN_ITEMS;
+  const backgroundWorkTurnItems = useThreadStructureValue(
+    pendingBackgroundTasks.length > 0 ? routeThreadDetailRef : null,
+    makeBackgroundWorkTurnItemsSelector(pendingBackgroundTasks),
+  );
   const activeWorkStartedAt =
     deriveActiveWorkStartedAt(activeActivityRun, activeRuntime, localDispatchStartedAt) ??
     runlessWorkStartedAt;
@@ -2191,15 +2192,6 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const showComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2674,6 +2666,7 @@ export default function ChatView(props: ChatViewProps) {
       frame = window.requestAnimationFrame(() => {
         frame = window.requestAnimationFrame(() => {
           frame = null;
+          if (doc.fullscreenElement) return;
           if (doc.querySelector("[data-mcp-app-fullscreen]") !== null) return;
           // Tab in from the browser toolbar focuses a new control; switching windows back
           // restores the old one, which still yields to the composer.
@@ -2765,6 +2758,15 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
+  const showComposerContextStrip =
+    !embedded &&
+    shouldShowComposerContextStrip({
+      isDraftHeroState,
+      persistInActiveThreads: settings.persistComposerContextStrip,
+      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
+      workspaceModesOffered,
+      showEnvironmentIndicator: showComposerEnvironmentIndicator,
+    });
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
@@ -3083,6 +3085,17 @@ export default function ChatView(props: ChatViewProps) {
       entry.enabled &&
       entry.isAvailable,
   );
+  // The active provider thread stays the previous provider's until the new one's run starts, which
+  // is after the pending handoff is committed.
+  const contextWindowIsSelectedProviders =
+    activeProviderThread === undefined ||
+    !pendingHandoffSelectionUsable ||
+    pendingHandoffSelection == null ||
+    canContinueConversation(
+      activeProviderThread.providerInstanceId,
+      pendingHandoffSelection.instanceId,
+      providerStatuses,
+    );
   const pendingHandoff = usePendingHandoffRow(
     environmentId,
     providerEnvironmentId,
@@ -3218,6 +3231,13 @@ export default function ChatView(props: ChatViewProps) {
   );
   const threadReviewBannerItems = useThreadReviewBannerItems(activeThreadRef, providerStatuses);
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const codexCliNotice = useCodexCliNotice({
+    environmentId,
+    provider: activeProviderStatus,
+    config: serverConfig,
+    onOpenProviderSetup: (instanceId) =>
+      void navigate({ to: "/settings/providers", search: { environmentId, instanceId } }),
+  });
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3269,6 +3289,10 @@ export default function ChatView(props: ChatViewProps) {
           ]
         : [];
     const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
+    const codexCliItems =
+      codexCliNotice === null || limitRecoveryBanner !== null || activePendingApproval !== null
+        ? []
+        : [codexCliNotice];
     const extensionStatusBanner = extensionStatusBannerItem(
       deriveProviderExtensionStatuses(serverProjection),
     );
@@ -3293,6 +3317,7 @@ export default function ChatView(props: ChatViewProps) {
       : [];
     if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
       return [
+        ...codexCliItems,
         ...feedbackBannerItems,
         ...threadReviewBannerItems,
         ...fallbackItems,
@@ -3308,6 +3333,7 @@ export default function ChatView(props: ChatViewProps) {
       ];
     }
     return [
+      ...codexCliItems,
       ...feedbackBannerItems,
       ...threadReviewBannerItems,
       ...fallbackItems,
@@ -3546,11 +3572,6 @@ export default function ChatView(props: ChatViewProps) {
     embedded &&
     ((activeThread?.worktreePath ?? null) !== panelHostWorktreePath ||
       activeThread?.projectId !== panelHostProjectId);
-  // A maximized panel covers the terminal drawer the command runs in.
-  const runSideChatShellCommandStable = useStableCallback((command: string) => {
-    if (activeThreadRef) useRightPanelStore.getState().setMaximized(activeThreadRef, false);
-    runShellCommandStable(command);
-  });
   // Main-thread surfaces show this reason; `/side` sent anyway gets it as a toast.
   const sideChatDisabledReason =
     activeThread?.lineage.sideChat === true
@@ -3945,7 +3966,11 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
     if (sendEnvMode !== "local") {
-      setDraftThreadContext(composerDraftTarget, { envMode: "local", startFromOrigin: false });
+      setDraftThreadContext(composerDraftTarget, {
+        envMode: "local",
+        startFromOrigin: false,
+        workspaceExplicit: true,
+      });
       return;
     }
     resendAfterWorkLocallyStable();
@@ -4083,7 +4108,7 @@ export default function ChatView(props: ChatViewProps) {
   const sideChatParentPanel = {
     hostRef: scopeThreadRef(environmentId, threadId),
     openToolDiff: onOpenToolDiffStable,
-    runShellCommand: runSideChatShellCommandStable,
+    runShellCommand: runShellCommandStable,
   };
 
   if (!activeThread) {
@@ -4534,6 +4559,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 modelLabel={providerSubagentModelLabel}
                                 effortLabel={providerSubagentEffortLabel}
+                                environmentId={environmentId}
                                 status={providerSubagentStatus}
                                 onOpenParent={
                                   originLink?.open === undefined ? null : openOriginStable
@@ -4550,6 +4576,7 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
+                                embedded={embedded}
                                 onPromptEdit={prepareWorktreeOnEdit}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
@@ -4907,7 +4934,7 @@ export default function ChatView(props: ChatViewProps) {
                     providerInstanceId: activeProviderInstanceId,
                     model: activeUsageModel,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
-                    contextWindow: activeContextWindow,
+                    contextWindow: contextWindowIsSelectedProviders ? activeContextWindow : null,
                   }}
                   taskList={detailsTaskList}
                 />

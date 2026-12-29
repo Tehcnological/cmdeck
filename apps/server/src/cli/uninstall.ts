@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as GlobalFlag from "effect/cli/GlobalFlag";
@@ -283,7 +284,15 @@ export const uninstallCommand = Command.make("uninstall", {
         includeDevProfile: flags.all && flags.includeDev,
         dryRun: flags.dryRun,
         waitPid: Option.getOrUndefined(flags.waitPid),
-      }).pipe(Effect.provide(CliService.layer(config)));
+      }).pipe(
+        Effect.provide(CliService.layer(config)),
+        // Without a cause, the message is the whole story: print it, not a stack.
+        Effect.catchIf(
+          (error) => error._tag === "CliUninstallError" && error.cause === undefined,
+          (error) =>
+            Effect.fail(new CliError.UserError({ cause: error, userMessage: error.message })),
+        ),
+      );
     }),
   ),
 );
@@ -563,9 +572,10 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   if (runtimeDir !== undefined) {
     // Windows refuses to unlink this running executable; a detached shell removes it after exit.
     if (platform === "win32") {
-      const notScheduled = () =>
+      const notScheduled = (cause: Error) =>
         new CliUninstallError({
           reason: `Could not schedule removal of ${runtimeDir}. Delete it yourself once this window is closed.`,
+          cause,
         });
       yield* awaitDetachedSpawn(() => spawnWindowsRemoval(environment, runtimeDir)).pipe(
         Effect.mapError(notScheduled),

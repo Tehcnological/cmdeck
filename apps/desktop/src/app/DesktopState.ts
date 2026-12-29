@@ -24,6 +24,8 @@ export class DesktopState extends Context.Service<
     readonly canInstallUpdates: Ref.Ref<boolean>;
     /** True only while keepRunningInTray is on and a tray icon exists. */
     readonly closeToTray: Ref.Ref<boolean>;
+    /** Set by DesktopTray, which depends on the window that runs this before it hides on Linux. */
+    readonly restoreTrayIcon: Ref.Ref<Effect.Effect<void>>;
     readonly primaryBackendStartup: SubscriptionRef.SubscriptionRef<PrimaryBackendStartup>;
     // A tray icon exists and close-to-tray is on, so closing every window keeps the app running.
     readonly trayActive: Ref.Ref<boolean>;
@@ -39,6 +41,7 @@ const make = Effect.all({
   quitClosedWindows: Ref.make(false),
   canInstallUpdates: Ref.make(false),
   closeToTray: Ref.make(false),
+  restoreTrayIcon: Ref.make<Effect.Effect<void>>(Effect.void),
   primaryBackendStartup: SubscriptionRef.make<PrimaryBackendStartup>({ _tag: "Starting" }),
   trayActive: Ref.make(false),
   mainHiddenInTray: Ref.make(false),

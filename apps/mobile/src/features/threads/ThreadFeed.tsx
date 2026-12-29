@@ -121,12 +121,7 @@ import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRunt
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { LEGACY_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
-import {
-  hasThreadLinks,
-  hostedThreadLink,
-  parseThreadLinkHref,
-  threadLinkRefs,
-} from "@t3tools/shared/threadLinks";
+import { hasThreadLinks, hostedThreadLink, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@t3tools/shared/promptLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import {
@@ -392,14 +387,13 @@ import {
 import {
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
-  useLiveThreadLinkLabels,
   useQuietThreadShellSelector,
 } from "../../state/entities";
+import { useLiveThreadLinkLabels } from "./useLiveThreadLinkLabels";
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
-import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { useModelMentions } from "../../state/model-mentions";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -462,11 +456,6 @@ import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 // composer, so a drag toward older messages dismisses it explicitly.
 const KEYBOARD_DISMISS_DRAG_DISTANCE = 16;
 
-const linkedThreadEnvironmentIds = (markdown: string, environmentId: EnvironmentId) =>
-  hasThreadLinks(markdown)
-    ? threadLinkRefs(markdown, environmentId).map((ref) => ref.environmentId)
-    : [];
-
 const WIDE_MARKDOWN_BLOCK_OPTIONS = {
   // iOS blockquotes and selectable text measure separately; definite bubble width matches UIKit's drawing width.
   includeBlockquotes: Platform.OS === "ios",
@@ -510,6 +499,7 @@ export interface ThreadFeedProps {
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
+  readonly foldBackgroundUpdates?: boolean;
   readonly windowsHost?: boolean;
   readonly cutOffRun?: ThreadFeedDisplay["cutOffRun"];
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
@@ -1524,14 +1514,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   const m = useMessages();
   const gt = useGT();
   const locale = useFormattingLocale();
-  const liveMarkdown = useLiveThreadLinkLabels(
-    props.markdown,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.markdown, props.environmentId),
-    ),
-  );
+  const liveMarkdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
   const [quoteSelection, setQuoteSelection] = useState<{
     markdown: string;
     selectors: ReturnType<typeof collectMobileAssistantTextSelectors>;
@@ -3313,14 +3296,7 @@ function UserMessageContent(props: UserMessageContentProps) {
   const navigation = useNavigation();
   const openThreadLink = useOpenThreadLink(props.environmentId);
   const { selectedThread } = useThreadSelection();
-  const liveText = useLiveThreadLinkLabels(
-    props.text,
-    props.environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.text) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.text, props.environmentId),
-    ),
-  );
+  const liveText = useLiveThreadLinkLabels(props.text, props.environmentId);
   const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
   const checkpoints = useFileLinkCheckpoints(props.text, props.linkHandlers, props.reply);
   const displayLabel = (label: string, contextId: string) => {
@@ -3598,6 +3574,7 @@ function useThreadFeedPresentation(
         environmentId: props.environmentId,
         childThreadInputs: props.childThreadInputs,
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
+        foldBackgroundUpdates: props.foldBackgroundUpdates ?? false,
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
         cutOffRun: props.cutOffRun,
@@ -3722,21 +3699,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // Reading stops on leaving the thread: when another thread shows, or this one closes. Screens
   // opened over it, such as a file preview, keep it reading.
   const readsHere = useCallback(
-    () =>
-      readAloudController
-        .getSnapshot()
-        .id?.startsWith(`${props.environmentId}:${props.threadId}:`) === true,
+    (id: string) => id.startsWith(`${props.environmentId}:${props.threadId}:`),
     [props.environmentId, props.threadId],
   );
   useFocusEffect(
     useCallback(() => {
-      if (readAloudController.getSnapshot().id && !readsHere()) readAloudController.stop();
+      readAloudController.stopMatching((id) => !readsHere(id));
     }, [readsHere]),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Closing the thread stops its reading, which outlives the screen otherwise.
   useEffect(
     () => () => {
-      if (readsHere()) readAloudController.stop();
+      readAloudController.stopMatching(readsHere);
     },
     [readsHere],
   );
@@ -4722,7 +4696,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const jumpRunId =
     jumpReady &&
     !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed, props.latestRun)
+      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed, props.latestRun, {
+          toolCallVisibility: props.toolCallVisibility ?? "showAll",
+          foldBackgroundUpdates: props.foldBackgroundUpdates ?? false,
+          hasSubagents: props.onOpenAgents !== undefined,
+        })
       : null;
   if (jumpRunId && !expandedTurnIds.has(jumpRunId)) {
     setInteractionState((current) => ({

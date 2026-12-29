@@ -1,8 +1,10 @@
 import {
+  connectedPairingEndpoints,
   delegatableScopes,
   endpointDefaultPreferenceKey,
   environmentAccessLists,
   isTailscaleHttpsEndpoint,
+  resolveCurrentOriginPairingUrl,
 } from "@t3tools/client-runtime/environment-access";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -52,7 +54,7 @@ import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { ConnectDeviceApprovalSettings } from "./ConnectDeviceApprovalSettings";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
@@ -145,6 +147,7 @@ import {
   NetworkAccessDescription,
 } from "./AuthorizedClientsSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
+import { SharedThreadsSettings } from "./SharedThreadsSettings";
 import { ACCESS_SETTINGS_SECTION_ID, AccessSettingsSection } from "./AccessSettingsSection";
 import {
   AccessClientsSettings,
@@ -323,6 +326,7 @@ function ConnectionsSettingsContent({
     readonly sharing: PairingLinkSharing;
   }) => ReactNode;
 }) {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
@@ -750,15 +754,35 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const defaultDesktopAdvertisedEndpointKey = defaultDesktopAdvertisedEndpoint
     ? endpointDefaultPreferenceKey(defaultDesktopAdvertisedEndpoint)
     : null;
+  // The server can listen on network addresses the desktop has none to offer for, such as one
+  // started with `t3 serve` and opened on localhost.
+  const usesReportedAddresses =
+    isPrimaryAccess &&
+    visibleDesktopAdvertisedEndpoints.every((endpoint) => endpoint.status === "unavailable") &&
+    !desktopServerExposureState?.endpointUrl &&
+    resolveCurrentOriginPairingUrl("", window.location.href) === null;
+  const offeredEndpoints =
+    usesReportedAddresses && accessEnvironment
+      ? connectedPairingEndpoints(
+          {
+            entry: accessEnvironment.entry,
+            // Only the desktop app can check a pinned LAN certificate; a pairing link opens anywhere.
+            directEndpoints: accessEnvironment.serverConfig?.directEndpoints?.filter(
+              ({ kind }) => kind !== "lan-tls",
+            ),
+            prepared: null,
+            connectHttpBaseUrl: undefined,
+          },
+          m,
+        )
+      : visibleDesktopAdvertisedEndpoints;
   const accessSettings = accessEnvironment?.serverConfig?.settings;
   const accessPublicBaseUrl = accessSettings?.publicBaseUrl ?? "";
   const tunnelEndpoint = tunnelPairingEndpoint(accessPublicBaseUrl);
   const accessTransportPolicy = accessSettings?.remoteTransportPolicy ?? null;
   // The tunnel address is only syntax-checked, so pairing offers it but never preselects it.
   const pairingEndpoints = pairingEndpointsAllowedByTransportPolicy(
-    tunnelEndpoint
-      ? [...visibleDesktopAdvertisedEndpoints, tunnelEndpoint]
-      : visibleDesktopAdvertisedEndpoints,
+    tunnelEndpoint ? [...offeredEndpoints, tunnelEndpoint] : offeredEndpoints,
     accessTransportPolicy,
   );
   const pairingFallbackUrl =
@@ -1223,6 +1247,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   ? null
                   : (accessServerConfig?.transportSecurity?.identityPublicKey ?? null),
               privateTransportsOnly: accessTransportPolicy === "private-e2ee-only",
+              canEnableNetworkAccess:
+                desktopServerExposureState?.mode === "local-only" &&
+                remoteClientsDenial === undefined,
             },
           })}
           {canReadAccess && (connectDeviceRequests.length > 0 || pairingRequests.length > 0) ? (
@@ -1232,6 +1259,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               pairingRequests={pairingRequests}
               canWrite={canWriteAccess}
             />
+          ) : null}
+          {accessEnvironment?.connection.phase === "connected" ? (
+            <SharedThreadsSettings environmentId={accessEnvironmentId} />
           ) : null}
           <SettingsSection
             {...searchableSetting("connections-environment")}
@@ -1305,7 +1335,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     <ServerUpdateProgress state={primaryServerUpdateState} />
                   ) : (
                     [
-                      primaryServerConfig?.environment.serverVersion ?? null,
+                      primaryServerConfig === null
+                        ? null
+                        : primaryEnvironment?.connection.phase === "connected"
+                          ? primaryServerConfig.environment.serverVersion
+                          : gt`Last known host version ${{ version: primaryServerConfig.environment.serverVersion }}`,
                       primaryEnvironment?.displayUrl ?? null,
                     ]
                       .filter((value): value is string => value !== null)
@@ -1754,7 +1788,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   return (
     <SettingsPageContainer>
       {desktopBridge ? (
-        <SettingsSection id="this-app" title={gt`This app`}>
+        <SettingsSection {...subsection("this-app")}>
           <LocalEnvironmentSetting />
         </SettingsSection>
       ) : null}

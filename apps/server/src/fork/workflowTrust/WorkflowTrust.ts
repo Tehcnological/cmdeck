@@ -425,7 +425,8 @@ export const writeOwn = (file: string, folder: string, text: string) =>
 export interface Withheld {
   readonly problem: WorkflowDefinitionProblem;
   readonly definitions?: undefined;
-  readonly helpers: ReadonlyArray<string>;
+  /** Each refused helper, its text left for the runtime to read (as `HelperSource`). */
+  readonly helpers: Map<string, string | null | undefined>;
 }
 
 export class WorkflowTrust extends Context.Service<
@@ -517,7 +518,7 @@ const make = Effect.gen(function* () {
     const workflow = draftOf ?? file;
     const withheld = (message: string): Withheld => ({
       problem: { message, file: path.basename(workflow) },
-      helpers: [],
+      helpers: new Map(),
     });
     return Effect.gen(function* () {
       const bytes = new TextEncoder().encode(source);
@@ -598,7 +599,7 @@ const make = Effect.gen(function* () {
               ? NEEDS_APPROVAL
               : `It imports files that are new or changed, so it is not saved until you approve them in Workflows: ${names.join(", ")}`,
           ),
-          helpers: names,
+          helpers: new Map(names.map((helper) => [helper, undefined])),
         };
       }
       if (trusted !== undefined) yield* revoke(file, { approved: trusted, now: sha256 });

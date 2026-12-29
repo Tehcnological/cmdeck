@@ -126,7 +126,7 @@ describe("tailscale endpoint provider", () => {
         port: 3783,
         serveEnabled: true,
         networkInterfaces: {},
-        probe: () => Effect.succeed(false),
+        probe: () => Effect.succeed("unreachable"),
       }).pipe(
         Effect.map((endpoints) => ({
           issue: endpoints.find((endpoint) => endpoint.label === "Tailscale HTTPS")?.issue,
@@ -212,4 +212,38 @@ describe("tailscale endpoint provider", () => {
       }),
     );
   });
+
+  it.effect("omits the HTTP Tailscale IP only while Serve answers HTTPS on the backend port", () =>
+    Effect.gen(function* () {
+      const availableUrls = (
+        servePort: number,
+        probeResult: "matched" | "other-https" | "unreachable",
+      ) =>
+        resolveTailscaleAdvertisedEndpoints({
+          port: 3773,
+          serveEnabled: true,
+          servePort,
+          networkInterfaces: protonAndTailscaleInterfaces,
+          statusJson: `{"Self":{"DNSName":"desktop.example.ts.net.","TailscaleIPs":["100.74.126.34"]}}`,
+          probe: () => Effect.succeed(probeResult),
+        }).pipe(
+          Effect.map((endpoints) =>
+            endpoints
+              .filter((endpoint) => endpoint.status === "available")
+              .map((endpoint) => endpoint.httpBaseUrl),
+          ),
+        );
+      const ipUrl = "http://100.74.126.34:3773/";
+
+      assert.deepEqual(yield* availableUrls(3773, "matched"), [
+        "https://desktop.example.ts.net:3773/",
+      ]);
+      assert.deepEqual(yield* availableUrls(3773, "other-https"), []);
+      assert.deepEqual(yield* availableUrls(3773, "unreachable"), [ipUrl]);
+      assert.deepEqual(yield* availableUrls(443, "matched"), [
+        ipUrl,
+        "https://desktop.example.ts.net/",
+      ]);
+    }).pipe(Effect.provide(layerUnusedTailscaleExternalServices)),
+  );
 });

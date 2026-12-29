@@ -61,7 +61,7 @@ fork that edits `runs-on` is refused there. Turn it off with
 The rest of this runbook describes upstream T3 Code's release pipeline, which this fork does not
 run.
 
-Unified release workflow: `.github/workflows/release.yml`. Beta is a product label, not a release channel—channels remain `stable` and `nightly` (plus `preview` for maintainer test builds).
+Unified release workflow: `.github/workflows/release.yml`. Beta is a product label, not a release channel—channels remain `stable` and `nightly` (plus `preview` for maintainer test builds). Changing the label strands macOS installs older than `keepMacAppName` in `DesktopUpdates.ts`: they are renamed and do not relaunch, so wait until few remain.
 
 ## Channels and triggers
 
