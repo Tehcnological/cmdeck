@@ -67,6 +67,7 @@ const alwaysOnHistory = new TextEncoder().encode(
 const archiveBytes = new TextEncoder().encode("not really a tarball");
 // A release newer than this build, whose version differs between forks.
 const newerThanBuild = `${Number(packageJson.version.split(".")[0]) + 1}.1.0`;
+const evenNewer = newerThanBuild.replace(".1.0", ".2.0");
 
 const releaseHttpClient = (
   order: string[],
@@ -471,7 +472,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       organization: "Example Corp",
       limits: { updates: { mode: "auto", feedUrl: "https://updates.example.com/" } },
     } as const,
-    httpClient: releaseHttpClient([], [], undefined, ["1.1.0", "1.2.0"]).pipe(
+    httpClient: releaseHttpClient([], [], undefined, [newerThanBuild, evenNewer]).pipe(
       HttpClient.transform((response, request) =>
         request.url.startsWith("https://updates.example.com/latest")
           ? Effect.succeed(
@@ -484,7 +485,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
 
   it.effect("reports every release staging refuses until a restart, and downloads each once", () =>
     Effect.gen(function* () {
-      let latest = "1.1.0";
+      let latest = newerThanBuild;
       const { refusedUpdates, order } = yield* makeHarness({
         ...stagingFrom(() => latest),
         blocked: () => ({ version: latest, reason: "old launcher", untilRestart: true }),
@@ -498,11 +499,11 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       yield* TestClock.adjust("1 minute");
       yield* refusedCount(1);
       yield* TestClock.adjust("1 hour");
-      latest = "1.2.0";
+      latest = evenNewer;
       yield* TestClock.adjust("1 hour");
       expect(yield* refusedCount(2)).toEqual([
-        { targetVersion: "1.1.0", reason: "old launcher" },
-        { targetVersion: "1.2.0", reason: "old launcher" },
+        { targetVersion: newerThanBuild, reason: "old launcher" },
+        { targetVersion: evenNewer, reason: "old launcher" },
       ]);
       expect(order).toEqual(["extract", "preflight", "extract", "preflight"]);
     }),
@@ -512,11 +513,11 @@ it.layer(NodeServices.layer)("server self update", (it) => {
   it.effect("asks its own preflight whether an unmarked refusal lasts", () =>
     Effect.gen(function* () {
       const { refusedUpdates } = yield* makeHarness({
-        ...stagingFrom(() => "1.1.0"),
+        ...stagingFrom(() => newerThanBuild),
         blocked: (command) =>
-          command.includes(`/versions/${packageJson.version}/`)
+          command.replaceAll("\\", "/").includes(`/versions/${packageJson.version}/`)
             ? { version: packageJson.version, reason: "own reason", untilRestart: true }
-            : { version: "1.1.0", reason: "old launcher" },
+            : { version: newerThanBuild, reason: "old launcher" },
       });
       yield* TestClock.adjust("1 minute");
       const refusals = yield* SubscriptionRef.changes(refusedUpdates).pipe(
@@ -524,7 +525,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         Stream.runHead,
       );
       expect(Option.getOrThrow(refusals)).toEqual([
-        { targetVersion: "1.1.0", reason: "old launcher" },
+        { targetVersion: newerThanBuild, reason: "old launcher" },
       ]);
     }),
   );
@@ -534,18 +535,25 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       const checked = yield* Deferred.make<void>();
       let readable = false;
       const { selfUpdate, refusedUpdates } = yield* makeHarness({
-        ...stagingFrom(() => "1.1.0"),
+        ...stagingFrom(() => newerThanBuild),
+        preflightVersion: newerThanBuild,
         blocked: () => {
           if (readable) return null;
           readable = true;
           Deferred.doneUnsafe(checked, Effect.void);
-          return { version: "1.1.0", reason: "Could not read this database", untilRestart: false };
+          return {
+            version: newerThanBuild,
+            reason: "Could not read this database",
+            untilRestart: false,
+          };
         },
       });
       yield* TestClock.adjust("1 minute");
       yield* Deferred.await(checked);
       // Waits for staging to finish: both hold the runtime's install lock.
-      expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).updateId).toBe("launcher-id");
+      expect((yield* selfUpdate.update({ targetVersion: newerThanBuild })).updateId).toBe(
+        "launcher-id",
+      );
       expect(yield* SubscriptionRef.get(refusedUpdates)).toEqual([]);
     }),
   );
