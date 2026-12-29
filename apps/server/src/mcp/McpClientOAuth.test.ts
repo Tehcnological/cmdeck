@@ -19,6 +19,7 @@ interface TokenRequest {
   readonly grant: string;
   readonly basic: boolean;
   readonly secretInBody: boolean;
+  readonly resource: string | null;
 }
 
 /**
@@ -30,6 +31,8 @@ const oauthServer = (
     readonly tokenEndpointBase?: string;
     readonly authorizationServer?: string;
     readonly issuer?: string;
+    /** Overrides the `resource` identifier advertised in protected-resource metadata. */
+    readonly resource?: string | ((base: string) => string);
     readonly basicOnly?: boolean;
     readonly tokenError?: string;
     /** Where the metadata lives: the usual well-knowns, only under an issuer's path (OpenID
@@ -69,7 +72,10 @@ const oauthServer = (
               const issuer =
                 options.issuer ?? (discovery === "oidc-appended" ? `${base}/tenant` : base);
               const resourceDocument = {
-                resource: `${base}/mcp`,
+                resource:
+                  typeof options.resource === "function"
+                    ? options.resource(base)
+                    : (options.resource ?? `${base}/mcp`),
                 authorization_servers: [options.authorizationServer ?? issuer],
               };
               if (path.startsWith("/.well-known/oauth-protected-resource")) {
@@ -109,6 +115,7 @@ const oauthServer = (
                   grant: form.get("grant_type") ?? "",
                   basic: (request.headers.authorization ?? "").startsWith("Basic "),
                   secretInBody: form.has("client_secret"),
+                  resource: form.get("resource"),
                 });
                 if (options.tokenError !== undefined) {
                   return json(400, { error: options.tokenError });
@@ -287,8 +294,8 @@ it.effect("refreshes a Basic-only client with Basic, and a new client ID needs a
     );
     assert.strictEqual(yield* oauth.accessToken(current), "second");
     assert.deepStrictEqual(mock.tokenRequests, [
-      { grant: "authorization_code", basic: true, secretInBody: false },
-      { grant: "refresh_token", basic: true, secretInBody: false },
+      { grant: "authorization_code", basic: true, secretInBody: false, resource: mock.url },
+      { grant: "refresh_token", basic: true, secretInBody: false, resource: mock.url },
     ]);
     assert.isUndefined(yield* oauth.accessToken(server("someone-else")));
   }).pipe(Effect.scoped, Effect.provide(layer)),
@@ -554,7 +561,45 @@ it.effect("authenticates a confidential client with Basic when the server lists 
     };
     yield* signedIn(server);
     assert.deepStrictEqual(mock.tokenRequests, [
-      { grant: "authorization_code", basic: true, secretInBody: false },
+      { grant: "authorization_code", basic: true, secretInBody: false, resource: mock.url },
     ]);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.effect("accepts a parent-path resource identifier and rejects unrelated resources", () =>
+  Effect.gen(function* () {
+    const parent = yield* oauthServer({ resource: (base) => base });
+    const oauth = yield* McpClientOAuth.McpClientOAuth;
+    const server: ResolvedMcpServer = {
+      name: "parent-resource",
+      transport: { type: "http", url: parent.url, headers: [] },
+    };
+    assert.strictEqual(yield* oauth.status(server), "signedOut");
+    const { authorizationUrl } = yield* oauth.start(server);
+    assert.strictEqual(new URL(authorizationUrl).searchParams.get("resource"), parent.base);
+    yield* oauth.complete(server, approve(authorizationUrl).toString());
+    assert.strictEqual(yield* oauth.accessToken(server), "second");
+    assert.deepStrictEqual(
+      parent.tokenRequests.map((request) => ({ grant: request.grant, resource: request.resource })),
+      [
+        { grant: "authorization_code", resource: parent.base },
+        { grant: "refresh_token", resource: parent.base },
+      ],
+    );
+
+    const rejected = [
+      (base: string) => `${base}/other`,
+      (base: string) => `${base}/m`,
+      (base: string) => `${base}/mcp/v2`,
+      () => "https://other.example/mcp",
+    ] as const;
+    for (const [index, resource] of rejected.entries()) {
+      const mock = yield* oauthServer({ resource });
+      const bad: ResolvedMcpServer = {
+        name: `bad-resource-${index}`,
+        transport: { type: "http", url: mock.url, headers: [] },
+      };
+      assert.strictEqual(yield* oauth.status(bad), "noSignIn", `case ${index}`);
+    }
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
