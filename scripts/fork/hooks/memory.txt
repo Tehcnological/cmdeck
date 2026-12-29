@@ -3,7 +3,7 @@ apps/server/src/server.ts:Layer\.provideMerge\(ForkLayer\.layerBeneathOrchestrat
 apps/server/src/orchestration-v2/ProviderTurnStartService.ts:import \* as TurnContext from "\.\./fork/memory/TurnContext\.ts";
 apps/server/src/orchestration-v2/ProviderTurnStartService.ts:const forkTurnContext = yield\* TurnContext\.forProviderTurnStart;
 apps/server/src/orchestration-v2/ProviderTurnStartService.ts:const \{ text: forkContext, accepted: forkContextAccepted \} = yield\* forkTurnContext\(
-apps/server/src/orchestration-v2/ProviderTurnStartService.ts:\.\.\.\(compact \? \[\] : \[forkContextAccepted\]\),
+apps/server/src/orchestration-v2/ProviderTurnStartService.ts:\.\.\.\(compact \|\| ranBareCommand \? \[\] : \[forkContextAccepted\]\),
 apps/server/src/orchestration-v2/ProviderTurnStartService.ts:const carriesPendingContext = +forkContext !== "" \|\|
 apps/server/src/orchestration-v2/ProviderTurnStartService.ts:const context = \[ +compact \? "" : forkContext,
 # WI-2.05: the right panel's fork surface, the composer's memory chip, /remember and Settings > Memory.

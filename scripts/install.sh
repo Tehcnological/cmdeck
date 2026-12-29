@@ -19,6 +19,8 @@ set -eu
 
 base_url="${T3CODE_RELEASE_BASE_URL:-}"
 t3_home="${CMDECK_HOME:-${T3CODE_HOME:-$HOME/.cmdeck}}"
+# A quoted value or a service file leaves `~` for us to expand, as the server does.
+case "$t3_home" in "~" | "~/"*) t3_home="$HOME${t3_home#"~"}" ;; esac
 case "$t3_home" in
   /*) ;;
   *)

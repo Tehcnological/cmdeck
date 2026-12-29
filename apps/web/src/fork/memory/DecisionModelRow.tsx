@@ -74,7 +74,7 @@ export function DecisionModelRow({
             {...(current === null
               ? { triggerLabel: gt({ context: "no decision model" })`None` }
               : {})}
-            triggerAriaLabel={gt`Decision model`}
+            settingLabel={gt`Decision model`}
             onInstanceModelChange={(instanceId, model) => save({ instanceId, model })}
           />
         )

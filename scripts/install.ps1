@@ -25,6 +25,8 @@ if (-not $env:CMDECK_HOME -and $env:T3CODE_HOME -and [IO.Path]::GetFullPath($env
   $t3Home = Join-Path $HOME ".cmdeck"
 }
 $binDir = if ($env:T3CODE_INSTALL_BIN_DIR) { $env:T3CODE_INSTALL_BIN_DIR } else { Join-Path $HOME ".local\bin" }
+# Expands `~` and makes the path absolute: .NET calls and t3.cmd take it literally, cmdlets do not.
+$t3Home = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($t3Home)
 # Absolute, so PATH never gets a folder that changes with the working directory.
 $binDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($binDir)
 

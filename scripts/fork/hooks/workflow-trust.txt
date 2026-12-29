@@ -19,7 +19,7 @@ apps/server/src/orchestration-v2/ThreadLaunchService.ts:input\.createdBy === "ag
 apps/server/src/workflows/WorkflowRuntime.ts:Effect\.andThen\(trust\.gated\(draft, source, \(from\) => load\(from, name\), file\)\),
 apps/server/src/workflows/WorkflowRuntime.ts:if \(!\("definitions" in checked\) \|\| !checked\.definitions\) \{
 # #420: a draft whose helpers were held bumps the revision, so open clients list them for approval.
-apps/server/src/workflows/WorkflowRuntime.ts:if \("helpers" in checked && checked\.helpers\.length > 0\) yield\* report;
+apps/server/src/workflows/WorkflowRuntime.ts:if \("helpers" in checked && checked\.helpers\.size > 0\) yield\* report;
 # #413: the editor shows a file's text only when it is its own and inside the folder, as approval does.
 apps/server/src/workflows/WorkflowRuntime.ts:WorkflowTrust\.readShown\(path\.join\(directory, name\), directory\)\.pipe\(
 apps/server/src/workflows/WorkflowRuntime.test.ts:the definitions editor does not show a file hard linked from elsewhere
@@ -29,7 +29,7 @@ apps/server/src/workflows/WorkflowRuntime.ts:const written = yield\* WorkflowTru
 apps/server/src/workflows/WorkflowRuntime.ts:why === WorkflowTrust\.LINKED
 apps/server/src/workflows/WorkflowRuntime.test.ts:a save does not write through a hard link to a file elsewhere
 # #423: the runtime reads workflow files only when they are regular, so a FIFO cannot hold a thread.
-apps/server/src/workflows/WorkflowRuntime.ts:WorkflowTrust\.readRegular\(file\)\.pipe\(Effect\.option, Effect\.map\(Option\.getOrNull\)\),
+apps/server/src/workflows/WorkflowRuntime.ts:WorkflowTrust\.readRegular\(file\)\.pipe\(Effect\.option, Effect\.map\(Option\.getOrNull\)\)
 apps/server/src/workflows/WorkflowRuntime.ts:const source = yield\* WorkflowTrust\.readRegular\(file\)\.pipe\(Effect\.option\);
 apps/server/src/workflows/WorkflowRuntime.test.ts:a FIFO in the workflows folder does not hold up loading
 # #414: the runtime's lazy imports are the server's own, even of a file a workflow reached.

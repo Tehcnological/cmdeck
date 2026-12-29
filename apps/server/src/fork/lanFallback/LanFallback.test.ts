@@ -11,6 +11,7 @@ import * as NodeHttps from "node:https";
 import * as NodeTls from "node:tls";
 
 import { certificateSha256, isUsableCertificate, makeLanCertificate } from "./certificate.ts";
+import * as DirectEndpoints from "../../environment/DirectEndpoints.ts";
 import { withLateConfigDiscovery } from "../../ws.ts";
 import * as LanFallback from "./LanFallback.ts";
 import { layerLanFallbackTest } from "./lanFallback.testkit.ts";
@@ -283,6 +284,7 @@ it.effect("a changed LAN advertisement reaches a subscribed client as a new snap
       {
         resolve: () => Effect.succeed([tailnet]),
         resolveAvailable: () => Effect.succeed([tailnet]),
+        subscribeChanges: Effect.succeed(Stream.empty),
       },
       { endpoints: SubscriptionRef.get(advertised), changes: SubscriptionRef.changes(advertised) },
     );
@@ -294,9 +296,10 @@ it.effect("a changed LAN advertisement reaches a subscribed client as a new snap
         resolveFileManagerRevealKind: () => Effect.undefined,
       },
       { resolveTargets: () => Effect.succeed([]) },
-      direct,
+      (yield* DirectEndpoints.startDiscovery(direct)).updates,
       Effect.succeed("Test machine"),
       Effect.succeedNone,
+      Stream.empty,
     ).pipe(
       Stream.filter((event) => event.type === "snapshot"),
       Stream.runHead,

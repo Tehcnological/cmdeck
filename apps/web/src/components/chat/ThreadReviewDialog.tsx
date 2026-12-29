@@ -152,7 +152,7 @@ function ThreadReviewDialog(props: {
                 lockedProvider={null}
                 instanceEntries={entries}
                 modelOptionsByInstance={modelOptionsByInstance}
-                triggerAriaLabel={gt`Reviewer model`}
+                settingLabel={gt`Reviewer model`}
                 {...(selection === null ? { triggerLabel: gt`Choose a reviewer` } : {})}
                 onInstanceModelChange={choose}
               />

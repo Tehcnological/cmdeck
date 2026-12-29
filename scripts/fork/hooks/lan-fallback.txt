@@ -5,10 +5,7 @@ packages/contracts/src/server.ts:certificateSha256: Schema.optionalKey\(Certific
 # The server hands LAN TLS connections to its HTTP server and advertises the endpoints live.
 apps/server/src/server.ts:LanFallback.adoptPrimaryServer\(server\);
 apps/server/src/ws.ts:import \* as LanFallback from "./fork/lanFallback/LanFallback.ts";
-apps/server/src/ws.ts:readonly changes\?: LanFallback.EndpointChanges;
-apps/server/src/ws.ts:directEndpoints.changes \?\? Stream.empty,
 apps/server/src/ws.ts:LanFallback.withLanFallback\(
-apps/server/src/ws.ts:changes: directEndpoints.changes \}
 # Clients: the pin on the saved route, pinned routes rank last, and only the desktop learns them.
 packages/client-runtime/src/connection/catalog.ts:certificateSha256: Schema.optionalKey\(Schema.String\),
 packages/client-runtime/src/connection/routes.ts:export function isPinnedLanRoute

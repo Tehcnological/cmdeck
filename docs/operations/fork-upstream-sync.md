@@ -64,6 +64,8 @@ usual conflicts:
 
 - `ORCHESTRATION_PROTOCOL_VERSION` differs from upstream's;
 - a numbered migration exists that upstream does not have;
+- `apps/mobile-nitro` or a workflow other than `fork-*` exists: files upstream adds inside something
+  the fork deleted merge without a conflict;
 - a forbidden pattern (analytics ingest, PostHog, crash reporting, OTLP exporters, Google
   `v1internal`, the T3 relay host) reappears in `apps/`, `packages/` or `scripts/`;
 - the desktop build's release feed points anywhere but `Tehcnological/cmdeck`;

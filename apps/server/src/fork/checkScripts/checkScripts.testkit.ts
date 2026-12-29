@@ -1,5 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
@@ -91,6 +92,7 @@ export const layerOrchestratorMcpStubs = (
     Layer.mock(ProjectService.ProjectService)({}),
     Layer.mock(SecretRequests.SecretRequests)({}),
     Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+    NodeSqliteClient.layerMemory(Layer.empty).pipe(Layer.orDie),
     // The workflow start toolkit in the same registry.
     Layer.mock(Workflows.Workflows)({}),
   );

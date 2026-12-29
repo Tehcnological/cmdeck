@@ -14,6 +14,7 @@ import {
   probeTailscaleHttpsEndpoint,
   readTailscaleServeRootHolder,
   readTailscaleStatus,
+  type TailscaleHttpsProbeResult,
   type TailscaleStatus,
 } from "@t3tools/tailscale";
 import * as Effect from "effect/Effect";
@@ -58,6 +59,7 @@ function resolveTailscaleIpAdvertisedEndpoints(input: {
   readonly port: number;
   readonly networkInterfaces: NetworkInterfaces;
   readonly status: TailscaleStatus | null;
+  readonly httpsOwnsPort: boolean;
 }): readonly AdvertisedEndpoint[] {
   const seen = new Set<string>();
   const endpoints: AdvertisedEndpoint[] = [];
@@ -86,6 +88,7 @@ function resolveTailscaleIpAdvertisedEndpoints(input: {
       const isTailscaleAddress =
         onTailscaleInterface || tailnetIpv4Addresses.includes(address.address);
       if (!isTailscaleAddress && hostRunsTailscale) continue;
+      if (isTailscaleAddress && input.httpsOwnsPort) continue;
       seen.add(address.address);
 
       const httpBaseUrl = `http://${address.address}:${input.port}`;
@@ -122,7 +125,7 @@ const probeServesThisBackend = (localHttpUrl: string) => (baseUrl: string) =>
     Effect.flatMap(HttpClientResponse.filterStatusOk),
     Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
     Effect.flatMap(({ environmentId }) => probeTailscaleHttpsEndpoint({ baseUrl, environmentId })),
-    Effect.orElseSucceed(() => false),
+    Effect.orElseSucceed((): TailscaleHttpsProbeResult => "unreachable"),
   );
 
 // The server only logs why Serve failed, so read the cause from the same CLI state it sees.
@@ -151,15 +154,20 @@ const resolveTailscaleMagicDnsAdvertisedEndpoint = Effect.fn(
   readonly port: number;
   readonly serveEnabled: boolean;
   readonly servePort?: number;
-  readonly probe?: (baseUrl: string) => Effect.Effect<boolean, never, HttpClient.HttpClient>;
+  readonly probe?: (
+    baseUrl: string,
+  ) => Effect.Effect<TailscaleHttpsProbeResult, never, HttpClient.HttpClient>;
 }): Effect.fn.Return<
-  Option.Option<AdvertisedEndpoint>,
+  {
+    readonly endpoint: Option.Option<AdvertisedEndpoint>;
+    readonly probeResult: TailscaleHttpsProbeResult;
+  },
   never,
   HttpClient.HttpClient | ChildProcessSpawner.ChildProcessSpawner
 > {
   const dnsName = input.status?.magicDnsName;
   if (!dnsName) {
-    return Option.none();
+    return { endpoint: Option.none(), probeResult: "unreachable" };
   }
 
   const httpBaseUrl = buildTailscaleHttpsBaseUrl({
@@ -169,7 +177,8 @@ const resolveTailscaleMagicDnsAdvertisedEndpoint = Effect.fn(
   const probe = (input.probe ?? probeServesThisBackend(`http://127.0.0.1:${input.port}`))(
     httpBaseUrl,
   );
-  const isReachable = input.serveEnabled ? yield* probe : false;
+  const probeResult: TailscaleHttpsProbeResult = input.serveEnabled ? yield* probe : "unreachable";
+  const isReachable = probeResult === "matched";
   const issue =
     input.serveEnabled && !isReachable
       ? yield* diagnoseTailscaleServe({
@@ -179,22 +188,25 @@ const resolveTailscaleMagicDnsAdvertisedEndpoint = Effect.fn(
         })
       : undefined;
 
-  return Option.some(
-    createAdvertisedEndpoint({
-      provider: TAILSCALE_ENDPOINT_PROVIDER,
-      source: "desktop-addon",
-      id: `tailscale-magicdns:${httpBaseUrl}`,
-      label: "Tailscale HTTPS",
-      httpBaseUrl,
-      reachability: "private-network",
-      hostedHttpsCompatibility: isReachable ? "compatible" : "requires-configuration",
-      status: isReachable ? "available" : "unavailable",
-      description: isReachable
-        ? "HTTPS endpoint served by Tailscale Serve."
-        : "MagicDNS hostname. Configure Tailscale Serve for HTTPS access.",
-      ...(issue === undefined ? {} : { issue }),
-    }),
-  );
+  return {
+    probeResult,
+    endpoint: Option.some(
+      createAdvertisedEndpoint({
+        provider: TAILSCALE_ENDPOINT_PROVIDER,
+        source: "desktop-addon",
+        id: `tailscale-magicdns:${httpBaseUrl}`,
+        label: "Tailscale HTTPS",
+        httpBaseUrl,
+        reachability: "private-network",
+        hostedHttpsCompatibility: isReachable ? "compatible" : "requires-configuration",
+        status: isReachable ? "available" : "unavailable",
+        description: isReachable
+          ? "HTTPS endpoint served by Tailscale Serve."
+          : "MagicDNS hostname. Configure Tailscale Serve for HTTPS access.",
+        ...(issue === undefined ? {} : { issue }),
+      }),
+    ),
+  };
 });
 
 export const resolveTailscaleAdvertisedEndpoints = Effect.fn("resolveTailscaleAdvertisedEndpoints")(
@@ -209,7 +221,9 @@ export const resolveTailscaleAdvertisedEndpoints = Effect.fn("resolveTailscaleAd
       never,
       ChildProcessSpawner.ChildProcessSpawner
     >;
-    readonly probe?: (baseUrl: string) => Effect.Effect<boolean, never, HttpClient.HttpClient>;
+    readonly probe?: (
+      baseUrl: string,
+    ) => Effect.Effect<TailscaleHttpsProbeResult, never, HttpClient.HttpClient>;
   }): Effect.fn.Return<
     readonly AdvertisedEndpoint[],
     never,
@@ -223,13 +237,21 @@ export const resolveTailscaleAdvertisedEndpoints = Effect.fn("resolveTailscaleAd
         : input.statusJson
           ? yield* parseTailscaleStatus(input.statusJson).pipe(Effect.orElseSucceed(() => null))
           : null;
-    const ipEndpoints = resolveTailscaleIpAdvertisedEndpoints({ ...input, status });
-    const magicDnsEndpoint = yield* resolveTailscaleMagicDnsAdvertisedEndpoint({
+    const { endpoint: magicDnsEndpoint, probeResult } =
+      yield* resolveTailscaleMagicDnsAdvertisedEndpoint({
+        status,
+        port: input.port,
+        serveEnabled: input.serveEnabled === true,
+        ...(input.servePort === undefined ? {} : { servePort: input.servePort }),
+        ...(input.probe === undefined ? {} : { probe: input.probe }),
+      });
+    const ipEndpoints = resolveTailscaleIpAdvertisedEndpoints({
+      ...input,
       status,
-      port: input.port,
-      serveEnabled: input.serveEnabled === true,
-      ...(input.servePort === undefined ? {} : { servePort: input.servePort }),
-      ...(input.probe === undefined ? {} : { probe: input.probe }),
+      // Serve answers plain HTTP on its HTTPS port with a 400, so the IP link cannot pair.
+      httpsOwnsPort:
+        probeResult !== "unreachable" &&
+        (input.servePort ?? DEFAULT_TAILSCALE_SERVE_PORT) === input.port,
     });
 
     return Option.match(magicDnsEndpoint, {

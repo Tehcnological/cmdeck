@@ -289,16 +289,14 @@ export const layer = Layer.unwrap(
   }),
 );
 
-export type EndpointChanges = Stream.Stream<ReadonlyArray<ServerDirectEndpoint>>;
-
 /**
- * DirectEndpoints plus the pinned LAN endpoints, and a stream of the full list whenever the LAN
- * ones change, so connected clients learn a new address or certificate without reconnecting.
+ * DirectEndpoints plus the pinned LAN endpoints, whose changes join its own, so connected clients
+ * learn a new address or certificate without reconnecting.
  */
 export const withLanFallback = (
   direct: DirectEndpoints.DirectEndpoints["Service"],
   lan: LanFallbackShape,
-) => {
+): DirectEndpoints.DirectEndpoints["Service"] => {
   const resolveAvailable = () =>
     Effect.zipWith(direct.resolveAvailable(), lan.endpoints, (base, pinned) => [
       ...base,
@@ -308,6 +306,11 @@ export const withLanFallback = (
     resolveAvailable,
     resolve: () =>
       Effect.zipWith(direct.resolve(), lan.endpoints, (base, pinned) => [...base, ...pinned]),
-    changes: lan.changes.pipe(Stream.mapEffect(resolveAvailable)) satisfies EndpointChanges,
+    subscribeChanges: Effect.map(direct.subscribeChanges, (changes) =>
+      Stream.merge(
+        changes,
+        Stream.map(lan.changes, () => undefined),
+      ),
+    ),
   };
 };

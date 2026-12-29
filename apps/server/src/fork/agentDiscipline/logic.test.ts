@@ -44,6 +44,7 @@ const remark = (overrides: Partial<PullRequestComment> = {}): PullRequestComment
 const report = (remarks: ReadonlyArray<PullRequestComment>, from = watch()) =>
   ({
     changes: remarks.length === 0 ? [] : [{ kind: "remarks", remarks }],
+    currentFailures: [],
     next: from,
     exhausted: false,
   }) satisfies PullRequestWatchReport;
