@@ -100,7 +100,7 @@ new="$app.cmdeck-new.$$"
 old="$app.cmdeck-old.$$"
 rm -rf "$new" "$old"
 if mv "$staged" "$new"; then
-  xattr -dr com.apple.quarantine "$new" 2>/dev/null
+  /usr/bin/xattr -dr com.apple.quarantine "$new" 2>/dev/null
   if mv "$app" "$old"; then
     if mv "$new" "$app"; then rm -rf "$old"; else mv "$old" "$app"; fi
   fi

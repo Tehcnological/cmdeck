@@ -38,11 +38,13 @@ the build points its feed anywhere but `Tehcnological/cmdeck`. The macOS app ins
 updates (`apps/desktop/src/updates/MacBundleUpdater.ts`) to support ad-hoc signed releases.
 
 For Developer ID signing in the fork release job, set `CSC_LINK` (a base64 Developer ID
-Application `.p12`), `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, and
-`APPLE_APP_SPECIFIC_PASSWORD` as GitHub Actions secrets. All five are also accepted as environment
-variables for a local macOS build. When they are available, electron-builder notarizes and staples
-the app before creating the ZIP and DMG, and signs the DMG. Otherwise the app uses an ad-hoc
-signature.
+Application `.p12`) and `CSC_KEY_PASSWORD`, plus either App Store Connect API key notarization
+secrets (`APPLE_API_KEY` raw `.p8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`) or Apple ID
+notarization secrets (`APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_SPECIFIC_PASSWORD`) as GitHub
+Actions secrets. Both sets are also accepted as environment variables for a local macOS build
+(with `APPLE_API_KEY` pointing to the `.p8` file path). When they are available, electron-builder
+notarizes and staples the app before creating the ZIP and DMG, and signs the DMG. Otherwise the
+app uses an ad-hoc signature.
 
 The Beta track is stored as `nightly`, the value official T3 Code clients and servers know, so a
 saved Nightly setting is Beta. Track switches move only the desktop app: CMDeck has no npm release

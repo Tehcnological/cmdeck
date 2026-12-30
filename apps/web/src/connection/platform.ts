@@ -333,7 +333,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
         return yield* new ConnectionBlockedError({
           reason: "configuration",
           detail: m(
-            msg`${{ label: descriptor.label }} runs CMDeck ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion }}, and that server could not accept its pairing. Restart the T3 server on ${{ label: descriptor.label }} so it runs ${{ appVersion }}, then retry.`,
+            msg`${{ label: descriptor.label }} runs CMDeck ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion }}, and that server could not accept its pairing. Restart the CMDeck server on ${{ label: descriptor.label }} so it runs ${{ appVersion }}, then retry.`,
           ),
         });
       }),

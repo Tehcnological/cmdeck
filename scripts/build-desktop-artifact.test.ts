@@ -379,14 +379,41 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
 
       const adHoc = yield* config({ ...credentials, APPLE_APP_SPECIFIC_PASSWORD: "" });
       assert.include(adHoc.mac, { identity: "-", hardenedRuntime: true, notarize: false });
+      assert.deepEqual((adHoc.mac as { extraResources?: unknown }).extraResources, [
+        { from: "apps/desktop/prod-resources/Assets.car", to: "Assets.car" },
+      ]);
       const developerId = yield* config(credentials);
       assert.include(developerId.mac, {
         forceCodeSigning: true,
         hardenedRuntime: true,
         notarize: true,
       });
+      assert.property(developerId.mac, "entitlements");
+      assert.property(developerId.mac, "entitlementsInherit");
       assert.notProperty(developerId.mac, "identity");
       assert.include(developerId.dmg, { sign: true });
+      assert.equal(
+        (developerId.electronFuses as { resetAdHocDarwinSignature?: boolean })
+          .resetAdHocDarwinSignature,
+        false,
+      );
+
+      const apiKeyCredentials = {
+        CSC_LINK: "certificate.p12",
+        CSC_KEY_PASSWORD: "fixture-certificate-password",
+        APPLE_API_KEY: "/tmp/AuthKey.p8",
+        APPLE_API_KEY_ID: "KEY123",
+        APPLE_API_ISSUER: "00000000-0000-0000-0000-000000000000",
+      };
+      const apiKeyDeveloperId = yield* config(apiKeyCredentials);
+      assert.include(apiKeyDeveloperId.mac, {
+        forceCodeSigning: true,
+        hardenedRuntime: true,
+        notarize: true,
+      });
+      assert.notProperty(apiKeyDeveloperId.mac, "identity");
+      const incompleteApiKey = yield* config({ ...apiKeyCredentials, APPLE_API_ISSUER: "" });
+      assert.include(incompleteApiKey.mac, { identity: "-", notarize: false });
     }),
   );
 

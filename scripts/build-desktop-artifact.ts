@@ -139,6 +139,7 @@ export const readWorkspaceConfig = Effect.fn("readWorkspaceConfig")(function* ()
 });
 
 interface DesktopBuildIconAssets {
+  readonly macIconComposerProject: string;
   readonly macIconPng: string;
   readonly linuxIconPng: string;
   readonly windowsIconIco: string;
@@ -2726,6 +2727,7 @@ const generateMacIconSet = Effect.fn("build-desktop-artifact.generateMacIconSet"
 const stageMacIcons = Effect.fn("build-desktop-artifact.stageMacIcons")(function* (
   stageResourcesDir: string,
   sourcePng: string,
+  sourceIconComposerProject: string,
   verbose: boolean,
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -2734,6 +2736,12 @@ const stageMacIcons = Effect.fn("build-desktop-artifact.stageMacIcons")(function
     return yield* new DesktopIconSourceMissingError({
       platform: "mac",
       sourcePath: sourcePng,
+    });
+  }
+  if (!(yield* fs.exists(sourceIconComposerProject))) {
+    return yield* new DesktopIconSourceMissingError({
+      platform: "mac",
+      sourcePath: sourceIconComposerProject,
     });
   }
 
@@ -2750,6 +2758,41 @@ const stageMacIcons = Effect.fn("build-desktop-artifact.stageMacIcons")(function
   });
 
   yield* generateMacIconSet(sourcePng, iconIcnsPath, tmpRoot, path, verbose);
+
+  // Compile CMDeck's Icon Composer project into Assets.car on the macOS 26 host instead of
+  // shipping upstream's precompiled catalog (which carries the T3 logo).
+  const assetCatalogOutDir = path.join(tmpRoot, "asset-catalog");
+  yield* fs.makeDirectory(assetCatalogOutDir, { recursive: true });
+  yield* runCommand(
+    ChildProcess.make(
+      "xcrun",
+      [
+        "actool",
+        sourceIconComposerProject,
+        "--compile",
+        assetCatalogOutDir,
+        "--app-icon",
+        "app-icon",
+        "--output-partial-info-plist",
+        path.join(assetCatalogOutDir, "partial.plist"),
+        "--target-device",
+        "mac",
+        "--platform",
+        "macosx",
+        "--minimum-deployment-target",
+        "26.0",
+      ],
+      {},
+    ),
+    {
+      label: "actool mac asset catalog",
+      verbose,
+    },
+  );
+  yield* fs.copyFile(
+    path.join(assetCatalogOutDir, "Assets.car"),
+    path.join(stageResourcesDir, "Assets.car"),
+  );
 });
 
 export const stageDesktopDmgBackground = Effect.fn("stageDesktopDmgBackground")(function* (
@@ -2936,6 +2979,7 @@ export function resolveDesktopWebAssetBrand(version: string): WebAssetBrand {
 export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIconAssets {
   if (resolveDesktopUpdateChannel(version) === "nightly") {
     return {
+      macIconComposerProject: BRAND_ASSET_PATHS.nightlyIconComposerProject,
       macIconPng: BRAND_ASSET_PATHS.nightlyMacIconPng,
       linuxIconPng: BRAND_ASSET_PATHS.nightlyLinuxIconPng,
       windowsIconIco: BRAND_ASSET_PATHS.nightlyWindowsIconIco,
@@ -2943,6 +2987,7 @@ export function resolveDesktopBuildIconAssets(version: string): DesktopBuildIcon
   }
 
   return {
+    macIconComposerProject: BRAND_ASSET_PATHS.productionIconComposerProject,
     macIconPng: BRAND_ASSET_PATHS.productionMacIconPng,
     linuxIconPng: BRAND_ASSET_PATHS.productionLinuxIconPng,
     windowsIconIco: BRAND_ASSET_PATHS.productionWindowsIconIco,
@@ -2999,7 +3044,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     electronFuses: {
       enableNodeCliInspectArguments: false,
       // Nothing signs an unsigned macOS build after the flip, which voids its ad hoc signature.
-      resetAdHocDarwinSignature: platform === "mac" && !signed,
+      resetAdHocDarwinSignature: platform === "mac" && !signed && !macDeveloperIdSigning,
     },
     files: [
       ...DESKTOP_FILE_EXCLUSIONS,
@@ -3068,21 +3113,24 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       target: target === "dmg" ? [target, "zip"] : [target],
       icon: "icon.icns",
       // Without an asset catalog, macOS 26 and newer draw some sizes of our .icns on a grey tile.
+      // stageMacIcons compiles Assets.car from assets/*/app-icon.icon into prod-resources.
       extraResources: [
         {
-          from: path.join(
-            repoRoot,
-            "assets",
-            updateChannel === "nightly" ? "nightly" : "prod",
-            "Assets.car",
-          ),
+          from: "apps/desktop/prod-resources/Assets.car",
           to: "Assets.car",
         },
       ],
       category: "public.app-category.developer-tools",
       hardenedRuntime: true,
       ...(macDeveloperIdSigning
-        ? { type: "distribution", forceCodeSigning: true, notarize: true }
+        ? {
+            type: "distribution",
+            forceCodeSigning: true,
+            notarize: true,
+            entitlements: adHocEntitlements,
+            entitlementsInherit: adHocEntitlements,
+            sign: path.join(repoRoot, "scripts/sign-macos.ts"),
+          }
         : signed
           ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") }
           : {
@@ -3265,7 +3313,12 @@ const assertPlatformBuildResources = Effect.fn("assertPlatformBuildResources")(f
   verbose: boolean,
 ) {
   if (platform === "mac") {
-    yield* stageMacIcons(stageResourcesDir, iconAssets.macIconPng, verbose);
+    yield* stageMacIcons(
+      stageResourcesDir,
+      iconAssets.macIconPng,
+      iconAssets.macIconComposerProject,
+      verbose,
+    );
     return;
   }
 
@@ -4387,6 +4440,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     options.platform,
     stageResourcesDir,
     {
+      macIconComposerProject: path.join(repoRoot, iconAssets.macIconComposerProject),
       macIconPng: path.join(repoRoot, iconAssets.macIconPng),
       linuxIconPng: path.join(repoRoot, iconAssets.linuxIconPng),
       windowsIconIco: path.join(repoRoot, iconAssets.windowsIconIco),
@@ -4603,6 +4657,9 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     buildEnv.CSC_IDENTITY_AUTO_DISCOVERY = "false";
     delete buildEnv.CSC_LINK;
     delete buildEnv.CSC_KEY_PASSWORD;
+    delete buildEnv.APPLE_ID;
+    delete buildEnv.APPLE_TEAM_ID;
+    delete buildEnv.APPLE_APP_SPECIFIC_PASSWORD;
     delete buildEnv.APPLE_API_KEY;
     delete buildEnv.APPLE_API_KEY_ID;
     delete buildEnv.APPLE_API_ISSUER;

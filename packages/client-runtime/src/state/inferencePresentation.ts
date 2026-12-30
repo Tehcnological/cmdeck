@@ -473,7 +473,7 @@ export const LOCAL_COMPUTE_WINDOW_LABELS: Readonly<Record<InferenceUsageWindow, 
 };
 
 export const LOCAL_COMPUTE_FOOTNOTE =
-  "Measured by T3's gateway; tools calling your server directly are not counted.";
+  "Measured by CMDeck's gateway; tools calling your server directly are not counted.";
 
 export interface LocalComputeTotals {
   readonly requests: number;

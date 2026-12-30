@@ -74,6 +74,11 @@ hits="$(git grep -n -i 'app\.t3\.codes' -- apps packages ':!apps/mobile/**' ':!a
 hits="$(git ls-files apps/mobile-nitro '.github/workflows/*' ':!.github/workflows/fork-*' | head -5)"
 [ -z "$hits" ] || bad "upstream's Nitro app or CI workflows are back (git rm them):"$'\n'"$hits"
 
+# 3c. Upstream's precompiled Assets.car files carry the T3 logo; CMDeck compiles Assets.car from
+#     assets/*/app-icon.icon during macOS packaging instead.
+hits="$(git ls-files 'assets/*/Assets.car' | head -5)"
+[ -z "$hits" ] || bad "upstream precompiled Assets.car is tracked (git rm it):"$'\n'"$hits"
+
 # 4. The only release feed an installer may carry is CMDeck's own GitHub releases
 #    (Tehcnological/cmdeck); any other feed would let the app replace itself with an upstream build.
 if git grep -q -E 'resolveGitHubPublishConfig\(updateChannel\)|GITHUB_REPOSITORY|pingdotgg|repo: "t3code"' -- scripts/build-desktop-artifact.ts; then

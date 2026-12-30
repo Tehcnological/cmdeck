@@ -168,7 +168,19 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-        run: vp run dist:desktop:dmg:arm64
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -n "$APPLE_API_KEY_CONTENT" ]; then
+            key_file="$(mktemp "${RUNNER_TEMP:-/tmp}/apple-api-key-XXXXXX.p8")"
+            chmod 600 "$key_file"
+            trap 'rm -f "$key_file"' EXIT
+            printf '%s' "$APPLE_API_KEY_CONTENT" > "$key_file"
+            export APPLE_API_KEY="$key_file"
+          fi
+          unset APPLE_API_KEY_CONTENT
+          vp run dist:desktop:dmg:arm64
 
       - name: Upload disk image and zip
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
