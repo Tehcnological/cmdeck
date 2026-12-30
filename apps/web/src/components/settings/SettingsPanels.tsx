@@ -11,6 +11,7 @@ import {
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
+import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -524,7 +525,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded
       ? [gt`Only when a thread needs you`]
       : []),
-    ...(isElectron && !settings.hostRequestNotificationsEnabled
+    ...(isElectron && hasCloudPublicConfig() && !settings.hostRequestNotificationsEnabled
       ? [gt`T3 Connect join requests`]
       : []),
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
@@ -915,7 +916,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        {isElectron ? (
+        {isElectron && hasCloudPublicConfig() ? (
           <SettingsRow
             {...setting("host-request-notifications")}
             description={

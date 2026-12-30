@@ -61,14 +61,7 @@ Verify every result is 1024×1024 and has the classic macOS safe area: an 824×8
 
 Do not edit the generated PNG or ICO files directly.
 
-The desktop app also ships `nightly/Assets.car` or `prod/Assets.car`, which macOS 26 and newer use instead of the `.icns`. After changing an Icon Composer project, recompile its catalog with Xcode 26 or newer (shown for `nightly`):
-
-```sh
-xcrun actool assets/nightly/app-icon.icon --compile assets/nightly --app-icon app-icon \
-  --output-partial-info-plist /dev/null --target-device mac --platform macosx \
-  --minimum-deployment-target 26.0
-rm assets/nightly/app-icon.icns
-```
+The desktop app also ships `Assets.car` inside the macOS bundle, which macOS 26 and newer use instead of the `.icns`. CMDeck compiles `Assets.car` directly from `assets/prod/app-icon.icon` (or `assets/nightly/app-icon.icon`) during macOS packaging with `xcrun actool`, rather than tracking precompiled `.car` binaries in git.
 
 ## Android launcher artwork
 

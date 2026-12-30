@@ -18,6 +18,7 @@ apps/desktop/src/app/DesktopUserData.ts:DESKTOP_USER_DATA_DIR_NAME
 apps/server/src/cloud/bootService.ts:SERVICE_LAUNCHD_LABEL
 scripts/build-desktop-artifact.ts:com\.tehcnological\.cmdeck
 scripts/build-desktop-artifact.ts:owner: APP_RELEASE_OWNER, +repo: APP_RELEASE_REPO,
+scripts/build-desktop-artifact.ts:apps/desktop/prod-resources/Assets\.car
 apps/server/src/bin.ts:applyAppHomeEnv
 # The star prompt stars CMDeck's repository, not upstream's.
 packages/client-runtime/src/githubStarPrompt.ts:const GITHUB_STAR_PROMPT_REPOSITORY = APP_RELEASE_REPOSITORY;

@@ -951,6 +951,7 @@ const SETTINGS_ROWS = [
     title: msg("T3 Connect join requests"),
     to: "/settings/general",
     desktopOnly: true,
+    cloudOnly: true,
     searchTerms: [msg("Add machine")],
   },
   {
@@ -1787,6 +1788,7 @@ const SETTINGS_ROWS = [
     title: msg("Require approval for new devices"),
     to: "/settings/access",
     targetId: "access-settings",
+    cloudOnly: true,
     searchTerms: [
       msg("devices approve deny trust revoke pairing link qr code phone security t3 connect"),
     ],
