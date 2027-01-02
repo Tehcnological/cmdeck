@@ -53,6 +53,7 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { AgentBudgetIndicator } from "~/fork/AgentBudgetIndicator";
+import { ConductorIndicator } from "~/fork/ConductorControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
@@ -488,6 +489,7 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      <ConductorIndicator threadRef={activeThreadRef} />
       <AgentBudgetIndicator threadRef={activeThreadRef} draft={!isServerThread} />
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>

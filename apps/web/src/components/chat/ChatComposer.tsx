@@ -436,6 +436,7 @@ import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
 import { useFreshSessionArmed } from "./freshSessionArms";
+import { ConductorDraftToggle } from "../../fork/ConductorControls";
 import { MemoryModeChip } from "../../fork/memory/MemoryModeChip";
 import { LocalModelsToggle } from "../../fork/localModels/LocalModelsToggle";
 import { localModelsSendBlockReason } from "../../fork/localModels/localModels.logic";
@@ -5713,6 +5714,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 <MemoryModeChip
                   environmentId={environmentId}
                   threadId={routeThreadRef.threadId}
+                  isServerThread={activeThread !== undefined}
+                />
+                <ConductorDraftToggle
+                  threadRef={routeThreadRef}
                   isServerThread={activeThread !== undefined}
                 />
                 <LocalModelsToggle
