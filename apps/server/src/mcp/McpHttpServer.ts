@@ -48,6 +48,11 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import {
+  classifyRequestTransport,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "../auth/transportSecurity.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "../device/DeviceService.ts";
@@ -601,6 +606,14 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   // Untraced: a span here would wrap the tool call; the HTTP server span already covers it.
   return Effect.fnUntraced(function* (httpEffect) {
     const request = yield* HttpServerRequest.HttpServerRequest;
+    const transportPolicy = yield* serverSettings.getSettings.pipe(
+      Effect.map((settings) => settings.remoteTransportPolicy),
+      Effect.orElseSucceed(() => "private-e2ee-only" as const),
+    );
+    const transport = classifyRequestTransport(request);
+    if (!transportAllowedByPolicy(transport, transportPolicy)) {
+      return remoteTransportRefusedResponse(transport);
+    }
     // The transport allows no browser Origin; refuse it before credentials, as the MCP spec requires.
     if (request.headers.origin !== undefined) return HttpServerResponse.empty({ status: 403 });
     const authenticated = yield* authenticateRequest(request);

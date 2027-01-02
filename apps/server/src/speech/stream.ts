@@ -17,6 +17,12 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Socket from "effect/socket/Socket";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import {
+  classifyRequestTransport,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "../auth/transportSecurity.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as SpeechService from "./SpeechService.ts";
 
 // A recording client streams audio continuously; behind a proxy a vanished
@@ -128,6 +134,17 @@ export const speechStreamRouteLayer = Layer.unwrap(
       SPEECH_STREAM_PATH,
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest;
+        const settingsService = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+        if (Option.isSome(settingsService)) {
+          const policy = yield* settingsService.value.getSettings.pipe(
+            Effect.map((current) => current.remoteTransportPolicy),
+            Effect.orElseSucceed(() => "private-e2ee-only" as const),
+          );
+          const transport = classifyRequestTransport(request);
+          if (!transportAllowedByPolicy(transport, policy)) {
+            return remoteTransportRefusedResponse(transport);
+          }
+        }
         const session = yield* auth
           .authenticateWebSocketUpgrade(request, "media")
           .pipe(Effect.result);

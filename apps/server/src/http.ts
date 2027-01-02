@@ -79,7 +79,11 @@ import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./h
 import { allowLongUpload } from "./httpResponseErrorGuard.ts";
 import { requestUrl } from "./requestUrl.ts";
 import * as ServerSettings from "./serverSettings.ts";
-import { classifyRequestTransport } from "./auth/transportSecurity.ts";
+import {
+  classifyRequestTransport,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "./auth/transportSecurity.ts";
 import { E2EE_REQUIRED_CODE } from "@t3tools/shared/socketE2ee";
 
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -764,7 +768,11 @@ const refuseUnencryptedRemoteTransfer = Effect.gen(function* () {
     ServerSettings.ServerSettingsService,
     (service) => service.getSettings,
   ).pipe(Effect.orDie);
-  if (settings.e2eeMode !== "require" || classifyRequestTransport(request) === "loopback") {
+  const transport = classifyRequestTransport(request);
+  if (!transportAllowedByPolicy(transport, settings.remoteTransportPolicy)) {
+    return remoteTransportRefusedResponse(transport);
+  }
+  if (settings.e2eeMode !== "require" || transport === "loopback") {
     return null;
   }
   return HttpServerResponse.jsonUnsafe(

@@ -17,6 +17,7 @@ import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
+import { requireAllowedTransportIfConfigured } from "./http.ts";
 import * as McpOAuth from "./McpOAuth.ts";
 import { renderErrorPage } from "./mcpOAuthHtml.ts";
 
@@ -73,39 +74,50 @@ export const layer = HttpApiBuilder.group(
     const oauth = yield* McpOAuth.McpOAuth;
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const protectedResource = () =>
-      requestUrls.pipe(Effect.map(McpOAuth.protectedResourceMetadata));
+      requireAllowedTransportIfConfigured.pipe(
+        Effect.andThen(requestUrls),
+        Effect.map(McpOAuth.protectedResourceMetadata),
+      );
 
     return handlers
       .handle("protectedResource", protectedResource)
       .handle("mcpProtectedResource", protectedResource)
       .handle("authorizationServer", () =>
-        requestUrls.pipe(Effect.map(McpOAuth.authorizationServerMetadata)),
+        requireAllowedTransportIfConfigured.pipe(
+          Effect.andThen(requestUrls),
+          Effect.map(McpOAuth.authorizationServerMetadata),
+        ),
       )
       .handleRaw("register", ({ request }) =>
-        request.text.pipe(
-          Effect.orDie,
-          Effect.flatMap(decodeClientRegistration),
-          Effect.mapError(
-            (cause) =>
-              new AuthMcpRegistrationError({
-                error: "invalid_client_metadata",
-                error_description: `Invalid client metadata: ${cause.message}`,
-              }),
+        requireAllowedTransportIfConfigured.pipe(
+          Effect.andThen(
+            request.text.pipe(
+              Effect.orDie,
+              Effect.flatMap(decodeClientRegistration),
+              Effect.mapError(
+                (cause) =>
+                  new AuthMcpRegistrationError({
+                    error: "invalid_client_metadata",
+                    error_description: `Invalid client metadata: ${cause.message}`,
+                  }),
+              ),
+              Effect.flatMap(oauth.register),
+              Effect.map((client) => ({
+                client_id: client.clientId,
+                client_name: client.name,
+                redirect_uris: client.redirectUris,
+                grant_types: ["authorization_code" as const],
+                response_types: ["code" as const],
+                token_endpoint_auth_method: "none" as const,
+              })),
+              Effect.tap(() => noStore),
+            ),
           ),
-          Effect.flatMap(oauth.register),
-          Effect.map((client) => ({
-            client_id: client.clientId,
-            client_name: client.name,
-            redirect_uris: client.redirectUris,
-            grant_types: ["authorization_code" as const],
-            response_types: ["code" as const],
-            token_endpoint_auth_method: "none" as const,
-          })),
-          Effect.tap(() => noStore),
         ),
       )
       .handleRaw("authorize", ({ request }) =>
         Effect.gen(function* () {
+          yield* requireAllowedTransportIfConfigured;
           const urls = yield* requestUrls;
           const url = new URL(request.url, urls.issuer);
           const authorizationRequest = yield* decodeAuthorizationRequest(
@@ -132,6 +144,7 @@ export const layer = HttpApiBuilder.group(
       )
       .handle("approval", ({ payload, request }) =>
         Effect.gen(function* () {
+          yield* requireAllowedTransportIfConfigured;
           const resolved = yield* forwardedAuthorization(oauth, payload);
           if ("redirectTo" in resolved) return resolved;
           const urls = yield* requestUrls;
@@ -157,6 +170,7 @@ export const layer = HttpApiBuilder.group(
       )
       .handle("decision", ({ payload, request }) =>
         Effect.gen(function* () {
+          yield* requireAllowedTransportIfConfigured;
           const resolved = yield* forwardedAuthorization(oauth, payload.authorization);
           if ("redirectTo" in resolved) return resolved;
           yield* noStore;
@@ -179,12 +193,14 @@ export const layer = HttpApiBuilder.group(
       )
       .handle("token", ({ payload, request }) =>
         Effect.gen(function* () {
+          yield* requireAllowedTransportIfConfigured;
           yield* noStore;
           return yield* oauth.exchangeCode({ request, urls: yield* requestUrls, token: payload });
         }),
       )
       .handle("revoke", ({ payload }) =>
         Effect.gen(function* () {
+          yield* requireAllowedTransportIfConfigured;
           yield* noStore;
           // RFC 7009 §2.2: an unknown or already revoked token gets the same 200 as a revoked one.
           if (payload.token === undefined) return;

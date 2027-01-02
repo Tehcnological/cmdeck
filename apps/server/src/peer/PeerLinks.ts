@@ -612,6 +612,14 @@ const make = Effect.gen(function* () {
         // Endpoint errors are mapped above; what is left is the transport or an
         // answer this version cannot decode.
         Effect.catchTags({
+          EnvironmentRemoteTransportNotAllowedError: (cause) =>
+            Effect.fail(
+              new PeerLinkError({
+                reason: "pairing_rejected",
+                message: cause.message,
+                cause,
+              }),
+            ),
           SchemaError: (cause) =>
             Effect.fail(
               new PeerLinkError({

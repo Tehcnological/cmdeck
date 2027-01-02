@@ -642,33 +642,40 @@ class EnvironmentMcpOAuthHttpApi extends HttpApiGroup.make("mcpOAuth")
   .add(
     HttpApiEndpoint.get("protectedResource", "/.well-known/oauth-protected-resource", {
       success: AuthMcpProtectedResourceMetadata,
+      error: EnvironmentRemoteTransportNotAllowedError,
     }),
   )
   .add(
     HttpApiEndpoint.get("mcpProtectedResource", "/.well-known/oauth-protected-resource/mcp", {
       success: AuthMcpProtectedResourceMetadata,
+      error: EnvironmentRemoteTransportNotAllowedError,
     }),
   )
   .add(
     HttpApiEndpoint.get("authorizationServer", "/.well-known/oauth-authorization-server", {
       success: AuthMcpAuthorizationServerMetadata,
+      error: EnvironmentRemoteTransportNotAllowedError,
     }),
   )
   .add(
     HttpApiEndpoint.post("register", "/oauth/mcp/register", {
       payload: AuthMcpClientRegistration,
       success: AuthMcpRegisteredClient,
-      error: AuthMcpRegistrationError,
+      error: [AuthMcpRegistrationError, EnvironmentRemoteTransportNotAllowedError],
     }),
   )
-  .add(HttpApiEndpoint.get("authorize", "/oauth/mcp/authorize"))
+  .add(
+    HttpApiEndpoint.get("authorize", "/oauth/mcp/authorize", {
+      error: EnvironmentRemoteTransportNotAllowedError,
+    }),
+  )
   .add(
     HttpApiEndpoint.post("approval", "/oauth/mcp/approval", {
       // The hosted app sends the owner's T3 Connect credential; the environment's own page uses its cookie.
       headers: OptionalBearerHeaders,
       payload: AuthMcpAuthorizationRequest,
       success: [AuthMcpApprovalDetails, AuthMcpApprovalRedirect],
-      error: AuthMcpApprovalError,
+      error: [AuthMcpApprovalError, EnvironmentRemoteTransportNotAllowedError],
     }),
   )
   .add(
@@ -677,20 +684,21 @@ class EnvironmentMcpOAuthHttpApi extends HttpApiGroup.make("mcpOAuth")
       headers: OptionalBearerHeaders,
       payload: AuthMcpApprovalDecisionRequest,
       success: AuthMcpApprovalRedirect,
-      error: AuthMcpApprovalError,
+      error: [AuthMcpApprovalError, EnvironmentRemoteTransportNotAllowedError],
     }),
   )
   .add(
     HttpApiEndpoint.post("token", "/oauth/mcp/token", {
       payload: AuthMcpTokenRequest,
       success: AuthMcpTokenResult,
-      error: AuthMcpTokenError,
+      error: [AuthMcpTokenError, EnvironmentRemoteTransportNotAllowedError],
     }),
   )
   .add(
     HttpApiEndpoint.post("revoke", "/oauth/mcp/revoke", {
       payload: AuthMcpRevokeRequest,
       success: HttpApiSchema.Empty(200),
+      error: EnvironmentRemoteTransportNotAllowedError,
     }),
   ) {}
 
@@ -1193,6 +1201,7 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
       EnvironmentHttpUnauthorizedError,
       EnvironmentHttpForbiddenError,
       EnvironmentHttpInternalServerError,
+      EnvironmentRemoteTransportNotAllowedError,
     ],
   }),
 ) {}

@@ -1,5 +1,11 @@
+import {
+  REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+  REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
+} from "@t3tools/contracts/fork/transportPolicy";
+import { GUEST_ROUTE_PREFIX } from "@t3tools/contracts/guestShare";
 import type { RemoteTransportPolicy } from "@t3tools/contracts/settings";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 
 import { isLocalLoopbackHost, isTailscaleHost } from "@t3tools/shared/hostClassification";
@@ -106,3 +112,37 @@ export const transportAllowedByPolicy = (
   kind: RequestTransportKind,
   policy: RemoteTransportPolicy,
 ): boolean => policy === "any" || isPrivateTransport(kind);
+
+const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
+
+/**
+ * Explicit minimal allowlist for routes designed to receive unauthenticated external callbacks or
+ * guest-share traffic even while `remoteTransportPolicy: "private-e2ee-only"` is active.
+ * Rejects percent-encoded path separators or dot segments before normalization so traversal cannot
+ * smuggle another route past the middleware.
+ */
+export const isTransportPolicyExemptPath = (rawUrl: string): boolean => {
+  const rawPath = rawUrl.split("?", 1)[0] ?? "";
+  if (/(?:%2e|%2f|\\)/i.test(rawPath)) return false;
+  let pathname: string;
+  try {
+    pathname = new URL(rawPath, "http://localhost").pathname;
+  } catch {
+    return false;
+  }
+  return (
+    pathname.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`) ||
+    pathname.startsWith(`${GUEST_ROUTE_PREFIX}/`)
+  );
+};
+
+export const remoteTransportRefusedResponse = (transport: RequestTransportKind) =>
+  HttpServerResponse.jsonUnsafe(
+    {
+      _tag: "EnvironmentRemoteTransportNotAllowedError",
+      code: REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
+      message: REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
+      transport,
+    },
+    { status: 403, headers: { "cache-control": "no-store" } },
+  );

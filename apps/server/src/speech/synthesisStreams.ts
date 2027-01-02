@@ -27,7 +27,13 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+import {
+  classifyRequestTransport,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "../auth/transportSecurity.ts";
 import { authenticateRawRouteWithScope } from "../http.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as CloudSpeech from "./CloudSpeech.ts";
 import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";
 import * as SpeechAligner from "./SpeechAligner.ts";
@@ -445,7 +451,19 @@ export const speechSynthesisAudioRouteLayer = Layer.unwrap(
       "GET",
       SPEECH_SYNTHESIS_AUDIO_PATH,
       Effect.gen(function* () {
-        const url = yield* requestUrl;
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const settingsService = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+        if (Option.isSome(settingsService)) {
+          const policy = yield* settingsService.value.getSettings.pipe(
+            Effect.map((current) => current.remoteTransportPolicy),
+            Effect.orElseSucceed(() => "private-e2ee-only" as const),
+          );
+          const transport = classifyRequestTransport(request);
+          if (!transportAllowedByPolicy(transport, policy)) {
+            return remoteTransportRefusedResponse(transport);
+          }
+        }
+        const url = HttpServerRequest.toURL(request);
         const token = tokenOf(url);
         // `at`, in seconds, starts the audio there for players that cannot seek it.
         const at = Option.flatMapNullishOr(url, (value) => value.searchParams.get("at")).pipe(

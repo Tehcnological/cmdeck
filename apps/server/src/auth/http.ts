@@ -44,12 +44,18 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Cookies from "effect/http/Cookies";
 import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
-import { classifyRequestTransport, transportAllowedByPolicy } from "./transportSecurity.ts";
+import {
+  classifyRequestTransport,
+  isTransportPolicyExemptPath,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "./transportSecurity.ts";
 import * as SessionStore from "./SessionStore.ts";
 import * as ConnectRenewal from "./ConnectRenewal.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -197,6 +203,7 @@ export function failEnvironmentNotFound(reason: EnvironmentResourceNotFoundReaso
 export const authenticateMediaRequest =
   /* Request instrumentation already owns the span; keep this helper in that context. */
   Effect.fnUntraced(function* (requiredScope: AuthEnvironmentScope) {
+    yield* requireAllowedTransportIfConfigured;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const session = yield* serverAuth.authenticateWebSocketUpgrade(request, "media").pipe(
@@ -271,20 +278,57 @@ const appendSessionCookie = (
   );
 
 /** Runs before any credential check, so a refused transport never uses up a pairing token. */
-const requireAllowedTransport =
+export const requireAllowedTransport =
   /* Request instrumentation already owns the span; keep this helper in that context. */
   Effect.fnUntraced(function* (settingsService: ServerSettings.ServerSettingsService["Service"]) {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const settings = yield* settingsService.getSettings.pipe(Effect.orDie);
-    if (
-      !transportAllowedByPolicy(classifyRequestTransport(request), settings.remoteTransportPolicy)
-    ) {
+    const policy = yield* settingsService.getSettings.pipe(
+      Effect.map((settings) => settings.remoteTransportPolicy),
+      Effect.orElseSucceed(() => "private-e2ee-only" as const),
+    );
+    if (!transportAllowedByPolicy(classifyRequestTransport(request), policy)) {
       return yield* new EnvironmentRemoteTransportNotAllowedError({
         code: REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
         message: REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
       });
     }
   });
+
+/** Checks `remoteTransportPolicy` when `ServerSettingsService` is in context (always true in production). */
+export const requireAllowedTransportIfConfigured = Effect.serviceOption(
+  ServerSettings.ServerSettingsService,
+).pipe(
+  Effect.flatMap(
+    Option.match({
+      onNone: () => Effect.void,
+      onSome: (settingsService) => requireAllowedTransport(settingsService),
+    }),
+  ),
+);
+
+/**
+ * Global HTTP middleware enforcing `remoteTransportPolicy` across all HTTP, WebSocket, MCP,
+ * OAuth, peer, media, tunnel, device-hub, speech, asset, and upload routes. Only the explicit
+ * external webhook/guest allowlist bypasses this gate.
+ */
+export const layerRemoteTransportPolicyMiddleware = HttpRouter.middleware(
+  (httpEffect) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (isTransportPolicyExemptPath(request.url)) return yield* httpEffect;
+      const settingsService = yield* ServerSettings.ServerSettingsService;
+      const policy = yield* settingsService.getSettings.pipe(
+        Effect.map((settings) => settings.remoteTransportPolicy),
+        Effect.orElseSucceed(() => "private-e2ee-only" as const),
+      );
+      const transport = classifyRequestTransport(request);
+      if (!transportAllowedByPolicy(transport, policy)) {
+        return remoteTransportRefusedResponse(transport);
+      }
+      return yield* httpEffect;
+    }),
+  { global: true },
+);
 
 export const requireEnvironmentScope = Effect.fn("environment.auth.requireScope")(function* (
   scope: AuthEnvironmentScope,
