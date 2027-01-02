@@ -192,6 +192,7 @@ export const layer = McpToolAccess.toLayer(
               threadId: projection.thread.id,
               runId: result.run.id,
               hop: brakes.hop,
+              chainId: brakes.chainId,
             });
             return {
               threadId: projection.thread.id,

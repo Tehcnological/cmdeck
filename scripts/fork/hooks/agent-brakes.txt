@@ -6,10 +6,10 @@ apps/server/src/mcp/OrchestratorMcpService.ts:const agentBrakes = yield\* AgentB
 apps/server/src/mcp/OrchestratorMcpService.ts:operation: "delegate_task",
 apps/server/src/mcp/OrchestratorMcpService.ts:operation: "create_threads",
 apps/server/src/mcp/OrchestratorMcpService.ts:operation: "t3_thread_send",
-apps/server/src/mcp/OrchestratorMcpService.ts:yield\* agentBrakes\.recordRun\(\{ threadId, runId: run\.id, hop: brakes\.hop \}\);
+apps/server/src/mcp/OrchestratorMcpService.ts:yield\* agentBrakes\.recordRun\(\{
 apps/server/src/mcp/toolkits/attachment/handlers.ts:operation: "t3_thread_send_attachments",
 apps/server/src/mcp/toolkits/project/handlers.ts:operation: "t3_thread_launch",
-apps/server/src/mcp/toolkits/project/handlers.ts:yield\* AgentBrakes\.recordRun\(\{ threadId: thread\.id, runId: run\.id, hop: brakes\.hop \}\);
+apps/server/src/mcp/toolkits/project/handlers.ts:yield\* AgentBrakes\.recordRun\(\{
 apps/server/src/peer/PeerForwarding.ts:hop: yield\* AgentBrakes\.beforeForwarding\(
 apps/server/src/peer/PeerMcpClient.ts:\.\.\.AgentHopHeader\.hopHeader\(input\.hop\),
 apps/server/src/mcp/McpHttpServer.ts:AgentHopHeader\.withAgentHop\(withSenderThread\(invocation, request\), request\.headers\),

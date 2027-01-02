@@ -1,8 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
-import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { NodeId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { AgentBrakesSettings, ThreadMemoryMode } from "@t3tools/contracts/fork";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -17,17 +21,21 @@ import * as AuditLog from "../audit/AuditLog.ts";
 import * as MemoryStore from "../memory/MemoryStore.ts";
 import * as AgentBrakes from "./AgentBrakes.ts";
 import { AGENT_HOP_HEADER, hopHeader, withAgentHop } from "./headers.ts";
+import type { DelegationDedupInput } from "./logic.ts";
 
 interface Thread {
+  readonly projectId?: string;
   readonly activeRunId?: string | null;
   readonly latestRunId?: string | null;
   readonly sideChat?: boolean;
   readonly mode?: ThreadMemoryMode;
+  readonly subagents?: ReadonlyArray<OrchestrationV2Subagent>;
 }
 
 const shell = (id: string, thread: Thread) =>
   ({
     id: ThreadId.make(id),
+    projectId: ProjectId.make(thread.projectId ?? "project:default"),
     deletedAt: null,
     activeRunId: thread.activeRunId === undefined ? null : thread.activeRunId,
     latestRunId: thread.latestRunId === undefined ? null : thread.latestRunId,
@@ -49,6 +57,10 @@ const layer = (threads: Record<string, Thread>, settings: Partial<AgentBrakesSet
           Effect.succeed(
             threads[threadId] === undefined ? null : shell(threadId, threads[threadId]),
           ),
+        getThreadRecords: (threadId) =>
+          Effect.succeed({
+            subagents: threads[threadId]?.subagents ?? [],
+          } as never),
       }),
     ),
     Layer.provide(
@@ -60,15 +72,17 @@ const layer = (threads: Record<string, Thread>, settings: Partial<AgentBrakesSet
     Layer.provideMerge(NodeCrypto.layer),
   );
 
-/** Two threads whose current run is whichever one the last reply started. */
-const runs: Record<string, string> = {};
-const pingPong: Record<string, Thread> = {
-  get a() {
-    return { activeRunId: runs.a ?? null };
-  },
-  get b() {
-    return { activeRunId: runs.b ?? null };
-  },
+/** Threads whose current run is whichever one the last send or spawn started. */
+const makeDynamicThreads = (ids: ReadonlyArray<string>) => {
+  const runs: Record<string, string | null> = {};
+  const threads: Record<string, Thread> = {};
+  for (const id of ids) {
+    Object.defineProperty(threads, id, {
+      enumerable: true,
+      get: () => ({ activeRunId: runs[id] ?? null }),
+    });
+  }
+  return { runs, threads };
 };
 
 const thread = (id: string): AgentBrakes.BrakeSender => ({
@@ -86,9 +100,9 @@ const send = (from: string, to: ReadonlyArray<string>) =>
     }),
   );
 
-const spawn = (sender: AgentBrakes.BrakeSender, replay = false) =>
+const spawn = (sender: AgentBrakes.BrakeSender, replay = false, dedup?: DelegationDedupInput) =>
   Effect.flatMap(AgentBrakes.AgentBrakes, (brakes) =>
-    brakes.admit({ action: "spawn", operation: "delegate_task", sender, replay }),
+    brakes.admit({ action: "spawn", operation: "delegate_task", sender, replay, dedup }),
   );
 
 const failureOf = <A>(exit: Exit.Exit<A, { readonly code: string; readonly message: string }>) =>
@@ -102,26 +116,62 @@ const refusals = Effect.flatMap(AuditLog.AuditLog, (audit) => audit.list({})).pi
   ),
 );
 
+const fakeSubagent = (overrides: Partial<OrchestrationV2Subagent> = {}): OrchestrationV2Subagent =>
+  ({
+    id: NodeId.make("task:1"),
+    threadId: ThreadId.make("a"),
+    runId: RunId.make("ra"),
+    parentNodeId: NodeId.make("node:parent"),
+    origin: "app_owned",
+    createdBy: "agent",
+    driver: "codex",
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerThreadId: null,
+    childThreadId: ThreadId.make("child:1"),
+    nativeTaskRef: null,
+    prompt: "audit SkyCake auth",
+    title: null,
+    model: "gpt-5.4",
+    status: "running",
+    result: null,
+    startedAt: null,
+    completedAt: null,
+    updatedAt: "2026-01-01T00:00:00.000Z" as never,
+    promptOmitted: undefined,
+    resultOmitted: undefined,
+    ...overrides,
+  }) as unknown as OrchestrationV2Subagent;
+
 describe("AgentBrakes", () => {
-  it.effect("counts hops along a chain and stops it at the limit", () =>
+  it.effect("counts recursive spawn depth and stops pathological recursion at maxHops", () =>
     Effect.gen(function* () {
       const brakes = yield* AgentBrakes.AgentBrakes;
-      // A works for its user; B and C each run the turn the agent before them started.
-      const first = yield* send("a", ["b"]);
+      // A works for its user (depth 0); B and C are nested delegated spawns.
+      const first = yield* spawn(thread("a"));
       expect(first.hop).toBe(1);
-      yield* brakes.recordRun({ threadId: ThreadId.make("b"), runId: RunId.make("rb"), hop: 1 });
-      const second = yield* send("b", ["c"]);
+      yield* brakes.recordRun({
+        threadId: ThreadId.make("b"),
+        runId: RunId.make("rb"),
+        hop: first.hop,
+        chainId: first.chainId,
+      });
+      const second = yield* spawn(thread("b"));
       expect(second.hop).toBe(2);
-      yield* brakes.recordRun({ threadId: ThreadId.make("c"), runId: RunId.make("rc"), hop: 2 });
+      yield* brakes.recordRun({
+        threadId: ThreadId.make("c"),
+        runId: RunId.make("rc"),
+        hop: second.hop,
+        chainId: second.chainId,
+      });
 
-      const refused = failureOf(yield* Effect.exit(send("c", ["d"])));
+      const refused = failureOf(yield* Effect.exit(spawn(thread("c"))));
       expect(refused?.code).toBe("capability_denied");
-      expect(refused?.message).toContain("hop 3");
+      expect(refused?.message).toContain("delegation depth 3");
       expect(yield* refusals).toEqual([
-        { operation: "t3_thread_send", action: "message", reason: "hop_limit" },
+        { operation: "delegate_task", action: "spawn", reason: "hop_limit" },
       ]);
-      // A thread back at work for its user starts a new chain.
-      expect((yield* send("a", ["d"])).hop).toBe(1);
+      // A thread at work for its user starts a fresh depth-1 delegation.
+      expect((yield* spawn(thread("a"))).hop).toBe(1);
     }).pipe(
       Effect.provide(
         layer(
@@ -129,7 +179,6 @@ describe("AgentBrakes", () => {
             a: { activeRunId: "ra" },
             b: { activeRunId: "rb" },
             c: { activeRunId: "rc" },
-            d: {},
           },
           { maxHops: 2 },
         ),
@@ -137,35 +186,260 @@ describe("AgentBrakes", () => {
     ),
   );
 
-  it.effect("stops two agents replying to each other at the hop limit", () =>
-    Effect.gen(function* () {
-      const brakes = yield* AgentBrakes.AgentBrakes;
-      // Each reply wakes the other thread, whose new run carries the hop it was sent at.
+  it.effect(
+    "allows legitimate multi-project corroboration past 4 messages without consuming depth",
+    () => {
+      const { runs, threads } = makeDynamicThreads([
+        "openflightnav",
+        "skycake",
+        "sightline",
+        "security",
+      ]);
+      runs.openflightnav = "user-run-1";
+      let seq = 0;
+      return Effect.gen(function* () {
+        const brakes = yield* AgentBrakes.AgentBrakes;
+        const forward = (from: string, to: string) =>
+          send(from, [to]).pipe(
+            Effect.tap(({ hop, chainId }) => {
+              seq += 1;
+              const nextRun = `run-${seq}`;
+              runs[to] = nextRun;
+              return brakes.recordRun({
+                threadId: ThreadId.make(to),
+                runId: RunId.make(nextRun),
+                hop,
+                chainId,
+              });
+            }),
+          );
+
+        // 7 cross-thread corroboration hops across 4 projects: none consume delegation depth.
+        const hops: Array<number> = [];
+        for (const [from, to] of [
+          ["openflightnav", "skycake"],
+          ["skycake", "sightline"],
+          ["sightline", "security"],
+          ["security", "sightline"],
+          ["sightline", "skycake"],
+          ["skycake", "openflightnav"],
+          ["security", "openflightnav"],
+        ] as const) {
+          hops.push((yield* forward(from, to)).hop);
+        }
+        expect(hops).toEqual([0, 0, 0, 0, 0, 0, 0]);
+        // Even after 7 corroboration messages, spawning a worker starts at depth 1 (not depth 8).
+        expect((yield* spawn(thread("openflightnav"))).hop).toBe(1);
+      }).pipe(Effect.provide(layer(threads, { maxHops: 4, wakeCooldownSeconds: 0 })));
+    },
+  );
+
+  it.effect(
+    "prevents depth laundering by carrying delegation depth across cross-thread messages",
+    () =>
+      Effect.gen(function* () {
+        const brakes = yield* AgentBrakes.AgentBrakes;
+        // Child is already at maxHops (2) and messages an existing helper thread.
+        yield* brakes.recordRun({
+          threadId: ThreadId.make("child"),
+          runId: RunId.make("r-child"),
+          hop: 2,
+          chainId: "chain:root",
+        });
+        const msg = yield* send("child", ["helper"]);
+        expect(msg.hop).toBe(2);
+        yield* brakes.recordRun({
+          threadId: ThreadId.make("helper"),
+          runId: RunId.make("r-helper"),
+          hop: msg.hop,
+          chainId: msg.chainId,
+        });
+        // Helper cannot bypass maxHops by spawning on child's behalf.
+        const refused = failureOf(yield* Effect.exit(spawn(thread("helper"))));
+        expect(refused?.code).toBe("capability_denied");
+        expect(refused?.message).toContain("delegation depth 3");
+      }).pipe(
+        Effect.provide(
+          layer(
+            {
+              child: { activeRunId: "r-child" },
+              helper: { activeRunId: "r-helper" },
+            },
+            { maxHops: 2, wakeCooldownSeconds: 0 },
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    "stops two-agent ping-pong and three-agent ring cycles via directed edge cycle detection",
+    () => {
+      const { runs, threads } = makeDynamicThreads(["a", "b", "c"]);
+      runs.a = "user-run";
       let run = 0;
-      const reply = (from: string, to: string) =>
-        send(from, [to]).pipe(
-          Effect.tap(({ hop }) => {
-            run += 1;
-            runs[to] = `run-${run}`;
-            return brakes.recordRun({
-              threadId: ThreadId.make(to),
-              runId: RunId.make(`run-${run}`),
-              hop,
-            });
+      return Effect.gen(function* () {
+        const brakes = yield* AgentBrakes.AgentBrakes;
+        const reply = (from: string, to: string) =>
+          send(from, [to]).pipe(
+            Effect.tap(({ hop, chainId }) => {
+              run += 1;
+              const nextRun = `run-${run}`;
+              runs[to] = nextRun;
+              return brakes.recordRun({
+                threadId: ThreadId.make(to),
+                runId: RunId.make(nextRun),
+                hop,
+                chainId,
+              });
+            }),
+          );
+        // Two round trips pass (initial + 1 clarification); the 3rd repeat on a -> b is refused.
+        for (const [from, to] of [
+          ["a", "b"],
+          ["b", "a"],
+          ["a", "b"],
+          ["b", "a"],
+        ] as const) {
+          yield* reply(from, to);
+        }
+        const pingPongRefused = failureOf(yield* Effect.exit(reply("a", "b")));
+        expect(pingPongRefused?.code).toBe("capability_denied");
+        expect(pingPongRefused?.message).toContain("reply loop");
+
+        // A new user turn resets the chain, then a 3-node ring cycle (a -> b -> c -> a) is also stopped.
+        runs.a = "user-run-2";
+        for (const [from, to] of [
+          ["a", "b"],
+          ["b", "c"],
+          ["c", "a"],
+          ["a", "b"],
+          ["b", "c"],
+          ["c", "a"],
+        ] as const) {
+          yield* reply(from, to);
+        }
+        const ringRefused = failureOf(yield* Effect.exit(reply("a", "b")));
+        expect(ringRefused?.code).toBe("capability_denied");
+        expect(ringRefused?.message).toContain("reply loop");
+        expect((yield* refusals).map((detail) => detail.reason)).toEqual([
+          "cycle_detected",
+          "cycle_detected",
+        ]);
+      }).pipe(Effect.provide(layer(threads, { maxHops: 6, wakeCooldownSeconds: 0 })));
+    },
+  );
+
+  it.effect(
+    "enforces per-chain message and spawn budgets without leaking counts on refusal",
+    () => {
+      const { runs, threads } = makeDynamicThreads(["a", "b", "c", "d", "e"]);
+      runs.a = "user-run";
+      return Effect.gen(function* () {
+        // 3 distinct targets pass under maxChainMessages = 3; the 4th is refused.
+        yield* send("a", ["b"]);
+        yield* send("a", ["c"]);
+        yield* send("a", ["d"]);
+        const msgRefused = failureOf(yield* Effect.exit(send("a", ["e"])));
+        expect(msgRefused?.code).toBe("capability_denied");
+        expect(msgRefused?.message).toContain("3 cross-thread messages");
+
+        // 2 spawns pass under maxChainSpawns = 2; the 3rd is refused without eating daily budget.
+        yield* spawn(thread("a"));
+        yield* spawn(thread("a"));
+        const spawnRefused = failureOf(yield* Effect.exit(spawn(thread("a"))));
+        expect(spawnRefused?.code).toBe("capability_denied");
+        expect(spawnRefused?.message).toContain("2 delegated workers or threads");
+
+        // A new user turn starts a fresh chain and can spend the remaining daily budget slot.
+        runs.a = "user-run-2";
+        yield* spawn(thread("a"));
+        const dailyRefused = failureOf(yield* Effect.exit(spawn(thread("a"))));
+        expect(dailyRefused?.message).toContain("started 3 threads today");
+      }).pipe(
+        Effect.provide(
+          layer(threads, {
+            maxChainMessages: 3,
+            maxChainSpawns: 2,
+            dailySpawnBudget: 3,
+            wakeCooldownSeconds: 0,
           }),
+        ),
+      );
+    },
+  );
+
+  it.effect(
+    "prevents duplicate active delegations while allowing distinct targets and sequential reruns",
+    () => {
+      const active = fakeSubagent({
+        id: NodeId.make("task:active"),
+        prompt: "  audit   SkyCake auth ",
+        childThreadId: ThreadId.make("child:skycake"),
+        model: "gpt-5.4",
+        status: "running",
+      });
+      const completed = fakeSubagent({
+        id: NodeId.make("task:done"),
+        prompt: "verify SightLine config",
+        childThreadId: ThreadId.make("child:sightline"),
+        model: "gpt-5.4",
+        status: "completed",
+        completedAt: "2026-01-01T00:05:00.000Z" as never,
+      });
+      return Effect.gen(function* () {
+        // Exact duplicate (modulo whitespace) on the same project & model is refused.
+        const dup = failureOf(
+          yield* Effect.exit(
+            spawn(thread("a"), false, {
+              task: "audit SkyCake auth",
+              projectId: "project:skycake",
+              providerInstanceId: "codex",
+              model: "gpt-5.4",
+            }),
+          ),
         );
-      const hops: Array<number> = [];
-      for (const [from, to] of [
-        ["a", "b"],
-        ["b", "a"],
-        ["a", "b"],
-        ["b", "a"],
-      ] as const) {
-        hops.push((yield* reply(from, to)).hop);
-      }
-      expect(hops).toEqual([1, 2, 3, 4]);
-      expect(failureOf(yield* Effect.exit(reply("a", "b")))?.message).toContain("hop 5");
-    }).pipe(Effect.provide(layer(pingPong, { maxHops: 4, wakeCooldownSeconds: 0 }))),
+        expect(dup?.code).toBe("capability_denied");
+        expect(dup?.message).toContain("task:active");
+        expect((yield* refusals)[0]?.reason).toBe("duplicate_delegation");
+
+        // Different model (e.g. second opinion) is allowed concurrently.
+        yield* spawn(thread("a"), false, {
+          task: "audit SkyCake auth",
+          projectId: "project:skycake",
+          providerInstanceId: "codex",
+          model: "gpt-5.4-mini",
+        });
+        // Different project is allowed concurrently.
+        yield* spawn(thread("a"), false, {
+          task: "audit SkyCake auth",
+          projectId: "project:sightline",
+          providerInstanceId: "codex",
+          model: "gpt-5.4",
+        });
+        // Completed task can be re-delegated sequentially.
+        yield* spawn(thread("a"), false, {
+          task: "verify SightLine config",
+          projectId: "project:sightline",
+          providerInstanceId: "codex",
+          model: "gpt-5.4",
+        });
+        // Receipt replay bypasses duplicate detection.
+        yield* spawn(thread("a"), true, {
+          task: "audit SkyCake auth",
+          projectId: "project:skycake",
+          providerInstanceId: "codex",
+          model: "gpt-5.4",
+        });
+      }).pipe(
+        Effect.provide(
+          layer({
+            a: { activeRunId: "ra", subagents: [active, completed] },
+            "child:skycake": { projectId: "project:skycake" },
+            "child:sightline": { projectId: "project:sightline" },
+          }),
+        ),
+      );
+    },
   );
 
   it.effect("keeps a steered run at the higher hop it was given", () =>
@@ -237,7 +511,7 @@ describe("AgentBrakes", () => {
       yield* TestClock.adjust("29 seconds");
       expect(second.pollUnsafe()).toBeUndefined();
       yield* TestClock.adjust("1 second");
-      expect((yield* Fiber.join(second)).hop).toBe(1);
+      expect((yield* Fiber.join(second)).hop).toBe(0);
       // A running target is steered or queued, which wakes nothing.
       yield* send("a", ["busy"]);
       yield* send("a", ["busy"]);
@@ -279,7 +553,7 @@ describe("AgentBrakes", () => {
       yield* spawn(thread("a"), true);
       yield* TestClock.adjust("1 day");
       yield* spawn(thread("a"));
-    }).pipe(Effect.provide(layer({ a: {} }, { dailySpawnBudget: 3 }))),
+    }).pipe(Effect.provide(layer({ a: {} }, { dailySpawnBudget: 3, maxChainSpawns: 10 }))),
   );
 
   it.effect("charges a forwarded launch once, however often it is retried", () =>
@@ -304,19 +578,56 @@ describe("AgentBrakes", () => {
       yield* launch("third");
       yield* launch("fourth");
       expect(failureOf(yield* Effect.exit(launch("fifth")))?.message).toContain("started 2");
-    }).pipe(Effect.provide(layer({ a: {} }, { dailySpawnBudget: 2 }))),
+    }).pipe(Effect.provide(layer({ a: {} }, { dailySpawnBudget: 2, maxChainSpawns: 10 }))),
   );
 
-  it.effect("counts a linked environment's hop from its header", () =>
-    Effect.gen(function* () {
-      const linked = (hop: number): AgentBrakes.BrakeSender => ({
-        kind: "linked",
-        key: "linked:peer/thread-x",
-        hop,
-      });
-      expect((yield* spawn(linked(3))).hop).toBe(4);
-      expect(failureOf(yield* Effect.exit(spawn(linked(4))))?.message).toContain("hop 5");
-    }).pipe(Effect.provide(layer({}, { maxHops: 4 }))),
+  it.effect(
+    "counts a linked environment's spawn depth from its header and preserves depth on sends",
+    () =>
+      Effect.gen(function* () {
+        const linked = (hop: number): AgentBrakes.BrakeSender => ({
+          kind: "linked",
+          key: "linked:peer/thread-x",
+          hop,
+        });
+        expect((yield* spawn(linked(3))).hop).toBe(4);
+        expect(failureOf(yield* Effect.exit(spawn(linked(4))))?.message).toContain(
+          "delegation depth 5",
+        );
+        // Cross-environment send preserves caller depth and detects repeated sends to the same peer thread.
+        const scope = { thread: { threadId: ThreadId.make("a") } } as McpInvocationScope;
+        yield* (yield* AgentBrakes.AgentBrakes).recordRun({
+          threadId: ThreadId.make("a"),
+          runId: RunId.make("ra"),
+          hop: 2,
+          chainId: "chain:remote-test",
+        });
+        expect(
+          yield* AgentBrakes.beforeForwarding(
+            scope,
+            "t3_thread_send",
+            "peer",
+            undefined,
+            "t-remote",
+          ),
+        ).toBe(2);
+        expect(
+          yield* AgentBrakes.beforeForwarding(
+            scope,
+            "t3_thread_send",
+            "peer",
+            undefined,
+            "t-remote",
+          ),
+        ).toBe(2);
+        expect(
+          failureOf(
+            yield* Effect.exit(
+              AgentBrakes.beforeForwarding(scope, "t3_thread_send", "peer", undefined, "t-remote"),
+            ),
+          )?.message,
+        ).toContain("reply loop");
+      }).pipe(Effect.provide(layer({ a: { activeRunId: "ra" } }, { maxHops: 4 }))),
   );
 
   it.effect("passes everything through when the brakes are not running", () =>

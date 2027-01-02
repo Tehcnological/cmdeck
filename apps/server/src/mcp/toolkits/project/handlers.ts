@@ -716,7 +716,12 @@ const launchesThread = McpToolAccess.startsThreads(
       const thread = result.projection.thread;
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
       if (run !== undefined)
-        yield* AgentBrakes.recordRun({ threadId: thread.id, runId: run.id, hop: brakes.hop });
+        yield* AgentBrakes.recordRun({
+          threadId: thread.id,
+          runId: run.id,
+          hop: brakes.hop,
+          chainId: brakes.chainId,
+        });
       const link = McpInvocationContext.threadLinkFor(scope, thread.id, thread.title);
       if (input.notifyOnCompletion === true && caller !== undefined && run !== undefined)
         yield* (yield* LaunchNotices.LaunchNotices).watch({

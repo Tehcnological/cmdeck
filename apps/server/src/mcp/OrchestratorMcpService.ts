@@ -3837,13 +3837,27 @@ const make = Effect.gen(function* () {
         if (remoteSlot !== undefined && !remoteSlot.admitted)
           return yield* failure("capability_denied", remoteSlot.refusal);
         // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* remoteDelegation
-          .delegate(scope, {
+        const remoteTarget = input.target;
+        const { taskId } = yield* Effect.gen(function* () {
+          if (!isRetryOfAcceptedRemoteDelegation) {
+            yield* agentBrakes.assertNoDuplicateDelegation({
+              threadId: scope.thread.threadId,
+              operation: "delegate_task",
+              dedup: {
+                task: taskPrompt(input),
+                environmentId,
+                projectId: remoteTarget.projectId,
+                providerInstanceId: remoteTarget.providerInstanceId,
+                model: remoteTarget.model,
+              },
+            });
+          }
+          return yield* remoteDelegation.delegate(scope, {
             ...input,
             ...(title === undefined ? {} : { title }),
-            target: { ...input.target, environmentId },
-          })
-          .pipe(Effect.ensuring(remoteSlot?.admitted ? remoteSlot.release : Effect.void));
+            target: { ...remoteTarget, environmentId },
+          });
+        }).pipe(Effect.ensuring(remoteSlot?.admitted ? remoteSlot.release : Effect.void));
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, "delegate_task");
@@ -4019,6 +4033,12 @@ const make = Effect.gen(function* () {
           operation: "delegate_task",
           sender: AgentBrakes.senderOf(scope),
           replay: isRetryOfAcceptedDelegation,
+          dedup: {
+            task: taskPrompt(input),
+            projectId: otherProject?.id ?? parent.thread.projectId,
+            providerInstanceId: target.modelSelection.instanceId,
+            model: target.modelSelection.model,
+          },
         });
         const parentNodeId = activeParentRootNodeId;
         // The command commits the child's preparing run, which only this call
@@ -4092,6 +4112,7 @@ const make = Effect.gen(function* () {
                 threadId: childThreadId,
                 runId: childRunEvent.event.payload.id,
                 hop: brakes.hop,
+                chainId: brakes.chainId,
               });
             return { taskId, restore };
           }),
@@ -4560,7 +4581,12 @@ const make = Effect.gen(function* () {
               const projection = yield* loadThreadRecords(threadId, ["runs"]);
               const run = projection.runs.at(-1);
               if (run !== undefined)
-                yield* agentBrakes.recordRun({ threadId, runId: run.id, hop: brakes.hop });
+                yield* agentBrakes.recordRun({
+                  threadId,
+                  runId: run.id,
+                  hop: brakes.hop,
+                  chainId: brakes.chainId,
+                });
               yield* threadManagement
                 .dispatch({
                   type: "thread.created.record",
@@ -5040,6 +5066,7 @@ const make = Effect.gen(function* () {
         threadId: input.threadId,
         runId: result.run.id,
         hop: brakes.hop,
+        chainId: brakes.chainId,
       });
       return {
         threadId: input.threadId,

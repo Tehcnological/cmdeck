@@ -232,6 +232,7 @@ const make = Effect.gen(function* () {
         toolName,
         environmentId,
         args.clientRequestId,
+        typeof args.threadId === "string" ? args.threadId : undefined,
       ),
       success: success as Schema.Decoder<A>,
     });

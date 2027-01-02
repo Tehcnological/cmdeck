@@ -1206,6 +1206,12 @@
   "165d0f587b040a74": "Zaloguj się do T3 Connect przed usunięciem powiązania T3 Chat.",
   "1665f300c7036112": "Przywróć domyślne skalowanie załączonych obrazów",
   "16678654e4bb0ac5": ["Twoje logowanie dla ", ["host"], " wygasło, więc CMDeck przestał się ponownie łączyć."],
+  "598508f096f47590": "Delegation depth limit",
+  "673fd190bdc4bb30": "agent brakes hops depth chain delegate spawn recursion limit linked",
+  "6c727a157d806e83": "Messages per chain",
+  "f2ec5f116f11ff9e": "agent brakes cross thread coordination message budget cycle loop limit",
+  "c2bdb32a69c9eb02": "Spawns per chain",
+  "34057f5e00f0e6a0": "agent brakes per task spawn budget delegation chain limit",
   "16686b85fec51704": "Głosy systemowe",
   "1669b1e51692bd59": "Przełącz dystrybucję",
   "166b6715f3b3c17d": [["count", "plural", { "few": ["Próbowano skomentować ", ["count"], " zgłoszenia"], "many": ["Próbowano skomentować ", ["count"], " zgłoszeń"], "one": ["Próbowano skomentować ", ["count"], " zgłoszenie"], "other": ["Próbowano skomentować ", ["count"], " zgłoszeń"] }]],
@@ -1886,7 +1892,6 @@
   "feced5c7031223e8": "Odłącz CMDeck także w ustawieniach ChatGPT.",
   "2239185717223c28": "Bieżące CPU",
   "223c62acd08f8765": ["Pokazuje limity wszystkich kont Codex, Claude i Grok z puli huba. ", { "i": 1, "v": "v" }, " odczytuje go i przechowuje klucz."],
-  "22471e69c6da96ad": "hamulce agentów przeskoki głębokość łańcuch delegowanie wysyłanie pętla limit powiązane agent brakes hops depth chain delegate send loop limit linked",
   "224e9839195b63b2": "Cofnij",
   "2251f0d3881496b8": "Zmień skrót snapshotu",
   "2254c3839c8c2159": "Skill",
@@ -3072,7 +3077,6 @@
   "36d44bea016155bc": [
     ["count", "plural", { "one": [["count"], " zapisane wspomnienie pochodzi z tego wątku"], "few": [["count"], " zapisane wspomnienia pochodzą z tego wątku"], "many": [["count"], " zapisanych wspomnień pochodzi z tego wątku"], "other": [["count"], " zapisanego wspomnienia pochodzi z tego wątku"] }]
   ],
-  "36d83db893dd23c4": "Ile razy praca może przejść od jednego agenta do następnego przez wysyłanie do wątków i delegowane zadania, licząc także powiązane środowiska. Po przekroczeniu agent dostaje polecenie, aby się zatrzymać i zgłosić do Ciebie. Tura, którą rozpoczynasz, zawsze liczy się od zera.",
   "36e52cafc2686202": "Połącz się z tym środowiskiem, aby zmienić jego ikonę.",
   "36e77667a9ed5c1a": "Purpurowy",
   "36e79f10e316305e": "Podgląd ograniczony do 1000 stron.",
@@ -4707,7 +4711,6 @@
   "51010804cdb18f40": "Otwieranie podglądów w przeglądarce i hostowanie automatyzacji przeglądarki.",
   "5103edea2c6ef17d": "Odświeżanie wyników rejestru ACP.",
   "5104a3fd52b9baa2": ["Skonfiguruj ", ["agent"]],
-  "5106815421bfe827": "Przywróć domyślny limit przekazań",
   "51084dc8b78ed141": ["Wpisz ", { "t": "code", "i": 1, "c": "${NAME}" }, ", aby odczytać wartość ze zmiennych środowiska zamiast zapisywać ją tutaj."],
   "510fc278326d3020": [
     "Zaktualizuj tę aplikację, ",
@@ -5434,7 +5437,6 @@
   "5e80a98bcdfca4b7": "Otwórz folder WSL",
   "5e863511e8af63b1": "iPhone i iPad",
   "5e8bbccb58ddd7fe": "Czat: Zacytuj zaznaczenie",
-  "5e92bb6ba99747d1": "Limit przekazań",
   "5e92ec81a54f1071": [
     ["count", "plural", { "few": ["Zażądano ", ["count"], " uruchomień zaplanowanych zadań"], "many": ["Zażądano ", ["count"], " uruchomień zaplanowanych zadań"], "one": ["Zażądano ", ["count"], " uruchomienia zaplanowanego zadania"], "other": ["Zażądano ", ["count"], " uruchomień zaplanowanych zadań"] }]
   ],
@@ -11420,6 +11422,12 @@
   "c3190af064a382a4": "Zatrzymane przez użytkownika",
   "c323613d8dc48cd6": [["server"], " wymaga zalogowania w CMDeck"],
   "c32d99d976eebc34": "Hamulce agentów",
+  "9750fd08d37b02b3": "How many nested levels of delegated tasks and thread launches agents may chain, counting across linked environments. Ordinary cross-thread messages carry depth without consuming it. A turn you start always counts from zero.",
+  "8feffb2a8b7bb003": "Reset delegation depth limit to default",
+  "8e5bc3bca33b15fe": "Cross-thread coordination messages allowed within one user-initiated chain before agents must report back. Repeated sends between the same pair are also stopped automatically to break reply loops.",
+  "e57e320b24bc3662": "Reset messages per chain limit to default",
+  "c908c11982b37ad2": "Delegated workers and thread launches allowed within one user-initiated chain, alongside your active subagent cap and daily environment budget.",
+  "8e19187f35e5847b": "Reset spawns per chain limit to default",
   "c32ef43d4c018687": ["Lekcje dla ", ["project"]],
   "c3395b0598ed5d35": "zadanie w tle",
   "c34451bfdacbb0a5": "Połącz się ze środowiskiem, aby zaimportować pliki cookies",

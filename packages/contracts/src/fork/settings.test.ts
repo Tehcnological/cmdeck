@@ -39,7 +39,13 @@ describe("cmdeck settings key", () => {
         checkpointMinutes: 20,
         stallLimit: 3,
       },
-      agentBrakes: { maxHops: 4, wakeCooldownSeconds: 30, dailySpawnBudget: 200 },
+      agentBrakes: {
+        maxHops: 6,
+        maxChainMessages: 24,
+        maxChainSpawns: 16,
+        wakeCooldownSeconds: 30,
+        dailySpawnBudget: 200,
+      },
       heartbeat: { enabled: false, environments: false, sessionStallMinutes: 15, probes: [] },
       lanFallback: false,
       cloudflareAccess: { enabled: false, teamDomain: "", audience: "" },
@@ -89,6 +95,8 @@ describe("settings write scopes", () => {
     // Agents and MCP tokens can hold settings:write, so these must not rest on it alone.
     { cmdeck: { lanFallback: true } },
     { cmdeck: { agentBrakes: { maxHops: 10 } } },
+    { cmdeck: { agentBrakes: { maxChainMessages: 50 } } },
+    { cmdeck: { agentBrakes: { maxChainSpawns: 40 } } },
     { cmdeck: { agentDiscipline: { enabled: false } } },
     { cmdeck: { decisionModel: null } },
     { cmdeck: { routingTierModels: { simple: null } } },

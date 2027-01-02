@@ -11,6 +11,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import type { McpInvocationScope } from "../../mcp/McpInvocationContext.ts";
@@ -21,8 +22,12 @@ import * as MemoryStore from "../memory/MemoryStore.ts";
 import {
   type BrakeAction,
   type BrakeRefusalReason,
+  type DelegationDedupInput,
+  findDuplicateActiveSubagent,
   MAX_COOLDOWN_WAIT_MS,
-  nextHop,
+  MAX_EDGE_REPEATS,
+  nextDelegationDepth,
+  normalizeTaskPrompt,
   refusalMessage,
   resolveCandidates,
   utcDay,
@@ -42,6 +47,10 @@ export interface AdmitInput {
   readonly sender: BrakeSender;
   /** Threads the address may mean; more than one is ambiguous. Omitted when the target is elsewhere. */
   readonly targets?: ReadonlyArray<ThreadId>;
+  /** Remote target identifier (`linked:<env>/<thread>`) for cross-environment cycle tracking. */
+  readonly remoteTarget?: string | undefined;
+  /** Active delegation fingerprint to prevent duplicate live workers for the same task & target. */
+  readonly dedup?: DelegationDedupInput | undefined;
   /** The address as the caller wrote it, for an ambiguity refusal. Defaults to the first target. */
   readonly address?: string;
   /** A retry of work already accepted: nothing is charged or refused again. */
@@ -53,8 +62,10 @@ export interface AdmitInput {
 }
 
 export interface Admission {
-  /** The hop the message or new thread runs at; pass it to `recordRun`. */
+  /** The delegation depth the message or new thread runs at; pass it to `recordRun`. */
   readonly hop: number;
+  /** The root coordination chain id to carry to the target run; pass it to `recordRun`. */
+  readonly chainId: string;
   /** The one thread the address resolved to. */
   readonly target: ThreadId | undefined;
 }
@@ -64,18 +75,34 @@ export class AgentBrakes extends Context.Service<
   {
     /** The one gate every agent-to-agent path passes before it acts. Every refusal is audited. */
     readonly admit: (input: AdmitInput) => Effect.Effect<Admission, OrchestratorMcpFailure>;
-    /** The run a message or spawn started or joined now carries its hop. */
+    /** Refuses if an identical active delegation is already running on the sender thread. */
+    readonly assertNoDuplicateDelegation: (input: {
+      readonly threadId: ThreadId;
+      readonly operation: string;
+      readonly dedup: DelegationDedupInput;
+    }) => Effect.Effect<void, OrchestratorMcpFailure>;
+    /** The run a message or spawn started or joined now carries its depth and chain id. */
     readonly recordRun: (input: {
       readonly threadId: ThreadId;
       readonly runId: RunId;
       readonly hop: number;
+      readonly chainId?: string | undefined;
     }) => Effect.Effect<void>;
-    /** The hop the sender is at now: its current run's, or 0 when it works for its user. */
+    /** The delegation depth the sender is at now: its current run's, or 0 when working for its user. */
     readonly hopOf: (sender: BrakeSender) => Effect.Effect<number>;
   }
 >()("t3/fork/agentBrakes/AgentBrakes") {}
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+class BrakeChargeRefused extends Schema.TaggedError<BrakeChargeRefused>()("BrakeChargeRefused", {
+  reason: Schema.Literals([
+    "cycle_detected",
+    "chain_message_budget",
+    "chain_spawn_budget",
+    "spawn_budget",
+  ]),
+}) {}
 
 const defaultNotFound = (threadId: ThreadId) =>
   Effect.fail(
@@ -122,13 +149,32 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => 0),
     );
 
+  const chainOfRun = (threadId: ThreadId, runId: RunId) =>
+    sql<{ readonly chain_id: string }>`
+      SELECT chain_id FROM agent_brake_run_chains WHERE thread_id = ${threadId} AND run_id = ${runId}`.pipe(
+      Effect.map((rows) => rows[0]?.chain_id),
+      Effect.orElseSucceed(() => undefined),
+    );
+
+  const senderRunId = (threadId: ThreadId) =>
+    shellOf(threadId).pipe(
+      // A background subagent keeps acting for the run that started it after that run settles.
+      Effect.map((shell) => shell?.activeRunId ?? shell?.latestRunId ?? null),
+    );
+
   const hopOf: AgentBrakes["Service"]["hopOf"] = Effect.fn("AgentBrakes.hopOf")(function* (sender) {
     if (sender.kind === "linked") return sender.hop;
     if (sender.kind === "client") return 0;
-    const shell = yield* shellOf(sender.threadId);
-    // A background subagent keeps acting for the run that started it after that run settles.
-    const runId = shell?.activeRunId ?? shell?.latestRunId ?? null;
+    const runId = yield* senderRunId(sender.threadId);
     return runId === null ? 0 : yield* hopOfRun(sender.threadId, runId);
+  });
+
+  const chainOf = Effect.fn("AgentBrakes.chainOf")(function* (sender: BrakeSender) {
+    if (sender.kind !== "thread") return `chain:${sender.key}`;
+    const runId = yield* senderRunId(sender.threadId);
+    if (runId === null) return `chain:thread:${sender.threadId}:idle`;
+    const existing = yield* chainOfRun(sender.threadId, runId);
+    return existing ?? `chain:thread:${sender.threadId}:${runId}`;
   });
 
   const recordRun: AgentBrakes["Service"]["recordRun"] = Effect.fn("AgentBrakes.recordRun")(
@@ -139,9 +185,43 @@ const make = Effect.gen(function* () {
         ON CONFLICT (thread_id, run_id) DO UPDATE SET
           hop = MAX(hop, excluded.hop), recorded_at = excluded.recorded_at`;
       yield* sql`DELETE FROM agent_brake_hops WHERE recorded_at < ${now - RETENTION_MS}`;
+      if (input.chainId !== undefined) {
+        yield* sql`INSERT INTO agent_brake_run_chains (thread_id, run_id, chain_id, recorded_at)
+          VALUES (${input.threadId}, ${input.runId}, ${input.chainId}, ${now})
+          ON CONFLICT (thread_id, run_id) DO UPDATE SET recorded_at = excluded.recorded_at`;
+        yield* sql`DELETE FROM agent_brake_run_chains WHERE recorded_at < ${now - RETENTION_MS}`;
+      }
     },
     Effect.catch((cause) => Effect.logWarning("Could not record an agent hop", { cause })),
   );
+
+  const findDuplicateDelegation = Effect.fn("AgentBrakes.findDuplicateDelegation")(function* (
+    threadId: ThreadId,
+    dedup: DelegationDedupInput,
+  ) {
+    const normalized = normalizeTaskPrompt(dedup.task);
+    if (normalized === "") return undefined;
+    const records = yield* threads
+      .getThreadRecords(threadId, ["subagents"])
+      .pipe(Effect.catchCause(() => Effect.succeed(null)));
+    if (records === null) return undefined;
+    const childProjects = new Map<ThreadId, string>();
+    if (dedup.projectId !== undefined && dedup.environmentId === undefined) {
+      const candidateChildren = records.subagents
+        .filter(
+          (subagent) =>
+            subagent.origin === "app_owned" &&
+            subagent.childThreadId !== null &&
+            normalizeTaskPrompt(subagent.prompt) === normalized,
+        )
+        .map((subagent) => subagent.childThreadId!);
+      for (const childId of new Set(candidateChildren)) {
+        const childShell = yield* shellOf(childId);
+        if (childShell !== null) childProjects.set(childId, childShell.projectId);
+      }
+    }
+    return findDuplicateActiveSubagent(records.subagents, dedup, (id) => childProjects.get(id));
+  });
 
   /**
    * Claims the wake in one statement, so two concurrent sends cannot both pass: only a row older
@@ -164,12 +244,95 @@ const make = Effect.gen(function* () {
     return Math.max(1, Number(last?.woke_at ?? now) + cooldownMs - now);
   });
 
+  const precheckMessage = Effect.fn("AgentBrakes.precheckMessage")(
+    function* (
+      chainId: string,
+      sender: string,
+      edgeTarget: string | undefined,
+      maxChainMessages: number,
+    ): Effect.fn.Return<"ok" | "cycle_detected" | "chain_message_budget", unknown> {
+      if (edgeTarget !== undefined) {
+        const [edge] = yield* sql<{ readonly edge_count: number }>`
+          SELECT edge_count FROM agent_brake_chain_edges
+          WHERE chain_id = ${chainId} AND sender = ${sender} AND target = ${edgeTarget}`;
+        if (Number(edge?.edge_count ?? 0) >= MAX_EDGE_REPEATS) return "cycle_detected" as const;
+      }
+      const [chain] = yield* sql<{ readonly message_count: number }>`
+        SELECT message_count FROM agent_brake_chains WHERE chain_id = ${chainId}`;
+      if (Number(chain?.message_count ?? 0) >= maxChainMessages)
+        return "chain_message_budget" as const;
+      return "ok" as const;
+    },
+    Effect.orElseSucceed(() => "ok" as const),
+  );
+
   /**
-   * Charges one spawn; none is charged past the budget. A request key already charged passes
-   * free, and one refused is forgotten, all in one transaction so concurrent retries cannot slip past.
+   * Atomically enforces directed-edge cycle detection and the per-chain cross-thread message
+   * budget. Any refusal fails inside the transaction so SQLite rolls back partial counts.
    */
-  const chargeSpawn = Effect.fn("AgentBrakes.chargeSpawn")(function* (
-    budget: number,
+  const chargeMessageTx = Effect.fn("AgentBrakes.chargeMessage")(function* (
+    chainId: string,
+    sender: string,
+    edgeTarget: string | undefined,
+    maxChainMessages: number,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    if (edgeTarget !== undefined) {
+      const edgeClaimed = yield* sql<{ readonly edge_count: number }>`
+          INSERT INTO agent_brake_chain_edges (chain_id, sender, target, edge_count, updated_at)
+          VALUES (${chainId}, ${sender}, ${edgeTarget}, 1, ${now})
+          ON CONFLICT (chain_id, sender, target) DO UPDATE SET
+            edge_count = edge_count + 1, updated_at = excluded.updated_at
+            WHERE edge_count < ${MAX_EDGE_REPEATS}
+          RETURNING edge_count`;
+      if (edgeClaimed.length === 0) {
+        return yield* new BrakeChargeRefused({ reason: "cycle_detected" });
+      }
+    }
+    const chainClaimed = yield* sql<{ readonly message_count: number }>`
+        INSERT INTO agent_brake_chains (chain_id, message_count, spawn_count, updated_at)
+        VALUES (${chainId}, 1, 0, ${now})
+        ON CONFLICT (chain_id) DO UPDATE SET
+          message_count = message_count + 1, updated_at = excluded.updated_at
+          WHERE message_count < ${maxChainMessages}
+        RETURNING message_count`;
+    if (chainClaimed.length === 0) {
+      return yield* new BrakeChargeRefused({ reason: "chain_message_budget" });
+    }
+    if (Number(chainClaimed[0]!.message_count) === 1) {
+      yield* sql`DELETE FROM agent_brake_chains WHERE updated_at < ${now - RETENTION_MS}`;
+      yield* sql`DELETE FROM agent_brake_chain_edges WHERE updated_at < ${now - RETENTION_MS}`;
+    }
+  }, sql.withTransaction);
+
+  const chargeMessage = (
+    chainId: string,
+    sender: string,
+    edgeTarget: string | undefined,
+    maxChainMessages: number,
+  ): Effect.Effect<"ok" | "cycle_detected" | "chain_message_budget"> =>
+    chargeMessageTx(chainId, sender, edgeTarget, maxChainMessages).pipe(
+      Effect.as("ok" as const),
+      Effect.catchTags({
+        BrakeChargeRefused: (refused) =>
+          Effect.succeed(
+            refused.reason === "cycle_detected"
+              ? ("cycle_detected" as const)
+              : ("chain_message_budget" as const),
+          ),
+      }),
+      Effect.orElseSucceed(() => "ok" as const),
+    );
+
+  /**
+   * Charges one spawn against both the per-chain budget and the daily environment budget in one
+   * transaction. A request key already charged passes free, and any refusal rolls back everything
+   * so concurrent retries cannot slip past and refused spawns leak no budget.
+   */
+  const chargeSpawnTx = Effect.fn("AgentBrakes.chargeSpawn")(function* (
+    chainId: string,
+    maxChainSpawns: number,
+    dailyBudget: number,
     requestKey: string | undefined,
   ) {
     const now = yield* Clock.currentTimeMillis;
@@ -179,23 +342,77 @@ const make = Effect.gen(function* () {
           INSERT INTO agent_brake_forwarded (request_key, charged_at) VALUES (${requestKey}, ${now})
           ON CONFLICT (request_key) DO NOTHING
           RETURNING request_key`;
-      if (claimed.length === 0) return true;
+      if (claimed.length === 0) return;
+    }
+    const chainCharged = yield* sql<{ readonly spawn_count: number }>`
+        INSERT INTO agent_brake_chains (chain_id, message_count, spawn_count, updated_at)
+        VALUES (${chainId}, 0, 1, ${now})
+        ON CONFLICT (chain_id) DO UPDATE SET
+          spawn_count = spawn_count + 1, updated_at = excluded.updated_at
+          WHERE spawn_count < ${maxChainSpawns}
+        RETURNING spawn_count`;
+    if (chainCharged.length === 0) {
+      return yield* new BrakeChargeRefused({ reason: "chain_spawn_budget" });
     }
     const charged = yield* sql<{ readonly count: number }>`
         INSERT INTO agent_brake_spawns (day, count) VALUES (${day}, 1)
-        ON CONFLICT (day) DO UPDATE SET count = count + 1 WHERE count < ${budget}
+        ON CONFLICT (day) DO UPDATE SET count = count + 1 WHERE count < ${dailyBudget}
         RETURNING count`;
     if (charged.length === 0) {
-      if (requestKey !== undefined)
-        yield* sql`DELETE FROM agent_brake_forwarded WHERE request_key = ${requestKey}`;
-      return false;
+      return yield* new BrakeChargeRefused({ reason: "spawn_budget" });
     }
     if (Number(charged[0]!.count) === 1) {
       yield* sql`DELETE FROM agent_brake_spawns WHERE day <> ${day}`;
       yield* sql`DELETE FROM agent_brake_forwarded WHERE charged_at < ${now - RETENTION_MS}`;
+      yield* sql`DELETE FROM agent_brake_chains WHERE updated_at < ${now - RETENTION_MS}`;
     }
-    return true;
   }, sql.withTransaction);
+
+  const chargeSpawn = (
+    chainId: string,
+    maxChainSpawns: number,
+    dailyBudget: number,
+    requestKey: string | undefined,
+  ): Effect.Effect<"ok" | "chain_spawn_budget" | "spawn_budget"> =>
+    chargeSpawnTx(chainId, maxChainSpawns, dailyBudget, requestKey).pipe(
+      Effect.as("ok" as const),
+      Effect.catchTags({
+        BrakeChargeRefused: (refused) =>
+          Effect.succeed(
+            refused.reason === "chain_spawn_budget"
+              ? ("chain_spawn_budget" as const)
+              : ("spawn_budget" as const),
+          ),
+      }),
+      Effect.orElseSucceed(() => "ok" as const),
+    );
+
+  const assertNoDuplicateDelegation: AgentBrakes["Service"]["assertNoDuplicateDelegation"] =
+    Effect.fn("AgentBrakes.assertNoDuplicateDelegation")(function* (input) {
+      const duplicate = yield* findDuplicateDelegation(input.threadId, input.dedup);
+      if (duplicate === undefined) return;
+      return yield* audit
+        .append({
+          kind: "agent_brakes.refused",
+          actor: `thread:${input.threadId}`,
+          subject: duplicate,
+          detail: {
+            operation: input.operation,
+            action: "spawn",
+            reason: "duplicate_delegation" satisfies BrakeRefusalReason,
+          },
+        })
+        .pipe(
+          Effect.andThen(
+            Effect.fail(
+              new OrchestratorMcpFailure({
+                code: "capability_denied",
+                message: refusalMessage.duplicate_delegation(duplicate),
+              }),
+            ),
+          ),
+        );
+    });
 
   const admit: AgentBrakes["Service"]["admit"] = Effect.fn("AgentBrakes.admit")(function* (input) {
     const settings = yield* settingsNow;
@@ -276,20 +493,85 @@ const make = Effect.gen(function* () {
       }
     }
 
-    const hop = nextHop(yield* hopOf(input.sender));
-    if (input.replay || input.action === "schedule") return { hop, target: target?.id };
-    if (hop > settings.maxHops) {
+    const senderDepth = yield* hopOf(input.sender);
+    const hop = nextDelegationDepth(senderDepth, input.action);
+    const chainId = yield* chainOf(input.sender);
+    if (input.replay || input.action === "schedule") return { hop, chainId, target: target?.id };
+
+    if (input.action === "spawn") {
+      if (hop > settings.maxHops) {
+        return yield* deny(
+          "hop_limit",
+          target?.id,
+          "capability_denied",
+          refusalMessage.hop_limit(hop, settings.maxHops),
+        );
+      }
+      if (senderThread !== undefined && input.dedup !== undefined) {
+        const duplicate = yield* findDuplicateDelegation(senderThread, input.dedup);
+        if (duplicate !== undefined) {
+          return yield* deny(
+            "duplicate_delegation",
+            duplicate,
+            "capability_denied",
+            refusalMessage.duplicate_delegation(duplicate),
+          );
+        }
+      }
+      const spawnCharge = yield* chargeSpawn(
+        chainId,
+        settings.maxChainSpawns,
+        settings.dailySpawnBudget,
+        input.requestKey,
+      );
+      if (spawnCharge === "chain_spawn_budget") {
+        return yield* deny(
+          "chain_spawn_budget",
+          undefined,
+          "capability_denied",
+          refusalMessage.chain_spawn_budget(settings.maxChainSpawns),
+        );
+      }
+      if (spawnCharge === "spawn_budget") {
+        return yield* deny(
+          "spawn_budget",
+          undefined,
+          "capability_denied",
+          refusalMessage.spawn_budget(settings.dailySpawnBudget),
+        );
+      }
+      return { hop, chainId, target: target?.id };
+    }
+
+    // Cross-thread coordination messaging (`action === "message"`): bounded by directed-edge cycle
+    // detection, per-chain message budget, and wake cooldown without consuming delegation depth.
+    // Pre-check before waiting on cooldown so doomed loops refuse immediately; charge atomically
+    // after cooldown passes so a wake_cooldown refusal never leaks message or edge counts.
+    const edgeTarget = target !== undefined ? `thread:${target.id}` : input.remoteTarget;
+    const precheck = yield* precheckMessage(chainId, sender, edgeTarget, settings.maxChainMessages);
+    if (precheck === "cycle_detected") {
       return yield* deny(
-        "hop_limit",
-        target?.id,
+        "cycle_detected",
+        target?.id ?? input.remoteTarget,
         "capability_denied",
-        refusalMessage.hop_limit(hop, settings.maxHops),
+        refusalMessage.cycle_detected(
+          target?.id ?? input.remoteTarget ?? "target",
+          MAX_EDGE_REPEATS,
+        ),
+      );
+    }
+    if (precheck === "chain_message_budget") {
+      return yield* deny(
+        "chain_message_budget",
+        target?.id ?? input.remoteTarget,
+        "capability_denied",
+        refusalMessage.chain_message_budget(settings.maxChainMessages),
       );
     }
 
     const cooldownMs = settings.wakeCooldownSeconds * 1000;
     // Only a wake counts: a send to a running turn steers or queues and starts nothing.
-    if (input.action === "message" && target !== undefined && target.activeRunId === null) {
+    if (target !== undefined && target.activeRunId === null) {
       if (cooldownMs > 0) {
         let wait = yield* claimWake(sender, target.id, cooldownMs).pipe(
           Effect.orElseSucceed(() => 0),
@@ -311,30 +593,49 @@ const make = Effect.gen(function* () {
       }
     }
 
-    if (input.action === "spawn") {
-      const charged = yield* chargeSpawn(settings.dailySpawnBudget, input.requestKey).pipe(
-        Effect.orElseSucceed(() => true),
+    const messageCharge = yield* chargeMessage(
+      chainId,
+      sender,
+      edgeTarget,
+      settings.maxChainMessages,
+    );
+    if (messageCharge === "cycle_detected") {
+      return yield* deny(
+        "cycle_detected",
+        target?.id ?? input.remoteTarget,
+        "capability_denied",
+        refusalMessage.cycle_detected(
+          target?.id ?? input.remoteTarget ?? "target",
+          MAX_EDGE_REPEATS,
+        ),
       );
-      if (!charged) {
-        return yield* deny(
-          "spawn_budget",
-          undefined,
-          "capability_denied",
-          refusalMessage.spawn_budget(settings.dailySpawnBudget),
-        );
-      }
     }
-    return { hop, target: target?.id };
+    if (messageCharge === "chain_message_budget") {
+      return yield* deny(
+        "chain_message_budget",
+        target?.id ?? input.remoteTarget,
+        "capability_denied",
+        refusalMessage.chain_message_budget(settings.maxChainMessages),
+      );
+    }
+
+    return { hop, chainId, target: target?.id };
   });
 
-  return AgentBrakes.of({ admit, recordRun, hopOf });
+  return AgentBrakes.of({ admit, assertNoDuplicateDelegation, recordRun, hopOf });
 });
 
 /** Shares the server's one audit log instance by layer memoization, as CheckScripts does. */
 export const layer = Layer.effect(AgentBrakes, make).pipe(Layer.provide(AuditLog.layerService));
 
 const inert: AgentBrakes["Service"] = {
-  admit: (input) => Effect.succeed({ hop: 1, target: input.targets?.[0] }),
+  admit: (input) =>
+    Effect.succeed({
+      hop: nextDelegationDepth(input.sender.kind === "linked" ? input.sender.hop : 0, input.action),
+      chainId: `chain:${senderKey(input.sender)}`,
+      target: input.targets?.[0],
+    }),
+  assertNoDuplicateDelegation: () => Effect.void,
   recordRun: () => Effect.void,
   hopOf: () => Effect.succeed(0),
 };
@@ -375,14 +676,16 @@ const FORWARDED_ACTIONS: Readonly<Record<string, BrakeAction>> = {
 
 /**
  * Before a call goes to a linked environment: a message or launch is held to the caller's side
- * of the brakes here (its own mode, its hop, this environment's spawn budget), and the caller's
- * hop is returned for `T3-Agent-Hop`. The other environment judges its own target.
+ * of the brakes here (its own mode, its delegation depth, its chain budgets, this environment's
+ * spawn budget), and the caller's delegation depth is returned for `T3-Agent-Hop`. The other
+ * environment judges its own target.
  */
 export const beforeForwarding = Effect.fn("AgentBrakes.beforeForwarding")(function* (
   scope: McpInvocationScope,
   tool: string,
   environmentId?: string,
   clientRequestId?: unknown,
+  targetThreadId?: string,
 ) {
   const brakes = yield* lookup;
   const sender = senderOf(scope);
@@ -392,10 +695,13 @@ export const beforeForwarding = Effect.fn("AgentBrakes.beforeForwarding")(functi
     action,
     operation: `${tool} (linked environment)`,
     sender,
+    ...(action === "message" && environmentId !== undefined && targetThreadId !== undefined
+      ? { remoteTarget: `linked:${environmentId}/${targetThreadId}` }
+      : {}),
     // The other environment replays a retry from its receipt, so this side must not refuse it.
     ...(typeof clientRequestId === "string"
       ? { requestKey: `${environmentId}:${tool}:${clientRequestId}` }
       : {}),
   });
-  return hop - 1;
+  return action === "spawn" ? hop - 1 : hop;
 });

@@ -237,6 +237,7 @@ const make = Effect.gen(function* () {
       }
       const sent = yield* Effect.gen(function* () {
         let hop: number | undefined;
+        let chainId: string | undefined;
         if (fromThread !== undefined) {
           if (fromShell === null) {
             return yield* new OrchestratorMcpFailure({
@@ -258,6 +259,7 @@ const make = Effect.gen(function* () {
             address: `@${name}`,
           });
           hop = admission.hop;
+          chainId = admission.chainId;
         }
         const uuid = yield* random.uuidV4();
         // Serialize send + forward row insertion against `onSettled` for the same target thread
@@ -289,7 +291,8 @@ const make = Effect.gen(function* () {
                     }),
                 ),
               );
-            if (hop !== undefined) yield* brakes.recordRun({ threadId, runId: result.run.id, hop });
+            if (hop !== undefined)
+              yield* brakes.recordRun({ threadId, runId: result.run.id, hop, chainId });
             const now = yield* Clock.currentTimeMillis;
             yield* sql`INSERT INTO agent_room_run_forwards
                 (thread_id, run_id, room_thread_id, requester, created_at)
