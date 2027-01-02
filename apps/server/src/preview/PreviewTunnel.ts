@@ -13,12 +13,15 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type * as Socket from "effect/socket/Socket";
 
 import { authenticateMediaRequest } from "../auth/http.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import * as ServerConfig from "../config.ts";
+import * as LanFallback from "../fork/lanFallback/LanFallback.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 
@@ -63,10 +66,11 @@ export class PreviewTunnelConnectError extends Schema.TaggedError<PreviewTunnelC
 export class PreviewTunnel extends Context.Service<
   PreviewTunnel,
   {
-    /** Connects to a loopback port. `servedPort` is the port the request arrived on. */
+    /** Connects to a loopback port. `servedPort` and `ownedPorts` identify CMDeck's own listening ports. */
     readonly connect: (input: {
       readonly port: number;
       readonly servedPort: number | undefined;
+      readonly ownedPorts?: ReadonlySet<number> | undefined;
     }) => Effect.Effect<
       { readonly reader: Socket.Reader; readonly writer: Socket.Writer },
       PreviewTunnelDisabledError | PreviewTunnelPortRefusedError | PreviewTunnelConnectError,
@@ -82,6 +86,7 @@ export class PreviewTunnel extends Context.Service<
 
 const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettingsService;
+  const serverConfig = yield* Effect.serviceOption(ServerConfig.ServerConfig);
   const managedPolicy = serverSettings.managedPolicy;
   const allowedBy = (settings: { readonly enablePreviewTunnel: boolean }) =>
     allowsPreviewTunnel({ settings, managedPolicy });
@@ -107,11 +112,18 @@ const make = Effect.gen(function* () {
   });
 
   const connect: PreviewTunnel["Service"]["connect"] = Effect.fn("PreviewTunnel.connect")(
-    function* ({ port, servedPort }) {
+    function* ({ port, servedPort, ownedPorts }) {
       yield* Effect.annotateCurrentSpan({ port });
       if (!(yield* enabled)) return yield* new PreviewTunnelDisabledError();
-      // Tunnelling to this server would hand the page an unauthenticated loopback client.
-      if (port === servedPort) {
+      const configuredPort = Option.getOrUndefined(serverConfig)?.port;
+      // Tunnelling to any port this server owns (primary HTTP, request socket, or LAN fallback TLS)
+      // would hand a remote client a loopback hop back into CMDeck itself.
+      if (
+        port === servedPort ||
+        (configuredPort !== undefined && configuredPort > 0 && port === configuredPort) ||
+        ownedPorts?.has(port) === true ||
+        LanFallback.activeListeningPorts().has(port)
+      ) {
         return yield* new PreviewTunnelPortRefusedError({ port });
       }
       return yield* dial("127.0.0.1", port).pipe(
@@ -174,10 +186,30 @@ const handler = Effect.gen(function* () {
   const tunnel = yield* PreviewTunnel;
   const connection = NodeHttpServerRequest.toIncomingMessage(request).socket;
   const servedPort = connection.localPort;
+  const ownedPorts = new Set<number>();
+  if (servedPort !== undefined && servedPort > 0) ownedPorts.add(servedPort);
+  const config = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  if (Option.isSome(config) && config.value.port > 0) ownedPorts.add(config.value.port);
+  const httpServer = yield* Effect.serviceOption(HttpServer.HttpServer);
+  if (
+    Option.isSome(httpServer) &&
+    typeof httpServer.value.address !== "string" &&
+    "port" in httpServer.value.address &&
+    httpServer.value.address.port > 0
+  ) {
+    ownedPorts.add(httpServer.value.address.port);
+  }
+  const lanFallback = yield* LanFallback.LanFallback;
+  for (const lanPort of LanFallback.portsFromEndpoints(yield* lanFallback.endpoints)) {
+    ownedPorts.add(lanPort);
+  }
+  for (const lanPort of LanFallback.activeListeningPorts()) {
+    ownedPorts.add(lanPort);
+  }
   return yield* Effect.gen(function* () {
     const turnedOff = yield* tunnel.watchTurnedOff;
     // Dialled before the upgrade so a dead port fails the handshake instead of an open socket.
-    const upstream = yield* tunnel.connect({ port, servedPort });
+    const upstream = yield* tunnel.connect({ port, servedPort, ownedPorts });
     const client = yield* request.upgrade;
     const clientReader = yield* client.reader;
     const clientWriter = yield* client.writer;
