@@ -30,6 +30,7 @@ import {
   nextDelegationDepth,
   normalizeTaskPrompt,
   refusalMessage,
+  type RemoteTaskDedupMeta,
   resolveCandidates,
   utcDay,
 } from "./logic.ts";
@@ -92,10 +93,11 @@ export class AgentBrakes extends Context.Service<
       readonly operation: string;
       readonly dedup: DelegationDedupInput;
     }) => Effect.Effect<Effect.Effect<void>, OrchestratorMcpFailure>;
-    /** Records the target project of a remote delegated task for duplicate-delegation matching. */
+    /** Records the target project/driver of a remote delegated task for duplicate matching. */
     readonly recordRemoteDelegation: (input: {
       readonly taskId: NodeId;
-      readonly projectId: string;
+      readonly projectId?: string | undefined;
+      readonly driverKind?: string | undefined;
     }) => Effect.Effect<void>;
     /**
      * Records a spawned thread's depth floor when it has no initial run yet (empty launch),
@@ -152,7 +154,7 @@ const make = Effect.gen(function* () {
   const memory = Option.getOrUndefined(yield* Effect.serviceOption(MemoryStore.MemoryStore));
   // Tracks in-flight delegation dispatches so two parallel identical calls in one turn cannot race.
   const inFlightDedup = new Set<string>();
-  const remoteTaskProjects = new Map<NodeId, string>();
+  const remoteTaskMeta = new Map<NodeId, RemoteTaskDedupMeta>();
 
   const settingsNow = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.cmdeck.agentBrakes),
@@ -218,7 +220,11 @@ const make = Effect.gen(function* () {
     function* (sender) {
       if (sender.kind === "client") return `chain:${sender.key}`;
       if (sender.kind === "linked") {
-        if (sender.chainId !== undefined) return `chain:linked:${sender.chainId}`;
+        if (sender.chainId !== undefined) {
+          return sender.chainId.startsWith("chain:linked:")
+            ? sender.chainId
+            : `chain:linked:${sender.chainId}`;
+        }
         // Older peers without T3-Agent-Chain use a short rolling bucket so loops stop immediately
         // without permanently locking out future user turns for 7 days.
         const now = yield* Clock.currentTimeMillis;
@@ -278,10 +284,13 @@ const make = Effect.gen(function* () {
     "AgentBrakes.recordRemoteDelegation",
   )(function* (input) {
     yield* Effect.sync(() => {
-      if (remoteTaskProjects.size >= MAX_TRACKED_REMOTE_TASKS) {
-        remoteTaskProjects.delete(remoteTaskProjects.keys().next().value!);
+      if (remoteTaskMeta.size >= MAX_TRACKED_REMOTE_TASKS) {
+        remoteTaskMeta.delete(remoteTaskMeta.keys().next().value!);
       }
-      remoteTaskProjects.set(input.taskId, input.projectId);
+      remoteTaskMeta.set(input.taskId, {
+        projectId: input.projectId,
+        driverKind: input.driverKind,
+      });
     });
   });
 
@@ -314,7 +323,7 @@ const make = Effect.gen(function* () {
       records.subagents,
       dedup,
       (id) => childProjects.get(id),
-      (taskId) => remoteTaskProjects.get(taskId),
+      (taskId) => remoteTaskMeta.get(taskId),
     );
   });
 
@@ -542,7 +551,9 @@ const make = Effect.gen(function* () {
           "An identical delegation is already starting on this thread. Wait for it before delegating the same task again.",
         );
       }
-      const duplicate = yield* findDuplicateDelegation(input.threadId, input.dedup);
+      const duplicate = yield* findDuplicateDelegation(input.threadId, input.dedup).pipe(
+        Effect.onInterrupt(() => release),
+      );
       if (duplicate !== undefined) {
         yield* release;
         return yield* refuseDup(duplicate, refusalMessage.duplicate_delegation(duplicate));
@@ -637,6 +648,12 @@ const make = Effect.gen(function* () {
       if (targetFloor !== undefined && targetFloor.hop > hop) {
         hop = targetFloor.hop;
       }
+      // Prevent a lower-depth sender in the same chain from lowering a deeper child's depth on a follow-up send.
+      const targetRunId = target.activeRunId ?? target.latestRunId;
+      if (targetRunId !== null && (yield* chainOfRun(target.id, targetRunId)) === chainId) {
+        const targetHop = yield* hopOfRun(target.id, targetRunId);
+        if (targetHop > hop) hop = targetHop;
+      }
     }
     if (input.replay || input.action === "schedule") return { hop, chainId, target: target?.id };
 
@@ -664,9 +681,12 @@ const make = Effect.gen(function* () {
             "An identical delegation is already starting on this thread. Wait for it before delegating the same task again.",
           );
         }
-        const duplicate = yield* findDuplicateDelegation(senderThread, input.dedup);
+        const activeRelease = releaseDedup;
+        const duplicate = yield* findDuplicateDelegation(senderThread, input.dedup).pipe(
+          Effect.onInterrupt(() => activeRelease),
+        );
         if (duplicate !== undefined) {
-          yield* releaseDedup;
+          yield* activeRelease;
           return yield* deny(
             "duplicate_delegation",
             duplicate,
@@ -681,7 +701,7 @@ const make = Effect.gen(function* () {
         settings.maxChainSpawns,
         settings.dailySpawnBudget,
         input.requestKey,
-      );
+      ).pipe(Effect.onInterrupt(() => releaseDedup ?? Effect.void));
       if (spawnCharge === "chain_spawn_budget") {
         if (releaseDedup !== undefined) yield* releaseDedup;
         return yield* deny(

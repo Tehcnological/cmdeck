@@ -3838,10 +3838,11 @@ const make = Effect.gen(function* () {
           return yield* failure("capability_denied", remoteSlot.refusal);
         // The task's child runs as an ordinary thread there; this thread keeps the task.
         const remoteTarget = input.target;
+        let releaseRemoteDedup: Effect.Effect<void> = Effect.void;
         const { taskId } = yield* Effect.gen(function* () {
-          const releaseDedup = isRetryOfAcceptedRemoteDelegation
-            ? Effect.void
-            : yield* agentBrakes.assertNoDuplicateDelegation({
+          if (!isRetryOfAcceptedRemoteDelegation) {
+            releaseRemoteDedup = yield* Effect.uninterruptible(
+              agentBrakes.assertNoDuplicateDelegation({
                 threadId: scope.thread.threadId,
                 operation: "delegate_task",
                 dedup: {
@@ -3852,7 +3853,9 @@ const make = Effect.gen(function* () {
                   providerInstanceId: remoteTarget.providerInstanceId,
                   model: remoteTarget.model,
                 },
-              });
+              }),
+            );
+          }
           return yield* remoteDelegation
             .delegate(scope, {
               ...input,
@@ -3861,16 +3864,19 @@ const make = Effect.gen(function* () {
             })
             .pipe(
               Effect.tap((delegated) =>
-                remoteTarget.projectId === undefined
+                remoteTarget.projectId === undefined && remoteTarget.driverKind === undefined
                   ? Effect.void
                   : agentBrakes.recordRemoteDelegation({
                       taskId: delegated.taskId,
                       projectId: remoteTarget.projectId,
+                      driverKind: remoteTarget.driverKind,
                     }),
               ),
-              Effect.ensuring(releaseDedup),
             );
-        }).pipe(Effect.ensuring(remoteSlot?.admitted ? remoteSlot.release : Effect.void));
+        }).pipe(
+          Effect.ensuring(Effect.suspend(() => releaseRemoteDedup)),
+          Effect.ensuring(remoteSlot?.admitted ? remoteSlot.release : Effect.void),
+        );
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, "delegate_task");
@@ -4041,95 +4047,108 @@ const make = Effect.gen(function* () {
           };
         }
         // Charged after validation: a rejected request has no receipt, so its retry would charge again.
-        const brakes = yield* agentBrakes.admit({
-          action: "spawn",
-          operation: "delegate_task",
-          sender: AgentBrakes.senderOf(scope),
-          replay: isRetryOfAcceptedDelegation,
-          dedup: {
-            task: taskPrompt(input),
-            projectId: otherProject?.id ?? parent.thread.projectId,
-            providerInstanceId: target.modelSelection.instanceId,
-            model: target.modelSelection.model,
-          },
-        });
-        const parentNodeId = activeParentRootNodeId;
-        // The command commits the child's preparing run, which only this call
-        // prepares, so a caller that goes away must not stop it in between.
-        return yield* Effect.uninterruptibleMask((restore) =>
-          Effect.gen(function* () {
-            // ThreadManagementService.dispatch is the chokepoint for this command
-            // type's own enablement check, using the same command id and its
-            // receipt-replay exemption, so no separate assert runs here.
-            const result = yield* threadManagement
-              .dispatch({
-                type: "delegated_task.request",
-                createdBy: "agent",
-                creationSource: "mcp",
-                commandId,
-                parentThreadId: scope.thread.threadId,
-                ...(otherProject === undefined ? {} : { projectId: otherProject.id }),
-                parentRunId: parentRun.id,
-                parentNodeId,
-                task: taskPrompt(input),
-                ...(title === undefined ? {} : { title }),
-                modelSelection: target.modelSelection,
-                runtimeMode,
-                interactionMode,
-                ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
-                // Async delegations wake the parent on every child terminal; wait
-                // delegations deliver through the blocking tool call until `awaitTask`
-                // gives up the wait (timeout, cancelled call) and upgrades the wake.
-                completionWake: input.mode === "wait" ? "settled_only" : "always",
+        let releaseLocalDedup: Effect.Effect<void> = Effect.void;
+        return yield* Effect.gen(function* () {
+          const brakes = yield* Effect.uninterruptible(
+            agentBrakes
+              .admit({
+                action: "spawn",
+                operation: "delegate_task",
+                sender: AgentBrakes.senderOf(scope),
+                replay: isRetryOfAcceptedDelegation,
+                dedup: {
+                  task: taskPrompt(input),
+                  projectId: otherProject?.id ?? parent.thread.projectId,
+                  providerInstanceId: target.modelSelection.instanceId,
+                  model: target.modelSelection.model,
+                },
               })
               .pipe(
-                Effect.mapError((error) =>
-                  error._tag === "ThreadManagementProviderInstanceDisabledError"
-                    ? threadManagementFailure(error)
-                    : failure(
-                        "orchestration_error",
-                        `Unable to create delegated task: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                      ),
+                Effect.tap((admission) =>
+                  Effect.sync(() => {
+                    releaseLocalDedup = admission.releaseDedup ?? Effect.void;
+                  }),
                 ),
+              ),
+          );
+          const parentNodeId = activeParentRootNodeId;
+          // The command commits the child's preparing run, which only this call
+          // prepares, so a caller that goes away must not stop it in between.
+          return yield* Effect.uninterruptibleMask((restore) =>
+            Effect.gen(function* () {
+              // ThreadManagementService.dispatch is the chokepoint for this command
+              // type's own enablement check, using the same command id and its
+              // receipt-replay exemption, so no separate assert runs here.
+              const result = yield* threadManagement
+                .dispatch({
+                  type: "delegated_task.request",
+                  createdBy: "agent",
+                  creationSource: "mcp",
+                  commandId,
+                  parentThreadId: scope.thread.threadId,
+                  ...(otherProject === undefined ? {} : { projectId: otherProject.id }),
+                  parentRunId: parentRun.id,
+                  parentNodeId,
+                  task: taskPrompt(input),
+                  ...(title === undefined ? {} : { title }),
+                  modelSelection: target.modelSelection,
+                  runtimeMode,
+                  interactionMode,
+                  ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
+                  // Async delegations wake the parent on every child terminal; wait
+                  // delegations deliver through the blocking tool call until `awaitTask`
+                  // gives up the wait (timeout, cancelled call) and upgrades the wake.
+                  completionWake: input.mode === "wait" ? "settled_only" : "always",
+                })
+                .pipe(
+                  Effect.mapError((error) =>
+                    error._tag === "ThreadManagementProviderInstanceDisabledError"
+                      ? threadManagementFailure(error)
+                      : failure(
+                          "orchestration_error",
+                          `Unable to create delegated task: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                        ),
+                  ),
+                );
+              const taskEvent = result.storedEvents.find(
+                (stored) =>
+                  stored.event.type === "subagent.updated" &&
+                  stored.event.payload.origin === "app_owned",
               );
-            const taskEvent = result.storedEvents.find(
-              (stored) =>
-                stored.event.type === "subagent.updated" &&
-                stored.event.payload.origin === "app_owned",
-            );
-            if (taskEvent?.event.type !== "subagent.updated") {
-              return yield* failure(
-                "orchestration_error",
-                "Delegated task command did not produce a task projection.",
+              if (taskEvent?.event.type !== "subagent.updated") {
+                return yield* failure(
+                  "orchestration_error",
+                  "Delegated task command did not produce a task projection.",
+                );
+              }
+              const taskId = taskEvent.event.payload.id;
+              const childThreadId = taskEvent.event.payload.childThreadId;
+              const childRunEvent = result.storedEvents.find(
+                (stored) =>
+                  stored.event.type === "run.created" && stored.event.threadId === childThreadId,
               );
-            }
-            const taskId = taskEvent.event.payload.id;
-            const childThreadId = taskEvent.event.payload.childThreadId;
-            const childRunEvent = result.storedEvents.find(
-              (stored) =>
-                stored.event.type === "run.created" && stored.event.threadId === childThreadId,
-            );
-            if (
-              childThreadId !== null &&
-              childRunEvent?.event.type === "run.created" &&
-              childRunEvent.event.payload.workspacePreparation !== undefined
-            ) {
-              yield* threadLaunch.prepareRun({
-                commandId,
-                threadId: childThreadId,
-                runId: childRunEvent.event.payload.id,
-              });
-            }
-            if (childThreadId !== null && childRunEvent?.event.type === "run.created")
-              yield* agentBrakes.recordRun({
-                threadId: childThreadId,
-                runId: childRunEvent.event.payload.id,
-                hop: brakes.hop,
-                chainId: brakes.chainId,
-              });
-            return { taskId, restore };
-          }),
-        ).pipe(Effect.ensuring(brakes.releaseDedup ?? Effect.void));
+              if (
+                childThreadId !== null &&
+                childRunEvent?.event.type === "run.created" &&
+                childRunEvent.event.payload.workspacePreparation !== undefined
+              ) {
+                yield* threadLaunch.prepareRun({
+                  commandId,
+                  threadId: childThreadId,
+                  runId: childRunEvent.event.payload.id,
+                });
+              }
+              if (childThreadId !== null && childRunEvent?.event.type === "run.created")
+                yield* agentBrakes.recordRun({
+                  threadId: childThreadId,
+                  runId: childRunEvent.event.payload.id,
+                  hop: brakes.hop,
+                  chainId: brakes.chainId,
+                });
+              return { taskId, restore };
+            }),
+          );
+        }).pipe(Effect.ensuring(Effect.suspend(() => releaseLocalDedup)));
       });
       const { taskId, restore } = yield* launchLocalDelegation.pipe(
         Effect.ensuring(releaseLocalSlot),

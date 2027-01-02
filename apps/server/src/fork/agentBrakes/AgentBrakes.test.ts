@@ -667,6 +667,11 @@ describe("AgentBrakes", () => {
       const refused = failureOf(yield* Effect.exit(spawn(thread("emptyChild"))));
       expect(refused?.code).toBe("capability_denied");
       expect(refused?.message).toContain("delegation depth 3");
+
+      // A follow-up t3_thread_send from depth-1 parent to depth-2 emptyChild in the same chain
+      // must NOT lower emptyChild's depth back to 1.
+      const followUp = yield* send("a", ["emptyChild"]);
+      expect(followUp.hop).toBe(2);
     }).pipe(
       Effect.provide(
         layer(

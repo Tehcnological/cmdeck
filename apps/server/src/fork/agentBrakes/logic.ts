@@ -71,6 +71,11 @@ export const delegationDedupSignature = (threadId: ThreadId, input: DelegationDe
 export const isActiveSubagentStatus = (status: OrchestrationV2Subagent["status"]) =>
   status === "pending" || status === "running" || status === "waiting";
 
+export interface RemoteTaskDedupMeta {
+  readonly projectId?: string | undefined;
+  readonly driverKind?: string | undefined;
+}
+
 /**
  * Finds an already-active app-owned delegation on the same parent thread with the same normalized
  * prompt and target, so an agent retrying without `clientRequestId` does not spawn duplicate live
@@ -95,7 +100,7 @@ export const findDuplicateActiveSubagent = (
   >,
   input: DelegationDedupInput,
   childProjectIdOf?: (childThreadId: ThreadId) => string | undefined,
-  remoteProjectIdOf?: (taskId: NodeId) => string | undefined,
+  remoteMetaOf?: (taskId: NodeId) => RemoteTaskDedupMeta | undefined,
 ): NodeId | undefined => {
   const normalized = normalizeTaskPrompt(input.task);
   if (normalized === "") return undefined;
@@ -105,7 +110,17 @@ export const findDuplicateActiveSubagent = (
     if (normalizeTaskPrompt(subagent.prompt) !== normalized) continue;
     const remoteEnv = subagent.remoteChild?.environmentId;
     if ((input.environmentId ?? undefined) !== remoteEnv) continue;
-    if (input.driverKind !== undefined && subagent.driver !== input.driverKind) continue;
+    const remoteMeta = subagent.remoteChild !== undefined ? remoteMetaOf?.(subagent.id) : undefined;
+    if (input.driverKind !== undefined) {
+      if (subagent.remoteChild !== undefined) {
+        // Remote subagents always record `driver: "remote"`; match against recorded target driverKind.
+        if (remoteMeta?.driverKind !== undefined && remoteMeta.driverKind !== input.driverKind) {
+          continue;
+        }
+      } else if (subagent.driver !== input.driverKind) {
+        continue;
+      }
+    }
     if (
       input.providerInstanceId !== undefined &&
       subagent.providerInstanceId !== input.providerInstanceId
@@ -125,7 +140,7 @@ export const findDuplicateActiveSubagent = (
       } else if (subagent.remoteChild !== undefined) {
         // Remote subagent projections do not carry target projectId unless recorded in-process;
         // do not falsely collide two different remote projects when the existing project is unknown.
-        const existingRemoteProjectId = remoteProjectIdOf?.(subagent.id);
+        const existingRemoteProjectId = remoteMeta?.projectId;
         if (existingRemoteProjectId === undefined || existingRemoteProjectId !== input.projectId) {
           continue;
         }
