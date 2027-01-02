@@ -2,8 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
+  countLiveSubagents,
   type DraftSubagentCap,
-  isLiveSubagentStatus,
   SUBAGENT_CAP_TAG_PREFIX,
   subagentCapTag,
   subagentCapTags,
@@ -52,6 +52,21 @@ export function AgentBudgetIndicator({
   readonly threadRef: ScopedThreadRef;
   readonly draft?: boolean;
 }) {
+  const discipline = useEnvironmentSettings(
+    threadRef.environmentId,
+    (settings) => settings.cmdeck.agentDiscipline,
+  );
+  if (!discipline.enabled) return null;
+  return <AgentBudgetIndicatorBody threadRef={threadRef} draft={draft} />;
+}
+
+function AgentBudgetIndicatorBody({
+  threadRef,
+  draft,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly draft: boolean;
+}) {
   const gt = useGT();
   const discipline = useEnvironmentSettings(
     threadRef.environmentId,
@@ -72,14 +87,12 @@ export function AgentBudgetIndicator({
     ),
     () => ({ cap: null }),
   ).cap;
-  if ((!draft && projection === undefined) || !discipline.enabled) return null;
+  if (!draft && projection === undefined) return null;
 
   const threadTags = projection?.thread.tags ?? [];
   const tags = withDraftSubagentCap(threadTags, draftCap);
   const cap = threadSubagentCap(discipline, tags);
-  const running = (projection?.subagents ?? []).filter((subagent) =>
-    isLiveSubagentStatus(subagent.status),
-  ).length;
+  const running = countLiveSubagents(projection?.subagents ?? []);
   const rounds = threadReviewRounds(projection?.thread.pullRequests);
   const reviewCap = discipline.reviewRoundCap;
   const override = subagentCapTags(tags).at(-1)?.slice(SUBAGENT_CAP_TAG_PREFIX.length);

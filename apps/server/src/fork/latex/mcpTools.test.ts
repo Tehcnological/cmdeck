@@ -15,12 +15,21 @@ import * as ProjectService from "../../project/ProjectService.ts";
 import { LatexCompiler } from "./LatexCompiler.ts";
 import { toolkit as LatexToolkit, layer as latexToolLayer } from "./mcpTools.ts";
 
+const fullAccessThread = ThreadId.make("thread:full-access");
 const autoThread = ThreadId.make("thread:auto");
+const autoAcceptEditsThread = ThreadId.make("thread:auto-accept-edits");
 const approvalThread = ThreadId.make("thread:approval-required");
 const planThread = ThreadId.make("thread:plan");
 const shellOf = (threadId: ThreadId) => ({
   ...liveThreadShell(threadId, {
-    runtimeMode: threadId === approvalThread ? "approval-required" : "auto",
+    runtimeMode:
+      threadId === fullAccessThread
+        ? "full-access"
+        : threadId === autoAcceptEditsThread
+          ? "auto-accept-edits"
+          : threadId === approvalThread
+            ? "approval-required"
+            : "auto",
   }),
   interactionMode: threadId === planThread ? ("plan" as const) : ("default" as const),
   worktreePath: `/work/${threadId}`,
@@ -88,27 +97,35 @@ const callAs = (caller: ThreadId, args: Record<string, unknown>) =>
   );
 
 it.layer(layer)((it) => {
-  it.effect("compiles in the caller's own workspace, as the caller's thread", () =>
+  it.effect("compiles in the caller's own workspace when the caller has full-access", () =>
     Effect.gen(function* () {
       compiled.length = 0;
-      const result = yield* callAs(autoThread, { path: "paper.tex" });
+      const result = yield* callAs(fullAccessThread, { path: "paper.tex" });
       expect(result.isError).toBeFalsy();
       expect(compiled).toEqual([
-        { cwd: `/work/${autoThread}`, relativePath: "paper.tex", threadId: autoThread },
+        {
+          cwd: `/work/${fullAccessThread}`,
+          relativePath: "paper.tex",
+          threadId: fullAccessThread,
+        },
       ]);
     }),
   );
 
   it.effect.each([
     [approvalThread, "asks before every change"],
+    [autoAcceptEditsThread, "full-access"],
+    [autoThread, "full-access"],
     [planThread, "plan mode"],
-  ] as const)("refuses %s, whose modes may not write unasked", ([caller, reason]) =>
-    Effect.gen(function* () {
-      compiled.length = 0;
-      const result = yield* callAs(caller, { path: "paper.tex" });
-      expect(result.isError).toBe(true);
-      expect(JSON.stringify(result.content)).toContain(reason);
-      expect(compiled).toEqual([]);
-    }),
+  ] as const)(
+    "refuses %s, whose modes may not run host LaTeX compilation unasked",
+    ([caller, reason]) =>
+      Effect.gen(function* () {
+        compiled.length = 0;
+        const result = yield* callAs(caller, { path: "paper.tex" });
+        expect(result.isError).toBe(true);
+        expect(JSON.stringify(result.content)).toContain(reason);
+        expect(compiled).toEqual([]);
+      }),
   );
 });

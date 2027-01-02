@@ -195,27 +195,39 @@ describe("AgentRooms", () => {
     );
   });
 
-  it.effect("stops a forwarding loop at the hop limit", () => {
-    const world = makeWorld();
-    return runWith(
-      world,
-      Effect.gen(function* () {
-        const rooms = yield* setUp;
-        yield* rooms.post({ roomThreadId: ROOM, text: "@coder start", from: "user" });
-        // coder and reviewer keep naming each other: hops 1 and 2 pass, hop 3 is refused.
-        yield* settle(world, CODER, "@reviewer check this");
-        yield* settle(world, REVIEWER, "@coder fix it");
-        yield* settle(world, CODER, "@reviewer again");
+  it.effect(
+    "stops a forwarding ping-pong loop via cycle detection while allowing multi-specialist corroboration",
+    () => {
+      const world = makeWorld();
+      return runWith(
+        world,
+        Effect.gen(function* () {
+          const rooms = yield* setUp;
+          yield* rooms.post({ roomThreadId: ROOM, text: "@coder start", from: "user" });
+          // Two round trips between coder and reviewer pass; the 3rd repeat on coder -> reviewer is stopped.
+          yield* settle(world, CODER, "@reviewer check this");
+          yield* settle(world, REVIEWER, "@coder fix it");
+          yield* settle(world, CODER, "@reviewer fixed, re-check");
+          yield* settle(world, REVIEWER, "@coder still broken");
+          yield* settle(world, CODER, "@reviewer again");
 
-        expect(world.sent.map((sent) => sent.threadId)).toEqual([CODER, REVIEWER, CODER]);
-        const log = yield* rooms.read(ROOM);
-        const last = log.messages.at(-1)!;
-        expect(last.from).toBe("system");
-        expect(last.text).toContain("Not forwarded to @reviewer");
-        expect(log.messages.at(-2)).toMatchObject({ from: "coder", to: [] });
-      }),
-    );
-  });
+          expect(world.sent.map((sent) => sent.threadId)).toEqual([
+            CODER,
+            REVIEWER,
+            CODER,
+            REVIEWER,
+            CODER,
+          ]);
+          const log = yield* rooms.read(ROOM);
+          const last = log.messages.at(-1)!;
+          expect(last.from).toBe("system");
+          expect(last.text).toContain("Not forwarded to @reviewer");
+          expect(last.text).toContain("reply loop");
+          expect(log.messages.at(-2)).toMatchObject({ from: "coder", to: [] });
+        }),
+      );
+    },
+  );
 
   it.effect("lets an agent command only specialists within its own modes", () => {
     const world = makeWorld();

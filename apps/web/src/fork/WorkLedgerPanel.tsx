@@ -18,7 +18,7 @@ import {
   statusTone,
   workLedgerEmptyHint,
 } from "./workLedger.logic";
-import { setConductor, workLedgerQuery } from "./workLedger";
+import { noteConductorChanged, setConductor, workLedgerQuery } from "./workLedger";
 
 const STATE_LABELS = {
   open: msg({ context: "work item state" })`open`,
@@ -60,6 +60,7 @@ export function WorkLedgerPanel({ threadRef }: { readonly threadRef: ScopedThrea
     setBusy(true);
     await change({ environmentId, input: { threadId, conductor } });
     setBusy(false);
+    noteConductorChanged(threadRef);
     refresh();
   };
 

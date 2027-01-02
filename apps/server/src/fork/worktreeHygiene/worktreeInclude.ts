@@ -24,8 +24,21 @@ export type CopyResult =
 // looks like a bare repository.
 export const GIT_CONFIG_ARGS = ["-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit"];
 
-export async function git(cwd: string, args: string[], input?: string): Promise<string> {
-  const child = exec("git", [...GIT_CONFIG_ARGS, ...args], { cwd, maxBuffer: 64 * 1024 * 1024 });
+const GIT_TIMEOUT_MS = 30_000;
+
+export async function git(
+  cwd: string,
+  args: string[],
+  input?: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const child = exec("git", [...GIT_CONFIG_ARGS, ...args], {
+    cwd,
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: GIT_TIMEOUT_MS,
+    windowsHide: true,
+    ...(signal === undefined ? {} : { signal }),
+  });
   if (input !== undefined) {
     child.child.stdin?.end(input);
   }
@@ -35,11 +48,16 @@ export async function git(cwd: string, args: string[], input?: string): Promise<
 
 // `git check-ignore --stdin` reads each path as a pathspec, so a name such as `:(x`
 // would be parsed as pathspec magic. A `./` prefix keeps every path literal.
-async function checkIgnore(cwd: string, args: string[], paths: string[]): Promise<string[]> {
+async function checkIgnore(
+  cwd: string,
+  args: string[],
+  paths: string[],
+  signal?: AbortSignal,
+): Promise<string[]> {
   const input = paths.map((path) => `./${path}\0`).join("");
   let output: string;
   try {
-    output = await git(cwd, [...args, "check-ignore", "--stdin", "-z"], input);
+    output = await git(cwd, [...args, "check-ignore", "--stdin", "-z"], input, signal);
   } catch (error) {
     // `git check-ignore` exits 1 when nothing matched.
     if ((error as { code?: number }).code === 1) return [];
@@ -52,7 +70,10 @@ const splitNul = (s: string) => s.split("\0").filter(Boolean);
 const isDirectory = (entry: string) => entry.endsWith("/");
 const inside = (root: string, target: string) => {
   const rel = NodePath.relative(root, target);
-  return rel === "" || (!rel.startsWith("..") && !NodePath.isAbsolute(rel));
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(`..${NodePath.sep}`) && !NodePath.isAbsolute(rel))
+  );
 };
 
 /** Why a listed file must not be copied, or null when it may be. */
@@ -90,17 +111,21 @@ async function realExisting(target: string): Promise<string> {
 
 // Copy files that match .worktreeinclude (gitignore syntax)
 // AND are gitignored, so tracked files are never touched.
-export async function copyWorktreeIncludes(worktree: string, source: string): Promise<CopyResult> {
+export async function copyWorktreeIncludes(
+  worktree: string,
+  source: string,
+  signal?: AbortSignal,
+): Promise<CopyResult> {
   const realSource = await NodeFSP.realpath(source);
   const includeStat = await NodeFSP.lstat(NodePath.join(realSource, INCLUDE_FILE)).catch(
     () => null,
   );
   if (includeStat === null || !includeStat.isFile()) return { kind: "no-include-file" };
 
-  const matches = await findIncludedFiles(realSource);
+  const matches = await findIncludedFiles(realSource, signal);
   if (matches.length === 0) return { kind: "copied", copied: [], skipped: [] };
 
-  const ignored = await checkIgnore(realSource, [], matches);
+  const ignored = await checkIgnore(realSource, [], matches, signal);
   const realWorktree = await NodeFSP.realpath(worktree);
 
   const copied: string[] = [];
@@ -130,7 +155,7 @@ export async function copyWorktreeIncludes(worktree: string, source: string): Pr
 
 /** The worktree is still usable without its ignored files, so a failed copy only logs. */
 export const copyWorktreeIncludesQuietly = (source: string, worktree: string) =>
-  Effect.promise(() => copyWorktreeIncludes(worktree, source)).pipe(
+  Effect.promise((signal) => copyWorktreeIncludes(worktree, source, signal)).pipe(
     Effect.tap((result) =>
       result.kind === "copied" && result.copied.length + result.skipped.length > 0
         ? Effect.logInfo("copied .worktreeinclude files into the new worktree", {
@@ -166,29 +191,27 @@ export const withWorktreeIncludes =
 // Only directories that a pattern matches or names a path inside are searched, and
 // only as deep as the pattern names, so creating a worktree does not walk every file
 // in large ignored trees.
-async function findIncludedFiles(source: string): Promise<string[]> {
+async function findIncludedFiles(source: string, signal?: AbortSignal): Promise<string[]> {
   const ignored = splitNul(
-    await git(source, [
-      "ls-files",
-      "--others",
-      "--ignored",
-      "--exclude-standard",
-      "--directory",
-      "-z",
-    ]),
+    await git(
+      source,
+      ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"],
+      undefined,
+      signal,
+    ),
   );
   if (ignored.length === 0) return [];
 
-  const ignoreCase = await sourceIgnoresCase(source);
+  const ignoreCase = await sourceIgnoresCase(source, signal);
   const patterns = parsePatterns(
     await NodeFSP.readFile(NodePath.join(source, INCLUDE_FILE), "utf8"),
   );
-  const matched = new Set(await matchIncludePatterns(source, ignored, ignoreCase));
+  const matched = new Set(await matchIncludePatterns(source, ignored, ignoreCase, signal));
   const files = ignored.filter((entry) => !isDirectory(entry) && matched.has(entry));
   const searched = new Set<string>();
   // Git also lists an untracked folder that holds ignored entries, which are listed on
   // their own, so only folders Git ignores as a whole are searched.
-  const directories = await checkIgnore(source, [], ignored.filter(isDirectory));
+  const directories = await checkIgnore(source, [], ignored.filter(isDirectory), signal);
   for (const directory of directories) {
     if (matched.has(directory)) {
       searched.add(directory);
@@ -206,15 +229,12 @@ async function findIncludedFiles(source: string): Promise<string[]> {
   );
   const inside: string[] = [];
   for (const batch of commandLineBatches(pathspecs)) {
-    const listed = await git(source, [
-      "ls-files",
-      "--others",
-      "--ignored",
-      `--exclude-from=${INCLUDE_FILE}`,
-      "-z",
-      "--",
-      ...batch,
-    ]);
+    const listed = await git(
+      source,
+      ["ls-files", "--others", "--ignored", `--exclude-from=${INCLUDE_FILE}`, "-z", "--", ...batch],
+      undefined,
+      signal,
+    );
     inside.push(...splitNul(listed));
   }
   return [...new Set([...files, ...inside])];
@@ -248,11 +268,12 @@ async function matchIncludePatterns(
   source: string,
   entries: string[],
   ignoreCase: boolean,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   const scratch = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "cmdeck-worktree-include-"));
   try {
     // An empty template keeps the user's template `info/exclude` out of the matching.
-    await git(scratch, ["init", "-q", "--template="]);
+    await git(scratch, ["init", "-q", "--template="], undefined, signal);
     return await checkIgnore(
       scratch,
       [
@@ -262,6 +283,7 @@ async function matchIncludePatterns(
         `core.ignoreCase=${ignoreCase}`,
       ],
       entries,
+      signal,
     );
   } finally {
     await NodeFSP.rm(scratch, { recursive: true, force: true });
@@ -269,9 +291,13 @@ async function matchIncludePatterns(
 }
 
 // The scratch repository would otherwise take core.ignoreCase from the temp folder.
-async function sourceIgnoresCase(source: string): Promise<boolean> {
+async function sourceIgnoresCase(source: string, signal?: AbortSignal): Promise<boolean> {
   try {
-    return (await git(source, ["config", "--type=bool", "core.ignoreCase"])).trim() === "true";
+    return (
+      (
+        await git(source, ["config", "--type=bool", "core.ignoreCase"], undefined, signal)
+      ).trim() === "true"
+    );
   } catch {
     // `git config` exits 1 when the key is unset.
     return false;

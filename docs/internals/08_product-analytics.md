@@ -13,5 +13,5 @@ back on. Keep it that way:
   still accepted so existing policy files load, and does nothing.
 - **Agent feedback reports stay local.** They are stored and listed, never sent.
 
-The user-facing list of the network calls T3 Code does make is [telemetry.md](../user/telemetry.md).
+The user-facing list of the network calls CMDeck does make is [telemetry.md](../user/telemetry.md).
 Keep it current when adding an outbound call.

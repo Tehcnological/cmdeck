@@ -14,6 +14,16 @@ const awsKeyId = fake("AK", "IA", "ABCDEFGHIJ234567");
 const awsSecret = alnum(40);
 const anthropic = fake("sk-", "ant-api03-", alnum(40));
 const openai = fake("sk-", "proj-", alnum(48));
+const cmdeckMcp = fake("t3", "mcp_", alnum(43));
+const tailscaleAuth = fake("ts", "key-auth-k123456CNTRL-", alnum(32));
+const tailscaleApi = fake("ts", "key-api-k123456CNTRL-", alnum(24));
+const telegramBot = fake("123456789", ":", alnum(35));
+const discordWebhook = fake("https://discord.com/api/webhooks/", "123456789012345678/", alnum(68));
+const discordAppWebhook = fake(
+  "https://canary.discordapp.com/api/v10/webhooks/",
+  "987654321098765432/",
+  alnum(68),
+);
 const jwt = fake("ey", "JhbGciOiJIUzI1NiJ9", ".", "ey", "JzdWIiOiIxMjM0In0", ".", alnum(43));
 const pem = fake(
   "-----BEGIN ",
@@ -40,6 +50,24 @@ describe("redactSecrets", () => {
     ["AWS JSON secret", `{"SecretAccessKey": "${awsSecret}"}`, '{"SecretAccessKey": "[redacted]"}'],
     ["Anthropic", `ANTHROPIC ${anthropic}`, "ANTHROPIC [redacted]"],
     ["OpenAI", `key=${openai}`, "key=[redacted]"],
+    ["CMDeck MCP token", `use ${cmdeckMcp} here`, "use [redacted] here"],
+    [
+      "Tailscale auth key",
+      `tailscale up --authkey ${tailscaleAuth}`,
+      "tailscale up --authkey [redacted]",
+    ],
+    ["Tailscale API key", `key ${tailscaleApi}`, "key [redacted]"],
+    ["Telegram bot token", `bot ${telegramBot} active`, "bot [redacted] active"],
+    [
+      "Discord webhook",
+      `post ${discordWebhook} ok`,
+      "post https://discord.com/api/webhooks/[redacted] ok",
+    ],
+    [
+      "Discord canary v10 webhook",
+      `post ${discordAppWebhook}`,
+      "post https://canary.discordapp.com/api/v10/webhooks/[redacted]",
+    ],
     ["JWT", `jwt ${jwt} end`, "jwt [redacted] end"],
     ["private key block", `before\n${pem}\nafter`, "before\n[redacted]\nafter"],
     ["unterminated private key", `x ${pem.slice(0, 60)}`, "x [redacted]"],

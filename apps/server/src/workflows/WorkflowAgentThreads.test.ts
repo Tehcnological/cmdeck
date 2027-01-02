@@ -46,7 +46,9 @@ const layer = WorkflowAgentThreads.layer.pipe(
             ],
           } as never),
       }),
-      Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
+      Layer.mock(ThreadLaunch.ThreadLaunchService)({
+        prepareRun: () => Effect.void,
+      }),
       Layer.mock(ProjectService.ProjectService)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
       Layer.mock(ServerSettings.ServerSettingsService)({}),

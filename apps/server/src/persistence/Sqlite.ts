@@ -69,18 +69,23 @@ export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDataba
 // SQLITE_CORRUPT and SQLITE_NOTADB; node:sqlite reports extended codes whose low byte is the primary code.
 const DAMAGED_SQLITE_CODES = new Set([11, 26]);
 
-const isDamagedDatabase = (error: SqlError.SqlError): boolean => {
+const causeHasSqliteCode = (error: unknown, matches: (code: number) => boolean): boolean => {
   const seen = new Set<unknown>();
-  let cause: unknown = error.cause;
+  let cause = error;
   while (Predicate.isObject(cause) && !seen.has(cause)) {
     seen.add(cause);
-    if (typeof cause.errcode === "number" && DAMAGED_SQLITE_CODES.has(cause.errcode & 0xff)) {
-      return true;
-    }
+    if (typeof cause.errcode === "number" && matches(cause.errcode)) return true;
     cause = cause.cause;
   }
   return false;
 };
+
+const isDamagedDatabase = (error: SqlError.SqlError): boolean =>
+  causeHasSqliteCode(error.cause, (code) => DAMAGED_SQLITE_CODES.has(code & 0xff));
+
+// SQLITE_CORRUPT_INDEX: an index lost the entry of a row that is being deleted. The row itself is intact.
+export const isMissingIndexEntry = (error: unknown): boolean =>
+  causeHasSqliteCode(error, (code) => code === 779);
 
 // Keeps the SqlError type so callers' error channels do not change; the original stays as the cause.
 const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
@@ -111,9 +116,27 @@ const runMigrationsAsOwner = Effect.fn("SqlitePersistence.runMigrationsAsOwner")
   yield* runMigrations();
 }, Effect.scoped);
 
-const makeLayerSetup = <E, R>(
+const ensureForkSchemaWhenUnowned = Effect.fn("SqlitePersistence.ensureForkSchemaWhenUnowned")(
+  function* () {
+    const { serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;
+    yield* ServerOwnership.holdServerOwnershipLock(serverRuntimeStatePath).pipe(
+      Effect.andThen(ensureForkSchema()),
+      Effect.catchTags({
+        // A running server already ensured the fork schema; skip CLI DDL while it owns the DB.
+        ServerAlreadyRunningError: () => Effect.void,
+      }),
+    );
+  },
+  Effect.scoped,
+);
+
+const makeLayerSetup = <E, R, FE = never, FR = never>(
   migrate: Effect.Effect<unknown, E, R>,
-  options?: { readonly cli?: boolean; readonly pragmas?: ReadonlyArray<string> },
+  options?: {
+    readonly cli?: boolean;
+    readonly ensureFork?: Effect.Effect<unknown, FE, FR>;
+    readonly pragmas?: ReadonlyArray<string>;
+  },
 ) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -136,7 +159,7 @@ const makeLayerSetup = <E, R>(
           // A running server owns WAL checkpointing; avoid synchronous checkpoints on a large WAL.
           yield* sql`PRAGMA wal_autocheckpoint = 0;`;
           // Fork tables sit outside the numbered ledger, so a current database still checks them.
-          yield* ensureForkSchema();
+          yield* options?.ensureFork ?? ensureForkSchema();
         }
         yield* sql`PRAGMA temp_store = MEMORY;`;
       } else {
@@ -253,7 +276,15 @@ export const layerConfig = makeLayerConfig(layerFromPath);
 
 /** For CLI commands: pending migrations run only while no server owns the T3 home. */
 export const layerCliConfig = makeLayerConfig(
-  makeLayerFromPath((pragmas) => makeLayerSetup(runMigrationsAsOwner(), { cli: true, pragmas }), {
-    workers: false,
-  }),
+  makeLayerFromPath(
+    (pragmas) =>
+      makeLayerSetup(runMigrationsAsOwner(), {
+        cli: true,
+        ensureFork: ensureForkSchemaWhenUnowned(),
+        pragmas,
+      }),
+    {
+      workers: false,
+    },
+  ),
 );

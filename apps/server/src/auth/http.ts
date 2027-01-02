@@ -36,6 +36,7 @@ import {
 import { parseOAuthScope } from "@t3tools/shared/oauthScope";
 import { causeErrorTag } from "@t3tools/shared/errorTag";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -43,13 +44,20 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Cookies from "effect/http/Cookies";
 import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
-import { classifyRequestTransport, transportAllowedByPolicy } from "./transportSecurity.ts";
+import {
+  classifyRequestTransport,
+  isTransportPolicyExemptPath,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "./transportSecurity.ts";
 import * as SessionStore from "./SessionStore.ts";
+import * as ConnectRenewal from "./ConnectRenewal.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { deriveAuthClientMetadata } from "./utils.ts";
 import { checkRequestDpopProof } from "./dpop.ts";
@@ -151,7 +159,7 @@ export function failEnvironmentInvalidRequest(
   );
 }
 
-function failEnvironmentScopeRequired(requiredScope: AuthEnvironmentScope) {
+export function failEnvironmentScopeRequired(requiredScope: AuthEnvironmentScope) {
   return currentEnvironmentTraceId.pipe(
     Effect.flatMap((traceId) =>
       Effect.fail(
@@ -195,6 +203,7 @@ export function failEnvironmentNotFound(reason: EnvironmentResourceNotFoundReaso
 export const authenticateMediaRequest =
   /* Request instrumentation already owns the span; keep this helper in that context. */
   Effect.fnUntraced(function* (requiredScope: AuthEnvironmentScope) {
+    yield* requireAllowedTransportIfConfigured;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const session = yield* serverAuth.authenticateWebSocketUpgrade(request, "media").pipe(
@@ -273,16 +282,53 @@ const requireAllowedTransport =
   /* Request instrumentation already owns the span; keep this helper in that context. */
   Effect.fnUntraced(function* (settingsService: ServerSettings.ServerSettingsService["Service"]) {
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const settings = yield* settingsService.getSettings.pipe(Effect.orDie);
-    if (
-      !transportAllowedByPolicy(classifyRequestTransport(request), settings.remoteTransportPolicy)
-    ) {
+    const policy = yield* settingsService.getSettings.pipe(
+      Effect.map((settings) => settings.remoteTransportPolicy),
+      Effect.orElseSucceed(() => "private-e2ee-only" as const),
+    );
+    if (!transportAllowedByPolicy(classifyRequestTransport(request), policy)) {
       return yield* new EnvironmentRemoteTransportNotAllowedError({
         code: REMOTE_TRANSPORT_NOT_ALLOWED_CODE,
         message: REMOTE_TRANSPORT_NOT_ALLOWED_MESSAGE,
       });
     }
   });
+
+/** Checks `remoteTransportPolicy` when `ServerSettingsService` is in context (always true in production). */
+export const requireAllowedTransportIfConfigured = Effect.serviceOption(
+  ServerSettings.ServerSettingsService,
+).pipe(
+  Effect.flatMap(
+    Option.match({
+      onNone: () => Effect.void,
+      onSome: (settingsService) => requireAllowedTransport(settingsService),
+    }),
+  ),
+);
+
+/**
+ * Global HTTP middleware enforcing `remoteTransportPolicy` across all HTTP, WebSocket, MCP,
+ * OAuth, peer, media, tunnel, device-hub, speech, asset, and upload routes. Only the explicit
+ * external webhook/guest allowlist bypasses this gate.
+ */
+export const layerRemoteTransportPolicyMiddleware = HttpRouter.middleware(
+  (httpEffect) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (isTransportPolicyExemptPath(request.url)) return yield* httpEffect;
+      const settingsService = yield* ServerSettings.ServerSettingsService;
+      const policy = yield* settingsService.getSettings.pipe(
+        Effect.map((settings) => settings.remoteTransportPolicy),
+        Effect.orElseSucceed(() => "private-e2ee-only" as const),
+      );
+      const transport = classifyRequestTransport(request);
+      if (!transportAllowedByPolicy(transport, policy)) {
+        return remoteTransportRefusedResponse(transport);
+      }
+      return yield* httpEffect;
+    }),
+  { global: true },
+);
 
 export const requireEnvironmentScope = Effect.fn("environment.auth.requireScope")(function* (
   scope: AuthEnvironmentScope,
@@ -339,6 +385,7 @@ export const layer = HttpApiBuilder.group(
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const sessions = yield* SessionStore.SessionStore;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const connectRenewal = yield* ConnectRenewal.ConnectRenewal;
     // Fails closed: a settings read error still holds direct pairing for approval.
     const requirePairingApproval = serverSettings.getSettings.pipe(
       Effect.map((settings) => settings.requireConnectDeviceApproval),
@@ -481,6 +528,16 @@ export const layer = HttpApiBuilder.group(
                   )
                 : undefined;
             yield* appendCredentialResponseHeaders;
+            const requestMetadata = deriveAuthClientMetadata({
+              request,
+              presented: {
+                ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
+                ...(args.payload.client_device_type
+                  ? { deviceType: args.payload.client_device_type }
+                  : {}),
+                ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
+              },
+            });
             if (args.payload.subject_token_type === AuthAccessTokenType) {
               if (requestedScopes !== undefined) {
                 return yield* failEnvironmentInvalidRequest("invalid_scope");
@@ -488,6 +545,15 @@ export const layer = HttpApiBuilder.group(
               if (!proof) {
                 yield* appendDpopChallengeHeader;
                 return yield* failEnvironmentAuthInvalid("invalid_credential");
+              }
+              if (args.payload.account_token !== undefined) {
+                return yield* connectRenewal.renew({
+                  accessToken: args.payload.subject_token,
+                  accountToken: args.payload.account_token,
+                  proofKeyThumbprint: proof.thumbprint,
+                  consumeProof: proof.consume,
+                  requestMetadata,
+                });
               }
               return yield* serverAuth.renewAccessToken(
                 args.payload.subject_token,
@@ -498,19 +564,21 @@ export const layer = HttpApiBuilder.group(
             return yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
               args.payload.subject_token,
               requestedScopes,
-              deriveAuthClientMetadata({
-                request,
-                presented: {
-                  ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
-                  ...(args.payload.client_device_type
-                    ? { deviceType: args.payload.client_device_type }
-                    : {}),
-                  ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
-                },
-              }),
+              requestMetadata,
               {
                 ...(proof
-                  ? { proofKeyThumbprint: proof.thumbprint, consumeProof: proof.consume }
+                  ? {
+                      proofKeyThumbprint: proof.thumbprint,
+                      consumeProof: proof.consume,
+                      ...(args.payload.account_session === undefined
+                        ? {}
+                        : {
+                            connectApproval: {
+                              approvedAt: yield* Clock.currentTimeMillis,
+                              signInId: args.payload.account_session,
+                            },
+                          }),
+                    }
                   : {}),
                 requirePairingApproval: yield* requirePairingApproval,
               },

@@ -290,7 +290,7 @@ it.effect(
         // Not final, so a task already running there picks up again once it is back on.
         const waiting = yield* probe(a).pipe(Effect.flip);
         expect(waiting.code).toBe("orchestration_error");
-        expect(waiting.message).toContain("has Linked environments turned off");
+        expect(waiting.message).toContain("has linked environments turned off");
         yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: true });
         expect(yield* probe(a)).toEqual({ caller: "CMDeck · Laptop", modes: "auto/default" });
       }),

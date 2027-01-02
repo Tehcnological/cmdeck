@@ -21,6 +21,11 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import {
+  classifyRequestTransport,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "../auth/transportSecurity.ts";
 import { eventStreamResponse } from "../eventStreamResponse.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -49,9 +54,17 @@ const refusal = (status: number, error: string) =>
  */
 const admitLink = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
+  const settings = yield* ServerSettings.ServerSettingsService;
+  const transportPolicy = yield* settings.getSettings.pipe(
+    Effect.map((current) => current.remoteTransportPolicy),
+    Effect.orElseSucceed(() => "private-e2ee-only" as const),
+  );
+  const transport = classifyRequestTransport(request);
+  if (!transportAllowedByPolicy(transport, transportPolicy)) {
+    return remoteTransportRefusedResponse(transport);
+  }
   if (request.headers.origin !== undefined) return refusal(403, "origin_not_allowed");
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
-  const settings = yield* ServerSettings.ServerSettingsService;
   // Verifying renews the link's session, as each `/mcp` call does.
   const verify = auth.authenticateMcpClient(request).pipe(Effect.option);
   const client = yield* verify;

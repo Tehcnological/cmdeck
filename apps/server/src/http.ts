@@ -2,6 +2,7 @@ import * as NodeZlib from "node:zlib";
 
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as Mime from "effect/http/Mime";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
 import { isDevProxiedPath } from "@t3tools/shared/devProxy";
@@ -58,8 +59,14 @@ import {
   storeAttachmentUpload,
   validateAttachmentUploadToken,
 } from "./assets/AttachmentUpload.ts";
+import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { isDirectRouteRequest } from "./auth/utils.ts";
-import { annotateEnvironmentRequest } from "./auth/http.ts";
+import {
+  annotateEnvironmentRequest,
+  failEnvironmentAuthInvalid,
+  failEnvironmentInternal,
+  failEnvironmentScopeRequired,
+} from "./auth/http.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import {
   browserApiCorsAllowedHeaders,
@@ -72,7 +79,11 @@ import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./h
 import { allowLongUpload } from "./httpResponseErrorGuard.ts";
 import { requestUrl } from "./requestUrl.ts";
 import * as ServerSettings from "./serverSettings.ts";
-import { classifyRequestTransport } from "./auth/transportSecurity.ts";
+import {
+  classifyRequestTransport,
+  remoteTransportRefusedResponse,
+  transportAllowedByPolicy,
+} from "./auth/transportSecurity.ts";
 import { E2EE_REQUIRED_CODE } from "@t3tools/shared/socketE2ee";
 
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
@@ -683,6 +694,29 @@ function resolveDevRedirectUrl(devUrl: URL, requestUrl: URL): string {
   return redirectUrl.toString();
 }
 
+export const authenticateRawRouteWithScope =
+  /* Request instrumentation already owns the span; keep this helper in that context. */
+  Effect.fnUntraced(function* (
+    scope: typeof AuthOrchestrationReadScope | typeof AuthOrchestrationOperateScope,
+  ) {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+    const session = yield* serverAuth.authenticateHttpRequest(request).pipe(
+      Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
+        failEnvironmentAuthInvalid(
+          EnvironmentAuth.serverAuthCredentialReason(error),
+          EnvironmentAuth.serverAuthDpopFailureReason(error),
+          EnvironmentAuth.serverAuthCredentialFailureReason(error),
+        ),
+      ),
+      Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
+        failEnvironmentInternal("internal_error", error),
+      ),
+    );
+    if (!session.scopes.includes(scope)) {
+      return yield* failEnvironmentScopeRequired(scope);
+    }
+  });
 export const layerServerEnvironmentHttpApi = HttpApiBuilder.group(
   EnvironmentHttpApi,
   "metadata",
@@ -734,7 +768,11 @@ const refuseUnencryptedRemoteTransfer = Effect.gen(function* () {
     ServerSettings.ServerSettingsService,
     (service) => service.getSettings,
   ).pipe(Effect.orDie);
-  if (settings.e2eeMode !== "require" || classifyRequestTransport(request) === "loopback") {
+  const transport = classifyRequestTransport(request);
+  if (!transportAllowedByPolicy(transport, settings.remoteTransportPolicy)) {
+    return remoteTransportRefusedResponse(transport);
+  }
+  if (settings.e2eeMode !== "require" || transport === "loopback") {
     return null;
   }
   return HttpServerResponse.jsonUnsafe(
@@ -880,22 +918,23 @@ export const layerAttachmentUploadRoute = HttpRouter.add(
       });
     }
 
-    // The store reads the body only after it accepts the upload, so a refused upload is not read
-    // and keeps its time limit. The request stream stays in the route scope until the response
-    // is sent.
+    // The store reads the body only after it accepts the upload, so a refused upload keeps its time
+    // limit. The request stream stays in the route scope until the response is sent.
     const scope = yield* Effect.scope;
-    const stored = yield* storeAttachmentUpload(
-      claims,
-      Stream.fromPull(
-        Effect.suspend(() => {
-          if (large) allowLongUpload(NodeHttpServerRequest.toIncomingMessage(request));
-          return Stream.toPull(request.stream);
-        }).pipe(Effect.provideService(Scope.Scope, scope)),
-      ),
+    const body = Stream.fromPull(
+      Effect.suspend(() => {
+        if (large) allowLongUpload(NodeHttpServerRequest.toIncomingMessage(request));
+        return Stream.toPull(request.stream);
+      }).pipe(Effect.provideService(Scope.Scope, scope)),
     );
-    return stored.ok
-      ? HttpServerResponse.empty({ status: 204 })
-      : HttpServerResponse.text(stored.detail, { status: stored.status });
+    const stored = yield* storeAttachmentUpload(claims, body);
+    if (stored.ok) return HttpServerResponse.empty({ status: 204 });
+    // Closing the connection with much of the body unread can lose the answer, so a full disk is
+    // reported after the rest is read. A large or unsized body could hold the request open.
+    if (stored.status === 507 && !large && contentLengthHeader !== undefined) {
+      yield* Stream.runDrain(body).pipe(Effect.ignore);
+    }
+    return HttpServerResponse.text(stored.detail, { status: stored.status });
   }),
   SIGNED_URL_ROUTE_OPTIONS,
 );

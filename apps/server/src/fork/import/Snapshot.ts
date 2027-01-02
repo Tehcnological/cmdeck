@@ -57,8 +57,14 @@ export class SnapshotExportError extends Schema.TaggedError<SnapshotExportError>
   }
 }
 
-// Removed outright: they let the snapshot's holder in as this install, or call its hooks.
-const REMOVED_TABLES = [...T3Import.IDENTITY_TABLES, "auth_pairing_requests", "workflow_hooks"];
+// Removed outright: they let the snapshot's holder in as this install, call its hooks, or hold
+// session-bound device push credentials.
+const REMOVED_TABLES = [
+  ...T3Import.IDENTITY_TABLES,
+  "auth_pairing_requests",
+  "workflow_hooks",
+  "web_push_subscriptions",
+];
 // Hash-chained, and already redacted when written.
 const UNREDACTED_TABLES = new Set(["audit_events"]);
 // Adapted from kirodotdev/KiroCrew@b75544f0dbef43b7340800819b36ae6cf9fbc2bd

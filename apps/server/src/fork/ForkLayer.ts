@@ -1,5 +1,6 @@
 import * as Layer from "effect/Layer";
 
+import * as AuthHttp from "../auth/http.ts";
 import * as RemoteMcpTokens from "../auth/RemoteMcpTokens.ts";
 import * as PublicAddressCheck from "../environment/PublicAddressCheck.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -32,7 +33,8 @@ import * as WebPush from "./webPush/WebPush.ts";
 import * as WebPushHttp from "./webPush/http.ts";
 
 /** Global HTTP middleware and routes fork modules add, provided to the routes in one `server.ts` line. */
-export const layerHttpMiddleware = Layer.merge(
+export const layerHttpMiddleware = Layer.mergeAll(
+  AuthHttp.layerRemoteTransportPolicyMiddleware,
   CloudflareAccess.layerHttpMiddleware,
   WebPushHttp.routeLayer,
 );

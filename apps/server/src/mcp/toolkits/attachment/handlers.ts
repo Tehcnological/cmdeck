@@ -65,7 +65,8 @@ export function resolveAttachmentReferences(
       ? Effect.fail(
           new OrchestratorMcpFailure({
             code: "invalid_request",
-            message: "Attachments must be pending uploads or already belong to the target thread.",
+            message:
+              "Attachments must be pending uploads or already belong to the target thread. Upload a file from another thread with t3_attachment_prepare_upload and pass the returned id.",
           }),
         )
       : Effect.succeed(canonical);
@@ -191,6 +192,7 @@ export const layer = McpToolAccess.toLayer(
               threadId: projection.thread.id,
               runId: result.run.id,
               hop: brakes.hop,
+              chainId: brakes.chainId,
             });
             return {
               threadId: projection.thread.id,

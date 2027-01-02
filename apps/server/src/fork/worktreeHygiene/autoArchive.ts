@@ -25,12 +25,31 @@ const DAY_MS = 86_400_000;
 const BUSY = "the agent is still working";
 
 /** Why the worktree must stay, or null when it is clean, on its branch and fully pushed. */
-export async function worktreeKeepReason(cwd: string, branch: string): Promise<string | null> {
-  const head = await git(cwd, ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(() => "");
+export async function worktreeKeepReason(
+  cwd: string,
+  branch: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const head = await git(
+    cwd,
+    ["symbolic-ref", "--quiet", "--short", "HEAD"],
+    undefined,
+    signal,
+  ).catch(() => "");
   if (head.trim() !== branch) return `it is no longer on ${branch}`;
-  const status = await git(cwd, ["status", "--porcelain", "-z", "--untracked-files=all"]);
+  const status = await git(
+    cwd,
+    ["status", "--porcelain", "-z", "--untracked-files=all"],
+    undefined,
+    signal,
+  );
   if (status !== "") return "it has uncommitted or untracked changes";
-  const unpushed = await git(cwd, ["rev-list", "--max-count=1", "HEAD", "--not", "--remotes"]);
+  const unpushed = await git(
+    cwd,
+    ["rev-list", "--max-count=1", "HEAD", "--not", "--remotes"],
+    undefined,
+    signal,
+  );
   if (unpushed.trim() !== "") return "it has commits that are not pushed";
   return null;
 }
@@ -126,7 +145,7 @@ export const layer = Layer.effectDiscard(
       thread: engine.getThreadShell,
       isManagedWorktree,
       keepReason: (cwd, branch) =>
-        Effect.promise(() => worktreeKeepReason(cwd, branch)).pipe(
+        Effect.promise((signal) => worktreeKeepReason(cwd, branch, signal)).pipe(
           Effect.catchCause(() => Effect.succeed("its Git state could not be read")),
         ),
       archive: (threadId) =>

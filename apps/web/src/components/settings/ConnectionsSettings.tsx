@@ -1,9 +1,11 @@
+import { routeHttpBaseUrl } from "@t3tools/client-runtime/connection";
 import {
   connectedPairingEndpoints,
   delegatableScopes,
   endpointDefaultPreferenceKey,
   environmentAccessLists,
   isTailscaleHttpsEndpoint,
+  pausedTailscaleHttpsTailnet,
   resolveCurrentOriginPairingUrl,
 } from "@t3tools/client-runtime/environment-access";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -36,6 +38,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 
 import type { ServerPairingLinkRecord } from "~/environments/primary";
 import { isPinnedSectionBoundary } from "../../hooks/useEnvironmentPin";
@@ -62,6 +65,7 @@ import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
 import { type AddEnvironmentPrefill, addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
@@ -102,6 +106,7 @@ import {
   resolveServerSelfUpdateCapability,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
+import { insertLocalizedDigits } from "~/lib/localizedDigits";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { RemoveT3ConnectEnvironmentDialog } from "../clerk/RemoveT3ConnectEnvironmentDialog";
 import { authEnvironment } from "~/state/auth";
@@ -110,7 +115,9 @@ import {
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionState,
+  usePreparedConnection,
 } from "~/state/session";
+import { relayEnvironmentDiscovery } from "~/state/relay";
 import { useEnvironmentQuery } from "~/state/query";
 import {
   desktopNetworkAccessStateAtom,
@@ -490,6 +497,15 @@ function ConnectionsSettingsContent({
   const canManageRelay = useEnvironmentScope(accessEnvironmentId, AuthRelayWriteScope);
   const canManageLocalBackend = isPrimaryAccess && !isLocalEnvironmentDisabled() && canMaintain;
   const showsAccess = view === "access";
+  const connectedAccessEnvironmentId = isPrimaryAccess ? null : accessEnvironmentId;
+  const accessPreparedConnection = Option.getOrNull(
+    usePreparedConnection(connectedAccessEnvironmentId),
+  );
+  const accessConnectHttpBaseUrl = useAtomValue(relayEnvironmentDiscovery.stateValueAtom, (state) =>
+    connectedAccessEnvironmentId === null
+      ? undefined
+      : state.environments.get(connectedAccessEnvironmentId)?.environment.endpoint.httpBaseUrl,
+  );
   const authAccessChanges = useEnvironmentQuery(
     showsAccess && canReadAccess && accessEnvironmentId !== null
       ? authEnvironment.accessChanges({
@@ -754,15 +770,16 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const defaultDesktopAdvertisedEndpointKey = defaultDesktopAdvertisedEndpoint
     ? endpointDefaultPreferenceKey(defaultDesktopAdvertisedEndpoint)
     : null;
-  // The server can listen on network addresses the desktop has none to offer for, such as one
-  // started with `t3 serve` and opened on localhost.
-  const usesReportedAddresses =
-    isPrimaryAccess &&
-    visibleDesktopAdvertisedEndpoints.every((endpoint) => endpoint.status === "unavailable") &&
-    !desktopServerExposureState?.endpointUrl &&
-    resolveCurrentOriginPairingUrl("", window.location.href) === null;
+  // The desktop's addresses are only this machine's. For remote environments, or when this
+  // machine's server listens on network addresses the desktop has none to offer for (such as one
+  // started with `t3 serve` and opened on localhost), use the connected environment's addresses.
+  const usesConnectedAddresses =
+    !isPrimaryAccess ||
+    (visibleDesktopAdvertisedEndpoints.every((endpoint) => endpoint.status === "unavailable") &&
+      !desktopServerExposureState?.endpointUrl &&
+      resolveCurrentOriginPairingUrl("", window.location.href) === null);
   const offeredEndpoints =
-    usesReportedAddresses && accessEnvironment
+    usesConnectedAddresses && accessEnvironment
       ? connectedPairingEndpoints(
           {
             entry: accessEnvironment.entry,
@@ -770,8 +787,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             directEndpoints: accessEnvironment.serverConfig?.directEndpoints?.filter(
               ({ kind }) => kind !== "lan-tls",
             ),
-            prepared: null,
-            connectHttpBaseUrl: undefined,
+            prepared: accessPreparedConnection,
+            connectHttpBaseUrl: accessConnectHttpBaseUrl,
+            hostOnlyHttpBaseUrl: isDesktopLocalConnectionTarget(accessEnvironment.entry.target)
+              ? routeHttpBaseUrl(accessEnvironment.entry)
+              : null,
           },
           m,
         )
@@ -1076,13 +1096,24 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     desktopServerExposureState,
     m,
   );
+  // Tailscale can switch to another tailnet at any time, and nothing reports it. Reading it can
+  // prompt on macOS, so only while Tailscale HTTPS is on, when the server runs it anyway.
+  useLiveRefresh(refreshDesktopNetworkAccessState, {
+    enabled: tailscaleHttpsRow.checked,
+    intervalMs: 30_000,
+  });
   const canSetUpTailscaleServe =
     tailscaleHttpsEndpoint !== null || isTailscaleDetectionSkipped(desktopServerExposureState);
+  const tailscalePausedFor = pausedTailscaleHttpsTailnet(tailscaleHttpsEndpoint);
   const renderTailscaleRow = () => (
     <SettingsRow
       title={searchableSetting("tailscale-https").title}
       description={
-        tailscaleHttpsRow.issue ? (
+        tailscaleHttpsEndpoint?.status === "available" ? (
+          tailscaleHttpsEndpoint.httpBaseUrl
+        ) : tailscaleHttpsRow.checked && tailscalePausedFor ? (
+          gt`Paused. Turns back on when Tailscale is on ${{ tailnet: tailscalePausedFor }}.`
+        ) : tailscaleHttpsRow.issue ? (
           <>
             {tailscaleHttpsRow.issue}
             {tailscaleHttpsRow.adminConsoleUrl ? (
@@ -1099,8 +1130,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </>
             ) : null}
           </>
-        ) : tailscaleHttpsEndpoint?.status === "available" ? (
-          tailscaleHttpsEndpoint.httpBaseUrl
         ) : tailscaleHttpsRow.checked ? (
           gt`Not connected`
         ) : canSetUpTailscaleServe ? (
@@ -1727,6 +1756,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     max={65_535}
                     step={1}
                     value={tailscaleServePortInput}
+                    onBeforeInput={insertLocalizedDigits}
                     onChange={(event) => setTailscaleServePortInput(event.target.value)}
                     disabled={isUpdatingTailscaleServe}
                   />

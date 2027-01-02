@@ -34,6 +34,7 @@ const harness = Effect.gen(function* () {
       Effect.succeed({
         projectId: PROJECT,
         title: "Nightly check",
+        createdBy: threadId === CHILD ? "agent" : "user",
         activeRunId: threadId === THREAD ? "run:1" : null,
         lineage:
           threadId === CHILD
@@ -428,4 +429,76 @@ describe("itemEvents", () => {
       )?.[1];
     expect(withheld("item:a")).not.toEqual(withheld("item:b"));
   });
+
+  it("never fingerprints distinct file_change edits identically when provider omits diffStr/newStr", () => {
+    const a = itemEvents(item({ id: "fc:1", type: "file_change", fileName: "a.ts" }))?.[0];
+    const b = itemEvents(item({ id: "fc:2", type: "file_change", fileName: "a.ts" }))?.[0];
+    expect(a).not.toEqual(b);
+  });
+
+  it("treats subagent, notification, and todo_list items as activity that breaks monologue streaks", () => {
+    expect(itemEvents(item({ id: "s:1", type: "subagent", status: "idle" }))).toEqual([
+      { kind: "observation", callId: "s:1", tool: "subagent", key: "s:1" },
+    ]);
+    expect(itemEvents(item({ id: "n:1", type: "notification", status: "completed" }))).toEqual([
+      { kind: "observation", callId: "n:1", tool: "notification", key: "n:1" },
+    ]);
+  });
+});
+
+describe("LoopGuard false-positive regressions", () => {
+  it.effect("never pauses a restart continuation or provider continuation of a user thread", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* Ref.set(
+        h.prompts,
+        new Map<string, Prompt & { readonly creationSource?: string }>([
+          ["run:user", { createdBy: "user" }],
+          ["cont:run:user", { createdBy: "agent", creationSource: "server" }],
+          ["run:prov", { createdBy: "agent", creationSource: "provider" }],
+        ]),
+      );
+      yield* Effect.gen(function* () {
+        const guard = yield* LoopGuard;
+        for (let i = 0; i < 6; i++) {
+          yield* guard.observe(command("cont:run:user", "ls", "same"));
+          yield* guard.observe(command("run:prov", "ls", "same"));
+        }
+        expect(yield* Ref.get(h.interrupts)).toEqual([]);
+      }).pipe(Effect.provide(h.layer));
+    }),
+  );
+
+  it.effect(
+    "never pauses an automated run for 4 edits to the same file when diffStr/newStr are omitted",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness;
+        yield* Ref.set(h.prompts, new Map([["run:1", { createdBy: "agent" }]]));
+        yield* Effect.gen(function* () {
+          const guard = yield* LoopGuard;
+          for (let i = 0; i < 6; i++) {
+            yield* guard.observe(event("run:1", { type: "file_change", fileName: "bench.py" }));
+          }
+          expect(yield* Ref.get(h.interrupts)).toEqual([]);
+        }).pipe(Effect.provide(h.layer));
+      }),
+  );
+
+  it.effect(
+    "never triggers monologue when assistant messages are interspersed with subagent or notification items",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness;
+        yield* Ref.set(h.prompts, new Map([["run:1", { createdBy: "agent" }]]));
+        yield* Effect.gen(function* () {
+          const guard = yield* LoopGuard;
+          for (let i = 0; i < 5; i++) {
+            yield* guard.observe(event("run:1", { type: "assistant_message", streaming: false }));
+            yield* guard.observe(event("run:1", { type: "subagent", status: "idle" }));
+          }
+          expect(yield* Ref.get(h.interrupts)).toEqual([]);
+        }).pipe(Effect.provide(h.layer));
+      }),
+  );
 });

@@ -29,4 +29,36 @@ export const ensureAgentBrakesSchema = Effect.fn("ensureAgentBrakesSchema")(func
     request_key TEXT PRIMARY KEY,
     charged_at INTEGER NOT NULL
   )`;
+  // Root coordination chain each agent-driven run belongs to; a run not listed starts a new chain.
+  yield* sql`CREATE TABLE IF NOT EXISTS agent_brake_run_chains (
+    thread_id TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    chain_id TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    PRIMARY KEY (thread_id, run_id)
+  )`;
+  // Per-chain coordination message and spawn counts for a single user-initiated root task.
+  yield* sql`CREATE TABLE IF NOT EXISTS agent_brake_chains (
+    chain_id TEXT PRIMARY KEY,
+    message_count INTEGER NOT NULL DEFAULT 0,
+    spawn_count INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  )`;
+  // Directed sender->target counts inside one coordination chain, for reply-loop cycle detection.
+  yield* sql`CREATE TABLE IF NOT EXISTS agent_brake_chain_edges (
+    chain_id TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    target TEXT NOT NULL,
+    edge_count INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (chain_id, sender, target)
+  )`;
+  // Thread-level depth floor for threads spawned without an initial run (e.g. empty create_threads
+  // / t3_thread_launch), so a follow-up t3_thread_send cannot launder the spawned depth back to D.
+  yield* sql`CREATE TABLE IF NOT EXISTS agent_brake_thread_depths (
+    thread_id TEXT PRIMARY KEY,
+    hop INTEGER NOT NULL,
+    chain_id TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL
+  )`;
 });

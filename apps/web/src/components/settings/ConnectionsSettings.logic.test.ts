@@ -7,6 +7,7 @@ import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
 import { describe, expect, it } from "vite-plus/test";
 import {
   isServerNetworkAccessible,
+  parseManualDesktopSshTarget,
   resolveAdvertisedEndpointPairingUrl,
   resolveCurrentOriginPairingUrl,
   resolveLocalVersionStatusLabel,
@@ -176,6 +177,12 @@ describe("resolveTailscaleHttpsRow", () => {
         { tailscaleServeEnabled: false, tailscaleServePort: 443 },
       ),
     ).toEqual({ checked: false, issue: null, adminConsoleUrl: null });
+  });
+});
+
+describe("parseManualDesktopSshTarget", () => {
+  it.each(["22", "۲۲", "٢٢"])("reads port %s as 22", (port) => {
+    expect(parseManualDesktopSshTarget({ host: "example.com", username: "", port }).port).toBe(22);
   });
 });
 

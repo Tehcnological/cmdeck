@@ -66,6 +66,7 @@ const layer = (
     readonly budgetRefusal?: string;
     readonly delegated?: Array<string | undefined>;
     readonly receipts?: Set<CommandId>;
+    readonly subagents?: ReadonlyArray<unknown>;
   } = {},
 ) => {
   const receipts = options.receipts ?? new Set<CommandId>();
@@ -77,6 +78,7 @@ const layer = (
     getThreadRecords: (threadId) =>
       Effect.succeed({
         ...idleThreadProjection(shells.find((shell) => shell.id === threadId)!),
+        subagents: options.subagents ?? [],
         runs: [
           {
             id: RunId.make("run:parent"),
@@ -126,6 +128,13 @@ const layer = (
     }),
     Layer.mock(AgentDiscipline.AgentDiscipline)({
       delegationRefusal: () => Effect.succeed(options.budgetRefusal),
+      acquireDelegationSlot: () =>
+        Effect.succeed(
+          options.budgetRefusal === undefined
+            ? { admitted: true as const, release: Effect.void }
+            : { admitted: false as const, refusal: options.budgetRefusal },
+        ),
+      noteSubagentSettled: () => {},
       claudeHooks: () => ({}),
     }),
     Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
@@ -219,5 +228,67 @@ describe("delegate_task through the budgets", () => {
         SELECT count FROM agent_brake_spawns`;
       assert.deepStrictEqual(charged, []);
     }).pipe(Effect.provide(layer([parent], []))),
+  );
+
+  it.effect(
+    "refuses a duplicate active remote delegation unless replaying the same clientRequestId",
+    () =>
+      Effect.gen(function* () {
+        const delegated: Array<string | undefined> = [];
+        const receipts = new Set<CommandId>([
+          RemoteDelegation.remoteDelegateCommandId(client.requestNamespace, "accepted"),
+        ]);
+        const activeRemote = {
+          id: NodeId.make("task:remote-1"),
+          threadId: parent.id,
+          runId: RunId.make("run:parent"),
+          parentNodeId: NodeId.make("node:parent"),
+          origin: "app_owned",
+          createdBy: "agent",
+          driver: "codex",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerThreadId: null,
+          childThreadId: null,
+          remoteChild: {
+            environmentId: remote.environmentId,
+            projectId: "project:there",
+            threadId: "thread:there",
+            title: "remote",
+          },
+          nativeTaskRef: null,
+          prompt: "corroborate security posture",
+          title: null,
+          model: null,
+          status: "running",
+          result: null,
+          startedAt: null,
+          completedAt: null,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        };
+        yield* Effect.gen(function* () {
+          const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+          const dup = yield* mcp
+            .delegateTask(parentScope, {
+              task: "corroborate   security posture",
+              target: remote,
+              clientRequestId: "fresh-dup",
+            })
+            .pipe(Effect.flip);
+          assert.equal(dup.code, "capability_denied");
+          assert.include(dup.message, "task:remote-1");
+
+          const replay = yield* mcp
+            .delegateTask(parentScope, {
+              task: "corroborate security posture",
+              target: remote,
+              clientRequestId: "accepted",
+            })
+            .pipe(Effect.flip);
+          assert.equal(replay.message, "delegated");
+        }).pipe(
+          Effect.provide(layer([parent], [], { delegated, receipts, subagents: [activeRemote] })),
+        );
+        assert.deepStrictEqual(delegated, ["accepted"]);
+      }),
   );
 });

@@ -1,14 +1,6 @@
 # OpenCode
 
-Run OpenCode **1.14.19+** or **OpenCode 2.0.18+** in CMDeck. Install and authenticate OpenCode on the server machine, then enable it in **Settings → Providers** (see [provider setup](./install.md#providers)).
-
-## OpenCode 1.x vs. 2.x
-
-CMDeck detects your installed version automatically. OpenCode 1.x has **Limited support**.
-
-- OpenCode 2 ships as a separate package (`@opencode/cli`, e.g. `npm install -g @opencode/cli`). CMDeck's update button upgrades your installed package without switching 1.x to 2.x.
-- When you steer an active turn in OpenCode 2, T3 asks OpenCode to move blocking shell commands and eligible Code Mode scripts to the background. OpenCode can then read your message while the work continues. Queuing a message leaves the work in the foreground.
-- Do not run 1.x and 2.x side by side on the same machine—OpenCode 2 converts the shared database on first run. Existing 1.x threads continue on 2.x.
+On the host install OpenCode 2.0.18+ (`npm install -g @opencode/cli`), run `opencode auth login`, and enable **Settings → Providers → OpenCode**. Version 1.14.19+ has limited support. **Don't run both versions together.** Version 2 converts the shared database. The updater doesn't switch major versions. When you steer an active turn in OpenCode 2, CMDeck asks OpenCode to move blocking shell commands and eligible Code Mode scripts to the background so it can read your message while work continues.
 
 ## Local or external server
 
@@ -20,13 +12,12 @@ CMDeck detects your installed version automatically. OpenCode 1.x has **Limited 
 
 Link the instance to a server registered in **Settings → Inference** and CMDeck adds it to OpenCode as `t3-<server>` with the server's models, routed through CMDeck's gateway. This works only for an OpenCode server CMDeck starts, so leave **Server URL** empty. See [Local models](./local-models.md#opencode).
 
-## Compaction, approvals, and catalog refresh
+## Approvals and compaction
 
-- **Compaction**: Send `/compact` manually, or configure `compaction` (`auto`, `buffer`, `keep.tokens`) in `opencode.json` on OpenCode 2.
-- **Background compaction**: Turn on **Settings → Labs → Background compaction** to prepare a summary before the context fills up. Preparing a summary uses tokens even if you never need it.
-  - On OpenCode 1.x, CMDeck prepares the summary in a copy of the session.
-  - On OpenCode 2.3.1+, OpenCode prepares the summary itself. The switch takes effect the next time CMDeck starts the OpenCode server. It leaves running sessions alone and respects `compaction.background: false` and `compaction.auto: false`. If you set **Server URL**, configure background compaction on that server instead.
-    - If CMDeck can't parse `OPENCODE_CONFIG_CONTENT`, for example because it contains an unquoted `{env:CONFIG}` substitution, it passes the value to OpenCode unchanged. Background compaction can stay on even with Labs off. To disable it, set `compaction.background` to `false` in OpenCode's configuration.
-  - On OpenCode 2.1.4 through 2.3.0, only OpenCode's experimental `background_compaction` flag controls this feature. Earlier 2.x versions lack it. Upgrade to 2.3.1 or later to use the Labs switch.
-- **Approvals**: Follows [permission modes](./permission-modes.md); **Auto** behaves like **Supervised**. Reading `.env` / `.env.local` asks for approval in restricted modes (`.env.example` is allowed). **Allow for workspace** applies across all OpenCode sessions sharing that workspace—use **Allow once** on shared servers.
-- **Refreshing provider status**: After upgrading OpenCode outside CMDeck or changing credentials or config, select **Refresh provider status** (web/desktop) or pull down on **Settings → Providers** (mobile). This lets CMDeck detect the new version and settings. Local helper caches clear after 30 seconds of inactivity. External servers may need a restart. Project-specific models in `opencode.json` load when opening that project's model picker.
+**Allow for workspace** applies to all sessions sharing it. Prefer **Allow once** on shared servers. Auto behaves like Supervised.
+
+Use `/compact` manually. Background compaction can use tokens even for unused summaries. On 2.3.1+ change **Settings → Labs → Background compaction** and restart the managed server. Configure external servers directly.
+
+CMDeck passes unparseable `OPENCODE_CONFIG_CONTENT` (such as an unquoted `{env:CONFIG}`) through unchanged. Background compaction can then stay on with Labs off. Set `compaction.background` to `false` in OpenCode to disable it.
+
+Restart external servers yourself and refresh provider status after updates or credential changes.

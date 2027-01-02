@@ -8,8 +8,10 @@ import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
+import { assertNotLinked, assertSameLink } from "../../mcp/linkOrigin.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
+import { assertTargetWithinLimits, loadCaller, unavailable } from "../../mcp/threadAccess.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { MessagingService } from "./MessagingService.ts";
 
@@ -101,6 +103,35 @@ export const layer = McpToolAccess.toLayer(
       return thread.thread.threadId;
     });
 
+    // Rebinding or unbinding a chat already attached to another thread must be authorized
+    // against that currently bound thread so low-privilege callers cannot detach or hijack
+    // chats connected to higher-privilege (e.g. full-access) threads.
+    const authorizeExistingBinding = Effect.fn("MessagingMcp.authorizeExistingBinding")(function* (
+      service: MessagingService["Service"],
+      channelId: string,
+      chatId: string,
+    ) {
+      const caller = yield* loadCaller();
+      yield* assertNotLinked(caller, "bind or unbind this environment's messaging chats");
+      const chats = yield* service.listChats;
+      const existing = chats.find((chat) => chat.channelId === channelId && chat.chatId === chatId);
+      const existingThreadId = existing?.threadId;
+      if (
+        existingThreadId === null ||
+        existingThreadId === undefined ||
+        existingThreadId === caller.scope.thread?.threadId
+      ) {
+        return;
+      }
+      const existingTarget = yield* caller.threads
+        .getThreadShell(ThreadId.make(existingThreadId))
+        .pipe(Effect.mapError(unavailable));
+      if (existingTarget !== null && existingTarget.deletedAt === null) {
+        yield* assertTargetWithinLimits(caller.limits, existingTarget, caller.scope.client);
+        yield* assertSameLink(caller, existingTarget);
+      }
+    });
+
     return {
       messaging_chats: McpToolAccess.reads(() =>
         withMessaging((service) => service.listChats.pipe(Effect.map((chats) => ({ chats })))),
@@ -109,16 +140,21 @@ export const layer = McpToolAccess.toLayer(
         (input) => input.unbind === true,
         McpToolAccess.writes(({ channelId, chatId }) =>
           withMessaging((service) =>
-            service.unbind({ channelId, chatId }).pipe(Effect.as({ message: "Unbound." })),
+            authorizeExistingBinding(service, channelId, chatId).pipe(
+              Effect.andThen(service.unbind({ channelId, chatId })),
+              Effect.as({ message: "Unbound." }),
+            ),
           ),
         ),
         // The chat's sender then drives the thread at its own modes, so a caller may bind only a
-        // thread within its own limits; writesThreads checks a thread other than the caller's.
+        // thread within its own limits; writesThreads checks the target thread and
+        // authorizeExistingBinding checks any thread currently bound to this chat.
         McpToolAccess.writesThreads(
           (input) => [input.threadId === undefined ? undefined : ThreadId.make(input.threadId)],
           ({ channelId, chatId, threadId }) =>
             withMessaging((service) =>
               Effect.gen(function* () {
+                yield* authorizeExistingBinding(service, channelId, chatId);
                 yield* service.bind({
                   channelId,
                   chatId,

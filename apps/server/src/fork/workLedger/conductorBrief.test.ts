@@ -16,6 +16,7 @@ const layer = TurnContext.layer.pipe(
   Layer.provideMerge(
     Layer.mock(AgentDiscipline.AgentDiscipline)({
       claudeHooks: () => ({}),
+      noteSubagentSettled: () => {},
       guidance: () => Effect.succeed([]),
     }),
   ),

@@ -121,9 +121,28 @@ const listen = (server: NodeTls.Server, host: string, port: number) =>
   });
 
 const openSockets = new WeakMap<NodeTls.Server, Set<NodeNet.Socket>>();
+const boundPorts = new Map<NodeTls.Server, number>();
+
+/** Ports currently bound by any active LAN fallback TLS listener in this process. */
+export const activeListeningPorts = (): ReadonlySet<number> => new Set(boundPorts.values());
+
+/** Extracts numeric ports advertised by LAN fallback endpoints. */
+export const portsFromEndpoints = (
+  endpoints: ReadonlyArray<ServerDirectEndpoint>,
+): ReadonlySet<number> => {
+  const ports = new Set<number>();
+  for (const endpoint of endpoints) {
+    try {
+      const parsed = Number(new URL(endpoint.httpBaseUrl).port);
+      if (Number.isInteger(parsed) && parsed > 0) ports.add(parsed);
+    } catch {}
+  }
+  return ports;
+};
 
 const close = (server: NodeTls.Server) =>
   Effect.callback<void>((resume) => {
+    boundPorts.delete(server);
     server.close(() => resume(Effect.void));
     // Close waits for open connections, and a connected desktop keeps its socket open.
     for (const socket of openSockets.get(server) ?? []) socket.destroy();
@@ -192,6 +211,8 @@ const make = Effect.fn("LanFallback.make")(function* (options: LanFallbackOption
       return yield* listen(server, address, port).pipe(
         Effect.map((bound) => {
           listeners.set(address, server);
+          boundPorts.set(server, bound);
+          server.once("close", () => boundPorts.delete(server));
           return bound;
         }),
         Effect.tapError((error) =>

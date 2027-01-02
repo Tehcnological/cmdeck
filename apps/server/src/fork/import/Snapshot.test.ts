@@ -22,6 +22,12 @@ import * as Snapshot from "./Snapshot.ts";
 
 const OPENAI_KEY = "sk-proj-SnapshotTestKey0123456789abcdef";
 const GITHUB_TOKEN = `ghp_${"a1B2".repeat(9)}`;
+const MCP_TOKEN = ["t3mcp_", "mN1pQ2rS4tU6vW8xY0zA1bC2dE3fG4hI5jK6lM7nO8p"].join("");
+const TS_KEY = ["tskey-auth-k123456CNTRL-", "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"].join("");
+const TELEGRAM_TOKEN = `123456789:${"T".repeat(35)}`;
+const DISCORD_WEBHOOK = `https://discord.com/api/webhooks/123456789012345678/${"D".repeat(68)}`;
+const WEB_PUSH_AUTH = "BTBZMqHH6r4Tts7J_aSIgg";
+const WEB_PUSH_ENDPOINT = "https://web.push.apple.com/SnapshotSecretEndpoint123";
 
 const tempRoot = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -73,12 +79,18 @@ const makeHome = (base: string) =>
       });
       insert(db, "memory_items", {
         id: "memory-1",
-        content: `deploy token ${GITHUB_TOKEN}`,
+        content: `deploy token ${GITHUB_TOKEN} ${MCP_TOKEN} ${TS_KEY} ${TELEGRAM_TOKEN} ${DISCORD_WEBHOOK}`,
         status: "active",
       });
       insert(db, "bot_profiles", { id: "bot-1", name: "Helper", thread_id: "thread-1" });
       insert(db, "auth_sessions", { session_id: "phone" });
       insert(db, "workflow_hooks", { hook_id: "hook-1", token: "hook-secret" });
+      insert(db, "web_push_subscriptions", {
+        endpoint: WEB_PUSH_ENDPOINT,
+        session_id: "phone",
+        p256dh: "BCVxsr7N_eNgVRqvHtD0zTZs",
+        auth: WEB_PUSH_AUTH,
+      });
     } finally {
       db.close();
     }
@@ -136,6 +148,12 @@ it.layer(
         const bytes = NodeFS.readFileSync(full).toString("latin1");
         assert.notInclude(bytes, OPENAI_KEY, file);
         assert.notInclude(bytes, GITHUB_TOKEN, file);
+        assert.notInclude(bytes, MCP_TOKEN, file);
+        assert.notInclude(bytes, TS_KEY, file);
+        assert.notInclude(bytes, TELEGRAM_TOKEN, file);
+        assert.notInclude(bytes, DISCORD_WEBHOOK, file);
+        assert.notInclude(bytes, WEB_PUSH_AUTH, file);
+        assert.notInclude(bytes, WEB_PUSH_ENDPOINT, file);
         assert.notInclude(bytes, "hook-secret", file);
       }
       const manifest = JSON.parse(
@@ -172,7 +190,9 @@ it.layer(
       );
       assert.deepEqual(
         query(dbPath, "SELECT content FROM memory_items").map((r) => r.content),
-        ["deploy token [redacted]"],
+        [
+          "deploy token [redacted] [redacted] [redacted] [redacted] https://discord.com/api/webhooks/[redacted]",
+        ],
       );
       // Redacted JSON stays JSON, and the search index holds only the redacted text.
       assert.deepEqual(
@@ -194,6 +214,7 @@ it.layer(
       assert.equal(matches(dbPath, "memory_fts", "redacted"), 1);
       assert.lengthOf(query(dbPath, "SELECT * FROM auth_sessions"), 0);
       assert.lengthOf(query(dbPath, "SELECT * FROM workflow_hooks"), 0);
+      assert.lengthOf(query(dbPath, "SELECT * FROM web_push_subscriptions"), 0);
       const settings = JSON.parse(
         NodeFS.readFileSync(NodePath.join(target, "userdata", "settings.json"), "utf8"),
       );

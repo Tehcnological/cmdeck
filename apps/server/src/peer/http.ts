@@ -11,6 +11,7 @@ import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import { requireAllowedTransportIfConfigured } from "../auth/http.ts";
 import * as PeerClientPairing from "./PeerClientPairing.ts";
 
 // The response is a credential.
@@ -35,6 +36,7 @@ export const layer = HttpApiBuilder.group(
       Effect.fn("environment.peerLink.clientPairing")(function* (args) {
         const request = yield* HttpServerRequest.HttpServerRequest;
         yield* noStore;
+        yield* requireAllowedTransportIfConfigured;
         // A browser never holds a link's token; refuse one before reading credentials, as `/mcp` does.
         if (request.headers.origin !== undefined) {
           return yield* new EnvironmentHttpForbiddenError({

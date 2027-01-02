@@ -3,7 +3,7 @@ apps/server/src/orchestration-v2/ProviderTurnStartService.ts:driver: session\.dr
 apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts:budgetHooks: agentDiscipline\.claudeHooks\(turnInput\.threadId\)
 apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts:\.\.\.input\.budgetHooks,
 apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts:\.\.\.\(input\.budgetHooks\?\.SubagentStart \?\? \[\]\),
-apps/server/src/mcp/OrchestratorMcpService.ts:yield\* agentDiscipline\.delegationRefusal\(
+apps/server/src/mcp/OrchestratorMcpService.ts:yield\* agentDiscipline\.acquireDelegationSlot\(
 apps/server/src/orchestration-v2/PullRequestWatchReactor.ts:applyReviewRoundCap\(
 apps/server/src/server.ts:Layer\.provideMerge\(ForkLayer\.belowProviders\(layerServerSettings, layerPersistence\)\),
 apps/server/src/orchestration-v2/PullRequestWatchReactor.ts:text: withReviewRoundNote\(message\.text,

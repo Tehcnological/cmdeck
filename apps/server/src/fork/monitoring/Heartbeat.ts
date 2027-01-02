@@ -104,7 +104,11 @@ const make = Effect.gen(function* () {
           ORDER BY e.sequence DESC LIMIT 1) AS last_event_at
       FROM orchestration_v2_projection_runs r
       JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
-      WHERE r.status IN ('starting', 'running') AND t.deleted_at IS NULL`;
+      WHERE r.status IN ('starting', 'running') AND t.deleted_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_runtime_requests req
+          WHERE req.thread_id = r.thread_id AND req.status = 'pending'
+        )`;
     const stallMs = stallMinutes * 60_000;
     return runs.map((run): Observation => {
       const last = Date.parse(run.last_event_at ?? run.requested_at);

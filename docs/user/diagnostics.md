@@ -1,7 +1,5 @@
 # Maintenance, power, and diagnostics
 
-Control how aggressively CMDeck runs background checks, keep your computer awake while agents work, and inspect server health.
-
 ## Background activity and power
 
 Configure under **Settings → Maintenance** (per environment):
@@ -23,4 +21,19 @@ Open **Settings → Maintenance → Diagnostics** (select an environment) to ins
 
 On mobile, startup crashes from the last 7 days are recorded on the device under **Settings → Diagnostics** for bug reports. Nothing is sent anywhere.
 
-CMDeck has no trace export or `t3 trace` command; see [Telemetry](./telemetry.md).
+CMDeck has no trace export or `t3 trace` command; see [Telemetry and network calls](./telemetry.md).
+
+## Triage an issue
+
+Open the command palette (`Cmd/Ctrl+K`) → **Triage an issue**. Describe the problem in the new thread. The agent can inspect local logs and draft a bug report. Check for private details before sharing.
+
+If the app won't start or in-app triage fails, run:
+
+```sh
+cmdeck triage
+# Or choose a specific CLI agent and model:
+cmdeck triage --agent codex --model <model-id>
+cmdeck triage --agent antigravity
+```
+
+Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; CMDeck's managed ACP runtime does not include the standalone terminal CLI).

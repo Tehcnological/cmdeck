@@ -51,10 +51,24 @@ function AgentBrakesRows({ environmentId }: { readonly environmentId: Environmen
     <SettingsSection id="agent-brakes" title={gt`Agent brakes`}>
       <SettingsRow
         {...searchableSetting("agent-brakes-hops")}
-        title={gt`Hand-off limit`}
-        description={gt`How many times work may pass from one agent to the next through thread sends and delegated tasks, counting across linked environments. Past it the agent is told to stop and report to you. A turn you start always counts from zero.`}
-        resetAction={reset("maxHops", gt`Reset hand-off limit to default`)}
-        control={limit("maxHops", gt`Hand-off limit`)}
+        title={gt`Delegation depth limit`}
+        description={gt`How many nested levels of delegated tasks and thread launches agents may chain, counting across linked environments. Ordinary cross-thread messages carry depth without consuming it. A turn you start always counts from zero.`}
+        resetAction={reset("maxHops", gt`Reset delegation depth limit to default`)}
+        control={limit("maxHops", gt`Delegation depth limit`)}
+      />
+      <SettingsRow
+        {...searchableSetting("agent-brakes-chain-messages")}
+        title={gt`Messages per chain`}
+        description={gt`Cross-thread coordination messages allowed within one user-initiated chain before agents must report back. Repeated sends between the same pair are also stopped automatically to break reply loops.`}
+        resetAction={reset("maxChainMessages", gt`Reset messages per chain limit to default`)}
+        control={limit("maxChainMessages", gt`Messages per chain`)}
+      />
+      <SettingsRow
+        {...searchableSetting("agent-brakes-chain-spawns")}
+        title={gt`Spawns per chain`}
+        description={gt`Delegated workers and thread launches allowed within one user-initiated chain, alongside your active subagent cap and daily environment budget.`}
+        resetAction={reset("maxChainSpawns", gt`Reset spawns per chain limit to default`)}
+        control={limit("maxChainSpawns", gt`Spawns per chain`)}
       />
       <SettingsRow
         {...searchableSetting("agent-brakes-cooldown")}

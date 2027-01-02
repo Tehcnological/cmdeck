@@ -124,6 +124,7 @@ describe("TurnContext budget", () => {
     Layer.provideMerge(
       Layer.mock(AgentDiscipline.AgentDiscipline)({
         claudeHooks: () => ({}),
+        noteSubagentSettled: () => {},
         guidance: () =>
           Effect.succeed(
             guidanceEntries({

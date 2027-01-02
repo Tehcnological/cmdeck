@@ -10,10 +10,12 @@ import { createEnvironmentServerConfigsAtom } from "@t3tools/client-runtime/stat
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSession } from "./session";
+import { startupListSettingsAtom } from "./startup-shells";
 
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
   initialConfigValueAtom: environmentSession.initialConfigValueAtom,
   omitRefreshedProviders: true,
+  startupListSettingsAtom,
 });
 export const localUsageModelsAtom = makeLocalUsageModelsAtom(serverEnvironment);
 export const inferenceAtoms = createInferenceAtoms(serverEnvironment);

@@ -129,12 +129,33 @@ const unitName = (name: string, suffix: string) =>
   `t3code-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
 
 // A job is created only once the agent runs, so a unit that is never held costs nothing.
-function makeWindows(): AgentScopeShape {
+const makeWindows = Effect.gen(function* () {
   const jobs = new Map<string, WindowsKillJob>();
+  const byThread = new Map<string, Set<string>>();
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      for (const job of jobs.values()) job.stop();
+      jobs.clear();
+      byThread.clear();
+    }),
+  );
+  const trackThreadUnit = (threadId: string, unit: string) => {
+    let units = byThread.get(threadId);
+    if (units === undefined) {
+      if (byThread.size >= MAX_TRACKED_THREADS) byThread.delete(byThread.keys().next().value!);
+      units = new Set();
+      byThread.set(threadId, units);
+    }
+    units.add(unit);
+  };
   return {
     ...AgentScope.defaultValue(),
-    wrap: ({ command, args, name }) =>
-      Effect.sync(() => ({ command, args, unit: unitName(name, "job") })),
+    wrap: ({ command, args, name, threadId, shared }) =>
+      Effect.sync(() => {
+        const unit = unitName(name, "job");
+        if (threadId !== undefined && shared !== true) trackThreadUnit(threadId, unit);
+        return { command, args, unit };
+      }),
     hold: (unit, pid) =>
       Effect.sync(() => {
         const existing = jobs.get(unit);
@@ -146,16 +167,40 @@ function makeWindows(): AgentScopeShape {
         if (job !== undefined) jobs.set(unit, job);
       }),
     windowsJobPids: (unit) => jobs.get(unit)?.pids() ?? [],
-    stop: (unit, options) => {
+    stop: (unit, options?) => {
       const stopJob = Effect.sync(() => {
         const job = jobs.get(unit);
         jobs.delete(unit);
+        for (const [tid, units] of byThread) {
+          units.delete(unit);
+          if (units.size === 0) byThread.delete(tid);
+        }
         job?.stop();
       });
       return options?.stopDelay === undefined ? stopJob : Effect.delay(stopJob, options.stopDelay);
     },
-  };
-}
+    kill: (threadId) =>
+      Effect.sync(() => {
+        const units = byThread.get(threadId);
+        if (units === undefined || units.size === 0) return false;
+        let killed = false;
+        for (const unit of units) {
+          const job = jobs.get(unit);
+          jobs.delete(unit);
+          if (job !== undefined) {
+            job.stop();
+            killed = true;
+          }
+        }
+        byThread.delete(threadId);
+        return killed;
+      }),
+    clear: (threadId) =>
+      Effect.sync(() => {
+        byThread.delete(threadId);
+      }),
+  } satisfies AgentScopeShape;
+});
 
 // macOS has no scope or job to hold a process tree. A launch is marked with this variable
 // instead: its descendants inherit it, and keep it once launchd adopts them.
@@ -353,7 +398,7 @@ const makeMac = Effect.gen(function* () {
 
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
-  if (platform === "win32") return makeWindows();
+  if (platform === "win32") return yield* makeWindows;
   if (platform === "darwin") return yield* makeMac;
   if (platform !== "linux") return AgentScope.defaultValue();
 
@@ -424,6 +469,20 @@ export const make = Effect.gen(function* () {
     }
   });
 
+  // uresourced --user <= 0.5.4 recursively watches app.slice for IN_ATTRIB and loops at 100% CPU
+  // on units with ManagedOOMPreference=avoid; skip the preference when user uresourced is loaded.
+  const canAvoidOomd = Effect.fn("agentScope.canAvoidOomd")(function* (systemctl: string) {
+    const shown = yield* run(systemctl, [
+      "--user",
+      "show",
+      "uresourced.service",
+      "--property=LoadState",
+    ]);
+    if (shown._tag === "None" || shown.value.code !== 0) return false;
+    const loadState = parseKeyValues(shown.value.stdout).get("LoadState");
+    return loadState === "not-found" || loadState === "masked";
+  });
+
   const findSystemd = Effect.fn("agentScope.findSystemd")(function* () {
     const runtimeDir = hostEnvironment.XDG_RUNTIME_DIR;
     if (runtimeDir === undefined || runtimeDir.length === 0) {
@@ -465,6 +524,22 @@ export const make = Effect.gen(function* () {
       yield* Effect.logInfo("Agent scopes are off: no systemd user manager");
       return undefined;
     }
+    // Checked on shared launches, so setup stays short. Only a passed probe is kept, so masking
+    // uresourced or recovering from a systemd timeout enables the preference without a restart.
+    let managedOomPreferenceWorks = false;
+    const canSetManagedOomPreference = Effect.fn("agentScope.canSetManagedOomPreference")(
+      function* () {
+        if (!(yield* canAvoidOomd(systemctl))) return false;
+        // Launches can overlap: a probe that fails late must not undo one that passed.
+        if (
+          !managedOomPreferenceWorks &&
+          (yield* probe([...SCOPE_OPTIONS, "--property=ManagedOOMPreference=avoid"]))
+        ) {
+          managedOomPreferenceWorks = true;
+        }
+        return managedOomPreferenceWorks;
+      },
+    );
     const setProperties = Effect.fn("agentScope.setProperties")(function* (
       slice: string,
       properties: ReadonlyArray<string>,
@@ -531,6 +606,7 @@ export const make = Effect.gen(function* () {
       systemctl,
       runtimeDir,
       supportsOomPolicy,
+      canSetManagedOomPreference,
       applyMemoryLimits,
     };
   });
@@ -915,6 +991,7 @@ export const make = Effect.gen(function* () {
       const owned = threadId !== undefined && !(continuing && shared === true);
       if (threadId !== undefined)
         yield* track(scope.systemctl, threadId, owned ? unit : undefined, shared === true);
+      const avoidOomd = shared === true && (yield* scope.canSetManagedOomPreference());
       const systemdScope: AgentSystemdScope = {
         systemdRun: scope.systemdRun,
         runtimeDir: scope.runtimeDir,
@@ -927,6 +1004,7 @@ export const make = Effect.gen(function* () {
           ...(scope.supportsOomPolicy
             ? [`--property=OOMPolicy=${continuing ? "continue" : "stop"}`]
             : []),
+          ...(avoidOomd ? ["--property=ManagedOOMPreference=avoid"] : []),
           ...(owned ? [] : ["--collect"]),
         ],
       };

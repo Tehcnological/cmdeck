@@ -9,11 +9,14 @@ import {
   type AuthEnvironmentScope,
 } from "@t3tools/contracts/auth";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Starts a local HTTP server to test PreviewTunnel port blocking.
+import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 
@@ -21,6 +24,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as LanFallback from "../fork/lanFallback/LanFallback.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -267,4 +271,83 @@ it.effect("closes an open tunnel when the setting turns it off", () =>
     yield* tunnel.settings.updateSettings({ enablePreviewTunnel: false });
     yield* Effect.promise(() => Promise.all([clientClosed, upstreamClosed.promise]));
   }),
+);
+
+it.effect(
+  "refuses tunnelling to the primary server port via a secondary (LAN fallback) listener and vice versa",
+  () =>
+    Effect.gen(function* () {
+      const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+      const layerConfig = ServerConfig.layerTest(process.cwd(), {
+        prefix: "t3-preview-tunnel-lan-",
+      }).pipe(Layer.provide(layerNode));
+      const layerDatabase = SqlitePersistence.layerMemory;
+      const layerSecretStore = ServerSecretStore.layer.pipe(
+        Layer.provide(layerConfig),
+        Layer.provide(layerNode),
+      );
+      const layerAuth = EnvironmentAuth.layer.pipe(
+        Layer.provide(ManagedPolicy.layerTest()),
+        Layer.provide(layerSecretStore),
+        Layer.provide(ServerEnvironment.layerIdentity),
+        Layer.provide(layerConfig),
+        Layer.provideMerge(layerDatabase),
+        Layer.provide(layerNode),
+      );
+      const settingsLayer = ServerSettings.layerTest({ enablePreviewTunnel: true });
+
+      const primaryHttp = NodeHttp.createServer();
+      // Simulate LanFallback listening on its own port and handing sockets to primaryHttp.
+      const secondary = yield* listen((socket) => {
+        primaryHttp.emit("connection", socket);
+      });
+      const lanFallbackLayer = Layer.succeed(LanFallback.LanFallback, {
+        endpoints: Effect.succeed([
+          {
+            kind: "lan-tls" as const,
+            httpBaseUrl: `https://127.0.0.1:${secondary.port}/`,
+            certificateSha256: "a".repeat(64),
+          },
+        ]),
+        changes: Stream.empty,
+      });
+      const services = yield* Layer.build(
+        HttpRouter.serve(PreviewTunnel.routeLayer, { disableListenLog: true }).pipe(
+          Layer.provideMerge(
+            NodeHttpServer.layer(() => primaryHttp, {
+              host: "127.0.0.1",
+              port: 0,
+              websocket: {},
+            }),
+          ),
+          Layer.provideMerge(PreviewTunnel.layer.pipe(Layer.provideMerge(settingsLayer))),
+          Layer.provideMerge(lanFallbackLayer),
+          Layer.provideMerge(layerConfig),
+          Layer.provideMerge(layerAuth),
+        ),
+      );
+      const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
+      const primaryPort = Number(
+        new URL(HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address))
+          .port,
+      );
+      expect(secondary.port).not.toBe(primaryPort);
+
+      const session = yield* auth.issueSession({
+        scopes: [AuthOrchestrationReadScope, AuthTerminalOperateScope],
+      });
+      const { ticket: ticket1 } = yield* auth.issueWebSocketTicket(session, { use: "media" });
+      // Arriving over the secondary (LanFallback) port and trying to tunnel to primaryPort.
+      const viaSecondary = yield* openTunnel(
+        `ws://127.0.0.1:${secondary.port}/api/preview/tunnel?port=${primaryPort}&wsTicket=${Redacted.value(ticket1)}`,
+      );
+      expect(yield* refusal(viaSecondary)).toEqual({ status: 403, portRefused: true });
+
+      const { ticket: ticket2 } = yield* auth.issueWebSocketTicket(session, { use: "media" });
+      // Arriving over primaryPort and trying to tunnel to the active LanFallback port.
+      const viaPrimary = yield* openTunnel(
+        `ws://127.0.0.1:${primaryPort}/api/preview/tunnel?port=${secondary.port}&wsTicket=${Redacted.value(ticket2)}`,
+      );
+      expect(yield* refusal(viaPrimary)).toEqual({ status: 403, portRefused: true });
+    }),
 );

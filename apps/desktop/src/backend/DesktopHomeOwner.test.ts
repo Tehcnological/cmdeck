@@ -77,6 +77,32 @@ describe("DesktopHomeOwner.awaitHomeOwnershipRelease", () => {
   );
 });
 
+describe("DesktopHomeOwner.awaitLiveHomeOwner", () => {
+  it.effect("finds a background service that records itself 11 seconds after taking the lock", () =>
+    withTempHome((userdata) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const lock = new NodeSqlite.DatabaseSync(`${userdata}/server-owner.sqlite`);
+        yield* Effect.addFinalizer(() => Effect.sync(() => lock.close()));
+        lock.exec("BEGIN EXCLUSIVE;");
+        let runtimeState = "";
+        const found = yield* Effect.forkChild(
+          DesktopHomeOwner.awaitLiveHomeOwner().pipe(
+            Effect.provideService(FileSystem.FileSystem, {
+              ...fs,
+              readFileString: () => Effect.sync(() => runtimeState),
+            }),
+          ),
+        );
+        yield* TestClock.adjust("11 seconds");
+        runtimeState = JSON.stringify({ pid: process.pid, port: 3773, serviceManaged: true });
+        yield* TestClock.adjust("5 seconds");
+        assert.isTrue(Option.isSome(yield* Fiber.join(found)));
+      }).pipe(Effect.scoped),
+    ),
+  );
+});
+
 // A process holding the ownership lock with the given command-line arguments.
 const spawnLockOwner = (userdata: string, args: ReadonlyArray<string>) =>
   Effect.acquireRelease(
