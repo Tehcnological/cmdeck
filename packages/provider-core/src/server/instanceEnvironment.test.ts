@@ -164,6 +164,7 @@ describe("mergeProviderInstanceEnvironment", () => {
 
   it.effect("replaces every inherited spelling of a name on Windows, and only there", () =>
     Effect.gen(function* () {
+      const path = yield* Path.Path;
       const merge = (platform: NodeJS.Platform) =>
         mergeProviderInstanceEnvironment(
           [{ name: "Https_Proxy", value: "http://gateway", sensitive: false }],
@@ -178,7 +179,7 @@ describe("mergeProviderInstanceEnvironment", () => {
           Effect.provideService(HostProcess.Platform, "win32"),
           Effect.provideService(HostProcess.HomeDirectory, "/home/ada"),
         ),
-      ).toEqual({ ...TELEMETRY_OPT_OUT_ENV, CODEX_HOME: "/home/ada/corp" });
+      ).toEqual({ ...TELEMETRY_OPT_OUT_ENV, CODEX_HOME: path.join("/home/ada", "corp") });
       // Other spellings become undefined, so the configured value wins where a spawn merges the parent back.
       expect(yield* merge("win32")).toEqual({
         ...TELEMETRY_OPT_OUT_ENV,
@@ -191,7 +192,7 @@ describe("mergeProviderInstanceEnvironment", () => {
         Https_Proxy: "http://gateway",
         PATH: "/bin",
       });
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   describe("AWS variables", () => {
