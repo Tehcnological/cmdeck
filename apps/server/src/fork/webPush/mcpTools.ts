@@ -80,7 +80,7 @@ export const layer = McpToolAccess.toLayer(
       web_push: McpToolAccess.either(
         (input) => input.enabled === undefined,
         McpToolAccess.reads(() => withWebPush((service) => service.status)),
-        McpToolAccess.writes(({ enabled }) =>
+        McpToolAccess.writesEnvironment(({ enabled }) =>
           withWebPush((service) => service.setEnabled(enabled === true)),
         ),
       ),
