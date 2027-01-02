@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- Isolated unit test of messaging_bind dual-thread authorization.
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -132,99 +133,105 @@ const callAsOutsideClient = (
   );
 
 it.layer(layer)((it) => {
-  it.effect("refuses low-privilege callers from unbinding a chat bound to a full-access thread", () =>
-    Effect.gen(function* () {
-      unboundCalls.length = 0;
-      const fromApproval = yield* callAsThread(approvalThread, {
-        channelId: "ch-1",
-        chatId: "chat-full",
-        unbind: true,
-      });
-      expect(fromApproval.isError).toBe(true);
+  it.effect(
+    "refuses low-privilege callers from unbinding a chat bound to a full-access thread",
+    () =>
+      Effect.gen(function* () {
+        unboundCalls.length = 0;
+        const fromApproval = yield* callAsThread(approvalThread, {
+          channelId: "ch-1",
+          chatId: "chat-full",
+          unbind: true,
+        });
+        expect(fromApproval.isError).toBe(true);
 
-      const fromPlan = yield* callAsThread(planThread, {
-        channelId: "ch-1",
-        chatId: "chat-full",
-        unbind: true,
-      });
-      expect(fromPlan.isError).toBe(true);
+        const fromPlan = yield* callAsThread(planThread, {
+          channelId: "ch-1",
+          chatId: "chat-full",
+          unbind: true,
+        });
+        expect(fromPlan.isError).toBe(true);
 
-      const fromNarrowClient = yield* callAsOutsideClient("approval-required", {
-        channelId: "ch-1",
-        chatId: "chat-full",
-        unbind: true,
-      });
-      expect(fromNarrowClient.isError).toBe(true);
-      expect(unboundCalls).toEqual([]);
-    }),
+        const fromNarrowClient = yield* callAsOutsideClient("approval-required", {
+          channelId: "ch-1",
+          chatId: "chat-full",
+          unbind: true,
+        });
+        expect(fromNarrowClient.isError).toBe(true);
+        expect(unboundCalls).toEqual([]);
+      }),
   );
 
-  it.effect("refuses low-privilege callers from hijacking a chat bound to a full-access thread", () =>
-    Effect.gen(function* () {
-      boundCalls.length = 0;
-      const explicitRebind = yield* callAsThread(approvalThread, {
-        channelId: "ch-1",
-        chatId: "chat-full",
-        threadId: approvalThread,
-      });
-      expect(explicitRebind.isError).toBe(true);
+  it.effect(
+    "refuses low-privilege callers from hijacking a chat bound to a full-access thread",
+    () =>
+      Effect.gen(function* () {
+        boundCalls.length = 0;
+        const explicitRebind = yield* callAsThread(approvalThread, {
+          channelId: "ch-1",
+          chatId: "chat-full",
+          threadId: approvalThread,
+        });
+        expect(explicitRebind.isError).toBe(true);
 
-      const implicitRebind = yield* callAsThread(approvalThread, {
-        channelId: "ch-1",
-        chatId: "chat-full",
-      });
-      expect(implicitRebind.isError).toBe(true);
+        const implicitRebind = yield* callAsThread(approvalThread, {
+          channelId: "ch-1",
+          chatId: "chat-full",
+        });
+        expect(implicitRebind.isError).toBe(true);
 
-      const narrowClientRebind = yield* callAsOutsideClient("approval-required", {
-        channelId: "ch-1",
-        chatId: "chat-full",
-        threadId: approvalThread,
-      });
-      expect(narrowClientRebind.isError).toBe(true);
-      expect(boundCalls).toEqual([]);
-    }),
+        const narrowClientRebind = yield* callAsOutsideClient("approval-required", {
+          channelId: "ch-1",
+          chatId: "chat-full",
+          threadId: approvalThread,
+        });
+        expect(narrowClientRebind.isError).toBe(true);
+        expect(boundCalls).toEqual([]);
+      }),
   );
 
-  it.effect("allows authorized callers to bind unbound chats, manage own chats, and full-access to rebind/unbind", () =>
-    Effect.gen(function* () {
-      boundCalls.length = 0;
-      unboundCalls.length = 0;
+  it.effect(
+    "allows authorized callers to bind unbound chats, manage own chats, and full-access to rebind/unbind",
+    () =>
+      Effect.gen(function* () {
+        boundCalls.length = 0;
+        unboundCalls.length = 0;
 
-      const bindUnbound = yield* callAsThread(approvalThread, {
-        channelId: "ch-1",
-        chatId: "chat-unbound",
-      });
-      expect(bindUnbound.isError).toBeFalsy();
+        const bindUnbound = yield* callAsThread(approvalThread, {
+          channelId: "ch-1",
+          chatId: "chat-unbound",
+        });
+        expect(bindUnbound.isError).toBeFalsy();
 
-      const unbindOwn = yield* callAsThread(approvalThread, {
-        channelId: "ch-1",
-        chatId: "chat-approval",
-        unbind: true,
-      });
-      expect(unbindOwn.isError).toBeFalsy();
+        const unbindOwn = yield* callAsThread(approvalThread, {
+          channelId: "ch-1",
+          chatId: "chat-approval",
+          unbind: true,
+        });
+        expect(unbindOwn.isError).toBeFalsy();
 
-      const fullAccessUnbind = yield* callAsThread(fullAccessThread, {
-        channelId: "ch-1",
-        chatId: "chat-full",
-        unbind: true,
-      });
-      expect(fullAccessUnbind.isError).toBeFalsy();
+        const fullAccessUnbind = yield* callAsThread(fullAccessThread, {
+          channelId: "ch-1",
+          chatId: "chat-full",
+          unbind: true,
+        });
+        expect(fullAccessUnbind.isError).toBeFalsy();
 
-      const fullAccessRebind = yield* callAsOutsideClient("full-access", {
-        channelId: "ch-1",
-        chatId: "chat-full",
-        threadId: approvalThread,
-      });
-      expect(fullAccessRebind.isError).toBeFalsy();
+        const fullAccessRebind = yield* callAsOutsideClient("full-access", {
+          channelId: "ch-1",
+          chatId: "chat-full",
+          threadId: approvalThread,
+        });
+        expect(fullAccessRebind.isError).toBeFalsy();
 
-      expect(boundCalls).toEqual([
-        { channelId: "ch-1", chatId: "chat-unbound", threadId: approvalThread },
-        { channelId: "ch-1", chatId: "chat-full", threadId: approvalThread },
-      ]);
-      expect(unboundCalls).toEqual([
-        { channelId: "ch-1", chatId: "chat-approval" },
-        { channelId: "ch-1", chatId: "chat-full" },
-      ]);
-    }),
+        expect(boundCalls).toEqual([
+          { channelId: "ch-1", chatId: "chat-unbound", threadId: approvalThread },
+          { channelId: "ch-1", chatId: "chat-full", threadId: approvalThread },
+        ]);
+        expect(unboundCalls).toEqual([
+          { channelId: "ch-1", chatId: "chat-approval" },
+          { channelId: "ch-1", chatId: "chat-full" },
+        ]);
+      }),
   );
 });

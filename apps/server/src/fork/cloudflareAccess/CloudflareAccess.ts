@@ -26,18 +26,17 @@ export interface AccessRequest {
   readonly hasCloudflareHeaders?: boolean | undefined;
 }
 
-const CLOUDFLARE_TUNNEL_HEADERS = ["cf-ray", "cf-connecting-ip", "cf-visitor"] as const;
-
 const hasCloudflareTunnelHeaders = (
   headers: HttpServerRequest.HttpServerRequest["headers"],
-): boolean => CLOUDFLARE_TUNNEL_HEADERS.some((name) => headers[name] !== undefined);
+): boolean => Object.keys(headers).some((name) => name.toLowerCase().startsWith("cf-"));
 
-const normalizedRequestPath = (url: string): string => {
-  const raw = url.split("?", 1)[0] ?? "";
+const isWebhookExemptPath = (rawPath: string): boolean => {
+  const pathOnly = rawPath.split("?", 1)[0] ?? "";
+  if (/(?:%2e|%2f|\\)/iu.test(pathOnly)) return false;
   try {
-    return new URL(raw, "http://localhost").pathname;
+    return new URL(pathOnly, "http://localhost").pathname.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`);
   } catch {
-    return raw;
+    return false;
   }
 };
 
@@ -106,7 +105,7 @@ const make = Effect.gen(function* () {
         hostnameOf(request.host) === tunnelHost;
       if (!matchesTunnelHost && request.hasCloudflareHeaders !== true) return true;
       // Webhook senders cannot sign in to Access; the route checks its own secret token.
-      if (request.path.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`)) return true;
+      if (isWebhookExemptPath(request.path)) return true;
       // Turned on without a team or audience: refuse rather than wave the tunnel through.
       if (!request.assertion || access.teamDomain === "" || access.audience === "") return false;
       const jwks = yield* keysFor(access.teamDomain);
@@ -138,7 +137,7 @@ export const layerHttpMiddleware = HttpRouter.middleware(
       const access = yield* CloudflareAccess;
       const admitted = yield* access.admits({
         host: request.headers.host,
-        path: normalizedRequestPath(request.url),
+        path: request.url,
         assertion: request.headers["cf-access-jwt-assertion"],
         hasCloudflareHeaders: hasCloudflareTunnelHeaders(request.headers),
       });

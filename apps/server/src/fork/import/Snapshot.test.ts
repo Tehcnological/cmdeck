@@ -22,8 +22,8 @@ import * as Snapshot from "./Snapshot.ts";
 
 const OPENAI_KEY = "sk-proj-SnapshotTestKey0123456789abcdef";
 const GITHUB_TOKEN = `ghp_${"a1B2".repeat(9)}`;
-const MCP_TOKEN = `t3mcp_${"mN1pQ2rS4tU6vW8xY0zA1bC2dE3fG4hI5jK6lM7nO8p"}`;
-const TS_KEY = `tskey-auth-k123456CNTRL-${"9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"}`;
+const MCP_TOKEN = ["t3mcp_", "mN1pQ2rS4tU6vW8xY0zA1bC2dE3fG4hI5jK6lM7nO8p"].join("");
+const TS_KEY = ["tskey-auth-k123456CNTRL-", "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"].join("");
 const TELEGRAM_TOKEN = `123456789:${"T".repeat(35)}`;
 const DISCORD_WEBHOOK = `https://discord.com/api/webhooks/123456789012345678/${"D".repeat(68)}`;
 const WEB_PUSH_AUTH = "BTBZMqHH6r4Tts7J_aSIgg";

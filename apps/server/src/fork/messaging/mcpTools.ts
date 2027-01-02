@@ -106,34 +106,31 @@ export const layer = McpToolAccess.toLayer(
     // Rebinding or unbinding a chat already attached to another thread must be authorized
     // against that currently bound thread so low-privilege callers cannot detach or hijack
     // chats connected to higher-privilege (e.g. full-access) threads.
-    const authorizeExistingBinding = (
+    const authorizeExistingBinding = Effect.fn("MessagingMcp.authorizeExistingBinding")(function* (
       service: MessagingService["Service"],
       channelId: string,
       chatId: string,
-    ) =>
-      Effect.gen(function* () {
-        const caller = yield* loadCaller();
-        yield* assertNotLinked(caller, "bind or unbind this environment's messaging chats");
-        const chats = yield* service.listChats;
-        const existing = chats.find(
-          (chat) => chat.channelId === channelId && chat.chatId === chatId,
-        );
-        const existingThreadId = existing?.threadId;
-        if (
-          existingThreadId === null ||
-          existingThreadId === undefined ||
-          existingThreadId === caller.scope.thread?.threadId
-        ) {
-          return;
-        }
-        const existingTarget = yield* caller.threads
-          .getThreadShell(ThreadId.make(existingThreadId))
-          .pipe(Effect.mapError(unavailable));
-        if (existingTarget !== null && existingTarget.deletedAt === null) {
-          yield* assertTargetWithinLimits(caller.limits, existingTarget, caller.scope.client);
-          yield* assertSameLink(caller, existingTarget);
-        }
-      });
+    ) {
+      const caller = yield* loadCaller();
+      yield* assertNotLinked(caller, "bind or unbind this environment's messaging chats");
+      const chats = yield* service.listChats;
+      const existing = chats.find((chat) => chat.channelId === channelId && chat.chatId === chatId);
+      const existingThreadId = existing?.threadId;
+      if (
+        existingThreadId === null ||
+        existingThreadId === undefined ||
+        existingThreadId === caller.scope.thread?.threadId
+      ) {
+        return;
+      }
+      const existingTarget = yield* caller.threads
+        .getThreadShell(ThreadId.make(existingThreadId))
+        .pipe(Effect.mapError(unavailable));
+      if (existingTarget !== null && existingTarget.deletedAt === null) {
+        yield* assertTargetWithinLimits(caller.limits, existingTarget, caller.scope.client);
+        yield* assertSameLink(caller, existingTarget);
+      }
+    });
 
     return {
       messaging_chats: McpToolAccess.reads(() =>

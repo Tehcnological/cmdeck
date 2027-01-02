@@ -51,7 +51,11 @@ describe("redactSecrets", () => {
     ["Anthropic", `ANTHROPIC ${anthropic}`, "ANTHROPIC [redacted]"],
     ["OpenAI", `key=${openai}`, "key=[redacted]"],
     ["CMDeck MCP token", `use ${cmdeckMcp} here`, "use [redacted] here"],
-    ["Tailscale auth key", `tailscale up --authkey ${tailscaleAuth}`, "tailscale up --authkey [redacted]"],
+    [
+      "Tailscale auth key",
+      `tailscale up --authkey ${tailscaleAuth}`,
+      "tailscale up --authkey [redacted]",
+    ],
     ["Tailscale API key", `key ${tailscaleApi}`, "key [redacted]"],
     ["Telegram bot token", `bot ${telegramBot} active`, "bot [redacted] active"],
     [

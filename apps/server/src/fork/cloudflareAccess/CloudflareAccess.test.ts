@@ -3,6 +3,7 @@ import * as NodeCrypto from "node:crypto";
 
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
@@ -253,11 +254,10 @@ describe("Cloudflare Access middleware", () => {
     }
   });
 
-  it.effect(
+  it.live(
     "enforces Access JWT when Cloudflare tunnel headers are present even if Host does not match publicBaseUrl",
     () =>
       Effect.gen(function* () {
-        yield* TestClock.setTime(NOW * 1000);
         let routed = 0;
         const fetches: Array<string> = [];
         const http = HttpClient.make((request) =>
@@ -315,6 +315,9 @@ describe("Cloudflare Access middleware", () => {
             ["http://localhost:3783/api/environment", { "cf-ray": "8f1b-LAX" }],
             ["http://alias.example.com/api/environment", { "cf-connecting-ip": "203.0.113.9" }],
             ["http://localhost:3783/api/environment", { "cf-visitor": '{"scheme":"https"}' }],
+            ["http://localhost:3783/api/environment", { "cf-ipcountry": "US" }],
+            ["http://localhost:3783/api/hooks/%2e%2e/environment", { "cf-ray": "8f1b-LAX" }],
+            ["http://localhost:3783/api/hooks/../environment", { "cf-ray": "8f1b-LAX" }],
           ] as const) {
             const refused = yield* Effect.promise(() =>
               appWithUrl.handler(new Request(url, { headers })),
@@ -324,8 +327,7 @@ describe("Cloudflare Access middleware", () => {
           expect(routed).toBe(0);
 
           // Valid JWT on a cf-ray request with rewritten Host is admitted.
-          // HttpRouter.toWebHandler runs on the real system clock, so sign relative to Date.now().
-          const realNow = Math.floor(Date.now() / 1000);
+          const realNow = Math.floor((yield* Clock.currentTimeMillis) / 1000);
           const admitted = yield* Effect.promise(() =>
             appWithUrl.handler(
               new Request("http://localhost:3783/api/environment", {

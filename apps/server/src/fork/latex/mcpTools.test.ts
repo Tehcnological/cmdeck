@@ -117,13 +117,15 @@ it.layer(layer)((it) => {
     [autoAcceptEditsThread, "full-access"],
     [autoThread, "full-access"],
     [planThread, "plan mode"],
-  ] as const)("refuses %s, whose modes may not run host LaTeX compilation unasked", ([caller, reason]) =>
-    Effect.gen(function* () {
-      compiled.length = 0;
-      const result = yield* callAs(caller, { path: "paper.tex" });
-      expect(result.isError).toBe(true);
-      expect(JSON.stringify(result.content)).toContain(reason);
-      expect(compiled).toEqual([]);
-    }),
+  ] as const)(
+    "refuses %s, whose modes may not run host LaTeX compilation unasked",
+    ([caller, reason]) =>
+      Effect.gen(function* () {
+        compiled.length = 0;
+        const result = yield* callAs(caller, { path: "paper.tex" });
+        expect(result.isError).toBe(true);
+        expect(JSON.stringify(result.content)).toContain(reason);
+        expect(compiled).toEqual([]);
+      }),
   );
 });

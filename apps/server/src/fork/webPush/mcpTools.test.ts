@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- Isolated unit test of web_push environment-write authorization.
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -26,7 +27,10 @@ const threads: Record<
 };
 
 const shellOf = (threadId: ThreadId) => {
-  const modes = threads[threadId] ?? { runtimeMode: "approval-required", interactionMode: "default" };
+  const modes = threads[threadId] ?? {
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+  };
   return liveThreadShell(threadId, modes);
 };
 

@@ -131,8 +131,7 @@ export const isTransportPolicyExemptPath = (rawUrl: string): boolean => {
     return false;
   }
   return (
-    pathname.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`) ||
-    pathname.startsWith(`${GUEST_ROUTE_PREFIX}/`)
+    pathname.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`) || pathname.startsWith(`${GUEST_ROUTE_PREFIX}/`)
   );
 };
 
