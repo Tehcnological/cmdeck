@@ -22,7 +22,24 @@ export interface AccessRequest {
   readonly host: string | undefined;
   readonly path: string;
   readonly assertion: string | undefined;
+  /** True when Cloudflare tunnel proxy headers (`cf-ray`, `cf-connecting-ip`, `cf-visitor`) are present. */
+  readonly hasCloudflareHeaders?: boolean | undefined;
 }
+
+const CLOUDFLARE_TUNNEL_HEADERS = ["cf-ray", "cf-connecting-ip", "cf-visitor"] as const;
+
+const hasCloudflareTunnelHeaders = (
+  headers: HttpServerRequest.HttpServerRequest["headers"],
+): boolean => CLOUDFLARE_TUNNEL_HEADERS.some((name) => headers[name] !== undefined);
+
+const normalizedRequestPath = (url: string): string => {
+  const raw = url.split("?", 1)[0] ?? "";
+  try {
+    return new URL(raw, "http://localhost").pathname;
+  } catch {
+    return raw;
+  }
+};
 
 export class CloudflareAccess extends Context.Service<
   CloudflareAccess,
@@ -83,8 +100,11 @@ const make = Effect.gen(function* () {
       const access = current.cmdeck.cloudflareAccess;
       if (!access.enabled) return true;
       const tunnelHost = current.publicBaseUrl === "" ? null : hostnameOf(current.publicBaseUrl);
-      if (tunnelHost === null || request.host === undefined) return true;
-      if (hostnameOf(request.host) !== tunnelHost) return true;
+      const matchesTunnelHost =
+        tunnelHost !== null &&
+        request.host !== undefined &&
+        hostnameOf(request.host) === tunnelHost;
+      if (!matchesTunnelHost && request.hasCloudflareHeaders !== true) return true;
       // Webhook senders cannot sign in to Access; the route checks its own secret token.
       if (request.path.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`)) return true;
       // Turned on without a team or audience: refuse rather than wave the tunnel through.
@@ -118,8 +138,9 @@ export const layerHttpMiddleware = HttpRouter.middleware(
       const access = yield* CloudflareAccess;
       const admitted = yield* access.admits({
         host: request.headers.host,
-        path: request.url.split("?", 1)[0]!,
+        path: normalizedRequestPath(request.url),
         assertion: request.headers["cf-access-jwt-assertion"],
+        hasCloudflareHeaders: hasCloudflareTunnelHeaders(request.headers),
       });
       if (admitted) return yield* httpEffect;
       return HttpServerResponse.text("Cloudflare Access sign-in required.", { status: 403 });

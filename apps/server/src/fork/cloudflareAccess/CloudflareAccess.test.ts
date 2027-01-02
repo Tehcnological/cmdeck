@@ -252,4 +252,131 @@ describe("Cloudflare Access middleware", () => {
       await dispose();
     }
   });
+
+  it.effect(
+    "enforces Access JWT when Cloudflare tunnel headers are present even if Host does not match publicBaseUrl",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW * 1000);
+        let routed = 0;
+        const fetches: Array<string> = [];
+        const http = HttpClient.make((request) =>
+          Effect.sync(() => {
+            fetches.push(request.url);
+            return HttpClientResponse.fromWeb(request, Response.json({ keys: [KEY_A.jwk] }));
+          }),
+        );
+        const layerRoute = Layer.effectDiscard(
+          Effect.gen(function* () {
+            const router = yield* HttpRouter.HttpRouter;
+            yield* router.add(
+              "GET",
+              "/api/environment",
+              Effect.sync(() => {
+                routed += 1;
+                return HttpServerResponse.empty();
+              }),
+            );
+            yield* router.add(
+              "POST",
+              "/api/hooks/abc/token",
+              Effect.sync(() => {
+                routed += 1;
+                return HttpServerResponse.empty();
+              }),
+            );
+          }),
+        );
+        const makeApp = (publicBaseUrl: string) =>
+          HttpRouter.toWebHandler(
+            Layer.merge(layerRoute, CloudflareAccess.layerHttpMiddleware).pipe(
+              Layer.provideMerge(
+                CloudflareAccess.layer.pipe(
+                  Layer.provide(
+                    ServerSettings.layerTest({
+                      publicBaseUrl,
+                      cmdeck: {
+                        cloudflareAccess: { enabled: true, teamDomain: TEAM, audience: AUD },
+                      },
+                    }),
+                  ),
+                  Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
+                  Layer.provide(PlatformNodeCrypto.layerSignature),
+                ),
+              ),
+            ),
+            { disableLogger: true },
+          );
+
+        const appWithUrl = makeApp(`https://${TUNNEL}`);
+        try {
+          // cloudflared rewriting Host to localhost or an alias hostname must still fail closed.
+          for (const [url, headers] of [
+            ["http://localhost:3783/api/environment", { "cf-ray": "8f1b-LAX" }],
+            ["http://alias.example.com/api/environment", { "cf-connecting-ip": "203.0.113.9" }],
+            ["http://localhost:3783/api/environment", { "cf-visitor": '{"scheme":"https"}' }],
+          ] as const) {
+            const refused = yield* Effect.promise(() =>
+              appWithUrl.handler(new Request(url, { headers })),
+            );
+            expect(refused.status).toBe(403);
+          }
+          expect(routed).toBe(0);
+
+          // Valid JWT on a cf-ray request with rewritten Host is admitted.
+          // HttpRouter.toWebHandler runs on the real system clock, so sign relative to Date.now().
+          const realNow = Math.floor(Date.now() / 1000);
+          const admitted = yield* Effect.promise(() =>
+            appWithUrl.handler(
+              new Request("http://localhost:3783/api/environment", {
+                headers: {
+                  "cf-ray": "8f1b-LAX",
+                  "cf-access-jwt-assertion": sign(
+                    claims({ iat: realNow - 60, nbf: realNow - 60, exp: realNow + 3600 }),
+                  ),
+                },
+              }),
+            ),
+          );
+          expect(admitted.status).toBe(204);
+          expect(routed).toBe(1);
+
+          // Direct local requests without Cloudflare headers stay admitted with no extra JWKS fetches.
+          const fetchesBeforeLocal = fetches.length;
+          const local = yield* Effect.promise(() =>
+            appWithUrl.handler(new Request("http://127.0.0.1:3783/api/environment")),
+          );
+          expect(local.status).toBe(204);
+          expect(fetches.length).toBe(fetchesBeforeLocal);
+
+          // Webhooks remain exempt even when arriving via Cloudflare Tunnel.
+          const webhook = yield* Effect.promise(() =>
+            appWithUrl.handler(
+              new Request("http://localhost:3783/api/hooks/abc/token", {
+                method: "POST",
+                headers: { "cf-ray": "8f1b-LAX" },
+              }),
+            ),
+          );
+          expect(webhook.status).toBe(204);
+        } finally {
+          yield* Effect.promise(() => appWithUrl.dispose());
+        }
+
+        // Even with publicBaseUrl unset, cf-ray/cf-connecting-ip/cf-visitor must enforce Access.
+        const appNoUrl = makeApp("");
+        try {
+          const refusedNoUrl = yield* Effect.promise(() =>
+            appNoUrl.handler(
+              new Request("http://localhost:3783/api/environment", {
+                headers: { "cf-ray": "8f1b-LAX" },
+              }),
+            ),
+          );
+          expect(refusedNoUrl.status).toBe(403);
+        } finally {
+          yield* Effect.promise(() => appNoUrl.dispose());
+        }
+      }),
+  );
 });
