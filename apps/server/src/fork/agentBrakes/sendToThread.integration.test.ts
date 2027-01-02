@@ -126,6 +126,13 @@ const layer = (
     }),
     Layer.mock(AgentDiscipline.AgentDiscipline)({
       delegationRefusal: () => Effect.succeed(options.budgetRefusal),
+      acquireDelegationSlot: () =>
+        Effect.succeed(
+          options.budgetRefusal === undefined
+            ? { admitted: true as const, release: Effect.void }
+            : { admitted: false as const, refusal: options.budgetRefusal },
+        ),
+      noteSubagentSettled: () => {},
       claudeHooks: () => ({}),
     }),
     Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),

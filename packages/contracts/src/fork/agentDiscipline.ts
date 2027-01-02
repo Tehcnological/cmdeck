@@ -118,9 +118,48 @@ export const hasBudgetJustification = (prompt: string | undefined) => {
   );
 };
 
-const LIVE_SUBAGENT_STATUSES = new Set(["idle", "pending", "running", "waiting"]);
+export const LIVE_SUBAGENT_STATUSES = ["pending", "running", "waiting"] as const;
+const LIVE_SUBAGENT_STATUS_SET: ReadonlySet<string> = new Set(LIVE_SUBAGENT_STATUSES);
 
-export const isLiveSubagentStatus = (status: string) => LIVE_SUBAGENT_STATUSES.has(status);
+export const isLiveSubagentStatus = (status: string) => LIVE_SUBAGENT_STATUS_SET.has(status);
+
+/**
+ * Identifies the active worker slot occupied by a live subagent projection row. Sequential
+ * app-owned follow-ups targeting the same child worker share one active slot.
+ */
+export function liveSubagentWorkerKey(subagent: {
+  readonly id: string;
+  readonly origin: string;
+  readonly childThreadId?: string | null | undefined;
+  readonly remoteChild?: { readonly environmentId: string; readonly threadId: string } | undefined;
+}): string {
+  if (subagent.origin === "app_owned") {
+    if (subagent.childThreadId != null) return `child:${subagent.childThreadId}`;
+    if (subagent.remoteChild !== undefined) {
+      return `remote:${subagent.remoteChild.environmentId}:${subagent.remoteChild.threadId}`;
+    }
+  }
+  return `node:${subagent.id}`;
+}
+
+export function countLiveSubagents(
+  subagents: ReadonlyArray<{
+    readonly id: string;
+    readonly origin: string;
+    readonly status: string;
+    readonly childThreadId?: string | null | undefined;
+    readonly remoteChild?:
+      | { readonly environmentId: string; readonly threadId: string }
+      | undefined;
+  }>,
+): number {
+  const keys = new Set<string>();
+  for (const subagent of subagents) {
+    if (!isLiveSubagentStatus(subagent.status)) continue;
+    keys.add(liveSubagentWorkerKey(subagent));
+  }
+  return keys.size;
+}
 
 /**
  * The review a bot account submitted with this remark, such as Codex's, or undefined. An inline
