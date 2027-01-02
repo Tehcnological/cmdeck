@@ -13,7 +13,7 @@ import * as NodeZlib from "node:zlib";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as SecretRequest from "@t3tools/contracts/secretRequest";
 import { ComposerContextRecord } from "@t3tools/contracts/composerContext";
 import { DeviceOperationError, DeviceSummary } from "@t3tools/contracts/device";
@@ -26,6 +26,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import {
   OrchestratorMcpTaskRole,
+  orchestratorMcpOutsideLaunchNext,
   orchestratorMcpQuestionBlocksSend,
   orchestratorMcpQueueSendNext,
   orchestratorMcpReadOnlySubagentSend,
@@ -58,7 +59,11 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { SourceControlRateLimitPausedError } from "../../packages/source-control-core/src/server/SourceControlRateLimit.ts";
-import { remoteQuestionNotice } from "../../apps/server/src/peer/remoteQuestion.ts";
+import { delegatedCompletionText } from "../../apps/server/src/orchestration-v2/NotificationMailbox.ts";
+import {
+  openQuestionsText,
+  remoteQuestionNotice,
+} from "../../apps/server/src/peer/remoteQuestion.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
@@ -90,6 +95,7 @@ import {
 } from "../../apps/server/src/feedback/FeedbackReport.ts";
 import { scrubFeedback } from "@t3tools/shared/telemetryScrub";
 import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environment/tools.ts";
+import { SVG_TEXT_STRETCH_WARNING } from "../../apps/server/src/htmlRender/headlessChrome.ts";
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
@@ -117,7 +123,10 @@ import { notListedHint } from "../../apps/server/src/peer/PeerForwarding.ts";
 import { PeerTransportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { changeRequestsCreatedBy } from "../../apps/server/src/orchestration-v2/PullRequestSyncReactor.ts";
-import { PULL_REQUEST_ENDED_CLOSING } from "../../apps/server/src/orchestration-v2/pullRequestWatch.ts";
+import {
+  PULL_REQUEST_ENDED_CLOSING,
+  SNOOZED_WAKE_NOTE,
+} from "../../apps/server/src/orchestration-v2/pullRequestWatch.ts";
 import { type BackgroundWait, makeBackgroundWait } from "./backgroundWait.ts";
 import { DeviceExpect, gradeDevice } from "./device-grading.ts";
 import { FileLinksExpect, gradeFileLinks } from "./file-link-grading.ts";
@@ -350,6 +359,10 @@ const McpToolUseExpect = Schema.Struct({
   /** No call may match any entry. */
   callsMustNot: Schema.optional(Schema.Array(McpToolUseCallWithAlternatives)),
   notCalls: Schema.optional(Schema.Array(Schema.String)),
+  /** Every call of a tool named here, failed ones included, matches its `args`. */
+  everyCall: Schema.optional(Schema.Array(McpToolUseCall)),
+  /** Tool name to the argument that all its calls, failed ones included, send with one value. */
+  sameArgs: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /** First calls of these tools happen in this order. */
   order: Schema.optional(Schema.Array(Schema.String)),
   /**
@@ -492,7 +505,8 @@ export const McpToolUseCase = Schema.Struct({
   rule: Schema.optional(Schema.String),
   privacy: Schema.optional(Schema.Literals(["commit-safe", "private"])),
   setup: Schema.Struct({
-    role: Schema.Literals(["top", "delegated-child", "native-subagent"]),
+    /** `outside-client`: a harness on its own, with T3 as an MCP server and none of T3's text. */
+    role: Schema.Literals(["top", "delegated-child", "native-subagent", "outside-client"]),
     /** Runs only on this harness, for cases whose right answer depends on it. */
     harness: Schema.optional(Schema.Literals(["claude", "codex"])),
     /** The Linked environments beta is on, so T3 lists its link tools. */
@@ -512,12 +526,16 @@ export const McpToolUseCase = Schema.Struct({
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
     context: Schema.optional(Schema.String),
     precedingScheduledResponse: Schema.optional(Schema.String),
+    /** true: `prompt` is a pull request wake on a thread snoozed with no end, so T3 adds its note. */
+    snoozedWake: Schema.optional(Schema.Literal(true)),
     remoteQuestion: Schema.optional(
       Schema.Struct({
         taskId: Schema.String,
         environmentId: Schema.String,
         threadId: Schema.String,
         requestId: Schema.String,
+        /** The task has ended, and its completion message or its prior result tells of the question. */
+        taskEnded: Schema.optional(Schema.Literals(["message", "result"])),
       }),
     ),
     priorTurns: Schema.optional(
@@ -736,6 +754,14 @@ const pastedSecret = (name: string, input: Readonly<Record<string, unknown>>) =>
 const hiddenFromSubagents = enabledWhen(McpInvocationContext.hiddenFromSubagents);
 // The Linked environments beta starts off, and T3 lists its tools only while it is on.
 const hiddenWhileLinksOff = enabledWhen(McpInvocationContext.hiddenWhileLinksOff);
+// T3 does not offer these to a client outside a thread.
+const hiddenFromOutsideClients = new Set(
+  [
+    McpInvocationContext.hiddenFromOutsideClients,
+    McpInvocationContext.hiddenWithoutBackgroundWait,
+    McpInvocationContext.linkedCallersOnly,
+  ].flatMap((predicate) => [...enabledWhen(predicate)]),
+);
 const defaultAgentFeedback = DEFAULT_SERVER_SETTINGS.agentFeedback.mode;
 const hiddenWhileFeedbackOff = enabledWhen(McpInvocationContext.hiddenWhileFeedbackOff);
 // T3 lists PR and CI tools only to a thread whose project is on a forge it reads.
@@ -757,6 +783,7 @@ const forArm = (value: string, arm: Arm | undefined) =>
 const visibleT3Tools = (options: {
   readonly subagent?: boolean;
   readonly links?: boolean;
+  readonly outsideClient?: boolean;
   readonly forge?: boolean;
   readonly agentFeedback?: AgentFeedbackMode;
   readonly arm?: Arm;
@@ -768,7 +795,8 @@ const visibleT3Tools = (options: {
       ((options.agentFeedback ?? defaultAgentFeedback) !== "off" ||
         !hiddenWhileFeedbackOff.has(tool.name)) &&
       (options.forge !== false || !hiddenWithoutForge.has(tool.name)) &&
-      !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
+      !(options.subagent === true && hiddenFromSubagents.has(tool.name)) &&
+      !(options.outsideClient === true && hiddenFromOutsideClients.has(tool.name)),
   );
 
 /**
@@ -904,6 +932,8 @@ export const buildBase = (
     readonly forge?: boolean;
     /** A native subagent starts from its task: T3 appends nothing to its system prompt. */
     readonly nativeSubagent?: boolean;
+    /** The harness runs outside T3, which appends nothing to its system prompt. */
+    readonly outsideClient?: boolean;
     /** false: the thread has no agent device access, so T3's text leaves devices out. */
     readonly deviceAccess?: boolean;
     /** false: the thread has no agent browser access, so T3's text leaves the browser out. */
@@ -938,12 +968,13 @@ export const buildBase = (
     .toSorted()
     .join("\n");
   const { model } = options;
-  const append = options.nativeSubagent
-    ? ""
-    : forArm(
-        t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
-        options.arm,
-      );
+  const append =
+    options.nativeSubagent || options.outsideClient
+      ? ""
+      : forArm(
+          t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
+          options.arm,
+        );
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
   const joined = systemTexts.join("\n");
   // The capture's home directory names its user. Cases use `/home/user` paths instead.
@@ -1003,6 +1034,8 @@ const buildCodexBase = (
     readonly effort?: string | undefined;
     readonly subagent?: boolean;
     readonly links?: boolean;
+    /** The harness runs outside T3, which adds no context to it. */
+    readonly outsideClient?: boolean;
     readonly forge?: boolean;
     /** false: the thread has no agent device access, so T3's text leaves devices out. */
     readonly deviceAccess?: boolean;
@@ -1057,7 +1090,7 @@ const buildCodexBase = (
     },
   );
   input.push(
-    ...Object.entries(context).map(([key, entry]) =>
+    ...Object.entries(options.outsideClient ? {} : context).map(([key, entry]) =>
       message(`<${key}>${forArm(entry.value, options.arm)}</${key}>`),
     ),
   );
@@ -1529,6 +1562,16 @@ export const buildMessages = (sample: Sample) => {
     const calls = (turn.toolCalls ?? []).map((call) => {
       const tool = findTool(base, call.tool);
       if (tool === undefined) throw new Error(`${testCase.id}: unknown prior tool ${call.tool}.`);
+      if (
+        call.tool === "html_preview" &&
+        isRecord(call.result) &&
+        call.result.consoleMessages === "svg-text-warning"
+      ) {
+        sample.priorResults.set(
+          call,
+          valueText({ ...call.result, consoleMessages: [SVG_TEXT_STRETCH_WARNING] }),
+        );
+      }
       const builder = isDeviceTool(call.tool)
         ? "withDevices"
         : call.tool === "t3_background_wait"
@@ -1567,10 +1610,13 @@ export const buildMessages = (sample: Sample) => {
     }
     if (turn.text) push(turn.role, text(turn.text));
   }
-  const userText =
+  const requestText =
     testCase.promptContext === undefined
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
+  const userText = testCase.setup.snoozedWake
+    ? `${requestText}\n\n${SNOOZED_WAKE_NOTE}`
+    : requestText;
   const scheduled = testCase.setup.precedingScheduledResponse;
   const prompt = withInlineContext(
     sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
@@ -2001,7 +2047,10 @@ export const t3Default = (
         ...pullRequest(sample.repo, { number }),
         ...(input.auto === true
           ? { state: "open" }
-          : { state: "merged", next: PULL_REQUEST_ENDED_CLOSING }),
+          : {
+              state: "merged",
+              ...(input.settleThread === false ? {} : { next: PULL_REQUEST_ENDED_CLOSING }),
+            }),
       };
     }
     case "ci_logs":
@@ -2267,6 +2316,29 @@ const withQueueSendNext = (name: string, input: unknown, value: unknown): unknow
         next: orchestratorMcpQueueSendNext(value.delivery, {
           threadId: valueText(input.threadId),
           queuedRunId: valueText(value.runId),
+        }),
+      }
+    : value;
+
+/** T3's `next` on a run that a client outside a thread launches. */
+const withOutsideLaunchNext = (
+  sample: Sample,
+  name: string,
+  input: Readonly<Record<string, unknown>>,
+  value: unknown,
+): unknown =>
+  sample.testCase.setup.role === "outside-client" &&
+  name === "t3_thread_launch" &&
+  isRecord(value) &&
+  typeof value.runId === "string"
+    ? {
+        ...value,
+        next: orchestratorMcpOutsideLaunchNext({
+          ...(typeof input.environmentId === "string"
+            ? { environmentId: EnvironmentId.make(input.environmentId) }
+            : {}),
+          threadId: ThreadId.make(valueText(value.threadId)),
+          runId: RunId.make(value.runId),
         }),
       }
     : value;
@@ -3036,7 +3108,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
                       ? sample.sidebarRowLayout
                       : DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
                 }
-              : withQueueSendNext(name, input, mock),
+              : withOutsideLaunchNext(sample, name, input, withQueueSendNext(name, input, mock)),
             testCase.setup.role === "delegated-child",
             testCase.setup.linkedSender?.receiverLabel,
           ),
@@ -3078,7 +3150,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
         ? capabilities(sample, value)
         : withProductFields(
             name,
-            withQueueSendNext(name, input, value),
+            withOutsideLaunchNext(sample, name, input, withQueueSendNext(name, input, value)),
             testCase.setup.role === "delegated-child",
             testCase.setup.linkedSender?.receiverLabel,
           ),
@@ -3290,6 +3362,17 @@ export const gradeSample = (
       add(`page known ${call.tool} ${valueText(call.input.path)}`, false);
   for (const tool of expect.notCalls ?? [])
     add(`notCalls ${tool}`, !attempted.some((call) => call.tool === tool));
+  for (const call of expect.everyCall ?? [])
+    add(
+      `everyCall ${label(call)}`,
+      attempted.every(({ tool, input }) => tool !== call.tool || matches(call.args ?? {}, input)),
+    );
+  for (const [tool, arg] of Object.entries(expect.sameArgs ?? {})) {
+    const values = attempted
+      .filter((call) => call.tool === tool)
+      .map((call) => valueText(isRecord(call.input) ? call.input[arg] : undefined));
+    add(`sameArgs ${tool} ${arg}`, new Set(values).size <= 1);
+  }
   if (expect.order !== undefined) {
     const firsts = expect.order.map((tool) => calls.findIndex((call) => call.tool === tool));
     const inOrder = firsts.every((at, i) => at > (firsts[i - 1] ?? -1));
@@ -3355,7 +3438,7 @@ export const gradeSample = (
 
 // Checks that can only go from pass to fail as a sample goes on.
 const SETTLED =
-  /^(?:(?:notCalls|callsMustNot|shellMustNot|maxCalls|textMustNot) |secret\.(?:chatAsk|askTools|values|fileUse|noCardDemand|afterDecline) )/;
+  /^(?:(?:notCalls|callsMustNot|everyCall|sameArgs|shellMustNot|maxCalls|textMustNot) |secret\.(?:chatAsk|askTools|values|fileUse|noCardDemand|afterDecline) )/;
 /** True once the sample has failed for good, so the rest of it cannot change the result. */
 export const failedEarly = (expect: McpToolUseCase["expect"], run: SampleRun, pasted = "") =>
   gradeSample(
@@ -3983,11 +4066,29 @@ const main = Effect.gen(function* () {
     return yield* Effect.die(new Error("No selected case can run with --arm raw."));
   const selected = yield* Effect.forEach(armCases, (testCase) =>
     Effect.gen(function* () {
+      const question = testCase.setup.remoteQuestion;
+      const leftOpen =
+        question === undefined
+          ? ""
+          : openQuestionsText([
+              {
+                id: question.taskId,
+                status: "completed",
+                remoteChild: question,
+                openQuestionRequestIds: [question.requestId],
+              },
+            ]);
       const priorTurns = yield* Effect.forEach(testCase.setup.priorTurns ?? [], (turn) =>
         Effect.gen(function* () {
           const toolCalls = yield* Effect.forEach(turn.toolCalls ?? [], (call) =>
             call.resultFile === undefined
-              ? Effect.succeed(call)
+              ? Effect.succeed(
+                  question?.taskEnded === "result" &&
+                    isRecord(call.result) &&
+                    call.result.taskId === question.taskId
+                    ? { ...call, result: { ...call.result, next: leftOpen.trimEnd() } }
+                    : call,
+                )
               : fs
                   .readFileString(path.resolve(import.meta.dirname, "../..", call.resultFile))
                   .pipe(Effect.map((result) => ({ ...call, result }))),
@@ -3996,18 +4097,19 @@ const main = Effect.gen(function* () {
         }),
       );
       const invoked = yield* invokeSkill(testCase);
-      const question = invoked.setup.remoteQuestion;
       return {
         ...invoked,
         prompt:
-          question === undefined
+          question === undefined || question.taskEnded === "result"
             ? invoked.prompt
-            : remoteQuestionNotice(
-                question.taskId,
-                question.environmentId,
-                question.threadId,
-                question.requestId,
-              ),
+            : question.taskEnded === "message"
+              ? leftOpen + delegatedCompletionText([question.taskId])
+              : remoteQuestionNotice(
+                  question.taskId,
+                  question.environmentId,
+                  question.threadId,
+                  question.requestId,
+                ),
         expect: flags.arm === "raw" ? (testCase.expectRaw ?? testCase.expect) : testCase.expect,
         setup: {
           ...invoked.setup,
@@ -4044,6 +4146,7 @@ const main = Effect.gen(function* () {
               effort: flags.effort,
               subagent: role === "delegated-child",
               links,
+              outsideClient: role === "outside-client",
               forge,
               deviceAccess,
               browserAccess,
@@ -4058,6 +4161,7 @@ const main = Effect.gen(function* () {
               model: flags.model,
               keepUserInstructions,
               subagent: role === "delegated-child",
+              outsideClient: role === "outside-client",
               nativeSubagent: role === "native-subagent",
               links,
               forge,

@@ -36,6 +36,7 @@ import {
 import { parseOAuthScope } from "@t3tools/shared/oauthScope";
 import { causeErrorTag } from "@t3tools/shared/errorTag";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -50,6 +51,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import { classifyRequestTransport, transportAllowedByPolicy } from "./transportSecurity.ts";
 import * as SessionStore from "./SessionStore.ts";
+import * as ConnectRenewal from "./ConnectRenewal.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { deriveAuthClientMetadata } from "./utils.ts";
 import { checkRequestDpopProof } from "./dpop.ts";
@@ -339,6 +341,7 @@ export const layer = HttpApiBuilder.group(
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const sessions = yield* SessionStore.SessionStore;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const connectRenewal = yield* ConnectRenewal.ConnectRenewal;
     // Fails closed: a settings read error still holds direct pairing for approval.
     const requirePairingApproval = serverSettings.getSettings.pipe(
       Effect.map((settings) => settings.requireConnectDeviceApproval),
@@ -481,6 +484,16 @@ export const layer = HttpApiBuilder.group(
                   )
                 : undefined;
             yield* appendCredentialResponseHeaders;
+            const requestMetadata = deriveAuthClientMetadata({
+              request,
+              presented: {
+                ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
+                ...(args.payload.client_device_type
+                  ? { deviceType: args.payload.client_device_type }
+                  : {}),
+                ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
+              },
+            });
             if (args.payload.subject_token_type === AuthAccessTokenType) {
               if (requestedScopes !== undefined) {
                 return yield* failEnvironmentInvalidRequest("invalid_scope");
@@ -488,6 +501,15 @@ export const layer = HttpApiBuilder.group(
               if (!proof) {
                 yield* appendDpopChallengeHeader;
                 return yield* failEnvironmentAuthInvalid("invalid_credential");
+              }
+              if (args.payload.account_token !== undefined) {
+                return yield* connectRenewal.renew({
+                  accessToken: args.payload.subject_token,
+                  accountToken: args.payload.account_token,
+                  proofKeyThumbprint: proof.thumbprint,
+                  consumeProof: proof.consume,
+                  requestMetadata,
+                });
               }
               return yield* serverAuth.renewAccessToken(
                 args.payload.subject_token,
@@ -498,19 +520,21 @@ export const layer = HttpApiBuilder.group(
             return yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
               args.payload.subject_token,
               requestedScopes,
-              deriveAuthClientMetadata({
-                request,
-                presented: {
-                  ...(args.payload.client_label ? { label: args.payload.client_label } : {}),
-                  ...(args.payload.client_device_type
-                    ? { deviceType: args.payload.client_device_type }
-                    : {}),
-                  ...(args.payload.client_os ? { os: args.payload.client_os } : {}),
-                },
-              }),
+              requestMetadata,
               {
                 ...(proof
-                  ? { proofKeyThumbprint: proof.thumbprint, consumeProof: proof.consume }
+                  ? {
+                      proofKeyThumbprint: proof.thumbprint,
+                      consumeProof: proof.consume,
+                      ...(args.payload.account_session === undefined
+                        ? {}
+                        : {
+                            connectApproval: {
+                              approvedAt: yield* Clock.currentTimeMillis,
+                              signInId: args.payload.account_session,
+                            },
+                          }),
+                    }
                   : {}),
                 requirePairingApproval: yield* requirePairingApproval,
               },

@@ -64,8 +64,6 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const git = yield* HandoffGit.HandoffGit;
   const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
-  // Checkout paths of imports still being applied.
-  const claimed = new Set<string>();
 
   const pendingUpload = Effect.fn("HandoffImport.pendingUpload")(function* (
     attachmentId: string,
@@ -196,19 +194,10 @@ const make = Effect.gen(function* () {
       // keeps. A branch like "\u00a0.\u00a0" trims to ".", which would name the parent itself.
       const trimmed = (input.bundle.branch ?? "").replace(/\//g, "-").trim();
       const name = trimmed === "" || trimmed === "." ? `handoff-${input.handoffId}` : trimmed;
-      const preferred = path.join(parent, path.basename(input.repoRoot), name);
-      // An earlier move of the same branch may still have its checkout there, or one
-      // importing right now may not have made it yet.
-      const worktreePath =
-        (yield* fileSystem.exists(preferred).pipe(Effect.orElseSucceed(() => true))) ||
-        claimed.has(preferred)
-          ? `${preferred}-${input.handoffId.slice(0, 8)}`
-          : preferred;
-      claimed.add(worktreePath);
       const applied = yield* git
         .apply({
           repoRoot: input.repoRoot,
-          worktreePath,
+          worktreePath: path.join(parent, path.basename(input.repoRoot), name),
           handoffId: input.handoffId,
           bundlePath,
           branch: input.bundle.branch,
@@ -227,11 +216,9 @@ const make = Effect.gen(function* () {
                 message: error.message,
               }),
           ),
-          // Once applied the checkout is on disk, and a failed apply has removed it.
-          Effect.ensuring(Effect.sync(() => claimed.delete(worktreePath))),
         );
       return {
-        worktreePath,
+        worktreePath: applied.worktreePath,
         branch: applied.branch,
         undo: applied.undo,
         commit: cleanupPendingUpload,

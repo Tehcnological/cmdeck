@@ -5,6 +5,7 @@ import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -19,7 +20,7 @@ import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/sel
 import { piUsageReader, type PiUsageReaderEnv } from "./usage.ts";
 import { PiMaintenanceResolver } from "./maintenance.ts";
 import { makePiGatewaySource } from "./gateway.ts";
-import type { PiAdapterDriverEnv } from "./adapter.ts";
+import type { PiAdapterDriverEnv, PiExtensionFreeModels } from "./adapter.ts";
 import { PiProviderCapabilities } from "./capabilities.ts";
 import { PI_FLAVOR, type PiFlavor } from "./flavor.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
@@ -153,14 +154,18 @@ export function createPiDriver(options: {
         ),
       );
 
+      const extensionFreeModels = yield* Ref.make<PiExtensionFreeModels>({
+        listed: undefined,
+        rejected: new Set(),
+      });
       const orchestrationAdapter = yield* makeLazyProviderAdapter({
         instanceId,
         driver: flavor.driverKind,
         getCapabilities: () => Effect.succeed(PiProviderCapabilities),
         planSelectionTransition: () => Effect.succeed(turnScopedSelectionTransition()),
         loadModule: () => import("./adapter.ts"),
-        create: ({ createPiAdapterDriver }) =>
-          createPiAdapterDriver(flavor).create({
+        create: ({ createPiAdapter }) =>
+          createPiAdapter(flavor)({
             instanceId,
             displayName,
             accentColor,
@@ -168,6 +173,7 @@ export function createPiDriver(options: {
             enabled,
             config: effectiveConfig,
             inferenceServerId,
+            extensionFreeModels,
           }),
       });
       const gatewaySource = yield* makePiGatewaySource(
@@ -201,6 +207,7 @@ export function createPiDriver(options: {
               gatewaySource,
               host.compatibility,
               flavor,
+              (listed) => Ref.set(extensionFreeModels, { listed, rejected: new Set<string>() }),
             ),
           ),
           Effect.map(stampIdentity),

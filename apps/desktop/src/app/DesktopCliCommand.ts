@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -16,7 +17,13 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { pathSetup, readUserLoginShell } from "@t3tools/shared/shell";
+import {
+  pathSetup,
+  readUserLoginShell,
+  readWindowsRegistryPath,
+  resolveCommandPaths,
+  WindowsPathRegistry,
+} from "@t3tools/shared/shell";
 import { WINDOWS_USER_PATH_SCRIPT } from "@t3tools/shared/windowsUserPath";
 
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
@@ -251,6 +258,7 @@ export const make = Effect.gen(function* () {
   const settings = yield* DesktopAppSettings.DesktopAppSettings;
   const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
   const userPathStore = yield* WindowsUserPathStore;
+  const windowsPathRegistry = yield* WindowsPathRegistry;
   const path = environment.path;
   const windows = environment.platform === "win32";
   const launcher = DesktopCliShim.launcherPath(environment);
@@ -290,7 +298,7 @@ export const make = Effect.gen(function* () {
     // Another T3 home's link is marked too, so compare where it leads, not the marker alone.
     function* (candidate: string, target: string = cmdeckLauncher) {
       const [resolved, ours] = yield* Effect.all([fs.realPath(candidate), fs.realPath(target)]);
-      if (resolved !== ours) return false;
+      if (windows ? !sameWindowsPath(resolved, ours) : resolved !== ours) return false;
       const info = yield* fs.stat(candidate);
       if (info.type !== "File" || Number(info.size) > 16_384) return false;
       return (yield* fs.readFileString(candidate)).includes(DesktopCliShim.MARKER);
@@ -355,6 +363,23 @@ export const make = Effect.gen(function* () {
   );
 
   const firstOnPath = Effect.fn("DesktopCliCommand.firstOnPath")(function* (name: string) {
+    if (windows) {
+      // A new terminal gets the machine and user PATH. The desktop's own PATH is no substitute when
+      // they cannot be read: it has folders that only shell discovery added.
+      const registryPath = yield* readWindowsRegistryPath({ ...env, PATH: "" }).pipe(
+        Effect.provideService(WindowsPathRegistry, windowsPathRegistry),
+      );
+      if (registryPath === undefined) return Option.none<string>();
+      const [first] = yield* resolveCommandPaths(name, {
+        env: { ...env, PATH: registryPath },
+        until: () => true,
+      }).pipe(
+        Effect.provideService(HostProcess.Platform, "win32"),
+        Effect.provideService(Path.Path, path),
+        Effect.provideService(FileSystem.FileSystem, fs),
+      );
+      return Option.fromUndefinedOr(first);
+    }
     for (const directory of pathEntries(env.PATH, ":")) {
       const candidate = path.join(directory, name);
       if (yield* isExecutableFile(candidate)) return Option.some(candidate);
@@ -366,7 +391,6 @@ export const make = Effect.gen(function* () {
     name: string,
     target: string,
   ) {
-    if (windows) return Option.none<string>();
     const first = yield* firstOnPath(name);
     if (Option.isNone(first) || (yield* runsOurLauncher(first.value, target))) {
       return Option.none<string>();
@@ -394,7 +418,7 @@ export const make = Effect.gen(function* () {
       if (!(yield* exists(ownedPathMarker))) return Option.none<string>();
       const entries = pathEntries(yield* readUserPath, ";");
       return entries.some((entry) => sameWindowsPath(entry, binDirectory))
-        ? Option.some(launcher)
+        ? Option.some(cmdeckLauncher)
         : Option.none<string>();
     }
     return yield* ourLinkNamed("cmdeck");
@@ -578,14 +602,13 @@ export const make = Effect.gen(function* () {
       windows || (Option.isSome(found) && (yield* leadsHere(found.value)))
         ? found
         : Option.none<string>();
-    const shadowedBy = (yield* foreignFirstOnPath("cmdeck", cmdeckLauncher)).pipe(
-      Option.filter((first) => first !== Option.getOrUndefined(found)),
-    );
-    const shadow = Option.isSome(shadowedBy) ? { shadowedBy: shadowedBy.value } : {};
     const first = yield* firstOnPath("cmdeck");
-    const onPath = windows
-      ? Option.isSome(installed)
-      : Option.isSome(first) && (yield* runsOurLauncher(first.value));
+    const runsOurs = Option.isSome(first) && (yield* runsOurLauncher(first.value));
+    const shadowedBy = runsOurs
+      ? Option.none<string>()
+      : first.pipe(Option.filter((candidate) => candidate !== Option.getOrUndefined(found)));
+    const shadow = Option.isSome(shadowedBy) ? { shadowedBy: shadowedBy.value } : {};
+    const onPath = windows ? Option.isSome(installed) && Option.isNone(shadowedBy) : runsOurs;
     // Only a folder missing from PATH, with no other cmdeck first: with one, the added folder
     // (last on PATH) would still not run this cmdeck.
     const setup =
@@ -637,6 +660,12 @@ export const make = Effect.gen(function* () {
     if (Option.isSome(distro)) return yield* runInWsl(distro.value, "install");
     yield* ensureLauncher;
     if (windows) {
+      const shadowedBy = yield* foreignFirstOnPath("cmdeck", cmdeckLauncher);
+      if (Option.isSome(shadowedBy)) {
+        return yield* fail(
+          `Another cmdeck at ${shadowedBy.value} runs first in a new terminal. Remove it, or run the launcher directly at ${cmdeckLauncher}.`,
+        );
+      }
       // PATH would split the folder at the `;`, leaving two wrong entries behind.
       if (binDirectory.includes(";")) {
         return yield* fail(
@@ -675,6 +704,13 @@ export const make = Effect.gen(function* () {
           .writeFileString(ownedPathMarker, `${binDirectory}\n`)
           .pipe(Effect.mapError(() => fail("Added cmdeck to your PATH but could not record it.")));
         yield* fs.remove(pendingPathMarker).pipe(Effect.ignore);
+        // All known by now, so PATH is not searched a second time.
+        return {
+          supported: true,
+          installedPath: cmdeckLauncher,
+          onPath: true,
+          launcherPath: cmdeckLauncher,
+        };
       }
       return yield* state;
     }

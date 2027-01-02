@@ -5,14 +5,6 @@
 > older install. Remove those routes and reach the host with
 > [Tailscale or your own Cloudflare Tunnel](./remote-access.md#choose-how-to-reach-the-host).
 > The rest of this page describes upstream T3 Connect.
-
-A T3 Connect connection passes through four stages:
-
-1. **This device** reaches T3 Connect over the internet.
-2. **T3 Connect** verifies your sign-in and host link.
-3. **The host's tunnel** (`cloudflared`) forwards the request to the host.
-4. **CMDeck on the host** answers.
-
 When a connection fails, open **Settings → Environments**, select the environment, and choose **Details** (**What went wrong** on mobile)—the first failed stage identifies the cause below. On the host itself, run `t3 connect status` or check **Settings → Sharing & access**.
 
 ## The host's tunnel is offline
@@ -41,8 +33,8 @@ Restart CMDeck on the host (`t3 service restart` for a background service) and r
 The host answered but couldn't complete the request. A full disk on the host is one cause.
 
 1. Check that the host has free disk space.
-2. Restart T3 Code on the host (`t3 service restart` for a background service).
-3. If it keeps failing, copy the diagnostics from **Details** and look for the trace ID in T3 Code's log on the host.
+2. Restart CMDeck on the host (`t3 service restart` for a background service).
+3. If it keeps failing, copy the diagnostics from **Details** and look for the trace ID in CMDeck's log on the host.
 
 ## The T3 Connect address does not resolve or answer
 
@@ -60,7 +52,7 @@ If the app says **T3 Connect did not answer in time**, T3 Connect itself may be 
 If it keeps failing, or the app says **This device can't reach T3 Connect**, check the client device's network:
 
 1. Check for captive portals or dead Wi-Fi.
-2. Temporarily disable VPNs, firewalls, ad blockers, or DNS filters (on iPhone, test turning off Wi-Fi **Connectivity Assist**).
+2. Check VPN, firewall and DNS filtering.
 3. Try another network or add a direct Tailscale route ([Reach one machine several ways](./remote-access.md#reach-one-machine-several-ways)).
 
 ## Sign-in, account, or link problems
@@ -94,7 +86,7 @@ After fixing a permanent error, restart the host (`t3 service restart` or restar
 
 ## Report a problem
 
-Open an issue on [GitHub](https://github.com/pingdotgg/t3code/issues) with:
+Remove sensitive details before sharing diagnostics in an issue on [GitHub](https://github.com/pingdotgg/t3code/issues) with:
 
 - **Copy diagnostics** from the environment's **Details**
 - Output of `t3 connect status` on the host

@@ -1,7 +1,7 @@
 import { UsageProviderKind } from "@t3tools/contracts/usage";
 import * as Schema from "effect/Schema";
 
-import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";
+import { getLocalStorageItem, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 
 const STORAGE_KEY = "t3code:usage-page-preferences:v1";
 const UsagePagePreferencesSchema = Schema.Struct({
@@ -10,6 +10,8 @@ const UsagePagePreferencesSchema = Schema.Struct({
   hiddenProviders: Schema.optional(Schema.Array(UsageProviderKind)),
 });
 export type UsagePagePreferences = typeof UsagePagePreferencesSchema.Type;
+
+const DEFAULT_PREFERENCES: UsagePagePreferences = { metric: "limits", windowDays: 30 };
 
 /** Null when nothing valid is saved, so the page can pick a default from what is connected. */
 export function readUsagePagePreferences(): UsagePagePreferences | null {
@@ -29,10 +31,15 @@ export function resolveUsagePagePreferences(
   return saved ?? { metric: hasEnabledInferenceServer ? "tokens" : "limits", windowDays: 30 };
 }
 
-export function saveUsagePagePreferences(preferences: UsagePagePreferences): void {
-  try {
-    setLocalStorageItem(STORAGE_KEY, preferences, UsagePagePreferencesSchema);
-  } catch (error) {
-    console.error("Could not save Usage page preferences.", error);
-  }
+export function saveUsagePagePreferences(
+  patch: Partial<UsagePagePreferences>,
+  fallback: UsagePagePreferences = DEFAULT_PREFERENCES,
+): void {
+  writeLocalStorageValue(
+    STORAGE_KEY,
+    (current) => ({ ...current, ...patch }),
+    fallback,
+    UsagePagePreferencesSchema,
+    { keepRejected: true },
+  );
 }

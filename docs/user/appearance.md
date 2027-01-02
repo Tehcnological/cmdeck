@@ -1,44 +1,18 @@
 # Appearance and themes
 
-Customize CMDeck's theme, light/dark appearance, math rendering, site icons, motion, and custom CSS. Appearance settings are saved per device or browser.
+In **Settings → Appearance** choose light, dark or system mode and a theme for each (the standard CMDeck theme has both **Dark** and **OLED** styles). Mobile keeps separate themes and font settings. Android 12+ can use wallpaper colors with **Material You**.
 
-## Switch themes and appearance
-
-- **Web and desktop**: Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
-  - Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
-  - Cycle System / Light / Dark / OLED: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
-  - The standard CMDeck theme has two dark styles: **Dark**, a dark gray, and **OLED**, true black for OLED screens. Pick one with its tile; **System** uses the one you picked last for its dark half. Other themes keep their own dark colors.
-- **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
-  - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
-
-To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
-
-## Composer context
-
-Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
-
-## Math
-
-Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
-
-- Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
-- Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
-
-## Site icons
-
-Links in chat, browser tabs, and agents' web tool rows show a generic globe unless you turn on
-**Settings → Appearance → Show site icons** (per device; on mobile, **Settings → Appearance → Text**).
-With it on, each icon loads from the site it belongs to, so that site sees a request from your device.
-No icon service in between ever sees your links.
-
-## Motion
-
-Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
+- Enable **Composer context** on web or desktop to keep branch controls after the first message.
+- Enable **Render math** for LaTeX in replies and Markdown previews. Escape literal dollar signs with `\$`.
+- **Site icons** are off by default (links and tabs show a generic globe). Turn on **Settings → Appearance → Show site icons** to load each icon directly from its site with no third-party icon service in between.
+- Set **Panel animations** to zero for instant transitions.
+- To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
 
 ## Custom themes
 
 On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a CMDeck or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
+
+On mobile, choose **Add theme** in **Settings → Appearance** to create a theme, or to add a T3 Code or VS Code theme from a file or copied JSON. It stays on that device. Custom CSS and syntax colors do not apply on mobile.
 
 ### Custom CSS
 
@@ -49,9 +23,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 - External resource loading (`@import`, `image-set()`, and non-`data:`/`#id` `url()`) is blocked for security. Use a [background image](#background-image) for full-size images.
 - **Recovery**: If custom CSS hides something you need, run `t3 theme set t3-chat` on the server or press `Cmd+Option+A` / `Ctrl+Alt+A` to switch themes.
 
-### Ask an agent
-
-An agent running on the same machine as the server in **Full access** mode can restyle CMDeck for you (for example, "give CMDeck a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits in **Settings → Appearance** (mobile: **Settings → Thread rows**) win.
+Ask a Full access agent to publish an environment theme or arrange sidebar rows. Change rows afterward under **Appearance** or **Thread rows** on mobile.
 
 ## Environment themes
 

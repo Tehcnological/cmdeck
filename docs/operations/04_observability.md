@@ -6,13 +6,16 @@ Logs directory: `<home>/userdata/logs` in production, `<worktree>/.t3/userdata/l
 
 ## Heap snapshots
 
-On macOS and Linux (not Windows), send `SIGUSR2` to the server PID from `server-runtime.json` (in the server's state dir beside `logs/`) to write `<logsDir>/server-<pid>-<timestamp>.heapsnapshot` for Chrome DevTools Memory tab:
+On macOS or Linux, choose the state directory above. For a linked worktree, verify the process
+before sending anything. Never signal Electron or the launcher.
 
 ```sh
-pid="$(jq .pid "${T3CODE_HOME:-$HOME/.cmdeck}/userdata/server-runtime.json")"
-ps -p "$pid" -o command=   # verify it is the T3 server—never signal desktop or launcher
-kill -USR2 "$pid"
+state="${CMDECK_HOME:-${T3CODE_HOME:-$HOME/.cmdeck}}/userdata"  # or "$PWD/.t3/userdata" in a linked worktree
+pid="$(jq -er '.pid' "$state/server-runtime.json")" && ps -p "$pid" -o command=
 ```
 
-- Writing pauses the server (up to a minute+ on large heaps) and needs roughly as much free RAM as the heap—send once, and avoid on a swapping host.
-- Snapshots contain tokens, secrets, and thread content. Never share them publicly, and delete them manually when finished.
+Only after confirming the target server, run `kill -USR2 "$pid"` **once**. This can pause it for
+over a minute and needs roughly one heap's worth of free RAM. Avoid swapping hosts.
+
+Open `$state/logs/server-<pid>-<timestamp>.heapsnapshot` in Chrome DevTools Memory. It contains
+tokens, secrets and thread content. Never share publicly. Delete it when finished.
