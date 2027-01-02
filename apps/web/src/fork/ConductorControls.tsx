@@ -36,7 +36,7 @@ function ConductorDraftToggleBody({ threadRef }: { readonly threadRef: ScopedThr
   const change = useAtomCommand(setConductor);
   const query = workLedgerQuery({
     environmentId,
-    input: { threadId, revision: "draft" },
+    input: { threadId, revision: "idle:" },
   });
   const result = useAtomValue(query);
   const ledger = AsyncResult.getOrElse(result, () => null);

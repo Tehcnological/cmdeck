@@ -383,11 +383,27 @@ describe("AgentDiscipline subagent capacity recovery", () => {
             subagentStart(event("SubagentStart", { agent_id: "ag-2" }), undefined, { signal }),
           );
           yield* Ref.set(subagentsRef, [
-            subagentRow("ag-1", { origin: "provider_native", status: "cancelled" }),
-            subagentRow("ag-2", { origin: "provider_native", status: "interrupted" }),
+            subagentRow("derived-node-1", {
+              origin: "provider_native",
+              status: "cancelled",
+              nativeTaskRef: {
+                driver: ProviderDriverKind.make("claudeAgent"),
+                nativeId: "ag-1",
+                strength: "strong",
+              },
+            }),
+            subagentRow("derived-node-2", {
+              origin: "provider_native",
+              status: "interrupted",
+              nativeTaskRef: {
+                driver: ProviderDriverKind.make("claudeAgent"),
+                nativeId: "ag-2",
+                strength: "strong",
+              },
+            }),
           ]);
 
-          // Wave 2: capacity must recover completely even though SubagentStop never fired
+          // Wave 2: capacity must recover completely via nativeTaskRef.nativeId even though SubagentStop never fired
           expect(
             denied(
               yield* Effect.promise(() =>
@@ -399,6 +415,25 @@ describe("AgentDiscipline subagent capacity recovery", () => {
             denied(
               yield* Effect.promise(() =>
                 preToolUse(agentCall("w2-b", "tu-4"), "tu-4", { signal }),
+              ),
+            ),
+          ).toBe(false);
+
+          // Simulated Claude query restart (new claudeHooks) replaces any dead prior tracker
+          const freshHooks = discipline.claudeHooks(threadId);
+          const freshPreToolUse = freshHooks.PreToolUse![0]!.hooks[0]!;
+          expect((yield* discipline.threadBudget(threadId)).native).toBe(0);
+          expect(
+            denied(
+              yield* Effect.promise(() =>
+                freshPreToolUse(agentCall("w3-a", "tu-5"), "tu-5", { signal }),
+              ),
+            ),
+          ).toBe(false);
+          expect(
+            denied(
+              yield* Effect.promise(() =>
+                freshPreToolUse(agentCall("w3-b", "tu-6"), "tu-6", { signal }),
               ),
             ),
           ).toBe(false);

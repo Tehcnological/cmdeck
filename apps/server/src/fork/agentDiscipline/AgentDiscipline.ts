@@ -83,6 +83,7 @@ export class AgentDiscipline extends Context.Service<
 >()("t3/fork/agentDiscipline/AgentDiscipline") {}
 
 const CLAUDE_SUBAGENT_TOOLS = "^(Agent|Task)$";
+const MAX_TRACKED_THREADS = 500;
 
 interface ClaudeQueryTracker {
   readonly reserved: Set<string>;
@@ -99,13 +100,17 @@ const make = Effect.gen(function* () {
   // Per-thread serialization for atomic check-and-reserve across both delegate_task and claudeHooks.
   const threadLocks = new Map<ThreadId, Semaphore.Semaphore>();
   const delegatedReservations = new Map<ThreadId, Set<string>>();
-  const claudeTrackers = new Map<ThreadId, Set<ClaudeQueryTracker>>();
+  // At most one live Claude query per thread; opening a new query replaces any dead prior tracker.
+  const claudeTrackers = new Map<ThreadId, ClaudeQueryTracker>();
   const settledOverrides = new Map<ThreadId, Set<string>>();
   let nextReservationSeq = 0;
 
   const threadLock = (threadId: ThreadId): Semaphore.Semaphore => {
     let lock = threadLocks.get(threadId);
     if (lock === undefined) {
+      if (threadLocks.size >= MAX_TRACKED_THREADS) {
+        threadLocks.delete(threadLocks.keys().next().value!);
+      }
       lock = Semaphore.makeUnsafe(1);
       threadLocks.set(threadId, lock);
     }
@@ -121,42 +126,39 @@ const make = Effect.gen(function* () {
   ) => {
     let settled = settledOverrides.get(threadId);
     if (settled === undefined) {
+      if (settledOverrides.size >= MAX_TRACKED_THREADS) {
+        settledOverrides.delete(settledOverrides.keys().next().value!);
+      }
       settled = new Set();
       settledOverrides.set(threadId, settled);
     }
     settled.add(subagentId);
-    const trackers = claudeTrackers.get(threadId);
-    if (trackers !== undefined) {
-      for (const tracker of trackers) {
-        tracker.activeByAgentId.delete(subagentId);
-      }
-    }
+    claudeTrackers.get(threadId)?.activeByAgentId.delete(subagentId);
   };
 
   const reconcileClaudeTrackers = (
     threadId: ThreadId,
     allSubagents: ReadonlyArray<OrchestrationV2Subagent>,
   ): { readonly active: number; readonly reserved: number } => {
-    const trackers = claudeTrackers.get(threadId);
-    if (trackers === undefined || trackers.size === 0) return { active: 0, reserved: 0 };
+    const tracker = claudeTrackers.get(threadId);
+    if (tracker === undefined) return { active: 0, reserved: 0 };
 
     const settledIds = new Set<string>(settledOverrides.get(threadId));
     for (const subagent of allSubagents) {
       if (subagent.origin === "provider_native" && !isLiveSubagentStatus(subagent.status)) {
         settledIds.add(subagent.id);
+        const nativeId = subagent.nativeTaskRef?.nativeId;
+        if (nativeId !== undefined && nativeId !== null) settledIds.add(nativeId);
       }
     }
 
-    let active = 0;
-    let reserved = 0;
-    for (const tracker of trackers) {
-      for (const agentId of tracker.activeByAgentId) {
-        if (settledIds.has(agentId)) tracker.activeByAgentId.delete(agentId);
-      }
-      active += tracker.activeByAgentId.size + tracker.unkeyedActive;
-      reserved += tracker.reserved.size;
+    for (const agentId of tracker.activeByAgentId) {
+      if (settledIds.has(agentId)) tracker.activeByAgentId.delete(agentId);
     }
-    return { active, reserved };
+    return {
+      active: tracker.activeByAgentId.size + tracker.unkeyedActive,
+      reserved: tracker.reserved.size,
+    };
   };
 
   /**
@@ -214,14 +216,16 @@ const make = Effect.gen(function* () {
                    WHERE r.thread_id = t.thread_id
                  ) AS has_any_run
           FROM orchestration_v2_projection_threads t
-          WHERE ${sql.in("t.thread_id", childIds)}`.pipe(Effect.orElseSucceed(() => []));
-        const foundById = new Map(childRows.map((row) => [row.thread_id, row]));
-        for (const childId of childIds) {
-          const row = foundById.get(childId);
-          if (row === undefined || row.deleted_at !== null) {
-            inactiveChildren.add(childId);
-          } else if (row.has_any_run === 1 && row.has_active_run === 0) {
-            inactiveChildren.add(childId);
+          WHERE ${sql.in("t.thread_id", childIds)}`.pipe(Effect.orElseSucceed(() => undefined));
+        if (childRows !== undefined) {
+          const foundById = new Map(childRows.map((row) => [row.thread_id, row]));
+          for (const childId of childIds) {
+            const row = foundById.get(childId);
+            if (row === undefined || row.deleted_at !== null) {
+              inactiveChildren.add(childId);
+            } else if (row.has_any_run === 1 && row.has_active_run === 0) {
+              inactiveChildren.add(childId);
+            }
           }
         }
       }
@@ -274,9 +278,8 @@ const make = Effect.gen(function* () {
 
   const threadBudget = Effect.fn("AgentDiscipline.threadBudget")(function* (threadId: ThreadId) {
     const settings = yield* settingsNow;
-    const trackers = claudeTrackers.get(threadId);
-    const needsTerminalNativeIds =
-      trackers !== undefined && [...trackers].some((tracker) => tracker.activeByAgentId.size > 0);
+    const tracker = claudeTrackers.get(threadId);
+    const needsTerminalNativeIds = tracker !== undefined && tracker.activeByAgentId.size > 0;
     const records = yield* projections
       .getThreadRecords(
         threadId,
@@ -381,12 +384,11 @@ const make = Effect.gen(function* () {
       activeByAgentId: new Set<string>(),
       unkeyedActive: 0,
     };
-    let trackers = claudeTrackers.get(threadId);
-    if (trackers === undefined) {
-      trackers = new Set();
-      claudeTrackers.set(threadId, trackers);
+    if (!claudeTrackers.has(threadId) && claudeTrackers.size >= MAX_TRACKED_THREADS) {
+      claudeTrackers.delete(claudeTrackers.keys().next().value!);
     }
-    trackers.add(tracker);
+    // Replacing any previous tracker ensures a restarted Claude query never inherits dead slots.
+    claudeTrackers.set(threadId, tracker);
 
     const release = (toolUseId: string | undefined) => {
       if (toolUseId !== undefined) tracker.reserved.delete(toolUseId);
@@ -456,6 +458,11 @@ const make = Effect.gen(function* () {
       return Promise.resolve({});
     };
 
+    const sessionEnd: HookCallback = () => {
+      if (claudeTrackers.get(threadId) === tracker) claudeTrackers.delete(threadId);
+      return Promise.resolve({});
+    };
+
     return {
       PreToolUse: [{ matcher: CLAUDE_SUBAGENT_TOOLS, hooks: [preToolUse] }],
       PostToolUse: [{ matcher: CLAUDE_SUBAGENT_TOOLS, hooks: [launchEnded] }],
@@ -464,6 +471,7 @@ const make = Effect.gen(function* () {
       PostToolBatch: [{ hooks: [launchEnded] }],
       SubagentStart: [{ hooks: [subagentStart] }],
       SubagentStop: [{ hooks: [subagentStop] }],
+      SessionEnd: [{ hooks: [sessionEnd] }],
     };
   };
 

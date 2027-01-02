@@ -78,9 +78,11 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
     const name = windows ? variable.name.toUpperCase() : variable.name;
     if (windows) {
       for (const inherited of Object.keys(next)) {
-        if (inherited.toUpperCase() === name) {
-          if (/^aws_/i.test(inherited)) next[inherited] = undefined;
-          else delete next[inherited];
+        if (inherited.toUpperCase() === name) next[inherited] = undefined;
+      }
+      if (name === "PATH") {
+        for (const inherited of Object.keys(next)) {
+          if (inherited.toUpperCase() === "PATH" && inherited !== name) delete next[inherited];
         }
       }
     }
