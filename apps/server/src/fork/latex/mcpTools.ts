@@ -42,9 +42,9 @@ export const toolkit = Toolkit.make(LatexCompileTool);
 const denied = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
 
-// Acts only in the caller's own workspace, so no other thread's modes are reached. Compiling writes
-// a file and runs a host process without an approval prompt, so plan mode and approval-required
-// threads, which may not do that unasked, are refused.
+// Acts only in the caller's own workspace, so no other thread's modes are reached. Compiling runs
+// host TeX binaries (and tectonic ignores openin_any, so a document can read arbitrary host files
+// readable by the server user), so only live full-access threads may compile on the host.
 export const layer = McpToolAccess.toLayer(
   toolkit,
   Effect.gen(function* () {
@@ -66,6 +66,11 @@ export const layer = McpToolAccess.toLayer(
           if (shell.runtimeMode === "approval-required") {
             return yield* denied(
               "This thread asks before every change, and compiling writes a PDF without asking. Ask the user to compile it from the file view.",
+            );
+          }
+          if (shell.runtimeMode !== "full-access") {
+            return yield* denied(
+              "Compiling LaTeX on the host requires full-access mode. Ask the user to compile it from the file view or switch to full-access.",
             );
           }
           const cwd = yield* threadWorkspaceRoot(thread.threadId);
