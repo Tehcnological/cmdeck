@@ -349,15 +349,18 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   // T3 Connect. `t3 service install` writes T3CODE_LAN=false for a new
   // service; one installed before T3CODE_LAN existed keeps listening.
   const lan = resolveOptionPrecedence(normalizedFlags.lan, Option.fromUndefinedOr(env.lan));
+  const desktopWildcardBind =
+    mode === "desktop" && Option.isSome(explicitHost) && explicitHost.value === "0.0.0.0";
   const privateNetworkOnly =
-    Option.isNone(explicitHost) &&
-    mode === "web" &&
-    (Option.isSome(lan)
-      ? lan.value
-      : yield* resolveServiceLauncherMode().pipe(
-          Effect.map((launcher) => launcher.managed),
-          Effect.orElseSucceed(() => false),
-        ));
+    desktopWildcardBind ||
+    (Option.isNone(explicitHost) &&
+      mode === "web" &&
+      (Option.isSome(lan)
+        ? lan.value
+        : yield* resolveServiceLauncherMode().pipe(
+            Effect.map((launcher) => launcher.managed),
+            Effect.orElseSucceed(() => false),
+          )));
   const host = Option.getOrElse(explicitHost, () =>
     privateNetworkOnly ? "0.0.0.0" : mode === "desktop" ? "127.0.0.1" : undefined,
   );

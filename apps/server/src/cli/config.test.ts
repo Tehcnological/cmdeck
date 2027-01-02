@@ -654,4 +654,62 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       });
     }),
   );
+
+  it.effect("enables privateNetworkOnly when desktop mode binds 0.0.0.0 (network-accessible)", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-desktop-lan-" });
+      const fd = yield* openBootstrapFd(
+        makeDesktopBootstrap({
+          mode: "desktop",
+          host: "0.0.0.0",
+          t3Home: baseDir,
+        }),
+      );
+      const fromBootstrap = yield* resolveServerConfig(
+        {
+          ...minimalWebFlags(baseDir),
+          mode: Option.none(),
+          host: Option.none(),
+          bootstrapFd: Option.some(fd),
+        },
+        Option.none(),
+      ).pipe(
+        Effect.provide(
+          Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        ),
+      );
+      expect(fromBootstrap.mode).toBe("desktop");
+      expect(fromBootstrap.host).toBe("0.0.0.0");
+      expect(fromBootstrap.privateNetworkOnly).toBe(true);
+
+      const fromFlag = yield* resolveServerConfig(
+        {
+          ...minimalWebFlags(baseDir),
+          mode: Option.some("desktop"),
+          host: Option.some("0.0.0.0"),
+        },
+        Option.none(),
+      ).pipe(
+        Effect.provide(
+          Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        ),
+      );
+      expect(fromFlag.privateNetworkOnly).toBe(true);
+
+      const localOnly = yield* resolveServerConfig(
+        {
+          ...minimalWebFlags(baseDir),
+          mode: Option.some("desktop"),
+          host: Option.some("127.0.0.1"),
+        },
+        Option.none(),
+      ).pipe(
+        Effect.provide(
+          Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        ),
+      );
+      expect(localOnly.privateNetworkOnly).toBeUndefined();
+    }),
+  );
 });

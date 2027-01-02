@@ -463,7 +463,7 @@ const layerHttpServer = Layer.unwrap(
           () => Ref.getUnsafe(migrationProgress.current),
         );
         LanFallback.adoptPrimaryServer(server); // Fork: LAN fallback hands its TLS connections here
-        if (config.privateNetworkOnly) {
+        if (config.privateNetworkOnly || (config.mode === "desktop" && bindHost === "0.0.0.0")) {
           runSync(closeNonPrivateNetworkConnections(server));
         }
         httpServer = server;
