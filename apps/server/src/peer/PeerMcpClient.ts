@@ -52,6 +52,8 @@ export class PeerMcpClient extends Context.Service<
       readonly sender?: OrchestrationV2LinkedSender;
       /** The hop of the agent it is made for, sent as `T3-Agent-Hop` (agent brakes). */
       readonly hop?: number;
+      /** The root coordination chain id, sent as `T3-Agent-Chain` (agent brakes). */
+      readonly chainId?: string | undefined;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -353,6 +355,7 @@ const make = Effect.gen(function* () {
             ...callHeaders,
             ...senderHeader,
             ...AgentHopHeader.hopHeader(input.hop),
+            ...AgentHopHeader.chainHeader(input.chainId),
             ...(input.questionCursor === undefined
               ? {}
               : { [McpInvocationContext.QUESTION_CURSOR_HEADER]: input.questionCursor }),

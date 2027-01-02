@@ -234,6 +234,7 @@ const make = Effect.gen(function* () {
         args.clientRequestId,
         typeof args.threadId === "string" ? args.threadId : undefined,
       ),
+      chainId: yield* AgentBrakes.chainForForwarding(scope),
       success: success as Schema.Decoder<A>,
     });
   });

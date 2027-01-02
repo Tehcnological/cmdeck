@@ -20,7 +20,13 @@ import * as ServerSettings from "../../serverSettings.ts";
 import * as AuditLog from "../audit/AuditLog.ts";
 import * as MemoryStore from "../memory/MemoryStore.ts";
 import * as AgentBrakes from "./AgentBrakes.ts";
-import { AGENT_HOP_HEADER, hopHeader, withAgentHop } from "./headers.ts";
+import {
+  AGENT_CHAIN_HEADER,
+  AGENT_HOP_HEADER,
+  chainHeader,
+  hopHeader,
+  withAgentHop,
+} from "./headers.ts";
 import type { DelegationDedupInput } from "./logic.ts";
 
 interface Thread {
@@ -630,6 +636,174 @@ describe("AgentBrakes", () => {
       }).pipe(Effect.provide(layer({ a: { activeRunId: "ra" } }, { maxHops: 4 }))),
   );
 
+  it.effect("blocks depth laundering via empty-thread launch followed by t3_thread_send", () =>
+    Effect.gen(function* () {
+      const brakes = yield* AgentBrakes.AgentBrakes;
+      // Caller at depth 1 spawns an empty thread (no initial run), so depth floor = 2 is recorded.
+      yield* brakes.recordRun({
+        threadId: ThreadId.make("a"),
+        runId: RunId.make("ra"),
+        hop: 1,
+        chainId: "chain:launder",
+      });
+      const spawned = yield* spawn(thread("a"));
+      expect(spawned.hop).toBe(2);
+      yield* brakes.recordThreadSpawn({
+        threadId: ThreadId.make("emptyChild"),
+        hop: spawned.hop,
+        chainId: spawned.chainId,
+      });
+
+      // Caller sends a message to emptyChild; hop must stay promoted to 2 (not laundered back to 1).
+      const sent = yield* send("a", ["emptyChild"]);
+      expect(sent.hop).toBe(2);
+      yield* brakes.recordRun({
+        threadId: ThreadId.make("emptyChild"),
+        runId: RunId.make("rc1"),
+        hop: sent.hop,
+        chainId: sent.chainId,
+      });
+      // emptyChild trying to spawn again hits depth 3 > maxHops (2) and is blocked.
+      const refused = failureOf(yield* Effect.exit(spawn(thread("emptyChild"))));
+      expect(refused?.code).toBe("capability_denied");
+      expect(refused?.message).toContain("delegation depth 3");
+    }).pipe(
+      Effect.provide(
+        layer(
+          {
+            a: { activeRunId: "ra" },
+            emptyChild: { activeRunId: "rc1" },
+          },
+          { maxHops: 2, wakeCooldownSeconds: 0 },
+        ),
+      ),
+    ),
+  );
+
+  it.effect(
+    "scopes linked chains via T3-Agent-Chain and does not lock out external MCP clients",
+    () =>
+      Effect.gen(function* () {
+        const brakes = yield* AgentBrakes.AgentBrakes;
+        // External human-driven MCP client (kind: "client") is exempt from agent-loop cycle caps.
+        const mcpClient: AgentBrakes.BrakeSender = { kind: "client", key: "client:oauth-1" };
+        for (let i = 0; i < 4; i++) {
+          yield* brakes.admit({
+            action: "message",
+            operation: "t3_thread_send",
+            sender: mcpClient,
+            targets: [ThreadId.make("target")],
+          });
+        }
+
+        // Linked environment with T3-Agent-Chain: turn 1 hits cycle on 3rd send; turn 2 with a new chainId succeeds.
+        const linkedTurn1: AgentBrakes.BrakeSender = {
+          kind: "linked",
+          key: "linked:env1/thread-a",
+          hop: 0,
+          chainId: "chain:env1:run-1",
+        };
+        yield* brakes.admit({
+          action: "message",
+          operation: "t3_thread_send",
+          sender: linkedTurn1,
+          targets: [ThreadId.make("target")],
+        });
+        yield* brakes.admit({
+          action: "message",
+          operation: "t3_thread_send",
+          sender: linkedTurn1,
+          targets: [ThreadId.make("target")],
+        });
+        expect(
+          failureOf(
+            yield* Effect.exit(
+              brakes.admit({
+                action: "message",
+                operation: "t3_thread_send",
+                sender: linkedTurn1,
+                targets: [ThreadId.make("target")],
+              }),
+            ),
+          )?.message,
+        ).toContain("reply loop");
+
+        const linkedTurn2: AgentBrakes.BrakeSender = {
+          ...linkedTurn1,
+          chainId: "chain:env1:run-2",
+        };
+        yield* brakes.admit({
+          action: "message",
+          operation: "t3_thread_send",
+          sender: linkedTurn2,
+          targets: [ThreadId.make("target")],
+        });
+
+        // Forwarded t3_thread_send retries with the same clientRequestId do not double-charge or trip cycle_detected.
+        const scope = { thread: { threadId: ThreadId.make("a") } } as McpInvocationScope;
+        for (let i = 0; i < 4; i++) {
+          expect(
+            yield* AgentBrakes.beforeForwarding(
+              scope,
+              "t3_thread_send",
+              "peer",
+              "req-retry-1",
+              "t-1",
+            ),
+          ).toBe(0);
+        }
+      }).pipe(
+        Effect.provide(
+          layer(
+            { a: { activeRunId: "ra" }, target: { activeRunId: "rt" } },
+            { maxHops: 4, wakeCooldownSeconds: 0 },
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    "blocks concurrent in-flight identical delegations and distinguishes remote projects",
+    () =>
+      Effect.gen(function* () {
+        const brakes = yield* AgentBrakes.AgentBrakes;
+        const dedup = {
+          task: "audit SkyCake",
+          projectId: "project:skycake",
+          providerInstanceId: "codex",
+          model: "gpt-5.4",
+        };
+        // First call reserves in-flight dedup; a parallel identical call before dispatch commits is refused.
+        const first = yield* brakes.admit({
+          action: "spawn",
+          operation: "delegate_task",
+          sender: thread("a"),
+          dedup,
+        });
+        const racing = failureOf(
+          yield* Effect.exit(
+            brakes.admit({
+              action: "spawn",
+              operation: "delegate_task",
+              sender: thread("a"),
+              dedup,
+            }),
+          ),
+        );
+        expect(racing?.code).toBe("capability_denied");
+        expect(racing?.message).toContain("already starting");
+        // Releasing in-flight reservation allows a subsequent call if no active subagent exists.
+        yield* first.releaseDedup ?? Effect.void;
+        const afterRelease = yield* brakes.admit({
+          action: "spawn",
+          operation: "delegate_task",
+          sender: thread("a"),
+          dedup,
+        });
+        yield* afterRelease.releaseDedup ?? Effect.void;
+      }).pipe(Effect.provide(layer({ a: { activeRunId: "ra" } }))),
+  );
+
   it.effect("passes everything through when the brakes are not running", () =>
     Effect.gen(function* () {
       const admission = yield* AgentBrakes.admit({
@@ -664,8 +838,19 @@ describe("T3-Agent-Hop", () => {
     });
   });
 
-  it("is sent only past hop 0", () => {
+  it("is sent only past hop 0, and T3-Agent-Chain is parsed only for linked clients", () => {
     expect(hopHeader(0)).toEqual({});
     expect(hopHeader(3)).toEqual({ [AGENT_HOP_HEADER]: "3" });
+    expect(chainHeader(undefined)).toEqual({});
+    expect(chainHeader("chain:thread:a:r1")).toEqual({ [AGENT_CHAIN_HEADER]: "chain:thread:a:r1" });
+    expect(
+      withAgentHop(scope(true), {
+        [AGENT_HOP_HEADER]: "2",
+        [AGENT_CHAIN_HEADER]: "chain:thread:a:r1",
+      }).client?.agentChain,
+    ).toBe("chain:thread:a:r1");
+    expect(
+      withAgentHop(scope(false), { [AGENT_CHAIN_HEADER]: "chain:thread:a:r1" }).client?.agentChain,
+    ).toBe(undefined);
   });
 });

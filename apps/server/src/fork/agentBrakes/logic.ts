@@ -50,11 +50,23 @@ export interface DelegationDedupInput {
   readonly task: string;
   readonly projectId?: string | undefined;
   readonly environmentId?: string | undefined;
+  readonly driverKind?: string | undefined;
   readonly providerInstanceId?: string | undefined;
   readonly model?: string | undefined;
 }
 
 export const normalizeTaskPrompt = (task: string) => task.trim().replace(/\s+/gu, " ");
+
+export const delegationDedupSignature = (threadId: ThreadId, input: DelegationDedupInput) =>
+  JSON.stringify([
+    threadId,
+    normalizeTaskPrompt(input.task),
+    input.environmentId ?? "",
+    input.projectId ?? "",
+    input.driverKind ?? "",
+    input.providerInstanceId ?? "",
+    input.model ?? "",
+  ]);
 
 export const isActiveSubagentStatus = (status: OrchestrationV2Subagent["status"]) =>
   status === "pending" || status === "running" || status === "waiting";
@@ -70,6 +82,7 @@ export const findDuplicateActiveSubagent = (
       OrchestrationV2Subagent,
       | "id"
       | "origin"
+      | "driver"
       | "status"
       | "completedAt"
       | "prompt"
@@ -82,6 +95,7 @@ export const findDuplicateActiveSubagent = (
   >,
   input: DelegationDedupInput,
   childProjectIdOf?: (childThreadId: ThreadId) => string | undefined,
+  remoteProjectIdOf?: (taskId: NodeId) => string | undefined,
 ): NodeId | undefined => {
   const normalized = normalizeTaskPrompt(input.task);
   if (normalized === "") return undefined;
@@ -91,6 +105,7 @@ export const findDuplicateActiveSubagent = (
     if (normalizeTaskPrompt(subagent.prompt) !== normalized) continue;
     const remoteEnv = subagent.remoteChild?.environmentId;
     if ((input.environmentId ?? undefined) !== remoteEnv) continue;
+    if (input.driverKind !== undefined && subagent.driver !== input.driverKind) continue;
     if (
       input.providerInstanceId !== undefined &&
       subagent.providerInstanceId !== input.providerInstanceId
@@ -101,10 +116,19 @@ export const findDuplicateActiveSubagent = (
     if (input.model !== undefined && existingModel !== undefined && existingModel !== input.model) {
       continue;
     }
-    if (input.projectId !== undefined && subagent.childThreadId !== null) {
-      const existingProjectId = childProjectIdOf?.(subagent.childThreadId);
-      if (existingProjectId !== undefined && existingProjectId !== input.projectId) {
-        continue;
+    if (input.projectId !== undefined) {
+      if (subagent.childThreadId !== null) {
+        const existingProjectId = childProjectIdOf?.(subagent.childThreadId);
+        if (existingProjectId !== undefined && existingProjectId !== input.projectId) {
+          continue;
+        }
+      } else if (subagent.remoteChild !== undefined) {
+        // Remote subagent projections do not carry target projectId unless recorded in-process;
+        // do not falsely collide two different remote projects when the existing project is unknown.
+        const existingRemoteProjectId = remoteProjectIdOf?.(subagent.id);
+        if (existingRemoteProjectId === undefined || existingRemoteProjectId !== input.projectId) {
+          continue;
+        }
       }
     }
     return subagent.id;

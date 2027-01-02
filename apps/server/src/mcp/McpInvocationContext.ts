@@ -64,6 +64,8 @@ export interface McpClientCaller {
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
   /** The hop that agent is at (`T3-Agent-Hop`), so the agent brakes count across machines. */
   readonly agentHop?: number | undefined;
+  /** The root coordination chain id (`T3-Agent-Chain`), carried across linked environments. */
+  readonly agentChain?: string | undefined;
   /** Present for a CLI token. Completes when its grant disappears or can no longer be read. */
   readonly tokenRevoked?: Effect.Effect<void> | undefined;
 }

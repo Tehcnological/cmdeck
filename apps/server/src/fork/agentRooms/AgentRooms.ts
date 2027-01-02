@@ -18,6 +18,7 @@ import type { MilestoneEvent } from "@t3tools/contracts/milestones";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { errorTag } from "@t3tools/shared/errorTag";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -30,7 +31,6 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
@@ -201,15 +201,14 @@ const make = Effect.gen(function* () {
    * An agent's message passes the brakes per target, and may command a specialist only at or below
    * its own modes; a reply to the orchestrator is a report, which its brief says to treat as data.
    */
-  const deliveryLocks = new Map<ThreadId, Semaphore.Semaphore>();
-  const deliveryLock = (threadId: ThreadId) => {
-    let lock = deliveryLocks.get(threadId);
-    if (lock === undefined) {
-      lock = Semaphore.makeUnsafe(1);
-      deliveryLocks.set(threadId, lock);
-    }
-    return lock;
-  };
+  const deliveryLocks = yield* KeyedLock.make<ThreadId>();
+  // Fast in-memory check so `onSettled` skips SQL and lock acquisition on threads unrelated to rooms.
+  const activeForwardThreads = new Set<ThreadId>(
+    (yield* sql<{ readonly thread_id: string }>`
+      SELECT DISTINCT thread_id FROM agent_room_run_forwards`.pipe(
+      Effect.orElseSucceed(() => []),
+    )).map((row) => ThreadId.make(row.thread_id)),
+  );
 
   const deliver = Effect.fn("AgentRooms.deliver")(function* (input: {
     readonly roomThreadId: ThreadId;
@@ -264,8 +263,10 @@ const make = Effect.gen(function* () {
         const uuid = yield* random.uuidV4();
         // Serialize send + forward row insertion against `onSettled` for the same target thread
         // so fast completions never miss the forward claim row.
-        yield* deliveryLock(threadId).withPermits(1)(
+        yield* deliveryLocks.withLock(
+          threadId,
           Effect.gen(function* () {
+            activeForwardThreads.add(threadId);
             const result = yield* threads
               .sendToThread({
                 projectId: shell.projectId,
@@ -328,14 +329,22 @@ const make = Effect.gen(function* () {
   const onSettled = Effect.fn("AgentRooms.onSettled")(function* (event: MilestoneEvent) {
     if (event.type !== "thread.run_settled" || event.threadId === null) return;
     const targetThreadId = event.threadId;
-    const claims = yield* deliveryLock(targetThreadId).withPermits(1)(
-      sql<{
-        readonly room_thread_id: string;
-        readonly requester: string | null;
-      }>`
-        DELETE FROM agent_room_run_forwards
-        WHERE thread_id = ${targetThreadId} AND run_id = ${event.runId}
-        RETURNING room_thread_id, requester`,
+    if (!activeForwardThreads.has(targetThreadId)) return;
+    const claims = yield* deliveryLocks.withLock(
+      targetThreadId,
+      Effect.gen(function* () {
+        const deleted = yield* sql<{
+          readonly room_thread_id: string;
+          readonly requester: string | null;
+        }>`
+          DELETE FROM agent_room_run_forwards
+          WHERE thread_id = ${targetThreadId} AND run_id = ${event.runId}
+          RETURNING room_thread_id, requester`;
+        const remaining = yield* sql<{ readonly n: number }>`
+          SELECT 1 AS n FROM agent_room_run_forwards WHERE thread_id = ${targetThreadId} LIMIT 1`;
+        if (remaining.length === 0) activeForwardThreads.delete(targetThreadId);
+        return deleted;
+      }),
     );
     // Rooms whose messages steered into one run each get its reply, routed back to every asker.
     const askersByRoom = new Map<string, Array<RoomAuthor>>();

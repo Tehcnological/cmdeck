@@ -3839,24 +3839,37 @@ const make = Effect.gen(function* () {
         // The task's child runs as an ordinary thread there; this thread keeps the task.
         const remoteTarget = input.target;
         const { taskId } = yield* Effect.gen(function* () {
-          if (!isRetryOfAcceptedRemoteDelegation) {
-            yield* agentBrakes.assertNoDuplicateDelegation({
-              threadId: scope.thread.threadId,
-              operation: "delegate_task",
-              dedup: {
-                task: taskPrompt(input),
-                environmentId,
-                projectId: remoteTarget.projectId,
-                providerInstanceId: remoteTarget.providerInstanceId,
-                model: remoteTarget.model,
-              },
-            });
-          }
-          return yield* remoteDelegation.delegate(scope, {
-            ...input,
-            ...(title === undefined ? {} : { title }),
-            target: { ...remoteTarget, environmentId },
-          });
+          const releaseDedup = isRetryOfAcceptedRemoteDelegation
+            ? Effect.void
+            : yield* agentBrakes.assertNoDuplicateDelegation({
+                threadId: scope.thread.threadId,
+                operation: "delegate_task",
+                dedup: {
+                  task: taskPrompt(input),
+                  environmentId,
+                  projectId: remoteTarget.projectId,
+                  driverKind: remoteTarget.driverKind,
+                  providerInstanceId: remoteTarget.providerInstanceId,
+                  model: remoteTarget.model,
+                },
+              });
+          return yield* remoteDelegation
+            .delegate(scope, {
+              ...input,
+              ...(title === undefined ? {} : { title }),
+              target: { ...remoteTarget, environmentId },
+            })
+            .pipe(
+              Effect.tap((delegated) =>
+                remoteTarget.projectId === undefined
+                  ? Effect.void
+                  : agentBrakes.recordRemoteDelegation({
+                      taskId: delegated.taskId,
+                      projectId: remoteTarget.projectId,
+                    }),
+              ),
+              Effect.ensuring(releaseDedup),
+            );
         }).pipe(Effect.ensuring(remoteSlot?.admitted ? remoteSlot.release : Effect.void));
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
@@ -4116,7 +4129,7 @@ const make = Effect.gen(function* () {
               });
             return { taskId, restore };
           }),
-        );
+        ).pipe(Effect.ensuring(brakes.releaseDedup ?? Effect.void));
       });
       const { taskId, restore } = yield* launchLocalDelegation.pipe(
         Effect.ensuring(releaseLocalSlot),
@@ -4584,6 +4597,12 @@ const make = Effect.gen(function* () {
                 yield* agentBrakes.recordRun({
                   threadId,
                   runId: run.id,
+                  hop: brakes.hop,
+                  chainId: brakes.chainId,
+                });
+              else
+                yield* agentBrakes.recordThreadSpawn({
+                  threadId,
                   hop: brakes.hop,
                   chainId: brakes.chainId,
                 });

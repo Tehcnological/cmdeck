@@ -2,7 +2,7 @@
 // packages/commands/src/mail/ceiling.ts, Jean@aeee6b5 jean-core/src/chat/delegation.rs and
 // KiroCrew@b75544f0 .../session_control_parts/target_authorization.py (all Apache-2.0); changes
 // are listed in third-party-licenses.config.json.
-import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type AgentBrakesSettings, DEFAULT_AGENT_BRAKES } from "@t3tools/contracts/fork";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
@@ -23,6 +23,7 @@ import {
   type BrakeAction,
   type BrakeRefusalReason,
   type DelegationDedupInput,
+  delegationDedupSignature,
   findDuplicateActiveSubagent,
   MAX_COOLDOWN_WAIT_MS,
   MAX_EDGE_REPEATS,
@@ -36,7 +37,12 @@ import {
 /** Who is asking: a thread here, an agent in a linked environment, or an outside MCP client. */
 export type BrakeSender =
   | { readonly kind: "thread"; readonly threadId: ThreadId }
-  | { readonly kind: "linked"; readonly key: string; readonly hop: number }
+  | {
+      readonly kind: "linked";
+      readonly key: string;
+      readonly hop: number;
+      readonly chainId?: string | undefined;
+    }
   | { readonly kind: "client"; readonly key: string };
 
 export interface AdmitInput {
@@ -55,7 +61,7 @@ export interface AdmitInput {
   readonly address?: string;
   /** A retry of work already accepted: nothing is charged or refused again. */
   readonly replay?: boolean;
-  /** A forwarded spawn's request id: the spawn is charged once, so its retries are not charged again. */
+  /** A forwarded call's request id: charged once, so its retries are not charged again. */
   readonly requestKey?: string;
   /** The refusal for a target the caller may not see, so it reads exactly like a missing one. */
   readonly notFound?: (threadId: ThreadId) => Effect.Effect<never, OrchestratorMcpFailure>;
@@ -68,6 +74,8 @@ export interface Admission {
   readonly chainId: string;
   /** The one thread the address resolved to. */
   readonly target: ThreadId | undefined;
+  /** Releases any in-flight duplicate-delegation reservation held during dispatch. */
+  readonly releaseDedup?: Effect.Effect<void> | undefined;
 }
 
 export class AgentBrakes extends Context.Service<
@@ -75,12 +83,29 @@ export class AgentBrakes extends Context.Service<
   {
     /** The one gate every agent-to-agent path passes before it acts. Every refusal is audited. */
     readonly admit: (input: AdmitInput) => Effect.Effect<Admission, OrchestratorMcpFailure>;
-    /** Refuses if an identical active delegation is already running on the sender thread. */
+    /**
+     * Refuses if an identical active or in-flight delegation is already running on the sender
+     * thread. Returns a release effect to run once the delegation finishes dispatching.
+     */
     readonly assertNoDuplicateDelegation: (input: {
       readonly threadId: ThreadId;
       readonly operation: string;
       readonly dedup: DelegationDedupInput;
-    }) => Effect.Effect<void, OrchestratorMcpFailure>;
+    }) => Effect.Effect<Effect.Effect<void>, OrchestratorMcpFailure>;
+    /** Records the target project of a remote delegated task for duplicate-delegation matching. */
+    readonly recordRemoteDelegation: (input: {
+      readonly taskId: NodeId;
+      readonly projectId: string;
+    }) => Effect.Effect<void>;
+    /**
+     * Records a spawned thread's depth floor when it has no initial run yet (empty launch),
+     * preventing a subsequent `t3_thread_send` from laundering the thread's depth back to D.
+     */
+    readonly recordThreadSpawn: (input: {
+      readonly threadId: ThreadId;
+      readonly hop: number;
+      readonly chainId: string;
+    }) => Effect.Effect<void>;
     /** The run a message or spawn started or joined now carries its depth and chain id. */
     readonly recordRun: (input: {
       readonly threadId: ThreadId;
@@ -90,10 +115,14 @@ export class AgentBrakes extends Context.Service<
     }) => Effect.Effect<void>;
     /** The delegation depth the sender is at now: its current run's, or 0 when working for its user. */
     readonly hopOf: (sender: BrakeSender) => Effect.Effect<number>;
+    /** The root coordination chain id the sender currently belongs to. */
+    readonly chainOf: (sender: BrakeSender) => Effect.Effect<string>;
   }
 >()("t3/fork/agentBrakes/AgentBrakes") {}
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const LEGACY_LINKED_CHAIN_WINDOW_MS = 60 * 1000;
+const MAX_TRACKED_REMOTE_TASKS = 500;
 
 class BrakeChargeRefused extends Schema.TaggedError<BrakeChargeRefused>()("BrakeChargeRefused", {
   reason: Schema.Literals([
@@ -121,6 +150,9 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const audit = yield* AuditLog.AuditLog;
   const memory = Option.getOrUndefined(yield* Effect.serviceOption(MemoryStore.MemoryStore));
+  // Tracks in-flight delegation dispatches so two parallel identical calls in one turn cannot race.
+  const inFlightDedup = new Set<string>();
+  const remoteTaskProjects = new Map<NodeId, string>();
 
   const settingsNow = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.cmdeck.agentBrakes),
@@ -149,6 +181,15 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => 0),
     );
 
+  const pendingThreadDepth = (threadId: ThreadId) =>
+    sql<{ readonly hop: number; readonly chain_id: string }>`
+      SELECT hop, chain_id FROM agent_brake_thread_depths WHERE thread_id = ${threadId}`.pipe(
+      Effect.map((rows) =>
+        rows[0] === undefined ? undefined : { hop: Number(rows[0].hop), chainId: rows[0].chain_id },
+      ),
+      Effect.orElseSucceed(() => undefined),
+    );
+
   const chainOfRun = (threadId: ThreadId, runId: RunId) =>
     sql<{ readonly chain_id: string }>`
       SELECT chain_id FROM agent_brake_run_chains WHERE thread_id = ${threadId} AND run_id = ${runId}`.pipe(
@@ -166,34 +207,83 @@ const make = Effect.gen(function* () {
     if (sender.kind === "linked") return sender.hop;
     if (sender.kind === "client") return 0;
     const runId = yield* senderRunId(sender.threadId);
-    return runId === null ? 0 : yield* hopOfRun(sender.threadId, runId);
+    if (runId === null) {
+      const pending = yield* pendingThreadDepth(sender.threadId);
+      return pending?.hop ?? 0;
+    }
+    return yield* hopOfRun(sender.threadId, runId);
   });
 
-  const chainOf = Effect.fn("AgentBrakes.chainOf")(function* (sender: BrakeSender) {
-    if (sender.kind !== "thread") return `chain:${sender.key}`;
-    const runId = yield* senderRunId(sender.threadId);
-    if (runId === null) return `chain:thread:${sender.threadId}:idle`;
-    const existing = yield* chainOfRun(sender.threadId, runId);
-    return existing ?? `chain:thread:${sender.threadId}:${runId}`;
-  });
+  const chainOf: AgentBrakes["Service"]["chainOf"] = Effect.fn("AgentBrakes.chainOf")(
+    function* (sender) {
+      if (sender.kind === "client") return `chain:${sender.key}`;
+      if (sender.kind === "linked") {
+        if (sender.chainId !== undefined) return `chain:linked:${sender.chainId}`;
+        // Older peers without T3-Agent-Chain use a short rolling bucket so loops stop immediately
+        // without permanently locking out future user turns for 7 days.
+        const now = yield* Clock.currentTimeMillis;
+        return `chain:${sender.key}:${Math.floor(now / LEGACY_LINKED_CHAIN_WINDOW_MS)}`;
+      }
+      const runId = yield* senderRunId(sender.threadId);
+      if (runId === null) {
+        const pending = yield* pendingThreadDepth(sender.threadId);
+        return pending?.chainId ?? `chain:thread:${sender.threadId}:idle`;
+      }
+      const existing = yield* chainOfRun(sender.threadId, runId);
+      return existing ?? `chain:thread:${sender.threadId}:${runId}`;
+    },
+  );
+
+  const recordThreadSpawn: AgentBrakes["Service"]["recordThreadSpawn"] = Effect.fn(
+    "AgentBrakes.recordThreadSpawn",
+  )(
+    function* (input) {
+      const now = yield* Clock.currentTimeMillis;
+      yield* sql`INSERT INTO agent_brake_thread_depths (thread_id, hop, chain_id, recorded_at)
+        VALUES (${input.threadId}, ${input.hop}, ${input.chainId}, ${now})
+        ON CONFLICT (thread_id) DO UPDATE SET
+          hop = MAX(hop, excluded.hop), chain_id = excluded.chain_id, recorded_at = excluded.recorded_at`;
+      yield* sql`DELETE FROM agent_brake_thread_depths WHERE recorded_at < ${now - RETENTION_MS}`;
+    },
+    Effect.catch((cause) =>
+      Effect.logWarning("Could not record a spawned thread depth", { cause }),
+    ),
+  );
 
   const recordRun: AgentBrakes["Service"]["recordRun"] = Effect.fn("AgentBrakes.recordRun")(
     function* (input) {
       const now = yield* Clock.currentTimeMillis;
+      const pending = yield* pendingThreadDepth(input.threadId);
+      const effectiveHop = Math.max(input.hop, pending?.hop ?? 0);
+      const effectiveChainId = input.chainId ?? pending?.chainId;
       yield* sql`INSERT INTO agent_brake_hops (thread_id, run_id, hop, recorded_at)
-        VALUES (${input.threadId}, ${input.runId}, ${input.hop}, ${now})
+        VALUES (${input.threadId}, ${input.runId}, ${effectiveHop}, ${now})
         ON CONFLICT (thread_id, run_id) DO UPDATE SET
           hop = MAX(hop, excluded.hop), recorded_at = excluded.recorded_at`;
       yield* sql`DELETE FROM agent_brake_hops WHERE recorded_at < ${now - RETENTION_MS}`;
-      if (input.chainId !== undefined) {
+      if (pending !== undefined) {
+        yield* sql`DELETE FROM agent_brake_thread_depths WHERE thread_id = ${input.threadId}`;
+      }
+      if (effectiveChainId !== undefined) {
         yield* sql`INSERT INTO agent_brake_run_chains (thread_id, run_id, chain_id, recorded_at)
-          VALUES (${input.threadId}, ${input.runId}, ${input.chainId}, ${now})
+          VALUES (${input.threadId}, ${input.runId}, ${effectiveChainId}, ${now})
           ON CONFLICT (thread_id, run_id) DO UPDATE SET recorded_at = excluded.recorded_at`;
         yield* sql`DELETE FROM agent_brake_run_chains WHERE recorded_at < ${now - RETENTION_MS}`;
       }
     },
     Effect.catch((cause) => Effect.logWarning("Could not record an agent hop", { cause })),
   );
+
+  const recordRemoteDelegation: AgentBrakes["Service"]["recordRemoteDelegation"] = Effect.fn(
+    "AgentBrakes.recordRemoteDelegation",
+  )(function* (input) {
+    yield* Effect.sync(() => {
+      if (remoteTaskProjects.size >= MAX_TRACKED_REMOTE_TASKS) {
+        remoteTaskProjects.delete(remoteTaskProjects.keys().next().value!);
+      }
+      remoteTaskProjects.set(input.taskId, input.projectId);
+    });
+  });
 
   const findDuplicateDelegation = Effect.fn("AgentBrakes.findDuplicateDelegation")(function* (
     threadId: ThreadId,
@@ -220,8 +310,22 @@ const make = Effect.gen(function* () {
         if (childShell !== null) childProjects.set(childId, childShell.projectId);
       }
     }
-    return findDuplicateActiveSubagent(records.subagents, dedup, (id) => childProjects.get(id));
+    return findDuplicateActiveSubagent(
+      records.subagents,
+      dedup,
+      (id) => childProjects.get(id),
+      (taskId) => remoteTaskProjects.get(taskId),
+    );
   });
+
+  const reserveInFlightDedup = (threadId: ThreadId, dedup: DelegationDedupInput) => {
+    const sig = delegationDedupSignature(threadId, dedup);
+    if (inFlightDedup.has(sig)) return undefined;
+    inFlightDedup.add(sig);
+    return Effect.sync(() => {
+      inFlightDedup.delete(sig);
+    });
+  };
 
   /**
    * Claims the wake in one statement, so two concurrent sends cannot both pass: only a row older
@@ -250,7 +354,13 @@ const make = Effect.gen(function* () {
       sender: string,
       edgeTarget: string | undefined,
       maxChainMessages: number,
-    ): Effect.fn.Return<"ok" | "cycle_detected" | "chain_message_budget", unknown> {
+      requestKey: string | undefined,
+    ): Effect.fn.Return<"ok" | "replayed" | "cycle_detected" | "chain_message_budget", unknown> {
+      if (requestKey !== undefined) {
+        const [forwarded] = yield* sql<{ readonly request_key: string }>`
+          SELECT request_key FROM agent_brake_forwarded WHERE request_key = ${requestKey}`;
+        if (forwarded !== undefined) return "replayed" as const;
+      }
       if (edgeTarget !== undefined) {
         const [edge] = yield* sql<{ readonly edge_count: number }>`
           SELECT edge_count FROM agent_brake_chain_edges
@@ -275,8 +385,16 @@ const make = Effect.gen(function* () {
     sender: string,
     edgeTarget: string | undefined,
     maxChainMessages: number,
+    requestKey: string | undefined,
   ) {
     const now = yield* Clock.currentTimeMillis;
+    if (requestKey !== undefined) {
+      const claimed = yield* sql`
+          INSERT INTO agent_brake_forwarded (request_key, charged_at) VALUES (${requestKey}, ${now})
+          ON CONFLICT (request_key) DO NOTHING
+          RETURNING request_key`;
+      if (claimed.length === 0) return;
+    }
     if (edgeTarget !== undefined) {
       const edgeClaimed = yield* sql<{ readonly edge_count: number }>`
           INSERT INTO agent_brake_chain_edges (chain_id, sender, target, edge_count, updated_at)
@@ -302,6 +420,7 @@ const make = Effect.gen(function* () {
     if (Number(chainClaimed[0]!.message_count) === 1) {
       yield* sql`DELETE FROM agent_brake_chains WHERE updated_at < ${now - RETENTION_MS}`;
       yield* sql`DELETE FROM agent_brake_chain_edges WHERE updated_at < ${now - RETENTION_MS}`;
+      yield* sql`DELETE FROM agent_brake_forwarded WHERE charged_at < ${now - RETENTION_MS}`;
     }
   }, sql.withTransaction);
 
@@ -310,8 +429,9 @@ const make = Effect.gen(function* () {
     sender: string,
     edgeTarget: string | undefined,
     maxChainMessages: number,
+    requestKey: string | undefined,
   ): Effect.Effect<"ok" | "cycle_detected" | "chain_message_budget"> =>
-    chargeMessageTx(chainId, sender, edgeTarget, maxChainMessages).pipe(
+    chargeMessageTx(chainId, sender, edgeTarget, maxChainMessages, requestKey).pipe(
       Effect.as("ok" as const),
       Effect.catchTags({
         BrakeChargeRefused: (refused) =>
@@ -331,6 +451,7 @@ const make = Effect.gen(function* () {
    */
   const chargeSpawnTx = Effect.fn("AgentBrakes.chargeSpawn")(function* (
     chainId: string,
+    enforceChainBudget: boolean,
     maxChainSpawns: number,
     dailyBudget: number,
     requestKey: string | undefined,
@@ -344,15 +465,17 @@ const make = Effect.gen(function* () {
           RETURNING request_key`;
       if (claimed.length === 0) return;
     }
-    const chainCharged = yield* sql<{ readonly spawn_count: number }>`
-        INSERT INTO agent_brake_chains (chain_id, message_count, spawn_count, updated_at)
-        VALUES (${chainId}, 0, 1, ${now})
-        ON CONFLICT (chain_id) DO UPDATE SET
-          spawn_count = spawn_count + 1, updated_at = excluded.updated_at
-          WHERE spawn_count < ${maxChainSpawns}
-        RETURNING spawn_count`;
-    if (chainCharged.length === 0) {
-      return yield* new BrakeChargeRefused({ reason: "chain_spawn_budget" });
+    if (enforceChainBudget) {
+      const chainCharged = yield* sql<{ readonly spawn_count: number }>`
+          INSERT INTO agent_brake_chains (chain_id, message_count, spawn_count, updated_at)
+          VALUES (${chainId}, 0, 1, ${now})
+          ON CONFLICT (chain_id) DO UPDATE SET
+            spawn_count = spawn_count + 1, updated_at = excluded.updated_at
+            WHERE spawn_count < ${maxChainSpawns}
+          RETURNING spawn_count`;
+      if (chainCharged.length === 0) {
+        return yield* new BrakeChargeRefused({ reason: "chain_spawn_budget" });
+      }
     }
     const charged = yield* sql<{ readonly count: number }>`
         INSERT INTO agent_brake_spawns (day, count) VALUES (${day}, 1)
@@ -370,11 +493,12 @@ const make = Effect.gen(function* () {
 
   const chargeSpawn = (
     chainId: string,
+    enforceChainBudget: boolean,
     maxChainSpawns: number,
     dailyBudget: number,
     requestKey: string | undefined,
   ): Effect.Effect<"ok" | "chain_spawn_budget" | "spawn_budget"> =>
-    chargeSpawnTx(chainId, maxChainSpawns, dailyBudget, requestKey).pipe(
+    chargeSpawnTx(chainId, enforceChainBudget, maxChainSpawns, dailyBudget, requestKey).pipe(
       Effect.as("ok" as const),
       Effect.catchTags({
         BrakeChargeRefused: (refused) =>
@@ -389,29 +513,41 @@ const make = Effect.gen(function* () {
 
   const assertNoDuplicateDelegation: AgentBrakes["Service"]["assertNoDuplicateDelegation"] =
     Effect.fn("AgentBrakes.assertNoDuplicateDelegation")(function* (input) {
-      const duplicate = yield* findDuplicateDelegation(input.threadId, input.dedup);
-      if (duplicate === undefined) return;
-      return yield* audit
-        .append({
-          kind: "agent_brakes.refused",
-          actor: `thread:${input.threadId}`,
-          subject: duplicate,
-          detail: {
-            operation: input.operation,
-            action: "spawn",
-            reason: "duplicate_delegation" satisfies BrakeRefusalReason,
-          },
-        })
-        .pipe(
-          Effect.andThen(
-            Effect.fail(
-              new OrchestratorMcpFailure({
-                code: "capability_denied",
-                message: refusalMessage.duplicate_delegation(duplicate),
-              }),
+      const refuseDup = (subject: string, message: string) =>
+        audit
+          .append({
+            kind: "agent_brakes.refused",
+            actor: `thread:${input.threadId}`,
+            subject,
+            detail: {
+              operation: input.operation,
+              action: "spawn",
+              reason: "duplicate_delegation" satisfies BrakeRefusalReason,
+            },
+          })
+          .pipe(
+            Effect.andThen(
+              Effect.fail(
+                new OrchestratorMcpFailure({
+                  code: "capability_denied",
+                  message,
+                }),
+              ),
             ),
-          ),
+          );
+      const release = reserveInFlightDedup(input.threadId, input.dedup);
+      if (release === undefined) {
+        return yield* refuseDup(
+          "in-flight",
+          "An identical delegation is already starting on this thread. Wait for it before delegating the same task again.",
         );
+      }
+      const duplicate = yield* findDuplicateDelegation(input.threadId, input.dedup);
+      if (duplicate !== undefined) {
+        yield* release;
+        return yield* refuseDup(duplicate, refusalMessage.duplicate_delegation(duplicate));
+      }
+      return release;
     });
 
   const admit: AgentBrakes["Service"]["admit"] = Effect.fn("AgentBrakes.admit")(function* (input) {
@@ -494,9 +630,19 @@ const make = Effect.gen(function* () {
     }
 
     const senderDepth = yield* hopOf(input.sender);
-    const hop = nextDelegationDepth(senderDepth, input.action);
+    let hop = nextDelegationDepth(senderDepth, input.action);
     const chainId = yield* chainOf(input.sender);
+    if (input.action === "message" && target !== undefined) {
+      const targetFloor = yield* pendingThreadDepth(target.id);
+      if (targetFloor !== undefined && targetFloor.hop > hop) {
+        hop = targetFloor.hop;
+      }
+    }
     if (input.replay || input.action === "schedule") return { hop, chainId, target: target?.id };
+
+    // External non-linked MCP clients (OAuth/CLI sessions) are human-driven, not autonomous
+    // agent loops: keep daily spawn budgets and wake cooldowns, exempt from per-chain loop caps.
+    const enforceChainLimits = input.sender.kind !== "client";
 
     if (input.action === "spawn") {
       if (hop > settings.maxHops) {
@@ -507,9 +653,20 @@ const make = Effect.gen(function* () {
           refusalMessage.hop_limit(hop, settings.maxHops),
         );
       }
+      let releaseDedup: Effect.Effect<void> | undefined;
       if (senderThread !== undefined && input.dedup !== undefined) {
+        releaseDedup = reserveInFlightDedup(senderThread, input.dedup);
+        if (releaseDedup === undefined) {
+          return yield* deny(
+            "duplicate_delegation",
+            "in-flight",
+            "capability_denied",
+            "An identical delegation is already starting on this thread. Wait for it before delegating the same task again.",
+          );
+        }
         const duplicate = yield* findDuplicateDelegation(senderThread, input.dedup);
         if (duplicate !== undefined) {
+          yield* releaseDedup;
           return yield* deny(
             "duplicate_delegation",
             duplicate,
@@ -520,11 +677,13 @@ const make = Effect.gen(function* () {
       }
       const spawnCharge = yield* chargeSpawn(
         chainId,
+        enforceChainLimits,
         settings.maxChainSpawns,
         settings.dailySpawnBudget,
         input.requestKey,
       );
       if (spawnCharge === "chain_spawn_budget") {
+        if (releaseDedup !== undefined) yield* releaseDedup;
         return yield* deny(
           "chain_spawn_budget",
           undefined,
@@ -533,6 +692,7 @@ const make = Effect.gen(function* () {
         );
       }
       if (spawnCharge === "spawn_budget") {
+        if (releaseDedup !== undefined) yield* releaseDedup;
         return yield* deny(
           "spawn_budget",
           undefined,
@@ -540,7 +700,7 @@ const make = Effect.gen(function* () {
           refusalMessage.spawn_budget(settings.dailySpawnBudget),
         );
       }
-      return { hop, chainId, target: target?.id };
+      return { hop, chainId, target: target?.id, releaseDedup };
     }
 
     // Cross-thread coordination messaging (`action === "message"`): bounded by directed-edge cycle
@@ -548,25 +708,34 @@ const make = Effect.gen(function* () {
     // Pre-check before waiting on cooldown so doomed loops refuse immediately; charge atomically
     // after cooldown passes so a wake_cooldown refusal never leaks message or edge counts.
     const edgeTarget = target !== undefined ? `thread:${target.id}` : input.remoteTarget;
-    const precheck = yield* precheckMessage(chainId, sender, edgeTarget, settings.maxChainMessages);
-    if (precheck === "cycle_detected") {
-      return yield* deny(
-        "cycle_detected",
-        target?.id ?? input.remoteTarget,
-        "capability_denied",
-        refusalMessage.cycle_detected(
-          target?.id ?? input.remoteTarget ?? "target",
-          MAX_EDGE_REPEATS,
-        ),
+    if (enforceChainLimits) {
+      const precheck = yield* precheckMessage(
+        chainId,
+        sender,
+        edgeTarget,
+        settings.maxChainMessages,
+        input.requestKey,
       );
-    }
-    if (precheck === "chain_message_budget") {
-      return yield* deny(
-        "chain_message_budget",
-        target?.id ?? input.remoteTarget,
-        "capability_denied",
-        refusalMessage.chain_message_budget(settings.maxChainMessages),
-      );
+      if (precheck === "replayed") return { hop, chainId, target: target?.id };
+      if (precheck === "cycle_detected") {
+        return yield* deny(
+          "cycle_detected",
+          target?.id ?? input.remoteTarget,
+          "capability_denied",
+          refusalMessage.cycle_detected(
+            target?.id ?? input.remoteTarget ?? "target",
+            MAX_EDGE_REPEATS,
+          ),
+        );
+      }
+      if (precheck === "chain_message_budget") {
+        return yield* deny(
+          "chain_message_budget",
+          target?.id ?? input.remoteTarget,
+          "capability_denied",
+          refusalMessage.chain_message_budget(settings.maxChainMessages),
+        );
+      }
     }
 
     const cooldownMs = settings.wakeCooldownSeconds * 1000;
@@ -593,36 +762,47 @@ const make = Effect.gen(function* () {
       }
     }
 
-    const messageCharge = yield* chargeMessage(
-      chainId,
-      sender,
-      edgeTarget,
-      settings.maxChainMessages,
-    );
-    if (messageCharge === "cycle_detected") {
-      return yield* deny(
-        "cycle_detected",
-        target?.id ?? input.remoteTarget,
-        "capability_denied",
-        refusalMessage.cycle_detected(
-          target?.id ?? input.remoteTarget ?? "target",
-          MAX_EDGE_REPEATS,
-        ),
+    if (enforceChainLimits) {
+      const messageCharge = yield* chargeMessage(
+        chainId,
+        sender,
+        edgeTarget,
+        settings.maxChainMessages,
+        input.requestKey,
       );
-    }
-    if (messageCharge === "chain_message_budget") {
-      return yield* deny(
-        "chain_message_budget",
-        target?.id ?? input.remoteTarget,
-        "capability_denied",
-        refusalMessage.chain_message_budget(settings.maxChainMessages),
-      );
+      if (messageCharge === "cycle_detected") {
+        return yield* deny(
+          "cycle_detected",
+          target?.id ?? input.remoteTarget,
+          "capability_denied",
+          refusalMessage.cycle_detected(
+            target?.id ?? input.remoteTarget ?? "target",
+            MAX_EDGE_REPEATS,
+          ),
+        );
+      }
+      if (messageCharge === "chain_message_budget") {
+        return yield* deny(
+          "chain_message_budget",
+          target?.id ?? input.remoteTarget,
+          "capability_denied",
+          refusalMessage.chain_message_budget(settings.maxChainMessages),
+        );
+      }
     }
 
     return { hop, chainId, target: target?.id };
   });
 
-  return AgentBrakes.of({ admit, assertNoDuplicateDelegation, recordRun, hopOf });
+  return AgentBrakes.of({
+    admit,
+    assertNoDuplicateDelegation,
+    recordRemoteDelegation,
+    recordThreadSpawn,
+    recordRun,
+    hopOf,
+    chainOf,
+  });
 });
 
 /** Shares the server's one audit log instance by layer memoization, as CheckScripts does. */
@@ -635,9 +815,12 @@ const inert: AgentBrakes["Service"] = {
       chainId: `chain:${senderKey(input.sender)}`,
       target: input.targets?.[0],
     }),
-  assertNoDuplicateDelegation: () => Effect.void,
+  assertNoDuplicateDelegation: () => Effect.succeed(Effect.void),
+  recordRemoteDelegation: () => Effect.void,
+  recordThreadSpawn: () => Effect.void,
   recordRun: () => Effect.void,
   hopOf: () => Effect.succeed(0),
+  chainOf: (sender) => Effect.succeed(`chain:${senderKey(sender)}`),
 };
 
 /** The brakes when this process runs them, and a pass-through otherwise (tests, the CLI). */
@@ -646,6 +829,10 @@ export const lookup = Effect.serviceOption(AgentBrakes).pipe(
 );
 
 export const admit = (input: AdmitInput) => Effect.flatMap(lookup, (brakes) => brakes.admit(input));
+
+export const recordThreadSpawn = (
+  input: Parameters<AgentBrakes["Service"]["recordThreadSpawn"]>[0],
+) => Effect.flatMap(lookup, (brakes) => brakes.recordThreadSpawn(input));
 
 export const recordRun = (input: Parameters<AgentBrakes["Service"]["recordRun"]>[0]) =>
   Effect.flatMap(lookup, (brakes) => brakes.recordRun(input));
@@ -663,6 +850,7 @@ export const senderOf = (scope: McpInvocationScope): BrakeSender => {
           ? `link:${client.sessionId}`
           : `linked:${from.environmentId}/${from.threadId}`,
       hop: client.agentHop ?? 0,
+      ...(client.agentChain === undefined ? {} : { chainId: client.agentChain }),
     };
   }
   return { kind: "client", key: `client:${client?.sessionId ?? "unknown"}` };
@@ -704,4 +892,14 @@ export const beforeForwarding = Effect.fn("AgentBrakes.beforeForwarding")(functi
       : {}),
   });
   return action === "spawn" ? hop - 1 : hop;
+});
+
+/** Root coordination chain id to carry in `T3-Agent-Chain` when forwarding to a linked peer. */
+export const chainForForwarding = Effect.fn("AgentBrakes.chainForForwarding")(function* (
+  scope: McpInvocationScope,
+) {
+  const brakes = yield* lookup;
+  const sender = senderOf(scope);
+  if (sender.kind === "client") return undefined;
+  return yield* brakes.chainOf(sender);
 });

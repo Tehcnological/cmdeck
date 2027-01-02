@@ -1,6 +1,7 @@
 import { ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ScheduledTaskEventSchedule } from "@t3tools/contracts/fork";
 import type { MilestoneEvent } from "@t3tools/contracts/milestones";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -8,7 +9,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -60,17 +60,8 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const scope = yield* Effect.scope;
   const pending = new Map<ScheduledTaskId, Batch>();
-  const flushLocks = new Map<ScheduledTaskId, Semaphore.Semaphore>();
+  const flushLocks = yield* KeyedLock.make<ScheduledTaskId>();
   const inFlightDispatches = new Set<Deferred.Deferred<void>>();
-
-  const flushLock = (taskId: ScheduledTaskId) => {
-    let lock = flushLocks.get(taskId);
-    if (lock === undefined) {
-      lock = Semaphore.makeUnsafe(1);
-      flushLocks.set(taskId, lock);
-    }
-    return lock;
-  };
 
   const eventTasks = sql<TaskRow>`SELECT task_id, project_id, thread_id, schedule_json
     FROM scheduled_tasks
@@ -160,7 +151,8 @@ const make = Effect.gen(function* () {
 
   const flush: EventTriggers["Service"]["flush"] = Effect.fn("EventTriggers.flush")(
     function* (taskId) {
-      yield* flushLock(taskId).withPermits(1)(
+      yield* flushLocks.withLock(
+        taskId,
         Effect.gen(function* () {
           const batch = pending.get(taskId);
           if (batch === undefined) return;

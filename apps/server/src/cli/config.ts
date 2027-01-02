@@ -350,7 +350,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   // service; one installed before T3CODE_LAN existed keeps listening.
   const lan = resolveOptionPrecedence(normalizedFlags.lan, Option.fromUndefinedOr(env.lan));
   const desktopWildcardBind =
-    mode === "desktop" && Option.isSome(explicitHost) && explicitHost.value === "0.0.0.0";
+    mode === "desktop" && Option.isSome(explicitHost) && isWildcardHost(explicitHost.value);
   const privateNetworkOnly =
     desktopWildcardBind ||
     (Option.isNone(explicitHost) &&

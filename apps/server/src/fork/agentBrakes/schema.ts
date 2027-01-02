@@ -53,4 +53,12 @@ export const ensureAgentBrakesSchema = Effect.fn("ensureAgentBrakesSchema")(func
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (chain_id, sender, target)
   )`;
+  // Thread-level depth floor for threads spawned without an initial run (e.g. empty create_threads
+  // / t3_thread_launch), so a follow-up t3_thread_send cannot launder the spawned depth back to D.
+  yield* sql`CREATE TABLE IF NOT EXISTS agent_brake_thread_depths (
+    thread_id TEXT PRIMARY KEY,
+    hop INTEGER NOT NULL,
+    chain_id TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL
+  )`;
 });
