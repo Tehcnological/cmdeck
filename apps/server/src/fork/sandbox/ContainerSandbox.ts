@@ -561,10 +561,12 @@ const make = Effect.gen(function* () {
     wrap,
     oomKilled: inner.oomKilled,
     controlGroups: inner.controlGroups,
+    ...(inner.windowsJobPids === undefined ? {} : { windowsJobPids: inner.windowsJobPids }),
+    ...(inner.processes === undefined ? {} : { processes: inner.processes }),
     // A container already holds what runs in it, and stop removes it without inner.stop.
     hold: (unit, pid) => (unit.startsWith(CONTAINER_PREFIX) ? Effect.void : inner.hold(unit, pid)),
-    stop: Effect.fn("ContainerSandbox.stop")(function* (unit) {
-      if (!unit.startsWith(CONTAINER_PREFIX)) return yield* inner.stop(unit);
+    stop: Effect.fn("ContainerSandbox.stop")(function* (unit, options) {
+      if (!unit.startsWith(CONTAINER_PREFIX)) return yield* inner.stop(unit, options);
       for (const runtime of yield* cleanupRuntimes) yield* remove(runtime, [unit]);
       const threadId = agentUnits.get(unit);
       if (threadId === undefined) return;

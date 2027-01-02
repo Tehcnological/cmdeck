@@ -3,10 +3,12 @@ import { ScheduledTaskEventSchedule } from "@t3tools/contracts/fork";
 import type { MilestoneEvent } from "@t3tools/contracts/milestones";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -58,6 +60,17 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const scope = yield* Effect.scope;
   const pending = new Map<ScheduledTaskId, Batch>();
+  const flushLocks = new Map<ScheduledTaskId, Semaphore.Semaphore>();
+  const inFlightDispatches = new Set<Deferred.Deferred<void>>();
+
+  const flushLock = (taskId: ScheduledTaskId) => {
+    let lock = flushLocks.get(taskId);
+    if (lock === undefined) {
+      lock = Semaphore.makeUnsafe(1);
+      flushLocks.set(taskId, lock);
+    }
+    return lock;
+  };
 
   const eventTasks = sql<TaskRow>`SELECT task_id, project_id, thread_id, schedule_json
     FROM scheduled_tasks
@@ -109,6 +122,13 @@ const make = Effect.gen(function* () {
 
   const handle: EventTriggers["Service"]["handle"] = Effect.fn("EventTriggers.handle")(
     function* (event) {
+      // Wait for any in-flight `runNow` to record its newly created thread in
+      // `event_trigger_threads` before evaluating `causedByEventTask`.
+      if (inFlightDispatches.size > 0) {
+        yield* Effect.forEach([...inFlightDispatches], (done) => Deferred.await(done), {
+          discard: true,
+        });
+      }
       const tasks = yield* eventTasks;
       if (tasks.length === 0) return [];
       const ids = [event.threadId, event.parentThreadId].filter((id) => id !== null);
@@ -140,30 +160,44 @@ const make = Effect.gen(function* () {
 
   const flush: EventTriggers["Service"]["flush"] = Effect.fn("EventTriggers.flush")(
     function* (taskId) {
-      const batch = pending.get(taskId);
-      if (batch === undefined) return;
-      pending.delete(taskId);
-      const [row] = yield* sql<{
-        readonly enabled: number;
-        readonly last_run_status: string;
-        readonly type: string | null;
-        readonly thread_id: string | null;
-      }>`SELECT enabled, last_run_status, json_extract(schedule_json, '$.type') AS type,
-          COALESCE(thread_id, (SELECT thread_id FROM event_trigger_threads WHERE task_id = ${taskId}
-            ORDER BY created_at DESC, rowid DESC LIMIT 1)) AS thread_id
-        FROM scheduled_tasks WHERE task_id = ${taskId}`;
-      // Paused, deleted or switched to another trigger while it waited: the events lapse.
-      if (row === undefined || row.enabled !== 1 || row.type !== "event") return;
-      if (row.last_run_status === "running" || (yield* agentBusy(row.thread_id))) {
-        return yield* queue(taskId, batch);
-      }
-      const { threadId } = yield* scheduledTasks
-        .runNow({ id: taskId })
-        .pipe(Effect.provideService(CurrentEvents, batch));
-      if (threadId === null) return;
-      const at = DateTime.formatIso(yield* DateTime.now);
-      yield* sql`INSERT OR IGNORE INTO event_trigger_threads (thread_id, task_id, created_at)
-        VALUES (${threadId}, ${taskId}, ${at})`;
+      yield* flushLock(taskId).withPermits(1)(
+        Effect.gen(function* () {
+          const batch = pending.get(taskId);
+          if (batch === undefined) return;
+          pending.delete(taskId);
+          const [row] = yield* sql<{
+            readonly enabled: number;
+            readonly last_run_status: string;
+            readonly type: string | null;
+            readonly thread_id: string | null;
+          }>`SELECT enabled, last_run_status, json_extract(schedule_json, '$.type') AS type,
+              COALESCE(thread_id, (SELECT thread_id FROM event_trigger_threads WHERE task_id = ${taskId}
+                ORDER BY created_at DESC, rowid DESC LIMIT 1)) AS thread_id
+            FROM scheduled_tasks WHERE task_id = ${taskId}`;
+          // Paused, deleted or switched to another trigger while it waited: the events lapse.
+          if (row === undefined || row.enabled !== 1 || row.type !== "event") return;
+          if (row.last_run_status === "running" || (yield* agentBusy(row.thread_id))) {
+            return yield* queue(taskId, batch);
+          }
+          const done = yield* Deferred.make<void>();
+          inFlightDispatches.add(done);
+          yield* Effect.gen(function* () {
+            const { threadId } = yield* scheduledTasks
+              .runNow({ id: taskId })
+              .pipe(Effect.provideService(CurrentEvents, batch));
+            if (threadId === null) return;
+            const at = DateTime.formatIso(yield* DateTime.now);
+            yield* sql`INSERT OR IGNORE INTO event_trigger_threads (thread_id, task_id, created_at)
+              VALUES (${threadId}, ${taskId}, ${at})`;
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                inFlightDispatches.delete(done);
+              }).pipe(Effect.andThen(Deferred.succeed(done, undefined)), Effect.ignore),
+            ),
+          );
+        }),
+      );
     },
     (effect, taskId) =>
       effect.pipe(

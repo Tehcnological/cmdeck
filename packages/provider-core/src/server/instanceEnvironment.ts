@@ -54,11 +54,13 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   baseEnv?: NodeJS.ProcessEnv,
 ) {
   // Commands the agent runs inherit this env; the AppImage mount's libraries would shadow the system's.
+  // Keep the stripped host env separate so Windows PATH getters still see live host updates.
+  const rawHostEnv = stripAppImageRuntimeEnv(baseEnv ?? process.env);
   // Agents run without telemetry unless the user's own environment says otherwise.
-  const hostEnv = stripAppImageRuntimeEnv({
+  const hostEnv: NodeJS.ProcessEnv = {
     ...TELEMETRY_OPT_OUT_ENV,
-    ...(baseEnv ?? process.env),
-  });
+    ...rawHostEnv,
+  };
   // AWS credentials reach only instances that declare them. Undefined, not deleted, so a spawn
   // that extends process.env drops them too; any casing, since Windows reads names either way.
   for (const name of Object.keys(hostEnv)) if (/^aws_/i.test(name)) hostEnv[name] = undefined;
@@ -70,18 +72,24 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   const windows = (yield* HostProcess.Platform) === "win32";
   const next: NodeJS.ProcessEnv = { ...hostEnv };
   for (const variable of environment) {
-    // Windows reads names without regard to case. Other spellings become undefined so a spawn
-    // that merges the parent environment back in drops them and the configured value wins.
+    // Windows reads names without regard to case, and a child gets the first spelling in sort
+    // order. Upper case sorts first, so the configured value wins even where a spawn merges the
+    // parent environment back in.
     const name = windows ? variable.name.toUpperCase() : variable.name;
     if (windows) {
       for (const inherited of Object.keys(next)) {
-        if (inherited.toUpperCase() === name) next[inherited] = undefined;
+        if (inherited.toUpperCase() === name) {
+          if (/^aws_/i.test(inherited)) next[inherited] = undefined;
+          else delete next[inherited];
+        }
       }
     }
     // An unresolved secret reference carries no value (the registry resolves it for the
     // provider), and an inherited value of the same name must not stand in for it.
-    if (typeof variable.value !== "string") next[name] = undefined;
-    else next[name] = expandHomeVariable(name, variable.value, home);
+    if (typeof variable.value !== "string") {
+      if (/^aws_/i.test(name)) next[name] = undefined;
+      else delete next[name];
+    } else next[name] = expandHomeVariable(name, variable.value, home);
   }
   // Drivers keep this copy for the instance's lifetime, while the server re-reads its own PATH
   // when a CLI is installed. An inherited PATH stays live so the instance finds that CLI too.
@@ -91,7 +99,7 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
       Object.defineProperty(next, key, {
         configurable: true,
         enumerable: true,
-        get: () => hostEnv.PATH ?? hostEnv[key],
+        get: () => rawHostEnv.PATH ?? rawHostEnv[key],
       });
     }
   }

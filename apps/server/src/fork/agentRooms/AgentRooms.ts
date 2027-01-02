@@ -30,6 +30,7 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 
@@ -200,6 +201,16 @@ const make = Effect.gen(function* () {
    * An agent's message passes the brakes per target, and may command a specialist only at or below
    * its own modes; a reply to the orchestrator is a report, which its brief says to treat as data.
    */
+  const deliveryLocks = new Map<ThreadId, Semaphore.Semaphore>();
+  const deliveryLock = (threadId: ThreadId) => {
+    let lock = deliveryLocks.get(threadId);
+    if (lock === undefined) {
+      lock = Semaphore.makeUnsafe(1);
+      deliveryLocks.set(threadId, lock);
+    }
+    return lock;
+  };
+
   const deliver = Effect.fn("AgentRooms.deliver")(function* (input: {
     readonly roomThreadId: ThreadId;
     readonly specialists: ReadonlyArray<AgentRoomSpecialist>;
@@ -249,37 +260,43 @@ const make = Effect.gen(function* () {
           hop = admission.hop;
         }
         const uuid = yield* random.uuidV4();
-        const result = yield* threads
-          .sendToThread({
-            projectId: shell.projectId,
-            commandId: CommandId.make(`agent-room:${uuid}`),
-            threadId,
-            ...(fromThread === undefined ? {} : { senderThreadId: fromThread }),
-            messageId: MessageId.make(uuid),
-            text: forwardText(input.from, input.text),
-            attachments: [],
-            mode: "auto",
-            createdBy: fromThread === undefined ? "user" : "agent",
-            creationSource: "server",
-          })
-          .pipe(
-            Effect.tapError((cause) =>
-              Effect.logWarning("agent-rooms.forward-failed", { errorTag: errorTag(cause) }),
-            ),
-            Effect.mapError(
-              () =>
-                new OrchestratorMcpFailure({
-                  code: "orchestration_error",
-                  message: "The thread did not accept the message.",
-                }),
-            ),
-          );
-        if (hop !== undefined) yield* brakes.recordRun({ threadId, runId: result.run.id, hop });
-        const now = yield* Clock.currentTimeMillis;
-        yield* sql`INSERT INTO agent_room_run_forwards
-            (thread_id, run_id, room_thread_id, requester, created_at)
-          VALUES (${threadId}, ${result.run.id}, ${input.roomThreadId}, ${requester}, ${now})`;
-        yield* sql`DELETE FROM agent_room_run_forwards WHERE created_at < ${now - FORWARD_RETENTION_MS}`;
+        // Serialize send + forward row insertion against `onSettled` for the same target thread
+        // so fast completions never miss the forward claim row.
+        yield* deliveryLock(threadId).withPermits(1)(
+          Effect.gen(function* () {
+            const result = yield* threads
+              .sendToThread({
+                projectId: shell.projectId,
+                commandId: CommandId.make(`agent-room:${uuid}`),
+                threadId,
+                ...(fromThread === undefined ? {} : { senderThreadId: fromThread }),
+                messageId: MessageId.make(uuid),
+                text: forwardText(input.from, input.text),
+                attachments: [],
+                mode: "auto",
+                createdBy: fromThread === undefined ? "user" : "agent",
+                creationSource: "server",
+              })
+              .pipe(
+                Effect.tapError((cause) =>
+                  Effect.logWarning("agent-rooms.forward-failed", { errorTag: errorTag(cause) }),
+                ),
+                Effect.mapError(
+                  () =>
+                    new OrchestratorMcpFailure({
+                      code: "orchestration_error",
+                      message: "The thread did not accept the message.",
+                    }),
+                ),
+              );
+            if (hop !== undefined) yield* brakes.recordRun({ threadId, runId: result.run.id, hop });
+            const now = yield* Clock.currentTimeMillis;
+            yield* sql`INSERT INTO agent_room_run_forwards
+                (thread_id, run_id, room_thread_id, requester, created_at)
+              VALUES (${threadId}, ${result.run.id}, ${input.roomThreadId}, ${requester}, ${now})`;
+            yield* sql`DELETE FROM agent_room_run_forwards WHERE created_at < ${now - FORWARD_RETENTION_MS}`;
+          }),
+        );
       }).pipe(Effect.result);
       if (sent._tag === "Success") delivered.push(name);
       else if (isMcpFailure(sent.failure))
@@ -307,13 +324,16 @@ const make = Effect.gen(function* () {
   /** A forwarded run settled: its last answer is the member's reply, routed back into the room. */
   const onSettled = Effect.fn("AgentRooms.onSettled")(function* (event: MilestoneEvent) {
     if (event.type !== "thread.run_settled" || event.threadId === null) return;
-    const claims = yield* sql<{
-      readonly room_thread_id: string;
-      readonly requester: string | null;
-    }>`
-      DELETE FROM agent_room_run_forwards
-      WHERE thread_id = ${event.threadId} AND run_id = ${event.runId}
-      RETURNING room_thread_id, requester`;
+    const targetThreadId = event.threadId;
+    const claims = yield* deliveryLock(targetThreadId).withPermits(1)(
+      sql<{
+        readonly room_thread_id: string;
+        readonly requester: string | null;
+      }>`
+        DELETE FROM agent_room_run_forwards
+        WHERE thread_id = ${targetThreadId} AND run_id = ${event.runId}
+        RETURNING room_thread_id, requester`,
+    );
     // Rooms whose messages steered into one run each get its reply, routed back to every asker.
     const askersByRoom = new Map<string, Array<RoomAuthor>>();
     for (const claim of claims) {

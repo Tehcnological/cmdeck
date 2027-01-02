@@ -53,10 +53,23 @@ export class LoopGuard extends Context.Service<
   }
 >()("t3/fork/monitoring/LoopGuard") {}
 
-const digest = (value: unknown) =>
-  NodeCrypto.createHash("sha256")
-    .update(typeof value === "string" ? value : (JSON.stringify(value) ?? ""))
-    .digest("base64url");
+const MAX_DIGEST_SAMPLE = 8_192;
+
+const digest = (value: unknown) => {
+  const raw = typeof value === "string" ? value : (JSON.stringify(value) ?? "");
+  const sample =
+    raw.length <= MAX_DIGEST_SAMPLE
+      ? raw
+      : `${raw.slice(0, 6_144)}:${raw.length}:${raw.slice(-2_048)}`;
+  return NodeCrypto.createHash("sha256").update(sample).digest("base64url");
+};
+
+const WAIT_POLL_TOOLS = new Set([
+  "t3_background_wait",
+  "mcp__t3-code__t3_background_wait",
+  "manage_task",
+  "Run manage_task",
+]);
 
 const toolCall = (
   callId: string,
@@ -71,6 +84,15 @@ const toolCall = (
 
 /** The detector's view of a finished turn item; null for anything it ignores. */
 export function itemEvents(item: OrchestrationV2TurnItem): ReadonlyArray<LoopEvent> | null {
+  // Non-tool activity items break monologue streaks without ever matching each other as loops.
+  if (
+    item.type === "subagent" ||
+    item.type === "notification" ||
+    item.type === "todo_list" ||
+    item.type === "user_input_request"
+  ) {
+    return [{ kind: "observation", callId: item.id, tool: item.type, key: item.id }];
+  }
   if (item.status !== "completed" && item.status !== "failed") return null;
   const failed = item.status === "failed";
   switch (item.type) {
@@ -87,24 +109,31 @@ export function itemEvents(item: OrchestrationV2TurnItem): ReadonlyArray<LoopEve
         item.outputOmitted === true ? item.id : [item.exitCode ?? null, item.output ?? ""],
         failed || (item.exitCode ?? 0) !== 0 || item.outputIndicatesFailure === true,
       );
-    case "dynamic_tool":
+    case "dynamic_tool": {
+      const toolName = item.toolName ?? "tool";
+      const omitOutput = item.outputOmitted === true || (!failed && WAIT_POLL_TOOLS.has(toolName));
       return toolCall(
         item.id,
-        item.toolName ?? "tool",
+        toolName,
         item.input,
-        item.outputOmitted === true ? item.id : (item.output ?? null),
+        omitOutput ? item.id : (item.output ?? null),
         failed,
       );
+    }
     // Results a provider does not report (Codex web searches) are unknown, like withheld output.
     case "file_search":
       return toolCall(item.id, "file_search", item.pattern, item.results ?? item.id, failed);
     case "web_search":
       return toolCall(item.id, "web_search", item.patterns, item.results ?? item.id, failed);
     case "file_change":
+      // Providers such as ACP/Antigravity omit diffStr/newStr; distinct successful edits to the
+      // same file without diff payloads must not fingerprint identically as a loop.
       return toolCall(
         item.id,
         "file_change",
-        [item.fileName, item.diffStr ?? null, item.newStr ?? null],
+        !failed && item.diffStr == null && item.newStr == null
+          ? [item.fileName, item.id]
+          : [item.fileName, item.diffStr ?? null, item.newStr ?? null],
         null,
         failed,
       );
@@ -164,16 +193,29 @@ export const make = Effect.gen(function* () {
     const known = runs.get(runId);
     if (known !== undefined) return known;
     const { run, prompt } = yield* promptOf(threadId, runId);
-    // A restart continuation's prompt is the server's: its task is on the run it continues.
+    // A restart continuation's prompt is the server's: both its task and whether the user
+    // started it come from the run it continues.
     let scheduledTaskId = prompt?.scheduledTaskId;
+    let originPrompt = prompt;
     let source = run?.restartContinuationOfRunId;
-    for (let hops = 0; scheduledTaskId === undefined && source !== undefined && hops < 8; hops++) {
+    for (let hops = 0; source !== undefined && hops < 8; hops++) {
       const earlier = yield* promptOf(threadId, source);
-      scheduledTaskId = earlier.prompt?.scheduledTaskId;
+      if (scheduledTaskId === undefined) scheduledTaskId = earlier.prompt?.scheduledTaskId;
+      if (earlier.prompt !== undefined) originPrompt = earlier.prompt;
       source = earlier.run?.restartContinuationOfRunId;
     }
+    let automated =
+      scheduledTaskId !== undefined || (originPrompt !== undefined && isAutomated(originPrompt));
+    // A provider continuation turn (e.g. Antigravity/ACP waking after a native subagent or
+    // background command) inside an interactive user thread is still the user's session.
+    if (automated && scheduledTaskId === undefined && originPrompt?.creationSource === "provider") {
+      const shell = yield* threads.getThreadShell(threadId);
+      if (shell?.createdBy === "user" && shell.lineage.relationshipToParent !== "subagent") {
+        automated = false;
+      }
+    }
     const entry: RunWatch = {
-      automated: prompt !== undefined && isAutomated(prompt),
+      automated,
       scheduledTaskId: scheduledTaskId ?? null,
       paused: false,
       userMessages: new Set(),

@@ -116,9 +116,27 @@ const runMigrationsAsOwner = Effect.fn("SqlitePersistence.runMigrationsAsOwner")
   yield* runMigrations();
 }, Effect.scoped);
 
-const makeLayerSetup = <E, R>(
+const ensureForkSchemaWhenUnowned = Effect.fn("SqlitePersistence.ensureForkSchemaWhenUnowned")(
+  function* () {
+    const { serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;
+    yield* ServerOwnership.holdServerOwnershipLock(serverRuntimeStatePath).pipe(
+      Effect.andThen(ensureForkSchema()),
+      Effect.catchTags({
+        // A running server already ensured the fork schema; skip CLI DDL while it owns the DB.
+        ServerAlreadyRunningError: () => Effect.void,
+      }),
+    );
+  },
+  Effect.scoped,
+);
+
+const makeLayerSetup = <E, R, FE = never, FR = never>(
   migrate: Effect.Effect<unknown, E, R>,
-  options?: { readonly cli?: boolean; readonly pragmas?: ReadonlyArray<string> },
+  options?: {
+    readonly cli?: boolean;
+    readonly ensureFork?: Effect.Effect<unknown, FE, FR>;
+    readonly pragmas?: ReadonlyArray<string>;
+  },
 ) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -141,7 +159,7 @@ const makeLayerSetup = <E, R>(
           // A running server owns WAL checkpointing; avoid synchronous checkpoints on a large WAL.
           yield* sql`PRAGMA wal_autocheckpoint = 0;`;
           // Fork tables sit outside the numbered ledger, so a current database still checks them.
-          yield* ensureForkSchema();
+          yield* options?.ensureFork ?? ensureForkSchema();
         }
         yield* sql`PRAGMA temp_store = MEMORY;`;
       } else {
@@ -258,7 +276,15 @@ export const layerConfig = makeLayerConfig(layerFromPath);
 
 /** For CLI commands: pending migrations run only while no server owns the T3 home. */
 export const layerCliConfig = makeLayerConfig(
-  makeLayerFromPath((pragmas) => makeLayerSetup(runMigrationsAsOwner(), { cli: true, pragmas }), {
-    workers: false,
-  }),
+  makeLayerFromPath(
+    (pragmas) =>
+      makeLayerSetup(runMigrationsAsOwner(), {
+        cli: true,
+        ensureFork: ensureForkSchemaWhenUnowned(),
+        pragmas,
+      }),
+    {
+      workers: false,
+    },
+  ),
 );
