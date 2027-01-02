@@ -38,6 +38,7 @@ CMDeck is an open-source control plane for coding agents. It gives the coding ag
 4. **Optional — connect your phone or another computer**: Run `cmdeck up` on the host and pair over Tailscale, LAN, or your own Cloudflare Tunnel ([Remote access](./remote-access.md)).
 
 ---
+
 ## Documentation index
 
 ### Getting started

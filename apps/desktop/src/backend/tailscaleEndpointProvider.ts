@@ -191,9 +191,7 @@ const resolveTailscaleMagicDnsAdvertisedEndpoint = Effect.fn(
       : undefined;
 
   const pausedFor =
-    !isReachable &&
-    input.serveTailnet &&
-    input.serveTailnet !== tailnetOfMagicDnsName(input.dnsName)
+    !isReachable && input.serveTailnet && input.serveTailnet !== tailnetOfMagicDnsName(dnsName)
       ? input.serveTailnet
       : null;
 

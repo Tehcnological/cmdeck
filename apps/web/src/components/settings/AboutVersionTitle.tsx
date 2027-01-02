@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { formatAppVersion } from "@t3tools/shared/appIdentity";
-import { releaseChannelOf } from "@t3tools/shared/releaseResource";
+import { releaseChannelOf } from "../../branding";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";

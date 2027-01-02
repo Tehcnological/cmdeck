@@ -9,7 +9,6 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { setBackgroundUse } from "../src/connection/backgroundUse.ts";
 import { HeaderAddressStore } from "../src/connection/headerAddressStore.ts";
-import * as ClientCapabilities from "../src/platform/capabilities.ts";
 import { FakeWebSocket } from "../testkit/FakeHost.ts";
 import * as Story from "../testkit/story/Story.ts";
 
@@ -437,10 +436,6 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
       Connection.expectState(box, { phase: "connected" }),
       Story.do("the only socket used a ticket", (state) => {
         expect(state.host(box).sockets.map((socket) => socket.headers)).toEqual([undefined]);
-      }),
-    ).pipe(
-      Effect.provideService(ClientCapabilities.AnalyticsDevice, {
-        id: Effect.delay(Effect.succeedNone, "200 millis"),
       }),
     );
   });

@@ -6,9 +6,12 @@ export function keybindingIssueReason(issue: ServerConfigIssue): string {
   if (issue.kind === "keybindings.malformed-config") {
     return msg("The file is not a valid JSON list, so the default shortcuts are in use.");
   }
+  if (issue.kind !== "keybindings.invalid-entry") {
+    return issue.message;
+  }
   switch (issue.invalidField) {
     case "command":
-      return msg("This version of T3 Code has no command with this name.");
+      return msg("This version of CMDeck has no command with this name.");
     case "key":
       return msg("This is not a valid key combination.");
     case "when":

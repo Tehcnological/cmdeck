@@ -335,8 +335,14 @@ describe("PiProvider", () => {
       };
       const listed: Array<ReadonlyArray<string>> = [];
       const check = (extensionFreeInventory: unknown) =>
-        checkPiProviderStatus(settings, undefined, undefined, undefined, (slugs) =>
-          Effect.sync(() => listed.push([...slugs])),
+        checkPiProviderStatus(
+          settings,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          (slugs) => Effect.sync(() => listed.push([...slugs])),
         ).pipe(
           Effect.provideServiceEffect(
             ChildProcessSpawner.ChildProcessSpawner,

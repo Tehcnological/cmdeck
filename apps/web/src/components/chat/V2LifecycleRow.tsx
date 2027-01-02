@@ -445,7 +445,7 @@ export function SubagentNotificationLink(props: {
     (thread) =>
       // A resumed provider subagent has one record per run; the latest one started before this notice is meant.
       // The next run can start before a finish is announced, so a run that ended after the notice is not meant.
-      (props.taskIds === undefined
+      (props.taskIds === undefined && props.childThreadId !== undefined
         ? selectLatestSubagentsByChildThread(
             thread?.projection.subagents.filter(
               (agent) =>

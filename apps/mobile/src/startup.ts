@@ -7,7 +7,6 @@ import {
 import { createFirstListReadAtom } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Observe } from "expo-observe";
 import * as SplashScreen from "expo-splash-screen";
 import { setLocale } from "gt-react-native";
 import { AppState, Dimensions, Platform } from "react-native";
@@ -227,9 +226,8 @@ export function waitForEarlyStartup(): Promise<void> {
             provideHomeShells(shells);
             try {
               showStartupShells(shells);
-            } catch (error) {
+            } catch {
               // The limit has ended, so only `done` loads App. Its own reads bring the rows.
-              Observe.reportError(error);
             }
             done();
           }),

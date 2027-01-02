@@ -624,10 +624,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ...authenticated,
       afterResponseSent: (work) =>
         Effect.withFiber((fiber) => {
-          const id = Context.getOrUndefined(
-            fiber.context,
-            McpSchema.McpRequestContext,
-          )?.requestId;
+          const id = Context.getOrUndefined(fiber.context, McpSchema.McpRequestContext)?.requestId;
           if (id === undefined) return Effect.void;
           pending.add(id);
           return Scope.addFinalizerExit(requestScope, (exit) => {

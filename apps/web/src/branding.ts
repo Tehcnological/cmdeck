@@ -1,6 +1,11 @@
 import { APP_DISPLAY_NAME as BRAND_NAME } from "@t3tools/shared/appIdentity";
 import type { DesktopAppBranding } from "@t3tools/contracts/ipc";
-import { releaseChannelOf } from "@t3tools/shared/releaseResource";
+import { type CliReleaseChannel, cliReleaseChannelOf } from "@t3tools/shared/cliRelease";
+
+export type ReleaseChannel = "dev" | CliReleaseChannel;
+
+export const releaseChannelOf = (version: string): ReleaseChannel =>
+  /-pr\.\d+\.\d+$/.test(version) ? "preview" : cliReleaseChannelOf(version);
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./branding.logic";
 
 function readInjectedDesktopAppBranding(): DesktopAppBranding | null {

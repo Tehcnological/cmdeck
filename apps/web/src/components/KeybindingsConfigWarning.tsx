@@ -19,7 +19,7 @@ function KeybindingIssueSummary({ issue }: { issue: ServerConfigIssue }) {
   const m = useMessages();
   const gt = useGT();
   const reason = m(keybindingIssueReason(issue));
-  if (issue.kind === "keybindings.malformed-config") return <span className="block">{reason}</span>;
+  if (issue.kind !== "keybindings.invalid-entry") return <span className="block">{reason}</span>;
   return (
     <span className="mt-1.5 block">
       <span className="flex min-w-0 items-center gap-1.5 text-foreground">

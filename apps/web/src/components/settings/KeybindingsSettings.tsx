@@ -1494,9 +1494,9 @@ function KeybindingIssueRow({
   const entry = issue.kind === "keybindings.invalid-entry" ? issue.entry : undefined;
   const target = removableKeybindingIssueTarget(issue);
   const name =
-    issue.kind === "keybindings.malformed-config"
-      ? "keybindings.json"
-      : (entry?.command ?? gt`Entry ${{ position: issue.index + 1 }}`);
+    issue.kind === "keybindings.invalid-entry"
+      ? (entry?.command ?? gt`Entry ${{ position: issue.index + 1 }}`)
+      : "keybindings.json";
   return (
     <SettingsRow
       className="rounded-none"

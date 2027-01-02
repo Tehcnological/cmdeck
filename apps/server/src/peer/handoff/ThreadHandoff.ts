@@ -863,7 +863,7 @@ const make = Effect.gen(function* () {
               runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
               interactionMode: thread.interactionMode,
               // Ignored where the thread landed; without context, so an older machine accepts it.
-              messages: (yield* conversation(threadId, []))(false),
+              messages: (yield* conversation(thread, handoff, []))(false),
               // The import may have landed before its continuation was sent; it is sent once.
               continuationPrompt:
                 handoff.continuationPrompt ??

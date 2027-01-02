@@ -6012,8 +6012,7 @@ export function createPiAdapter(flavor: PiFlavor) {
         Pick<PiAdapterOptions, "extensionFreeModels">,
     ) {
       const hostEnvironment = yield* HostProcess.Environment;
-      const continuationRequests =
-        yield* ProviderContinuationRequests.ProviderContinuationRequests;
+      const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
       const host = yield* ProviderHost.ProviderHost;
       return yield* makePiAdapter({
         instanceId: input.instanceId,

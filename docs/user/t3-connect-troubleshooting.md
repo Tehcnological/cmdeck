@@ -5,7 +5,7 @@
 > older install. Remove those routes and reach the host with
 > [Tailscale or your own Cloudflare Tunnel](./remote-access.md#choose-how-to-reach-the-host).
 > The rest of this page describes upstream T3 Connect.
-When a connection fails, open **Settings → Environments**, select the environment, and choose **Details** (**What went wrong** on mobile)—the first failed stage identifies the cause below. On the host itself, run `t3 connect status` or check **Settings → Sharing & access**.
+> When a connection fails, open **Settings → Environments**, select the environment, and choose **Details** (**What went wrong** on mobile)—the first failed stage identifies the cause below. On the host itself, run `t3 connect status` or check **Settings → Sharing & access**.
 
 ## The host's tunnel is offline
 

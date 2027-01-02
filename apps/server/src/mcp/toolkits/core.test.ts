@@ -17,10 +17,7 @@ import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
-import {
-  OrchestratorMcpFailure,
-  OrchestratorMcpThreadReadResult,
-} from "@t3tools/contracts/orchestratorMcp";
+import { OrchestratorMcpThreadReadResult } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";

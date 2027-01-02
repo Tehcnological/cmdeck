@@ -230,12 +230,10 @@ const upgradeRequestUrl = (socketUrl: string) =>
   );
 
 /** Where a direct socket opens, without any credential. */
-export const directWebSocketUrl = Effect.fnUntraced(function* (input: {
+export const directWebSocketUrl = (input: {
   readonly wsBaseUrl: string;
   readonly clientMetadata?: AuthClientPresentationMetadata;
-}) {
-  return rpcSocketUrl(input.wsBaseUrl);
-});
+}) => Effect.succeed(rpcSocketUrl(input.wsBaseUrl));
 
 /**
  * Where the socket can set headers, a DPoP client authenticates the upgrade as

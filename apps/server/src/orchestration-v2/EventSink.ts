@@ -1672,7 +1672,8 @@ const layerBase: Layer.Layer<
                   Effect.map((results) => prepared.stored(results.slice(1))),
                   Effect.catchIf(isCommandIdTaken, () => Effect.undefined),
                 ),
-              (stored) => (stored === undefined ? Effect.void : publishWrite(input.effects, stored)),
+              (stored) =>
+                stored === undefined ? Effect.void : publishWrite(input.effects, stored),
             ),
             [input.threadId, ...projectedThreadIds(input.events)],
             "command",

@@ -2863,7 +2863,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
           })
         )
-          setComposerHighlightedItemId(null);
+          clearComposerHighlight();
         return;
       }
       if (item.command === "side" || item.command === "btw") {

@@ -126,7 +126,7 @@ hits="$(git grep -l -E '"off"|mode: null' -- apps/server/src/fork/sandbox/mcpToo
 
 for entry in "${required[@]}"; do
   file="${entry%%:*}"
-  { tr '\r\n' '  ' <"$file" | grep -q -E "${entry#*:}"; } 2>/dev/null ||
+  { tr '\r\n' '  ' <"$file" | grep -E "${entry#*:}" >/dev/null; } 2>/dev/null ||
     bad "$file lost its fork hook '${entry#*:}'"
 done
 
