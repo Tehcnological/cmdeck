@@ -118,7 +118,7 @@ export const hasBudgetJustification = (prompt: string | undefined) => {
   );
 };
 
-export const LIVE_SUBAGENT_STATUSES = ["pending", "running", "waiting"] as const;
+const LIVE_SUBAGENT_STATUSES = ["pending", "running", "waiting"] as const;
 const LIVE_SUBAGENT_STATUS_SET: ReadonlySet<string> = new Set(LIVE_SUBAGENT_STATUSES);
 
 export const isLiveSubagentStatus = (status: string) => LIVE_SUBAGENT_STATUS_SET.has(status);

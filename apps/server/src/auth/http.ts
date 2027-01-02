@@ -278,7 +278,7 @@ const appendSessionCookie = (
   );
 
 /** Runs before any credential check, so a refused transport never uses up a pairing token. */
-export const requireAllowedTransport =
+const requireAllowedTransport =
   /* Request instrumentation already owns the span; keep this helper in that context. */
   Effect.fnUntraced(function* (settingsService: ServerSettings.ServerSettingsService["Service"]) {
     const request = yield* HttpServerRequest.HttpServerRequest;

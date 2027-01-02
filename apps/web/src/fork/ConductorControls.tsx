@@ -45,14 +45,18 @@ function ConductorDraftToggleBody({ threadRef }: { readonly threadRef: ScopedThr
   if (!canChange) return null;
   const conductor = ledger?.conductor === true;
 
-  const toggle = async () => {
+  const toggle = () => {
     setBusy(true);
-    try {
-      await change({ environmentId, input: { threadId, conductor: !conductor } });
-      noteConductorChanged(threadRef);
-    } finally {
-      setBusy(false);
-    }
+    void change({ environmentId, input: { threadId, conductor: !conductor } })
+      .then(
+        () => {
+          noteConductorChanged(threadRef);
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        setBusy(false);
+      });
   };
 
   return (

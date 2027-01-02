@@ -226,7 +226,7 @@ describe("Spec: Delegated Completion Delivery", () => {
       ),
       Story.turnStarts(
         parent,
-        /^Delegated task \(….{4}\) left a question open\. .*"requestId":"node".*\n\nDelegated task \[completed\] \(….{4}\):\nBUILT$/,
+        /^Delegated task \(….{4}\) left a question open\. .*"requestId":"node".*\n\nDelegated task \[completed\] \(….{4}\):\n[\s\S]*\nBUILT\n<<<END_UNTRUSTED_DELEGATED_RESULT_[0-9a-f]+>>>$/,
       ),
       Story.emit(Provider.turnCompleted(parent)),
       Story.runs(parent, ["completed", "completed"]),

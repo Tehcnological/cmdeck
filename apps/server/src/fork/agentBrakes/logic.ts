@@ -35,7 +35,7 @@ export const utcDay = (millis: number) =>
   DateTime.formatIso(DateTime.makeUnsafe(millis)).slice(0, 10);
 
 /** The depth a spawned child starts at: one past the sender's. */
-export const nextHop = (senderHop: number) => senderHop + 1;
+const nextHop = (senderHop: number) => senderHop + 1;
 
 /**
  * Delegation depth propagation by action class:
@@ -68,7 +68,7 @@ export const delegationDedupSignature = (threadId: ThreadId, input: DelegationDe
     input.model ?? "",
   ]);
 
-export const isActiveSubagentStatus = (status: OrchestrationV2Subagent["status"]) =>
+const isActiveSubagentStatus = (status: OrchestrationV2Subagent["status"]) =>
   status === "pending" || status === "running" || status === "waiting";
 
 export interface RemoteTaskDedupMeta {

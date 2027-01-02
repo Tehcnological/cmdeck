@@ -207,7 +207,7 @@ describe("DesktopClerk", () => {
       name: "packaged Linux",
       isDevelopment: false,
       platform: "linux" as const,
-      userData: "/tmp/app-data/t3code-v2",
+      userData: "/tmp/app-data/cmdeck",
       linux: {
         isDevelopment: false,
         linuxDesktopEntryName: "com.t3tools.T3Code.desktop",

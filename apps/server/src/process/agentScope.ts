@@ -167,7 +167,7 @@ const makeWindows = Effect.gen(function* () {
         if (job !== undefined) jobs.set(unit, job);
       }),
     windowsJobPids: (unit) => jobs.get(unit)?.pids() ?? [],
-    stop: (unit, options) => {
+    stop: (unit, options?) => {
       const stopJob = Effect.sync(() => {
         const job = jobs.get(unit);
         jobs.delete(unit);

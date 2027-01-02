@@ -77,7 +77,7 @@ export function isMobileThemeId(value: unknown): value is MobileThemeId {
   return isCustomMobileThemeId(value) || (MOBILE_THEME_IDS as readonly unknown[]).includes(value);
 }
 
-export function findCustomMobileTheme(
+function findCustomMobileTheme(
   themeId: MobileThemeId,
   customThemes: CustomThemes,
 ): ThemeDefinition | undefined {
