@@ -20,9 +20,14 @@ export const SECRET_PATTERNS: ReadonlyArray<RegExp> = [
   /\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
   /\bxapp-\d-[A-Za-z0-9-]{10,}/g,
   /(\bhttps:\/\/hooks\.slack\.com\/services\/)[A-Za-z0-9/]+/g,
+  /(\bhttps:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/)\d+\/[A-Za-z0-9_-]{20,}/gi,
   /\b(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}\b/g,
   // Anthropic (`sk-ant-`) and OpenAI (`sk-`, `sk-proj-`, `sk-svcacct-`) API keys.
   /\bsk-[A-Za-z0-9_-]{20,}/g,
+  // CMDeck remote MCP bearer tokens, Tailscale keys, and Telegram bot tokens.
+  /\bt3mcp_[A-Za-z0-9_-]{20,}/g,
+  /\btskey-[a-z]+-[A-Za-z0-9_-]{16,}/g,
+  /(?<![A-Za-z0-9_-])\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g,
   /\b(?:glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|hf_[A-Za-z0-9]{30,}|AIza[A-Za-z0-9_-]{35}|[rs]k_(?:live|test)_[A-Za-z0-9]{16,})/g,
   // A JWT's header and payload are both base64url JSON objects.
   // Starts only at the start of a base64url run, so `eyJ-eyJ-…` is scanned once.
